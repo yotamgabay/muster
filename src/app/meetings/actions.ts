@@ -6,7 +6,14 @@ import { listModels } from "@/lib/meetings/models";
 import { deleteSound, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
 import { CORRECTED, summarise } from "@/lib/meetings/summary";
-import { MEETING_KINDS, type Member, type MeetingKind, POINT_KINDS, type PointKind, type Transcript } from "@/lib/types";
+import {
+  MEETING_KINDS,
+  type MeetingKind,
+  type Member,
+  POINT_KINDS,
+  type PointKind,
+  type Transcript,
+} from "@/lib/types";
 
 export type Result = { ok: boolean; message: string };
 const fail = (message: string): Result => ({ ok: false, message });

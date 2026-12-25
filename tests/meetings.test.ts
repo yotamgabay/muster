@@ -193,9 +193,13 @@ describe("following up", () => {
     const member = (name: string, active = true) =>
       db.saveMember({ name, role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active });
     const [noor, omer, gone] = [member("Noor"), member("Omer"), member("Yael", false)];
-    expect(db.db().prepare("PRAGMA table_info(meeting_point)").all().map((c) => c.name)).toEqual(
-      expect.arrayContaining(["memberId", "owner"]),
-    );
+    expect(
+      db
+        .db()
+        .prepare("PRAGMA table_info(meeting_point)")
+        .all()
+        .map((c) => c.name),
+    ).toEqual(expect.arrayContaining(["memberId", "owner"]));
     expect((await actions.createPoint(id, "todo", "For Noor", null, noor)).ok).toBe(true);
     expect((await actions.createPoint(id, "todo", "For Yael", null, gone)).ok).toBe(false);
     expect((await actions.createPoint(id, "todo", "For nobody", null, 999_999)).ok).toBe(false);
