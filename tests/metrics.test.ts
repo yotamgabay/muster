@@ -36,6 +36,7 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
       githubHost: "github.com",
       githubAuth: "cli",
       githubRepos: [],
+      hebrewHolidays: false,
     },
     ...over,
   };
