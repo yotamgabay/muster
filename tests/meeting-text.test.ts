@@ -18,6 +18,9 @@ describe("full stop in Hebrew", () => {
     expect(shown(sentence.replace(". ", "! "))).toBe("בדקנו את ה-staging!\u200f pull requests חיכו ימים.");
     expect(shown(sentence.replace(". ", "? "))).toBe("בדקנו את ה-staging?\u200f pull requests חיכו ימים.");
   });
+  it("ends a Hebrew sentence after an English term of several words", () => {
+    expect(shown("בדקנו את ה-pull request. Staging נפל.")).toBe("בדקנו את ה-pull request.\u200f Staging נפל.");
+  });
   it("leaves an English sentence quoted in Hebrew in its order", () => {
     const quoted = 'הוא אמר "Ship it. Then test." ואז הלכנו';
     expect(shown(quoted)).toBe(quoted);
