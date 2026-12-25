@@ -117,8 +117,62 @@ export interface Settings {
   githubRepos: string[]; // "owner/repo"
   /** Adds the Israeli Hebrew holidays computed in hebrew-holidays.ts to the holidays that count. */
   hebrewHolidays: boolean;
+  /** Ollama model that summarises meetings on this computer. "" = the first one installed. */
+  summaryModel: string;
 }
 export type SecretName = "jiraToken" | "githubToken";
+
+export const MEETING_KINDS = ["retro", "planning", "other"] as const;
+export type MeetingKind = (typeof MEETING_KINDS)[number];
+export interface Meeting {
+  id: number;
+  title: string;
+  day: string;
+  kind: MeetingKind;
+  /** Length, 0 when the transcript has no times. */
+  seconds: number;
+  /** "" until one is made. */
+  summary: string;
+  /** Parts of the transcript the model could not summarise. */
+  missed: number;
+}
+/** One voice the transcription tool told apart. Two voices may be the same person. */
+export interface Voice {
+  id: number;
+  meetingId: number;
+  /** What the file called it, such as "Speaker 1". "" when the tool could not tell. */
+  label: string;
+  memberId: number | null;
+  /** Typed name for someone outside the team; also kept when a linked person is deleted. */
+  name: string;
+}
+export interface MeetingLine {
+  n: number;
+  voiceId: number;
+  /** Seconds from the start, null when the transcript has no times. */
+  at: number | null;
+  text: string;
+}
+export const POINT_KINDS = ["change", "todo", "decision"] as const;
+export type PointKind = (typeof POINT_KINDS)[number];
+export interface MeetingPoint {
+  id: number;
+  meetingId: number;
+  kind: PointKind;
+  text: string;
+  voiceId: number | null;
+  /** Transcript line it came from. */
+  line: number | null;
+  /** Written by the model, so a new summary replaces it. */
+  auto: boolean;
+  done: boolean;
+}
+/** A transcript as read from a file. `voice` is an index into `voices`. */
+export interface Transcript {
+  voices: string[];
+  lines: { voice: number; at: number | null; text: string }[];
+  seconds: number;
+}
 
 /** Everything the pure metrics code needs. */
 export interface Snapshot {

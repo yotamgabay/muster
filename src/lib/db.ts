@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { seedDemo } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
+import { seedMeeting } from "./meetings/sample";
 import type {
   DirectoryUser,
   Holiday,
@@ -46,6 +47,14 @@ CREATE TABLE IF NOT EXISTS directory (source TEXT, id TEXT, name TEXT, PRIMARY K
 CREATE TABLE IF NOT EXISTS sync_run (id INTEGER PRIMARY KEY, source TEXT, finishedAt TEXT, ok INTEGER, message TEXT);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS secret (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS meeting (id INTEGER PRIMARY KEY, title TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, summary TEXT NOT NULL DEFAULT '', missed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS voice (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, label TEXT NOT NULL, memberId INTEGER REFERENCES member(id) ON DELETE SET NULL, name TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS voice_meeting ON voice (meetingId);
+CREATE TABLE IF NOT EXISTS meeting_line (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, voiceId INTEGER NOT NULL REFERENCES voice(id) ON DELETE CASCADE, at REAL, text TEXT NOT NULL, PRIMARY KEY (meetingId, n));
+CREATE TABLE IF NOT EXISTS meeting_point (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, kind TEXT NOT NULL, text TEXT NOT NULL, voiceId INTEGER REFERENCES voice(id) ON DELETE SET NULL, line INTEGER, auto INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS point_meeting ON meeting_point (meetingId);
+CREATE TABLE IF NOT EXISTS summary_job (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, runner TEXT NOT NULL, total INTEGER NOT NULL, message TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS summary_part (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY (meetingId, n));
 `;
 
 const open = new Map<string, DatabaseSync>();
@@ -57,10 +66,14 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     d = new DatabaseSync(file);
     chmodSync(file, 0o600); // holds API tokens and personal absence data
     d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
+    const hadMeetings = !!d.prepare("SELECT 1 FROM sqlite_master WHERE name='meeting'").get();
     d.exec(SCHEMA);
     addGroupColumn(d);
     open.set(file, d);
-    if (mode === "demo") seedIfEmpty(d);
+    if (mode === "demo") {
+      seedIfEmpty(d);
+      if (!hadMeetings) addSampleMeeting(d);
+    }
   }
   return d;
 }
@@ -80,6 +93,10 @@ function seedIfEmpty(d: DatabaseSync) {
   });
 }
 
+function addSampleMeeting(d: DatabaseSync) {
+  tx(d, () => seedMeeting(d));
+}
+
 export function tx<T>(d: DatabaseSync, fn: () => T): T {
   d.exec("BEGIN IMMEDIATE");
   try {
@@ -92,7 +109,7 @@ export function tx<T>(d: DatabaseSync, fn: () => T): T {
   }
 }
 
-type Val = string | number | null;
+export type Val = string | number | null;
 /** Insert-or-replace rows by primary key, keeping foreign-key children. */
 export function upsert(d: DatabaseSync, table: string, pk: string[], rows: object[]) {
   const [head] = rows;
@@ -113,7 +130,7 @@ export function upsert(d: DatabaseSync, table: string, pk: string[], rows: objec
     );
 }
 // Spread: node:sqlite rows have a null prototype, which React refuses to pass to client components.
-const all = <T>(sql: string, ...p: Val[]) =>
+export const all = <T>(sql: string, ...p: Val[]) =>
   db()
     .prepare(sql)
     .all(...p)
@@ -207,6 +224,7 @@ export const DEFAULT_SETTINGS: Settings = {
   githubAuth: "cli",
   githubRepos: [],
   hebrewHolidays: false,
+  summaryModel: "",
 };
 export function getSettings(): Settings {
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };

@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "next start -H 127.0.0.1",
+    "start": "node --max-old-space-size=256 --max-semi-space-size=2 node_modules/next/dist/bin/next start -H 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "biome check .",

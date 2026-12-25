@@ -17,6 +17,7 @@ Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitH
 | **Standup** | What did each person finish, and what are they on now? Copies as text for chat. |
 | **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
 | **Sprint** | What is assigned, what each person usually finishes, and what should change? |
+| **Meetings** | Who said what, what was agreed, and what should change? |
 | **Team** | Is the team getting faster or slower? Trends for points, task time and review time. |
 | **A person's page** | How are they doing against their own past, and what should we talk about in our 1:1? |
 
@@ -75,10 +76,26 @@ Give people a group if you lead more than one team, and Today shows a count for 
 
 Work is matched when a pull request's branch, title or description contains the Jira key, such as `ORB-412`.
 
+## Meetings
+
+Muster turns the transcript of a retro or planning into a summary, a to-do list and suggested changes. Nothing leaves your computer.
+
+1. Record the meeting, and tell people that you are recording.
+2. Turn the recording into text with a tool that runs on your computer and tells speakers apart, such as [Whisper Transcriber Suite](https://github.com/milomilo777/whisper-transcriber-suite). For Hebrew, pick its Hebrew model. Without a graphics card, let a long meeting run overnight.
+3. In **Meetings**, add the file it exports. JSON, SRT, VTT and TXT all work.
+4. Give each voice a name.
+5. Choose **Write the summary**. This needs [Ollama](https://ollama.com/download) and one small model:
+
+   ```bash
+   ollama pull gemma3:4b
+   ```
+
+Everything but the summary works without Ollama. Muster only talks to Ollama on your own computer and leaves out models that run in its cloud. The model is unloaded from memory when the summary is done.
+
 ## Your data
 
 - Everything is stored in `data/`, which git ignores. Set `MUSTER_DATA_DIR` to keep it elsewhere.
-- The files hold your tokens, 1:1 notes and people's sick days. They are **not encrypted**, but only your user account can read them.
+- The files hold your tokens, 1:1 notes, meeting transcripts and people's sick days. They are **not encrypted**, but only your user account can read them.
 - Muster has **no login**, so it only listens on your own computer. Don't put it on a network without adding authentication in front of it.
 
 ## How the numbers work

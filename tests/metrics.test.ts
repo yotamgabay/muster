@@ -48,6 +48,7 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
       githubAuth: "cli",
       githubRepos: [],
       hebrewHolidays: false,
+      summaryModel: "",
     },
     ...over,
   };
