@@ -171,7 +171,7 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
     out.push({
       tone: "info",
       title: `Split work estimated at ${pts(big.points)} or more`,
-      detail: `85% of ${big.points} point issues finished within ${days(big.cycle.p85!)} (n=${big.cycle.n}), longer than the sprint's ${c.teamDays}.`,
+      detail: `85% of ${big.points} point issues finished within ${days(big.cycle.p85!)} (${big.cycle.n} finished), longer than the sprint's ${c.teamDays}.`,
     });
   }
 
@@ -181,7 +181,7 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
     out.push({
       tone: "info",
       title: "Review is a large share of delivery time",
-      detail: `Median review takes ${days(review.median!)} of a ${cycle.median!.toFixed(1)} day cycle (n=${review.n}). A daily review slot could shorten it.`,
+      detail: `Median review takes ${days(review.median!)} of a ${cycle.median!.toFixed(1)} day cycle (${review.n} finished). A daily review slot could shorten it.`,
     });
   }
 

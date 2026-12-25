@@ -1,0 +1,161 @@
+/** Hand-made HTML/SVG charts. Every value is also written out as text or in an accessible label. */
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { formatDay, formatDays } from "@/lib/dates";
+import type { IssueFlow, SizeRow, WeekPoint } from "@/lib/types";
+
+export function Legend({ items }: { items: [swatch: string, label: string][] }) {
+  return (
+    <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-dim">
+      {items.map(([swatch, label]) => (
+        <li key={label} className="flex items-center gap-2"><span aria-hidden className={`inline-block ${swatch}`} />{label}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** One horizontal bar of adjacent segments on a shared scale of 0..max. */
+export function Bar({ segments, max, label, className = "h-4" }: { segments: { value: number; color: string; title: string }[]; max: number; label: string; className?: string }) {
+  return (
+    <div role="img" aria-label={label} className={`flex overflow-hidden rounded-sm bg-sunk ${className}`}>
+      {segments.map((s, i) => s.value > 0 && (
+        <span key={i} title={s.title} className={s.color} style={{ width: `${(s.value / (max || 1)) * 100}%` }} />
+      ))}
+    </div>
+  );
+}
+
+function Columns({ points, value, format, color, height, what }: { points: WeekPoint[]; value: (p: WeekPoint) => number | null; format: (n: number) => string; color: string; height: string; what: string }) {
+  const max = Math.max(0, ...points.map((p) => value(p) ?? 0));
+  const every = Math.ceil(points.length / 5);
+  return (
+    <ol className="flex items-stretch gap-0.5 sm:gap-1">
+      {points.map((p, i) => {
+        const v = value(p);
+        const text = `Week of ${formatDay(p.weekStart)}: ${v === null ? `no finished work` : `${format(v)} ${what}`}, ${p.issues} finished`;
+        return (
+          <li key={p.weekStart} title={text} className="flex min-w-0 flex-1 flex-col">
+            <span className="sr-only">{text}</span>
+            <span aria-hidden className={`flex flex-col justify-end ${height}`}>
+              <span className={`text-center text-xs tabular-nums text-dim ${points.length > 9 ? "hidden md:block" : ""}`}>{v === null ? "" : format(v)}</span>
+              <span className={`block rounded-t-sm ${color}`} style={{ height: `${max && v ? (v / max) * 80 : 0}%` }} />
+            </span>
+            <span aria-hidden className="relative h-5 border-t border-line">
+              {(points.length - 1 - i) % every === 0 && <span className="absolute right-0 top-0.5 whitespace-nowrap text-xs text-dim">{formatDay(p.weekStart)}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Two separate charts: points done and median cycle time never share an axis. */
+export function WeeklyTrend({ points }: { points: WeekPoint[] }) {
+  if (!points.some((p) => p.issues)) return <p className="text-dim">Nothing finished in this range.</p>;
+  return (
+    <div className="grid gap-6">
+      <div>
+        <h3 className="mb-2 text-sm font-medium">Points finished per week</h3>
+        <Columns points={points} value={(p) => p.points} format={(n) => String(n)} color="bg-ink" height="h-32" what="points" />
+      </div>
+      <div>
+        <h3 className="mb-2 text-sm font-medium">Median cycle time of that week’s work, in working days</h3>
+        <Columns points={points} value={(p) => p.medianCycle} format={(n) => n.toFixed(1)} color="bg-dim" height="h-20" what="days median cycle" />
+      </div>
+      <p className="text-sm text-dim">The first and last columns may be partial weeks.</p>
+    </div>
+  );
+}
+
+export function SizeChart({ rows }: { rows: SizeRow[] }) {
+  const max = Math.max(0, ...rows.map((r) => r.cycle.p85 ?? 0));
+  return (
+    <>
+      <Legend items={[["size-3 rounded-sm bg-ink", "Median"], ["size-3 rounded-sm bg-dim", "85th percentile"]]} />
+      <ul className="grid gap-3">
+        {rows.map((r) => {
+          const text = `${r.points} point${r.points === 1 ? "" : "s"}: median ${formatDays(r.cycle.median)}, 85% within ${formatDays(r.cycle.p85)}`;
+          return (
+            <li key={r.points} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3">
+              <span className="text-lg font-medium tabular-nums">{r.points}<span className="ml-1 text-sm font-normal text-dim">pt</span></span>
+              <div>
+                <Bar className="h-3" max={max} label={text} segments={[{ value: r.cycle.median ?? 0, color: "bg-ink", title: text }]} />
+                <Bar className="mt-0.5 h-1.5" max={max} label={text} segments={[{ value: r.cycle.p85 ?? 0, color: "bg-dim", title: text }]} />
+                <p className="mt-1 text-sm tabular-nums">Median {formatDays(r.cycle.median)}, 85% within {formatDays(r.cycle.p85)} <span className="text-dim">{r.cycle.n < 5 ? `(only ${r.cycle.n} finished)` : `(${r.cycle.n} finished)`}</span></p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+/** Low to high band with the likely value and the assigned points marked. */
+export function RangeBar({ low, likely, high, assigned, max, word = "assigned" }: { low: number; likely: number; high: number; assigned: number; max: number; word?: string }) {
+  const pct = (n: number) => `${(n / (max || 1)) * 100}%`;
+  const text = `Likely ${likely} points, between ${low} and ${high}. ${assigned} ${word}.`;
+  return (
+    <div role="img" aria-label={text} title={text} className="relative h-7">
+      <span className="absolute inset-x-0 top-3 h-1 rounded-sm bg-sunk" />
+      <span className="absolute top-2 h-3 rounded-sm bg-dim opacity-45" style={{ left: pct(low), width: pct(high - low) }} />
+      <span className="absolute top-1 h-5 w-1 -translate-x-1/2 bg-ink" style={{ left: pct(likely) }} />
+      <span className="absolute top-1.5 size-4 -translate-x-1/2 rotate-45 border-2 border-panel bg-accent" style={{ left: pct(assigned) }} />
+    </div>
+  );
+}
+export const RangeLegend = () => (
+  <Legend items={[["h-3 w-5 rounded-sm bg-dim opacity-45", "Low to high"], ["h-4 w-1 bg-ink", "Likely"], ["size-3 rotate-45 bg-accent", "Assigned"]]} />
+);
+
+export function IssueLink({ flow }: { flow: IssueFlow }) {
+  return <a href={flow.issue.url} target="_blank" rel="noreferrer" className="whitespace-nowrap font-medium underline underline-offset-2">{flow.issue.key}</a>;
+}
+
+/** Recently finished work. Scrolls inside its own box on narrow screens. */
+export function FinishedTable({ flows, names }: { flows: (IssueFlow & { doneDay: string })[]; names?: Map<number, string> }) {
+  const num = "whitespace-nowrap py-2 pl-3 text-right tabular-nums";
+  return (
+    <div className="relative overflow-x-auto">
+      <table className="w-full min-w-[560px] text-sm">
+        <thead className="text-left text-dim">
+          <tr className="border-b border-line">
+            <th className="py-2 pr-3 font-medium">Issue</th>
+            {names && <th className="py-2 pr-3 font-medium">Person</th>}
+            <th className="py-2 font-medium">Finished</th>
+            {["Points", "Dev", "Review", "Cycle"].map((h) => <th key={h} className="py-2 pl-3 text-right font-medium">{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {flows.map((f) => (
+            <tr key={f.issue.key} className="border-b border-line last:border-0">
+              <td className="max-w-[20rem] py-2 pr-3"><IssueLink flow={f} /><span className="block truncate text-dim" title={f.issue.summary}>{f.issue.summary}</span></td>
+              {names && <td className="whitespace-nowrap py-2 pr-3">{f.memberId === null ? "Unassigned" : <Link className="hover:underline" href={`/people/${f.memberId}`}>{names.get(f.memberId) ?? "Former member"}</Link>}</td>}
+              <td className="whitespace-nowrap py-2">{formatDay(f.doneDay)}</td>
+              <td className={num}>{f.issue.points ?? "–"}</td>
+              <td className={num}>{formatDays(f.devDays)}</td>
+              <td className={num}>{formatDays(f.reviewDays)}</td>
+              <td className={num}>{formatDays(f.cycleDays)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function RangeSwitch({ base, days }: { base: string; days: number }) {
+  return (
+    <nav aria-label="Range" className="flex gap-1 rounded-md bg-panel p-1">
+      {[30, 60, 90].map((d) => (
+        <Link key={d} href={`${base}?days=${d}`} aria-current={d === days ? "true" : undefined}
+          className={`flex min-h-9 items-center rounded px-3 font-medium ${d === days ? "bg-ink text-ground" : "text-dim hover:text-ink"}`}>{d} days</Link>
+      ))}
+    </nav>
+  );
+}
+
+export function TextLink({ href, children }: { href: string; children: ReactNode }) {
+  return <Link href={href} className="font-medium underline underline-offset-2">{children}</Link>;
+}
