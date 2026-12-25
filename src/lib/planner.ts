@@ -128,36 +128,33 @@ export function planSprint(
   return { ...plan, advice: advise(team, active, plan, sprintId !== null) };
 }
 
+/** What the Sprint page states about one person: plain figures, the same wording for everyone. */
+export function loadFacts(m: MemberPlan, hasSprint: boolean): string {
+  if (m.basis === "none") {
+    return hasSprint && m.assigned > 0 ? `${m.assigned} assigned, no history yet` : "No history yet";
+  }
+  if (m.availableDays === 0) return m.assigned > 0 ? `Away, ${m.assigned} assigned` : "Away";
+  const usual = m.basis === "own" ? `usually ${m.likely}` : `team average ${m.likely}`;
+  if (hasSprint) return `${m.assigned} assigned, ${usual}`;
+  return usual.charAt(0).toUpperCase() + usual.slice(1);
+}
+
 type Plan = Omit<SprintPlan, "advice">;
 type Name = (memberId: number) => string;
-/** Points that would still fit, with the person's name. */
-const spare = (name: Name, m: MemberPlan) => `${name(m.memberId)} (about ${pts(m.likely - m.assigned)})`;
 /** Links the advice to a person when it is about exactly one. */
 const about = (members: MemberPlan[]) => {
   const [only, ...others] = members;
   return only && !others.length ? { memberId: only.memberId } : {};
 };
 
-function overloadAdvice(over: MemberPlan[], room: MemberPlan[], name: Name): Advice[] {
-  const takers = room.length
-    ? `Room to take some: ${list(room.slice(0, 2).map((m) => spare(name, m)))}.`
-    : "Nobody else has clear room, so consider moving work out of the sprint.";
-  return over.slice(0, 3).map((m) => ({
-    tone: "warn",
-    memberId: m.memberId,
-    title: `${name(m.memberId)} has about ${pts(m.assigned - m.likely)} too many`,
-    detail: `${pts(m.assigned)} assigned, about ${m.likely} fits. ${takers}`,
-  }));
-}
-
-/** The sprint as a whole. `someoneOver` suppresses the all-clear. */
-function loadAdvice(plan: Plan, someoneOver: boolean): Advice[] {
+/** The sprint as a whole. Load within the team range always reads as fitting, even if one person is over theirs. */
+function loadAdvice(plan: Plan): Advice[] {
   const load = plan.assigned + plan.unassigned;
   const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
   const detail = `${pts(load)} open in the sprint${loose}. The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
   if (load > plan.high) return [{ tone: "warn", title: `Sprint is over capacity by ${pts(load - plan.high)}`, detail }];
   if (load < plan.low) return [{ tone: "info", title: `Sprint has room for about ${pts(plan.likely - load)}`, detail }];
-  return someoneOver ? [] : [{ tone: "good", title: "Sprint load fits the estimate", detail }];
+  return [{ tone: "good", title: "Sprint load fits the estimate", detail }];
 }
 
 function awayAdvice(plan: Plan, name: Name): Advice[] {
@@ -179,12 +176,6 @@ function awayAdvice(plan: Plan, name: Name): Advice[] {
       detail: `${list(spells)}. Plan handovers early.`,
     },
   ];
-}
-
-function roomAdvice(room: MemberPlan[], name: Name): Advice[] {
-  if (!room.length) return [];
-  const detail = `Below their low estimate: ${list(room.slice(0, 3).map((m) => spare(name, m)))}.`;
-  return [{ tone: "info", ...about(room), title: "Room for more work", detail }];
 }
 
 function overdueAdvice(team: Team, name: Name): Advice[] {
@@ -272,14 +263,10 @@ function advise(team: Team, active: Member[], plan: Plan, hasSprint: boolean): A
   const names = new Map(active.map((m) => [m.id, m.name]));
   const name: Name = (id) => names.get(id) ?? "Someone";
   const known = hasSprint ? plan.members.filter((m) => m.basis !== "none") : [];
-  const room = known.filter((m) => m.assigned < m.low).sort((a, b) => b.likely - b.assigned - (a.likely - a.assigned));
-  const over = known.filter((m) => m.assigned > m.high).sort((a, b) => b.assigned - b.high - (a.assigned - a.high));
 
   return [
-    ...overloadAdvice(over, room, name),
-    ...(known.length ? loadAdvice(plan, over.length > 0) : []),
+    ...(known.length ? loadAdvice(plan) : []),
     ...awayAdvice(plan, name),
-    ...(over.length ? [] : roomAdvice(room, name)),
     ...overdueAdvice(team, name),
     ...estimateAdvice(team.open),
     ...sizeAdvice(team),

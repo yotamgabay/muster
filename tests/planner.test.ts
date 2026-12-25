@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, fromDay } from "@/lib/dates";
-import { planSprint } from "@/lib/planner";
-import type { Issue, Member, Snapshot, Transition } from "@/lib/types";
+import { loadFacts, planSprint } from "@/lib/planner";
+import type { Issue, Member, MemberPlan, Snapshot, Transition } from "@/lib/types";
 
 const now = new Date(2026, 2, 2, 12); // Monday 2 March 2026
 const member = (id: number, name: string, focus = 100): Member => ({
@@ -87,19 +87,60 @@ describe("planSprint", () => {
     expect([p.members[0]!.basis, p.likely]).toEqual(["none", 0]);
     expect(p.advice.map((x) => x.title)).toContain("Not enough history for some estimates");
   });
-  it("reports overload, who has room, unassigned and missing estimates", () => {
+  it("reports unassigned and missing estimates, never who is over or has room", () => {
     const s = snap(
       [member(1, "Ana"), member(2, "Bo")],
       [todo("S-1", "j1", 21), todo("S-2", null, 3), todo("S-3", "j2", null)],
     );
     const p = planSprint(s, range, now);
     expect([p.assigned, p.unassigned]).toEqual([21, 3]);
-    expect(p.advice[0]).toMatchObject({ tone: "warn", memberId: 1 });
-    expect(p.advice[0]!.title).toBe("Ana has about 11 points too many");
-    expect(p.advice[0]!.detail).toContain("Bo");
     expect(p.advice.some((x) => x.detail.startsWith("S-3 is not counted"))).toBe(true);
+    expect(JSON.stringify(p.advice)).not.toMatch(/Ana has about|too many|Room for more work|Room to take/);
     expect(p.advice.length).toBeLessThanOrEqual(6);
     expect(JSON.stringify(p.advice)).not.toContain("\u2014");
+  });
+  it("sprint load within the team range reads as fitting, even if one person is over", () => {
+    const s = snap([member(1, "Ana"), member(2, "Bo")], [todo("S-1", "j1", 14), todo("S-2", "j2", 6)]);
+    const p = planSprint(s, range, now);
+    expect(p.members[0]!.assigned).toBeGreaterThan(p.members[0]!.high);
+    expect(p.assigned).toBe(20);
+    expect(p.advice.map((x) => x.title)).toContain("Sprint load fits the estimate");
+  });
+  it("states plain figures for each person", () => {
+    const base: MemberPlan = {
+      memberId: 1,
+      workingDays: 10,
+      availableDays: 10,
+      low: 8,
+      likely: 10,
+      high: 12,
+      assigned: 21,
+      basis: "own",
+    };
+    expect(loadFacts(base, true)).toBe("21 assigned, usually 10");
+    expect(loadFacts({ ...base, assigned: 3 }, true)).toBe("3 assigned, usually 10");
+    expect(loadFacts({ ...base, assigned: 10 }, true)).toBe("10 assigned, usually 10");
+    expect(loadFacts({ ...base, basis: "team", assigned: 5 }, true)).toBe("5 assigned, team average 10");
+    expect(loadFacts(base, false)).toBe("Usually 10");
+    expect(loadFacts({ ...base, basis: "team" }, false)).toBe("Team average 10");
+  });
+  it("keeps Away and No history yet, with assigned points beside them when above 0", () => {
+    const none: MemberPlan = {
+      memberId: 1,
+      workingDays: 10,
+      availableDays: 10,
+      low: 0,
+      likely: 0,
+      high: 0,
+      assigned: 4,
+      basis: "none",
+    };
+    expect(loadFacts(none, true)).toBe("4 assigned, no history yet");
+    expect(loadFacts({ ...none, assigned: 0 }, true)).toBe("No history yet");
+    expect(loadFacts({ ...none, assigned: 4 }, false)).toBe("No history yet");
+    const away = { ...none, basis: "own" as const, availableDays: 0, likely: 0, low: 0, high: 0 };
+    expect(loadFacts({ ...away, assigned: 2 }, true)).toBe("Away, 2 assigned");
+    expect(loadFacts({ ...away, assigned: 0 }, true)).toBe("Away");
   });
   it("reduces capacity for days off and flags long absences", () => {
     const s = snap([member(1, "Ana")]);

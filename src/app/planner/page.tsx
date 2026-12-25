@@ -6,8 +6,7 @@ import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
 import { sizeTable } from "@/lib/metrics";
-import { planSprint } from "@/lib/planner";
-import type { MemberPlan } from "@/lib/types";
+import { loadFacts, planSprint } from "@/lib/planner";
 import { lastDays, nText, type Search } from "../flow/shared";
 import { RangeForm } from "./range-form";
 import { MAX_DAYS, openSprints, select } from "./select";
@@ -51,19 +50,6 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           ? `${sel.name} is full`
           : `${sel.name} has room for about ${plan.likely - load} points`;
   const running = openSprints(s).some((x) => x.active && x.sprintId === sel.sprintId);
-  /** One short answer per person. */
-  const loadVerdict = (m: MemberPlan) =>
-    m.basis === "none"
-      ? { text: "No history yet", strong: false }
-      : m.availableDays === 0
-        ? { text: m.assigned ? `Away, but has ${plural(m.assigned, "point")}` : "Away", strong: m.assigned > 0 }
-        : sel.sprintId === null
-          ? { text: `About ${plural(m.likely, "point")}`, strong: false }
-          : m.assigned > m.high
-            ? { text: `${m.assigned - m.likely} too many`, strong: true }
-            : m.assigned < m.low
-              ? { text: `Room for ${m.likely - m.assigned}`, strong: false }
-              : { text: "Good", strong: false };
 
   return (
     <>
@@ -91,11 +77,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           <Panel title="Who can take what">
             <ul className="-my-3 divide-y divide-line">
               {rows.map((m) => {
-                const f = loadVerdict(m);
                 return (
                   <li
                     key={m.memberId}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_7.5rem]"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_12rem]"
                   >
                     <div className="min-w-0">
                       <Link href={`/people/${m.memberId}`} className="font-medium hover:underline">
@@ -108,9 +93,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                       </p>
                     </div>
                     <div className="order-last col-span-2 sm:order-none sm:col-span-1">
-                      <LoadBar load={m.assigned} likely={m.likely} high={m.high} scale={max} over={f.strong} />
+                      <LoadBar load={m.assigned} likely={m.likely} high={m.high} scale={max} over={false} />
                     </div>
-                    <span className={`text-right font-medium ${f.strong ? "text-accent" : ""}`}>{f.text}</span>
+                    <span className="text-right font-medium tabular-nums">{loadFacts(m, sel.sprintId !== null)}</span>
                   </li>
                 );
               })}
