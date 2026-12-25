@@ -8,7 +8,7 @@ import { getMode } from "@/lib/db";
 import { type Hit, type MeetingRow, meetingRows, searchLines } from "@/lib/meetings/store";
 import { FollowUp } from "./follow-up";
 import { NewMeeting } from "./new-meeting";
-import { dirOf, KIND_LABEL, length, places, stamp } from "./shared";
+import { dirOf, drawnAt, KIND_LABEL, length, places, shown, stamp } from "./shared";
 
 export const metadata: Metadata = { title: "Meetings" };
 
@@ -45,20 +45,23 @@ function Search({ words }: { words: string }) {
 
 function Marked({ text, words }: { text: string; words: string }) {
   const out: ReactNode[] = [];
+  const drawn = shown(text);
+  // The places are found in the stored text; drawnAt moves them past the marks shown() adds.
+  const at = drawnAt(text);
   let from = 0;
   for (const [start, end] of places(text, words)) {
     out.push(
-      text.slice(from, start),
+      drawn.slice(from, at(start)),
       <mark key={start} className="rounded-sm bg-warn-soft text-ink">
-        {text.slice(start, end)}
+        {drawn.slice(at(start), at(end))}
       </mark>,
     );
-    from = end;
+    from = at(end);
   }
   return (
     <>
       {out}
-      {text.slice(from)}
+      {drawn.slice(from)}
     </>
   );
 }

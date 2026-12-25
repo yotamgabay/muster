@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dirOf, listsOpen, places, timeLeft } from "@/app/meetings/shared";
+import { dirOf, drawnAt, listsOpen, places, shown, timeLeft } from "@/app/meetings/shared";
 
 describe("reading direction", () => {
   it("follows the language of the sentence, not its first word", () => {
@@ -8,6 +8,34 @@ describe("reading direction", () => {
     expect(dirOf("Ask נועה about the staging alert before Thursday")).toBe("ltr");
     expect(dirOf("12:30")).toBe("ltr");
     expect(dirOf("")).toBe("ltr");
+  });
+});
+
+describe("full stop in Hebrew", () => {
+  it("ends a Hebrew sentence before the English that follows it", () => {
+    const sentence = "בדקנו את ה-staging. pull requests חיכו ימים.";
+    expect(shown(sentence)).toBe("בדקנו את ה-staging.\u200f pull requests חיכו ימים.");
+    expect(shown(sentence.replace(". ", "! "))).toBe("בדקנו את ה-staging!\u200f pull requests חיכו ימים.");
+    expect(shown(sentence.replace(". ", "? "))).toBe("בדקנו את ה-staging?\u200f pull requests חיכו ימים.");
+  });
+  it("leaves an English sentence quoted in Hebrew in its order", () => {
+    const quoted = 'הוא אמר "Ship it. Then test." ואז הלכנו';
+    expect(shown(quoted)).toBe(quoted);
+  });
+  it("leaves a dot inside a word alone", () => {
+    expect(shown("עברנו ל-node.js אתמול")).toBe("עברנו ל-node.js אתמול");
+  });
+  it("leaves left-to-right text alone", () => {
+    const english = "The ה-staging. Pull requests waited for days.";
+    expect(shown(english)).toBe(english);
+  });
+  it("keeps the places of the stored text when the marks are added", () => {
+    const text = "בדקנו את ה-staging. pull requests חיכו";
+    const drawn = shown(text);
+    const at = drawnAt(text);
+    expect(drawn.slice(at(0), at(text.length))).toBe(drawn);
+    expect(drawn.slice(at(text.indexOf("pull")), at(text.indexOf("pull") + 4))).toBe("pull");
+    expect(drawn.slice(at(text.indexOf("staging")), at(text.indexOf("staging") + 7))).toBe("staging");
   });
 });
 
