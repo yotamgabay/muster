@@ -158,6 +158,31 @@ describe("following up", () => {
     expect(store.openChanges()).toEqual([]);
     for (const m of [early, late]) await actions.removeMeeting(m);
   });
+  it("gives a task to one of the meeting's voices, and refuses any other choice", async () => {
+    const id = await add();
+    const other = await add();
+    const [s1, dana] = store.listVoices(id);
+    const elsewhere = store.listVoices(other)[1]!.id;
+    expect((await actions.createPoint(id, "todo", "With Dana", dana!.id)).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "With S1", s1!.id)).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "Nobody")).ok).toBe(true);
+    expect(store.listPoints(id).map((p) => [p.text, p.voiceId])).toEqual([
+      ["With Dana", dana!.id],
+      ["With S1", s1!.id],
+      ["Nobody", null],
+    ]);
+    expect(store.openTodos().filter((p) => p.meetingId === id).map((p) => [p.text, p.who])).toEqual([
+      ["With Dana", "Dana"],
+      ["With S1", "S1"],
+      ["Nobody", ""],
+    ]);
+    expect((await actions.createPoint(id, "todo", "Elsewhere", elsewhere)).ok).toBe(false);
+    expect((await actions.createPoint(id, "todo", "Text", "1")).ok).toBe(false);
+    expect((await actions.createPoint(id, "decision", "Decided", dana!.id)).ok).toBe(true);
+    expect(store.listPoints(id).find((p) => p.text === "Decided")?.voiceId).toBeNull();
+    expect(store.listPoints(id)).toHaveLength(4);
+    for (const m of [id, other]) await actions.removeMeeting(m);
+  });
   it("renames a meeting, and finds who said something and when", async () => {
     const id = await add();
     for (const [target, title] of [

@@ -117,20 +117,26 @@ export function AddPoint({
   kind,
   label,
   dir,
+  voices,
 }: {
   meetingId: number;
   kind: PointKind;
   label: string;
   dir: Dir;
+  voices?: { id: number; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const [voice, setVoice] = useState("");
   const { busy, run, alert } = useRun();
   const add = (e: FormEvent) => {
     e.preventDefault();
     run(
-      () => createPoint(meetingId, kind, text),
-      () => setText(""),
+      () => createPoint(meetingId, kind, text, voice ? Number(voice) : null),
+      () => {
+        setText("");
+        setVoice("");
+      },
     );
   };
   if (!open)
@@ -163,6 +169,22 @@ export function AddPoint({
           Add
         </Button>
       </div>
+      {voices?.length ? (
+        <select
+          aria-label="Who does it (optional)"
+          value={voice}
+          dir={dir}
+          onChange={(e) => setVoice(e.target.value)}
+          className={`${inputClass} mt-2`}
+        >
+          <option value="">Who does it? (optional)</option>
+          {voices.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
       {alert}
     </form>
   );

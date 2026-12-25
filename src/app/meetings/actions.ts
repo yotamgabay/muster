@@ -136,12 +136,20 @@ export async function setVoice(voiceId: unknown, memberId: unknown, name: unknow
   return done();
 }
 
-export async function createPoint(meetingId: unknown, kind: unknown, text: unknown): Promise<Result> {
+/** A task can be given to one of the meeting's voices; nothing else can. */
+export async function createPoint(
+  meetingId: unknown,
+  kind: unknown,
+  text: unknown,
+  voiceId: unknown = null,
+): Promise<Result> {
   if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
   if (!POINT_KINDS.includes(kind as PointKind)) return fail("Choose where to add it.");
   const words = clean(text, 400);
   if (!words) return fail("Write up to 400 characters.");
-  store.addPoint(meetingId, kind as PointKind, words);
+  const owned = kind === "todo" && voiceId !== null;
+  if (owned && !store.listVoices(meetingId).some((v) => v.id === voiceId)) return fail("That voice no longer exists.");
+  store.addPoint(meetingId, kind as PointKind, words, owned ? (voiceId as number) : null);
   return done();
 }
 export async function tickPoint(id: unknown, ticked: unknown): Promise<Result> {
