@@ -1,7 +1,7 @@
 /** Checks that Muster runs itself. Agents only see the result. */
 import { exec } from "./exec";
 import type { FactorySettings } from "./types";
-import { writeNote } from "./workspace";
+import { changesSinceRelease, writeNote } from "./workspace";
 
 export interface CheckResult {
   ok: boolean;
@@ -63,6 +63,12 @@ export async function runCheck(name: string, c: CheckContext): Promise<CheckResu
   if (name === "changed") {
     const ok = c.patch.trim() !== "";
     return { ok, note: ok ? "Files were changed." : "No file was changed.", isSetUp: c.isSetUp };
+  }
+  if (name === "history") {
+    const changes = await changesSinceRelease(c.path);
+    writeNote(c.path, "history.md", changes);
+    const ok = changes !== "";
+    return { ok, note: ok ? "Collected the changes since the last release." : "Nothing is new.", isSetUp: c.isSetUp };
   }
   const line = { tests: c.settings.checkCommand, audit: c.settings.auditCommand }[name];
   if (line === undefined) throw new Error(`There is no check called "${name}".`);

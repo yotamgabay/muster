@@ -1,0 +1,34 @@
+@timeout(0)
+/**
+ * Look for security problems in the whole repository.
+ */
+export default async function main(
+  /** What worries you most, or what should be looked at first? */
+  focus: string,
+) {
+  /** Are the dependencies free of known serious problems? */
+  const dependencies: boolean = await request(`Run the check "audit".`);
+
+  /** How serious is the worst problem in the code? */
+  const worst: "nothing" | "minor" | "serious" = await request(
+    delegate(
+      model=`strong writer`,
+      task=`Audit this repository for security. Look first at: ${focus}
+
+      List where outside input, secrets and personal data come in, then follow
+      each to where it is used. Report only what could really be abused here.
+      Write .factory/security.md and change nothing else: the worst first,
+      each with file, line, how it could be abused and the exact fix, then what
+      you checked and found safe. .factory/checks.log has the result of the
+      dependency check.`,
+    ),
+  );
+
+  if (!dependencies) {
+    return `A dependency has a known serious problem. Read checks.log. The worst
+    problem in the code itself: ${worst}. Read security.md.`;
+  }
+
+  return `The dependencies are fine. The worst problem in the code: ${worst}.
+  Read security.md.`;
+}

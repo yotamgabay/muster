@@ -1,0 +1,41 @@
+import { main as quality_gate } from "quality-gate";
+
+@timeout(0)
+/**
+ * Find behaviour that no test covers and cover the riskiest part of it.
+ */
+export default async function main(
+  /** Which folder, file or topic needs better tests? */
+  area: string,
+) {
+  /** Did you add the missing tests? */
+  const finished: boolean = await request(
+    delegate(
+      model=`light writer`,
+      task=`Find what the tests do not prove about: ${area}
+
+      Add tests for the few cases where a mistake would hurt most, such as
+      wrong numbers, lost data and bad input. Match the style of the tests
+      that exist. Test behaviour, not how the code is written. When a test
+      shows a real bug, fix it with the smallest change and say so.`,
+    ),
+  );
+
+  /** Did any file change? */
+  const changed: boolean = await request(`Run the check "changed".`);
+
+  if (!changed) {
+    return `${area} already has the tests it needs.`;
+  }
+
+  /** Did the change get through the quality gate? */
+  const gate: "passed" | "failed" = await quality_gate(goal=area);
+
+  if (gate === "passed") {
+    return `The riskiest gaps are covered. Look at the
+    changes, then merge them.`;
+  }
+
+  return `Stop: the change did not get through the quality gate. The last check
+  and the review say why.`;
+}

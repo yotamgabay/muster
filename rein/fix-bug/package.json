@@ -1,0 +1,19 @@
+{
+  "name": "fix-bug",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prove a bug with a failing test, fix its cause and get it reviewed.",
+  "files": [
+    "**/*.rein"
+  ],
+  "engines": {
+    "rein": "^0.1.0"
+  },
+  "dependencies": {
+    "quality-gate": "^0.1.0"
+  },
+  "muster": {
+    "title": "Fix a bug",
+    "changesCode": true
+  }
+}

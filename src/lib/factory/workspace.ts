@@ -91,6 +91,13 @@ export async function diff(path: string, baseCommit: string): Promise<string> {
   return git(path, "diff", "--no-ext-diff", "--no-textconv", baseCommit, ...HIDE_NOTES);
 }
 
+/** One line per change since the last tag, or the latest 200 when nothing was ever tagged. */
+export async function changesSinceRelease(path: string): Promise<string> {
+  const tag = await run(path, ["describe", "--tags", "--abbrev=0"]);
+  const range = tag.code === 0 ? [`${tag.stdout.trim()}..HEAD`] : ["--max-count=200"];
+  return git(path, "log", "--no-merges", "--format=- %s%n%w(0,2,2)%b", ...range);
+}
+
 export async function commitAll(path: string, message: string) {
   await git(path, "add", "--all", ...HIDE_NOTES);
   const staged = await run(path, ["diff", "--cached", "--quiet"]);

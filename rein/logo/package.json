@@ -1,0 +1,16 @@
+{
+  "name": "logo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Draw logo ideas, let you pick one and polish it.",
+  "files": [
+    "**/*.rein"
+  ],
+  "engines": {
+    "rein": "^0.1.0"
+  },
+  "muster": {
+    "title": "Make a logo",
+    "changesCode": false
+  }
+}

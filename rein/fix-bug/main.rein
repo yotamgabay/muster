@@ -1,0 +1,46 @@
+import { main as quality_gate } from "quality-gate";
+
+interface Cause {
+  /** Did you find the cause and fix it? */
+  fixed: boolean;
+  /** What you still need to know to find it, as one question, or "none". */
+  missing: string;
+}
+
+@timeout(0)
+/**
+ * Prove a bug with a failing test, fix its cause and get it reviewed.
+ */
+export default async function main(
+  /** What goes wrong, how do you make it happen, and what should happen? */
+  bug: string,
+) {
+  /** What came out of the fix? */
+  const cause: Cause = await request(
+    delegate(
+      model=`strong writer`,
+      task=`Fix this bug: ${bug}
+
+      Find the real cause before you change anything. Add a test that fails
+      because of the bug, then make the smallest change that fixes the cause,
+      not the symptom. Look for the same mistake in similar places. Write the
+      cause in two sentences to .factory/plan.md.`,
+    ),
+  );
+
+  if (!cause.fixed) {
+    return `Stop: the cause was not found. Start again and answer this:
+    ${cause.missing}`;
+  }
+
+  /** Did the fix get through the quality gate? */
+  const gate: "passed" | "failed" = await quality_gate(goal=bug);
+
+  if (gate === "passed") {
+    return `Fixed, with a test that proves it. Look at the changes, then merge
+    them.`;
+  }
+
+  return `Stop: the fix did not get through the quality gate. The last check and
+  the review say why.`;
+}

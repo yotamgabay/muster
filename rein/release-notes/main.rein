@@ -1,0 +1,43 @@
+interface Notes {
+  /** The next version number, by semantic versioning. */
+  version: string;
+  /** Does an update need any action from the people who use it? */
+  breaking: boolean;
+}
+
+@timeout(0)
+/**
+ * Say what changed since the last release, for the people who use it.
+ */
+export default async function main(
+  /** Who reads these notes? */
+  readers: string,
+) {
+  /** Was the list of changes collected? */
+  const collected: boolean = await request(`Run the check "history".`);
+
+  if (!collected) {
+    return `Stop: there is nothing new since the last release.`;
+  }
+
+  /** What is in the release? */
+  const notes: Notes = await request(
+    delegate(
+      model=`light writer`,
+      task=`Write release notes for: ${readers}
+
+      .factory/history.md lists every change since the last release. Open the
+      code when a line is unclear. Write .factory/release-notes.md and change
+      nothing else. Start with one sentence on what is best about this release.
+      Then New, Better and Fixed, one short line each, in terms of what the
+      reader can now do. Leave out what they cannot notice.`,
+    ),
+  );
+
+  if (notes.breaking) {
+    return `Suggested version: ${notes.version}. People must do something when
+    they update, so read release-notes.md closely.`;
+  }
+
+  return `Suggested version: ${notes.version}. Read release-notes.md.`;
+}

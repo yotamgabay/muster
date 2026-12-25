@@ -1,0 +1,33 @@
+interface Input {
+  /** Which idea was picked? */
+  pick: "A" | "B" | "C" | "D" | "None of them";
+  /** What the logo is for, and how it should feel. */
+  brief: string;
+}
+
+@timeout(0)
+/**
+ * Polish the picked logo and draw its small and single colour versions.
+ */
+export default async function polish({ pick, brief }: Input) {
+  /** Are the three final files written? */
+  const polished: boolean = await request(
+    delegate(
+      model=`strong writer`,
+      task=`The team lead picked logo ${pick} from .factory/logo-a.svg to
+      logo-d.svg. The brief: ${brief}
+
+      Polish it: even spacing, clean curves, optical centring. Write
+      .factory/logo-final.svg, .factory/logo-final-small.svg (simpler, for 16
+      pixels) and .factory/logo-final-single-colour.svg, and change nothing
+      else.`,
+    ),
+  );
+
+  if (polished) {
+    return `Your logo is ready. Save the three files that start with
+    logo-final.`;
+  }
+
+  return `Stop: the picked logo could not be finished.`;
+}
