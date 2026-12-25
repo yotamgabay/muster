@@ -6,7 +6,7 @@ import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
 import { sizeTable } from "@/lib/metrics";
-import { loadFacts, planSprint } from "@/lib/planner";
+import { loadFacts, loadWords, planSprint } from "@/lib/planner";
 import { lastDays, nText, type Search } from "../flow/shared";
 import { RangeForm } from "./range-form";
 import { MAX_DAYS, openSprints, select } from "./select";
@@ -44,11 +44,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     ? "Not enough history to suggest a number yet"
     : sel.sprintId === null
       ? `Plan for about ${plan.likely} points`
-      : load > plan.high
-        ? `${sel.name} has about ${load - plan.likely} points too many`
-        : load > plan.likely
-          ? `${sel.name} is full`
-          : `${sel.name} has room for about ${plan.likely - load} points`;
+      : loadWords(sel.name, load, plan).verdict;
   const running = openSprints(s).some((x) => x.active && x.sprintId === sel.sprintId);
 
   return (
