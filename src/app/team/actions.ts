@@ -12,6 +12,7 @@ export interface MemberInput {
   focus: number;
   jiraAccountId: string;
   githubLogin: string;
+  groupName: string;
 }
 
 const fail = (error: string): Result => ({ ok: false, error });
@@ -54,16 +55,19 @@ export async function submitMember(input: MemberInput): Promise<Result> {
   const name = text(input.name, 80),
     role = text(input.role, 80);
   const jira = text(input.jiraAccountId, 128),
-    github = text(input.githubLogin, 64);
+    github = text(input.githubLogin, 64),
+    group = text(input.groupName, 40);
   if (!name) return fail("Enter a name of up to 80 characters.");
   if (role === null) return fail("Keep the role under 80 characters.");
   if (jira === null || github === null) return fail("That account name is too long.");
+  if (group === null) return fail("Keep the group under 40 characters.");
   if (!Number.isInteger(input.focus) || input.focus < 0 || input.focus > 100)
     return fail("Focus must be a whole number from 0 to 100.");
   return write({
     id: old?.id,
     name,
     role,
+    groupName: group.replace(/\s+/g, " "),
     focus: input.focus,
     jiraAccountId: jira || null,
     githubLogin: github || null,
@@ -102,7 +106,15 @@ export async function addFromJira(ids: string[]): Promise<Result> {
   const taken = new Set(listMembers().map((m) => m.jiraAccountId));
   for (const u of picked) {
     if (taken.has(u.id)) continue;
-    saveMember({ name: u.name, role: "", focus: 100, jiraAccountId: u.id, githubLogin: null, active: true });
+    saveMember({
+      name: u.name,
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: u.id,
+      githubLogin: null,
+      active: true,
+    });
   }
   return done();
 }

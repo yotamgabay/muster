@@ -9,6 +9,8 @@ export interface Member {
   id: number;
   name: string;
   role: string;
+  /** Optional group, "" when none. */
+  groupName: string;
   /** Share of a present day that goes to sprint work, 0-100. 100 = no adjustment. */
   focus: number;
   jiraAccountId: string | null;

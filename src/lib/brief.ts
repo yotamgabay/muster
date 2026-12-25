@@ -232,6 +232,45 @@ export function headcount(s: Snapshot, day: string): Headcount {
       : `${here} of ${total} in today`;
   return { total, here, away: total - here - unmarked, unmarked, title };
 }
+const isCount = (c: Headcount) => c.title === `${c.here} of ${c.total} in today`;
+
+export interface TeamGroup {
+  name: string;
+  members: Member[];
+  here: number;
+  total: number;
+  title: string;
+}
+/**
+ * One entry per group of active people, in name order, with "No group" last. Nothing when fewer than
+ * two groups are named, since a single group would only repeat the headline.
+ */
+export function teamGroups(s: Snapshot, day: string): TeamGroup[] {
+  const buckets = new Map<string, { name: string; members: Member[] }>();
+  for (const m of s.members.filter((x) => x.active)) {
+    const name = m.groupName.trim();
+    const key = name.toLowerCase() === "no group" ? "" : name.replace(/\s+/g, " ").toLowerCase();
+    const bucket = buckets.get(key) ?? { name: key ? name : "No group", members: [] };
+    bucket.members.push(m);
+    buckets.set(key, bucket);
+  }
+  const named = [...buckets.entries()].filter(([key]) => key !== "");
+  if (named.length < 2) return [];
+  const ordered = named.map(([, b]) => b).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const none = buckets.get("");
+  if (none) ordered.push(none);
+  const whole = isCount(headcount(s, day));
+  return ordered.map(({ name, members }) => {
+    const c = headcount({ ...s, members }, day);
+    return {
+      name,
+      members,
+      here: c.here,
+      total: c.total,
+      title: whole ? `${name}: ${c.here} of ${c.total} in` : `${name}: ${plural(c.total, "person", "people")}`,
+    };
+  });
+}
 
 export interface StandupRow {
   member: Member;
@@ -298,14 +337,12 @@ export function todayText(
   count: Headcount,
   sprint: { title: string; left: string } | null,
   work: Attention[],
+  groups: TeamGroup[] = [],
 ): string {
   const { total, here, away, unmarked } = count;
   const lines = [formatDay(day, { weekday: "long", day: "numeric", month: "long" }), ""];
-  lines.push(
-    count.title !== `${here} of ${total} in today`
-      ? `${count.title}.`
-      : `${here} of ${total} in, ${away} away, ${unmarked} not marked.`,
-  );
+  lines.push(isCount(count) ? `${here} of ${total} in, ${away} away, ${unmarked} not marked.` : `${count.title}.`);
+  if (isCount(count)) for (const g of groups) lines.push(`- ${g.title}`);
   if (sprint) lines.push(`${sprint.title}. ${sprint.left}`);
   if (work.length) {
     lines.push("", "Needs attention:");

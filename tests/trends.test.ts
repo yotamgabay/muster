@@ -29,7 +29,9 @@ function snap(tasks: { day: string; points: number; length: number }[], over: Pa
     url: "",
   }));
   return {
-    members: [{ id: 1, name: "Ana", role: "", focus: 100, jiraAccountId: "j1", githubLogin: null, active: true }],
+    members: [
+      { id: 1, name: "Ana", role: "", groupName: "", focus: 100, jiraAccountId: "j1", githubLogin: null, active: true },
+    ],
     presence: [{ memberId: 1, day: "2025-11-03", status: "office" }],
     holidays: [],
     pulls: [],

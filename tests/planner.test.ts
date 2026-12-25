@@ -8,6 +8,7 @@ const member = (id: number, name: string, focus = 100): Member => ({
   id,
   name,
   role: "",
+  groupName: "",
   focus,
   jiraAccountId: `j${id}`,
   githubLogin: null,

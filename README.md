@@ -71,6 +71,8 @@ When both are connected, choose **Sync now** to bring in the work. After that, *
 
 In **Team**, choose **Manage team** to add people and link each one to their Jira and GitHub accounts. Muster suggests matches by name.
 
+Give people a group if you lead more than one team, and Today shows a count for each.
+
 Work is matched when a pull request's branch, title or description contains the Jira key, such as `ORB-412`.
 
 ## Your data

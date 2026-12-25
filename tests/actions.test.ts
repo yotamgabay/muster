@@ -21,7 +21,15 @@ beforeAll(async () => {
   team = await import("@/app/team/actions");
   notes = await import("@/app/people/[id]/actions");
   db.setMode("live");
-  ana = db.saveMember({ name: "Ana", role: "", focus: 100, jiraAccountId: null, githubLogin: "ana", active: true });
+  ana = db.saveMember({
+    name: "Ana",
+    role: "",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: null,
+    githubLogin: "ana",
+    active: true,
+  });
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -130,7 +138,7 @@ describe("settings", () => {
 
 describe("team and notes", () => {
   it("validates a member and refuses a login already taken, whatever its case", async () => {
-    const input = { name: "Bo", role: "", focus: 100, jiraAccountId: "", githubLogin: "ANA" };
+    const input = { name: "Bo", role: "", groupName: "", focus: 100, jiraAccountId: "", githubLogin: "ANA" };
     expect((await team.submitMember(input)).ok).toBe(false);
     expect((await team.submitMember({ ...input, githubLogin: "", focus: 101 })).ok).toBe(false);
     expect((await team.submitMember({ ...input, githubLogin: "", name: " " })).ok).toBe(false);
@@ -143,5 +151,24 @@ describe("team and notes", () => {
     expect((await notes.createNote(ana, "  ")).ok).toBe(false);
     expect((await notes.createNote(ana, " hi ")).ok).toBe(true);
     expect(db.listNotes(ana).map((n) => n.text)).toEqual(["hi"]);
+  });
+
+  it("saves a group trimmed, refuses one over 40 characters, clears it, and keeps it through deactivating", async () => {
+    const add = { name: "Cy", role: "", focus: 100, jiraAccountId: "", githubLogin: "" };
+    expect((await team.submitMember({ ...add, groupName: "  North   team " })).ok).toBe(true);
+    const id = db.listMembers().find((m) => m.name === "Cy")?.id ?? 0;
+    const groupOf = () => db.listMembers().find((m) => m.id === id)?.groupName;
+    expect(groupOf()).toBe("North team");
+
+    expect((await team.submitMember({ ...add, id, groupName: "x".repeat(41) })).ok).toBe(false);
+    expect(groupOf()).toBe("North team");
+
+    await team.setActive(id, false);
+    await team.setActive(id, true);
+    expect(groupOf()).toBe("North team");
+
+    expect((await team.submitMember({ ...add, id, groupName: "" })).ok).toBe(true);
+    expect(groupOf()).toBe("");
+    await team.removeMember(id);
   });
 });
