@@ -23,7 +23,7 @@ describe("full stop in Hebrew", () => {
     expect(shown("בדקנו את ה-pull request... Staging נפל.")).toBe("בדקנו את ה-pull request...\u200f Staging נפל.");
   });
   it("handles a very long English run after a Hebrew prefix quickly", () => {
-    const long = `בדקנו ה-${"a ".repeat(20000)}end. Next`;
+    const long = `${"שלום ".repeat(5000)}בדקנו ה-${"a ".repeat(20000)}end. Next`;
     const start = Date.now();
     expect(shown(long)).toContain("end.\u200f Next");
     expect(Date.now() - start).toBeLessThan(1000);
