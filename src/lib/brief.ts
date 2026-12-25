@@ -153,20 +153,24 @@ function unmarkedItems(s: Snapshot, members: Member[], day: string): Attention[]
   ];
 }
 
-/** Most urgent first. `next` is the plan for the coming sprint, if there is one. */
-export function needsYou(s: Snapshot, next: NextSprint, now: Date = new Date()): Attention[] {
+/** The work to look at: blocked, then waiting for review, then slow. Each task appears once. */
+export function workItems(s: Snapshot, now: Date = new Date()): Attention[] {
   const day = toDay(now);
-  const members = s.members.filter((m) => m.active);
-  const byId = new Map(members.map((m) => [m.id, m]));
   // Each task appears once: blocked beats waiting for review, which beats slow.
   const shown = new Set<string>();
   const blocked = firstPerTask(blockedTasks(s, now), (x) => x.issue.key, shown);
   const review = firstPerTask(waitingForReview(s, now), (w) => w.pull.issueKey, shown);
   const slow = firstPerTask(overdue(s, issueFlows(s, now), day), (x) => x.flow.issue.key, shown);
+  return [...blockedItems(blocked), ...reviewItems(review), ...slowItems(slow)];
+}
+
+/** Most urgent first. `next` is the plan for the coming sprint, if there is one. */
+export function needsYou(s: Snapshot, next: NextSprint, now: Date = new Date()): Attention[] {
+  const day = toDay(now);
+  const members = s.members.filter((m) => m.active);
+  const byId = new Map(members.map((m) => [m.id, m]));
   return [
-    ...blockedItems(blocked),
-    ...reviewItems(review),
-    ...slowItems(slow),
+    ...workItems(s, now),
     ...overloadItems(byId, next),
     ...thinDayItems(s, members.length, day),
     ...unmarkedItems(s, members, day),
@@ -189,6 +193,44 @@ export function sprintHealth(plan: SprintPlan): Health {
   const load = plan.assigned + plan.unassigned;
   if (plan.members.every((m) => m.basis === "none")) return "unknown";
   return load > plan.high ? "over" : load > plan.likely ? "tight" : "good";
+}
+const SAYS: Record<Health, string> = {
+  good: "is on track",
+  tight: "is tight",
+  over: "has too much in it",
+  unknown: "",
+};
+/** The sprint in words: a title and how much is left. */
+export function sprintWords(name: string, plan: SprintPlan, left: number): { title: string; left: string } {
+  const health = sprintHealth(plan);
+  return {
+    title: health === "unknown" ? `${name} is running` : `${name} ${SAYS[health]}`,
+    left: `${plural(plan.assigned + plan.unassigned, "point")} left and ${left ? plural(left, "working day") : "no working days"} to go.`,
+  };
+}
+
+export interface Headcount {
+  total: number;
+  here: number;
+  away: number;
+  unmarked: number;
+  title: string;
+}
+/** Active members on a day: in, away and not marked add up to the total. */
+export function headcount(s: Snapshot, day: string): Headcount {
+  const members = s.members.filter((m) => m.active);
+  const statuses = members.map((m) => statusOn(s, m.id, day));
+  const total = members.length;
+  const here = statuses.filter((x) => x !== null && WORKING_STATUSES.includes(x)).length;
+  const unmarked = statuses.filter((x) => x === null).length;
+  const holiday = s.holidays.find((h) => h.day === day);
+  const title =
+    !isWorkingDay(s, null, day) && unmarked === total
+      ? holiday
+        ? `Today is ${holiday.name}`
+        : "Nobody is due in today"
+      : `${here} of ${total} in today`;
+  return { total, here, away: total - here - unmarked, unmarked, title };
 }
 
 export interface StandupRow {
@@ -247,6 +289,29 @@ export function standupText(st: Standup, day: string): string {
     if (!r.finished.length && !r.opened.length && !r.now.length) lines.push("- No tracked work");
   }
   if (st.away.length) lines.push("", `Away: ${st.away.map((a) => a.member.name).join(", ")}`);
+  return lines.join("\n");
+}
+
+/** Plain text for an update: no names, no reasons for absence. Numbers come from the same functions as the page. */
+export function todayText(
+  day: string,
+  count: Headcount,
+  sprint: { title: string; left: string } | null,
+  work: Attention[],
+): string {
+  const { total, here, away, unmarked } = count;
+  const lines = [formatDay(day, { weekday: "long", day: "numeric", month: "long" }), ""];
+  lines.push(
+    count.title !== `${here} of ${total} in today`
+      ? `${count.title}.`
+      : `${here} of ${total} in, ${away} away, ${unmarked} not marked.`,
+  );
+  if (sprint) lines.push(`${sprint.title}. ${sprint.left}`);
+  if (work.length) {
+    lines.push("", "Needs attention:");
+    for (const w of work.slice(0, 5)) lines.push(`- ${w.title}: ${w.detail}`);
+    if (work.length > 5) lines.push(`- And ${work.length - 5} more`);
+  }
   return lines.join("\n");
 }
 

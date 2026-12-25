@@ -1,5 +1,16 @@
 import { expect, it } from "vitest";
-import { needsYou, standup, standupText, talkingPoints, thinDays } from "@/lib/brief";
+import {
+  headcount,
+  needsYou,
+  sprintWords,
+  standup,
+  standupText,
+  talkingPoints,
+  thinDays,
+  todayText,
+  workItems,
+} from "@/lib/brief";
+import { formatDay } from "@/lib/dates";
 import type { Issue, Member, PullRequest, Snapshot, SprintPlan, Transition } from "@/lib/types";
 
 /** January 2026: the 5th is a Monday. */
@@ -252,4 +263,87 @@ it("suggests a break only with 90 days of records and no vacation booked", () =>
     [],
   );
   expect(talkingPoints(base(), 1, now)).toEqual([]);
+});
+
+const dateLine = (d: number) => formatDay(day(d), { weekday: "long", day: "numeric", month: "long" });
+
+it("copies the date, headcount, sprint and work as plain text", () => {
+  const s = base({
+    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
+    issues: [issue("A-1", { status: "Blocked", sprintId: 1 })],
+    transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" }],
+  });
+  const plan = {
+    assigned: 10,
+    unassigned: 4,
+    likely: 15,
+    high: 20,
+    members: [{ basis: "own" }],
+  } as unknown as SprintPlan;
+  expect(todayText(day(7), headcount(s, day(7)), sprintWords("S1", plan, 3), workItems(s, now))).toBe(
+    [
+      dateLine(7),
+      "",
+      "3 of 3 in, 0 away, 0 not marked.",
+      "S1 is on track. 14 points left and 3 working days to go.",
+      "",
+      "Needs attention:",
+      "- A-1 Thing: Blocked for 2 days.",
+    ].join("\n"),
+  );
+});
+
+it("copies only the date and headcount when there is no Jira", () => {
+  const s = base();
+  expect(todayText(day(7), headcount(s, day(7)), null, workItems(s, now))).toBe(
+    [dateLine(7), "", "3 of 3 in, 0 away, 0 not marked."].join("\n"),
+  );
+});
+
+it("counts in, away and not marked for active people only, with no names or reasons", () => {
+  const s = base({
+    members: [...base().members, { ...member(4, "Dan Gil"), active: false }],
+    presence: [
+      { memberId: 1, day: day(7), status: "office" },
+      { memberId: 2, day: day(7), status: "sick" },
+      { memberId: 4, day: day(7), status: "office" },
+    ],
+  });
+  expect(headcount(s, day(7))).toEqual({ total: 3, here: 1, away: 1, unmarked: 1, title: "1 of 3 in today" });
+  const text = todayText(day(7), headcount(s, day(7)), null, workItems(s, now));
+  expect(text).toContain("1 of 3 in, 1 away, 1 not marked.");
+  expect(text).not.toMatch(/\b(Ana|Lee|Bo|Ek|Cy|Fox|Dan|Gil)\b|sick|vacation/i);
+});
+
+it("caps the work lines at five and says how many more there are", () => {
+  const s = base({ pulls: [1, 2, 3, 4, 5, 6, 7].map((n) => pull(n)) });
+  const text = todayText(day(7), headcount(s, day(7)), null, workItems(s, now));
+  expect(text.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(6);
+  expect(text).toContain("- PR 5: Waiting 2 days for a reviewer.\n- And 2 more");
+  expect(text).not.toContain("PR 6");
+});
+
+it("gives the page title on a non-working day with no marks", () => {
+  const s = base();
+  expect(headcount(s, day(10)).title).toBe("Nobody is due in today");
+  expect(todayText(day(10), headcount(s, day(10)), null, [])).toBe(
+    [dateLine(10), "", "Nobody is due in today."].join("\n"),
+  );
+  const holidays = base({ holidays: [{ day: day(8), name: "Company Day" }] });
+  expect(todayText(day(8), headcount(holidays, day(8)), null, [])).toBe(
+    [dateLine(8), "", "Today is Company Day."].join("\n"),
+  );
+});
+
+it("words the sprint line for a plan with no basis, and for no working days left", () => {
+  const none = {
+    assigned: 1,
+    unassigned: 0,
+    likely: 4,
+    high: 5,
+    members: [{ basis: "none" }],
+  } as unknown as SprintPlan;
+  expect(sprintWords("S1", none, 4).title).toBe("S1 is running");
+  const one = { assigned: 1, unassigned: 0, likely: 4, high: 5, members: [{ basis: "own" }] } as unknown as SprintPlan;
+  expect(sprintWords("S1", one, 0).left).toBe("1 point left and no working days to go.");
 });

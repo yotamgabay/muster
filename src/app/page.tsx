@@ -2,7 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadBar, TextLink } from "@/components/charts";
 import { buttonClass, Empty, PageHead, Panel, PRESENCE_META } from "@/components/ui";
-import { type Attention, type Health, inDays, needsYou, plural, sprintHealth } from "@/lib/brief";
+import {
+  type Attention,
+  type Health,
+  headcount,
+  inDays,
+  needsYou,
+  sprintHealth,
+  sprintWords,
+  todayText,
+  workItems,
+} from "@/lib/brief";
 import { addDays, dayRange, formatDay, toDay, today } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
@@ -10,6 +20,7 @@ import { isWorkingDay } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { type PresenceStatus, WORKING_STATUSES } from "@/lib/types";
 import { select } from "./planner/select";
+import { CopyButton } from "./standup/copy";
 import { SyncLine } from "./sync-line";
 
 export const metadata: Metadata = { title: "Today" };
@@ -20,12 +31,6 @@ const ON: Record<PresenceStatus, string> = {
   vacation: "bg-vacation text-[#0f2022]",
   sick: "bg-sick text-panel",
   other: "bg-other text-panel",
-};
-const SAYS: Record<Health, string> = {
-  good: "is on track",
-  tight: "is tight",
-  over: "has too much in it",
-  unknown: "",
 };
 const TONE: Record<Health, string> = {
   good: "bg-good-soft",
@@ -73,19 +78,8 @@ export default function TodayPage() {
   }
   const fresh = freshness(connectedSources(), lastSyncs(), lastGoodSyncs());
   const now = today();
-  const workingDay = isWorkingDay(s, null, now);
-  const holiday = s.holidays.find((h) => h.day === now);
+  const count = headcount(s, now);
   const marked = new Map(s.presence.filter((p) => p.day === now).map((p) => [p.memberId, p.status]));
-  const here = members.filter((m) => {
-    const x = marked.get(m.id);
-    return x && WORKING_STATUSES.includes(x);
-  }).length;
-  const title =
-    !workingDay && !marked.size
-      ? holiday
-        ? `Today is ${holiday.name}`
-        : "Nobody is due in today"
-      : `${here} of ${members.length} in today`;
 
   const hasWork = s.issues.length > 0;
   const active = s.sprints.find((x) => x.state === "active" && x.endAt);
@@ -97,6 +91,7 @@ export default function TodayPage() {
   const left = plan ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
   const load = plan ? plan.assigned + plan.unassigned : 0;
   const health = plan ? sprintHealth(plan) : "unknown";
+  const sprint = plan && active ? sprintWords(active.name, plan, left) : null;
 
   const next = select(s);
   const items = needsYou(
@@ -128,14 +123,17 @@ export default function TodayPage() {
   return (
     <>
       <PageHead
-        title={title}
+        title={count.title}
         sub={formatDay(now, { weekday: "long", day: "numeric", month: "long" })}
         actions={
-          hasWork && (
-            <Link href="/standup" className={buttonClass.primary}>
-              Start standup
-            </Link>
-          )
+          <>
+            <CopyButton text={todayText(now, count, sprint, workItems(s))} />
+            {hasWork && (
+              <Link href="/standup" className={buttonClass.primary}>
+                Start standup
+              </Link>
+            )}
+          </>
         }
       />
       {fresh && <SyncLine updated={fresh.updated} failed={fresh.failed} />}
@@ -157,15 +155,11 @@ export default function TodayPage() {
       </ul>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {plan && active ? (
-          <Panel
-            tone={TONE[health]}
-            title={health === "unknown" ? `${active.name} is running` : `${active.name} ${SAYS[health]}`}
-            actions={<TextLink href="/planner">Plan next</TextLink>}
-          >
+        {plan && sprint ? (
+          <Panel tone={TONE[health]} title={sprint.title} actions={<TextLink href="/planner">Plan next</TextLink>}>
             <LoadBar load={load} likely={plan.likely} high={plan.high} over={health === "over"} />
             <p className="mt-3">
-              {plural(load, "point")} left and {left ? plural(left, "working day") : "no working days"} to go.
+              {sprint.left}
               {health !== "unknown" && ` The team usually finishes about ${plan.likely} in that time.`}
             </p>
           </Panel>

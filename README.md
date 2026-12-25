@@ -13,7 +13,7 @@ Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitH
 
 | Page | Answers |
 | --- | --- |
-| **Today** | Who is in? Is the sprint on track? What needs me? |
+| **Today** | Who is in? Is the sprint on track? What needs me? Copies as text for an update. |
 | **Standup** | What did each person finish, and what are they on now? Copies as text for chat. |
 | **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
 | **Sprint** | Who has room, who has too much, and what should change? |
