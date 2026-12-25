@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs on every prompt. Its output reaches Claude as a reminder of how the owner likes to be updated.
 # Background events get a one-line reply, so the owner has only one summary to read: the answer to their own message.
-if grep -q 'SYSTEM NOTIFICATION - NOT USER INPUT'; then
+if grep -qE 'SYSTEM NOTIFICATION - NOT USER INPUT|<task-notification>'; then
   cat <<'QUIET'
 This is a background event and the owner did not write. Do not send a summary. Carry on with the work and end with one short line.
 Say more only if something broke, or if the owner must act now. Keep news about features for the next time they write.
