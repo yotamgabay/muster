@@ -171,7 +171,12 @@ describe("following up", () => {
       ["With S1", s1!.id],
       ["Nobody", null],
     ]);
-    expect(store.openTodos().filter((p) => p.meetingId === id).map((p) => [p.text, p.who])).toEqual([
+    expect(
+      store
+        .openTodos()
+        .filter((p) => p.meetingId === id)
+        .map((p) => [p.text, p.who]),
+    ).toEqual([
       ["With Dana", "Dana"],
       ["With S1", "S1"],
       ["Nobody", ""],
