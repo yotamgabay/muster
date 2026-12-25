@@ -22,9 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
       <body>
         <div className="lg:grid lg:min-h-screen lg:grid-cols-[208px_minmax(0,1fr)]">
-          <aside
-            className="flex flex-wrap items-center justify-between gap-y-2 bg-side p-4 text-side-ink lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-y-0"
-          >
+          <aside className="flex flex-wrap items-center justify-between gap-y-2 bg-side p-4 text-side-ink lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-y-0">
             <Link href="/" className="flex items-center gap-2 px-3 text-xl font-medium tracking-tight lg:mb-6">
               <svg aria-hidden viewBox="0 0 64 64" className="size-7">
                 <path
