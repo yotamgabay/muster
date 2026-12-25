@@ -17,6 +17,8 @@ export interface Member {
 }
 
 export interface PresenceEntry { memberId: number; day: string; status: PresenceStatus }
+/** Private to the team lead. Open notes show up on the person's page until ticked off. */
+export interface Note { id: number; memberId: number; day: string; text: string; done: boolean }
 export interface Holiday { day: string; name: string }
 
 export interface Issue {
@@ -47,6 +49,7 @@ export interface PullRequest {
   closedAt: string | null;
   additions: number;
   deletions: number;
+  draft: boolean;
   /** Jira key found in the branch, title or body. */
   issueKey: string | null;
   url: string;
@@ -83,6 +86,10 @@ export interface Settings {
   jiraEmail: string;
   jiraProjects: string[];
   jiraBoardId: number | null;
+  /** "github.com", "acme.ghe.com" or a self-hosted server such as "github.acme.com". */
+  githubHost: string;
+  /** cli = go through the GitHub CLI already signed in on this computer; no token is stored. */
+  githubAuth: "cli" | "token";
   githubRepos: string[]; // "owner/repo"
 }
 export type SecretName = "jiraToken" | "githubToken";

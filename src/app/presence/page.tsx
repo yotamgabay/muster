@@ -49,7 +49,7 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
       ) : (
         <Panel>
           <Empty title="No one to mark yet">
-            <Link href="/team" className="font-medium underline underline-offset-2">Add people on the Team page</Link>, then come back to fill in their days.
+            <Link href="/team/manage" className="font-medium underline underline-offset-2">Add people on the Team page</Link>, then come back to fill in their days.
           </Empty>
         </Panel>
       )}

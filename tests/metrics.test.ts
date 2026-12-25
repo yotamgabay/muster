@@ -10,13 +10,13 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
   return {
     members: [{ id: 1, name: "Ana", role: "", focus: 100, jiraAccountId: "j1", githubLogin: "Ana", active: true }],
     presence: [], holidays: [], issues: [], transitions: [], pulls: [], sprints: [],
-    settings: { workWeek: [1, 2, 3, 4, 5], devStatuses: ["In Progress"], reviewStatuses: ["In Review"], doneStatuses: ["Done"], historyDays: 90, jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubRepos: [] },
+    settings: { workWeek: [1, 2, 3, 4, 5], devStatuses: ["In Progress"], reviewStatuses: ["In Review"], doneStatuses: ["Done"], historyDays: 90, jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubHost: "github.com", githubAuth: "cli", githubRepos: [] },
     ...over,
   };
 }
 const issue = (key: string, over: Partial<Issue> = {}): Issue => ({ key, summary: key, type: "Story", status: "Done", statusCategory: "done", assigneeId: "j1", points: 3, createdAt: at(1), resolvedAt: null, sprintId: null, url: "", ...over });
 const move = (issueKey: string, day: number, to: string, from = "To Do"): Transition => ({ issueKey, at: at(day, 12), from, to });
-const pull = (number: number, created: number, merged: number | null, over: Partial<PullRequest> = {}): PullRequest => ({ id: `a/b#${number}`, repo: "a/b", number, title: "", author: "ana", createdAt: at(created, 12), firstReviewAt: null, mergedAt: merged ? at(merged, 12) : null, closedAt: merged ? at(merged, 12) : null, additions: 10, deletions: 5, issueKey: "A-1", url: "", ...over });
+const pull = (number: number, created: number, merged: number | null, over: Partial<PullRequest> = {}): PullRequest => ({ id: `a/b#${number}`, repo: "a/b", number, title: "", author: "ana", createdAt: at(created, 12), firstReviewAt: null, mergedAt: merged ? at(merged, 12) : null, closedAt: merged ? at(merged, 12) : null, additions: 10, deletions: 5, draft: false, issueKey: "A-1", url: "", ...over });
 
 describe("workingDaysBetween", () => {
   it("skips weekends and counts fractions", () => {

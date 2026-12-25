@@ -103,7 +103,7 @@ export function seedDemo(d: DatabaseSync) {
         if (rnd() < 0.92) pulls.push({
           id: `${repo}#${number}`, repo, number, title: `${k} ${issues.at(-1)!.summary}`, author: p[2], createdAt: iso(opened),
           firstReviewAt: reviewed < nowMs ? iso(reviewed) : null, mergedAt: merged < nowMs ? iso(merged) : null, closedAt: merged < nowMs ? iso(merged) : null,
-          additions: Math.round(points * (25 + rnd() * 70)), deletions: Math.round(points * rnd() * 35), issueKey: k, url: `https://github.com/${repo}/pull/${number}`,
+          additions: Math.round(points * (25 + rnd() * 70)), deletions: Math.round(points * rnd() * 35), draft: false, issueKey: k, url: `https://github.com/${repo}/pull/${number}`,
         });
       }
       if (done < nowMs) transitions.push({ issueKey: k, at: iso(done), from: "In Review", to: "Done" });

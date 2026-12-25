@@ -1,5 +1,5 @@
 import { addDays, dayRange, toDay } from "./dates";
-import { dist, firstSeen, isDoneIssue, isWorkingDay, issueFlows, memberStats, quantile, sizeTable } from "./metrics";
+import { dist, firstSeen, isDoneIssue, isWorkingDay, issueFlows, memberStats, overdue, quantile, sizeTable } from "./metrics";
 import type { Advice, IssueFlow, Member, MemberPlan, MemberStats, Snapshot, SprintPlan } from "./types";
 
 const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
@@ -101,8 +101,8 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
     out.push({
       tone: "warn",
       memberId: m.memberId,
-      title: `${name(m.memberId)} has more than fits`,
-      detail: `${pts(m.assigned)} assigned against a high estimate of ${m.high}, ${pts(m.assigned - m.high)} over. `
+      title: `${name(m.memberId)} has about ${pts(m.assigned - m.likely)} too many`,
+      detail: `${pts(m.assigned)} assigned, about ${m.likely} fits. `
         + (room.length ? `Room to take some: ${list(room.slice(0, 2).map(spare))}.` : "Nobody else has clear room, so consider moving work out of the sprint."),
     });
   }
@@ -136,23 +136,14 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
   }
 
   const sizes = sizeTable(s, c.from, c.todayDay);
-  const teamP85 = dist(c.flows.filter((f) => f.doneAt && toDay(new Date(f.doneAt)) >= c.from).map((f) => f.cycleDays));
-  const limit = (points: number | null) => {
-    const row = sizes.find((r) => r.points === points);
-    return row && row.cycle.n >= 3 ? row.cycle.p85 : teamP85.n >= 5 ? teamP85.p85 : null;
-  };
-  const stuck = c.flows
-    .filter((f) => f.ageDays !== null && f.memberId !== null && names.has(f.memberId))
-    .map((f) => ({ f, limit: limit(f.issue.points) }))
-    .filter((x) => x.limit !== null && x.f.ageDays! > x.limit)
-    .sort((a, b) => b.f.ageDays! - b.limit! - (a.f.ageDays! - a.limit!));
+  const stuck = overdue(s, c.flows, c.todayDay);
   if (stuck.length) {
-    const { f, limit: usual } = stuck[0]!;
+    const { flow: f, usual } = stuck[0]!;
     out.push({
       tone: "warn",
       memberId: f.memberId!,
       title: `${f.issue.key} is taking longer than usual`,
-      detail: `${name(f.memberId!)} has had it in progress for ${days(f.ageDays!)}; 85% of similar work finished within ${usual!.toFixed(1)}. Ask what is blocking it.`
+      detail: `${name(f.memberId!)} has had it in progress for ${days(f.ageDays!)}; 85% of similar work finished within ${usual.toFixed(1)}. Ask what is blocking it.`
         + (stuck.length > 1 ? ` ${stuck.length - 1} more in progress ${stuck.length === 2 ? "is" : "are"} also past the usual time.` : ""),
     });
   }

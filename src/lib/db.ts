@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
-  DirectoryUser, Holiday, Issue, Member, PresenceEntry, PresenceStatus, PullRequest,
+  DirectoryUser, Holiday, Issue, Member, Note, PresenceEntry, PresenceStatus, PullRequest,
   SecretName, Settings, Snapshot, Sprint, SyncRun, Transition,
 } from "./types";
 import { seedDemo } from "./demo";
@@ -23,10 +23,11 @@ export function setMode(mode: Mode) {
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS member (id INTEGER PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', focus INTEGER NOT NULL DEFAULT 100, jiraAccountId TEXT UNIQUE, githubLogin TEXT UNIQUE COLLATE NOCASE, active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS presence (memberId INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, day TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY (memberId, day));
+CREATE TABLE IF NOT EXISTS note (id INTEGER PRIMARY KEY, memberId INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, day TEXT NOT NULL, text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS holiday (day TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT);
 CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
-CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, issueKey TEXT, url TEXT);
+CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, draft INTEGER NOT NULL DEFAULT 0, issueKey TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT);
 CREATE TABLE IF NOT EXISTS directory (source TEXT, id TEXT, name TEXT, PRIMARY KEY (source, id));
 CREATE TABLE IF NOT EXISTS sync_run (id INTEGER PRIMARY KEY, source TEXT, finishedAt TEXT, ok INTEGER, message TEXT);
@@ -88,6 +89,15 @@ export function saveMember(m: Omit<Member, "id"> & { id?: number }): number {
 }
 export function deleteMember(id: number) { db().prepare("DELETE FROM member WHERE id=?").run(id); }
 
+/* notes */
+export function listNotes(memberId?: number): Note[] {
+  const rows = memberId ? all<Note>("SELECT * FROM note WHERE memberId=? ORDER BY done, id DESC", memberId) : all<Note>("SELECT * FROM note ORDER BY done, id DESC");
+  return rows.map((n) => ({ ...n, done: !!n.done }));
+}
+export function addNote(memberId: number, day: string, text: string) { db().prepare("INSERT INTO note (memberId, day, text) VALUES (?,?,?)").run(memberId, day, text); }
+export function setNoteDone(id: number, done: boolean) { db().prepare("UPDATE note SET done=? WHERE id=?").run(Number(done), id); }
+export function deleteNote(id: number) { db().prepare("DELETE FROM note WHERE id=?").run(id); }
+
 /* presence */
 export function listPresence(from: string, to: string): PresenceEntry[] {
   return all("SELECT * FROM presence WHERE day BETWEEN ? AND ?", from, to);
@@ -113,7 +123,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reviewStatuses: ["In Review", "Code Review"],
   doneStatuses: ["Done", "Closed"],
   historyDays: 90,
-  jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubRepos: [],
+  jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubHost: "github.com", githubAuth: "cli", githubRepos: [],
 };
 export function getSettings(): Settings {
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
@@ -168,6 +178,6 @@ export function loadSnapshot(): Snapshot {
   return {
     members: listMembers(), presence: all("SELECT * FROM presence"), holidays: listHolidays(),
     issues: all("SELECT * FROM issue"), transitions: all('SELECT * FROM transition ORDER BY at'),
-    pulls: all("SELECT * FROM pull"), sprints: listSprints(), settings: getSettings(),
+    pulls: all<PullRequest>("SELECT * FROM pull").map((p) => ({ ...p, draft: !!p.draft })), sprints: listSprints(), settings: getSettings(),
   };
 }

@@ -92,23 +92,6 @@ export function SizeChart({ rows }: { rows: SizeRow[] }) {
   );
 }
 
-/** Low to high band with the likely value and the assigned points marked. */
-export function RangeBar({ low, likely, high, assigned, max, word = "assigned" }: { low: number; likely: number; high: number; assigned: number; max: number; word?: string }) {
-  const pct = (n: number) => `${(n / (max || 1)) * 100}%`;
-  const text = `Likely ${likely} points, between ${low} and ${high}. ${assigned} ${word}.`;
-  return (
-    <div role="img" aria-label={text} title={text} className="relative h-7">
-      <span className="absolute inset-x-0 top-3 h-1 rounded-sm bg-sunk" />
-      <span className="absolute top-2 h-3 rounded-sm bg-dim opacity-45" style={{ left: pct(low), width: pct(high - low) }} />
-      <span className="absolute top-1 h-5 w-1 -translate-x-1/2 bg-ink" style={{ left: pct(likely) }} />
-      <span className="absolute top-1.5 size-4 -translate-x-1/2 rotate-45 border-2 border-panel bg-accent" style={{ left: pct(assigned) }} />
-    </div>
-  );
-}
-export const RangeLegend = () => (
-  <Legend items={[["h-3 w-5 rounded-sm bg-dim opacity-45", "Low to high"], ["h-4 w-1 bg-ink", "Likely"], ["size-3 rotate-45 bg-accent", "Assigned"]]} />
-);
-
 export function IssueLink({ flow }: { flow: IssueFlow }) {
   return <a href={flow.issue.url} target="_blank" rel="noreferrer" className="whitespace-nowrap font-medium underline underline-offset-2">{flow.issue.key}</a>;
 }
@@ -158,4 +141,17 @@ export function RangeSwitch({ base, days }: { base: string; days: number }) {
 
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link href={href} className="font-medium underline underline-offset-2">{children}</Link>;
+}
+
+/** Work left against what usually gets finished. One bar, one mark. */
+export function LoadBar({ load, likely, high, over, scale }: { load: number; likely: number; high: number; over: boolean; scale?: number }) {
+  const max = (scale ?? Math.max(load, high, 1)) * 1.05;
+  const text = `${load} points of work, about ${likely} usually finished, ${high} at best`;
+  return (
+    <div role="img" aria-label={text} title={text} className="relative h-6">
+      <span className="absolute inset-x-0 top-1 h-4 rounded-sm bg-sunk" />
+      <span className={`absolute left-0 top-1 h-4 rounded-sm ${over ? "bg-accent" : "bg-ink"}`} style={{ width: `${(load / max) * 100}%` }} />
+      {likely > 0 && <span className="absolute top-0 h-6 w-1.5 -translate-x-1/2 rounded-sm border border-panel bg-dim" style={{ left: `${(likely / max) * 100}%` }} />}
+    </div>
+  );
 }

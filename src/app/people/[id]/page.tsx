@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { finishedIn, lastDays, median, nText, parseDays, type Search } from "../../flow/shared";
-import { FinishedTable, IssueLink, RangeSwitch, SizeChart, TextLink, WeeklyTrend } from "@/components/charts";
-import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
+import { Bar, FinishedTable, Legend, IssueLink, RangeSwitch, SizeChart, TextLink, WeeklyTrend } from "@/components/charts";
+import { Empty, Fold, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
 import { formatDay, formatDays, today } from "@/lib/dates";
-import { listDirectory, listMembers, loadSnapshot } from "@/lib/db";
+import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
+import { talkingPoints } from "@/lib/brief";
+import { Notes } from "./notes";
 import { PRESENCE, type Dist } from "@/lib/types";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Search> };
@@ -54,6 +56,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
     { label: "Not marked", n: presence.unmarked, color: "border border-dim" },
   ].filter((x) => x.n > 0);
   const hasWork = s.issues.length > 0;
+  const points = talkingPoints(s, member.id);
 
   return (
     <>
@@ -65,14 +68,46 @@ export default async function PersonPage({ params, searchParams }: Props) {
           <span>Jira: {!member.jiraAccountId ? "not linked" : site
             ? <a className="underline underline-offset-2" href={`https://${site}/jira/people/${encodeURIComponent(member.jiraAccountId)}`} target="_blank" rel="noreferrer">{jiraName}</a> : jiraName}</span>
           <span>GitHub: {!member.githubLogin ? "not linked"
-            : <a className="underline underline-offset-2" href={`https://github.com/${encodeURIComponent(member.githubLogin)}`} target="_blank" rel="noreferrer">{member.githubLogin}</a>}</span>
+            : <a className="underline underline-offset-2" href={`https://${s.settings.githubHost}/${encodeURIComponent(member.githubLogin)}`} target="_blank" rel="noreferrer">{member.githubLogin}</a>}</span>
         </span>}
-        actions={<RangeSwitch base={`/people/${member.id}`} days={days} />} />
+        actions={<TextLink href="/team">Whole team</TextLink>} />
 
       <div className="grid gap-4 xl:grid-cols-2">
-        {!hasWork && (
-          <div className="xl:col-span-2"><Empty title="No Jira data synced yet"><TextLink href="/settings">Connect Jira in Settings</TextLink> to see how long their work takes.</Empty></div>
+        {!hasWork ? <Empty title="No Jira data synced yet"><TextLink href="/settings">Connect Jira in Settings</TextLink> to see their work.</Empty> : (
+          <div className="grid content-start gap-4">
+            <Panel title={me.cycle.median === null ? "No finished work yet" : `A task usually takes ${formatDays(me.cycle.median)}`}
+              note={me.cycle.median === null ? undefined : `${formatDays(me.review.median)} of that in review. Team: ${formatDays(durations[2]!.team)}. Last ${days} days, ${nText(me.cycle.n)}.`}>
+              <Bar className="h-4" max={(me.dev.median ?? 0) + (me.review.median ?? 0)} label={`Development ${formatDays(me.dev.median)}, review ${formatDays(me.review.median)}`} segments={[
+                { value: me.dev.median ?? 0, color: "bg-ink", title: `Development ${formatDays(me.dev.median)}` }, { value: me.review.median ?? 0, color: "bg-accent", title: `Review ${formatDays(me.review.median)}` }]} />
+              <div className="mt-3"><Legend items={[["size-3 rounded-sm bg-ink", "Development"], ["size-3 rounded-sm bg-accent", "Review"]]} /></div>
+            </Panel>
+            <Panel title="In progress now">
+              {me.inProgress.length ? (
+                <ul className="divide-y divide-line">
+                  {me.inProgress.map((f) => (
+                    <li key={f.issue.key} className="flex items-baseline gap-3 py-2">
+                      <IssueLink flow={f} />
+                      <span className="min-w-0 flex-1">{f.issue.summary}<span className="block text-sm text-dim">{f.issue.status}{f.issue.points !== null && `, ${f.issue.points} ${f.issue.points === 1 ? "point" : "points"}`}</span></span>
+                      <span className="whitespace-nowrap font-medium tabular-nums">{formatDays(f.ageDays)} so far</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-dim">Nothing in progress.</p>}
+            </Panel>
+          </div>
         )}
+        <Panel title="For your next 1:1" note="Only you can see this.">
+          {points.length > 0 && (
+            <ul className="mb-4 grid gap-2">
+              {points.map((x) => <li key={x} className="rounded-md bg-ground px-3 py-2">{x}</li>)}
+            </ul>
+          )}
+          <Notes memberId={member.id} notes={listNotes(member.id)} />
+        </Panel>
+      </div>
+      <Fold title="All statistics" note={`Last ${days} days`} className="mt-4">
+        <div className="mb-4 flex"><RangeSwitch base={`/people/${member.id}`} days={days} /></div>
+        <div className="grid gap-8 xl:grid-cols-2 [&>section]:p-0 sm:[&>section]:p-0">
         {hasWork && (
           <Panel title="Time taken" note={`${formatDay(start)} to ${formatDay(end)}, working days`}>
             <ul className="divide-y divide-line">
@@ -119,25 +154,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <Panel title="What each estimate takes them" note="Cycle time by story points, in working days">
               {sizes.length ? <SizeChart rows={sizes} /> : <p className="text-dim">No estimated issues finished in this range.</p>}
             </Panel>
-            <Panel title="In progress now" className="xl:col-span-2">
-              {me.inProgress.length ? (
-                <ul className="divide-y divide-line">
-                  {me.inProgress.map((f) => (
-                    <li key={f.issue.key} className="flex items-baseline gap-3 py-2">
-                      <IssueLink flow={f} />
-                      <span className="min-w-0 flex-1">{f.issue.summary}<span className="block text-sm text-dim">{f.issue.status}{f.issue.points !== null && `, ${f.issue.points} ${f.issue.points === 1 ? "point" : "points"}`}</span></span>
-                      <span className="whitespace-nowrap font-medium tabular-nums">{formatDays(f.ageDays)} so far</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="text-dim">Nothing in progress.</p>}
-            </Panel>
             <Panel title="Recently finished" note={mine.length > 15 ? `Latest 15 of ${mine.length}` : `${mine.length} in this range`} className="xl:col-span-2">
               {mine.length ? <FinishedTable flows={mine.slice(0, 15)} /> : <p className="text-dim">Nothing finished in this range.</p>}
             </Panel>
           </>
         )}
       </div>
+      </Fold>
     </>
   );
 }

@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <div className="lg:grid lg:min-h-screen lg:grid-cols-[208px_minmax(0,1fr)]">
           <aside className="border-b border-line p-4 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
             <Link href="/" className="mb-3 flex items-center gap-2 px-3 text-xl font-medium tracking-tight lg:mb-6">
-              <svg aria-hidden viewBox="0 0 20 20" className="size-5"><g className="fill-ink"><rect y="0" width="5" height="5" rx="1" /><rect x="7.5" width="5" height="5" rx="1" /><rect y="7.5" width="5" height="5" rx="1" /><rect x="7.5" y="7.5" width="5" height="5" rx="1" /><rect x="15" y="7.5" width="5" height="5" rx="1" /><rect y="15" width="5" height="5" rx="1" /><rect x="7.5" y="15" width="5" height="5" rx="1" /><rect x="15" y="15" width="5" height="5" rx="1" /></g><rect x="15" width="5" height="5" rx="1" className="fill-accent" /></svg>
+              <svg aria-hidden viewBox="0 0 64 64" className="size-7"><path d="M10 54V20L32 40L54 20V54" fill="none" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" className="stroke-ink" /><circle cx="32" cy="14" r="7.5" className="fill-accent" /></svg>
               Muster
             </Link>
             <Nav />

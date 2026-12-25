@@ -29,6 +29,18 @@ export function Panel({ title, note, actions, children, className = "" }: { titl
     </section>
   );
 }
+/** A panel that starts closed. For detail most visits do not need. */
+export function Fold({ title, note, children, className = "" }: { title: string; note?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <details className={`group min-w-0 rounded-lg bg-panel ${className}`}>
+      <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <svg aria-hidden viewBox="0 0 12 12" className="size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform group-open:rotate-90"><path d="M4 1.5 8.500 6 4 10.500" /></svg>
+        <span className="min-w-0"><span className="font-medium">{title}</span>{note && <span className="ml-3 text-sm text-dim">{note}</span>}</span>
+      </summary>
+      <div className="px-4 pb-5 pt-1 sm:px-5">{children}</div>
+    </details>
+  );
+}
 const BTN = "inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 font-medium transition-colors";
 export const buttonClass = {
   primary: `${BTN} bg-ink text-ground hover:bg-accent hover:text-panel`,

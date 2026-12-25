@@ -1,10 +1,10 @@
-import { mkdtempSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { fetchGithub, findIssueKey, firstReviewAt, type RawPull } from "../src/lib/sync/github";
+import { checkGithub, fetchGithub, findIssueKey, githubNet, firstReviewAt, type RawPull } from "../src/lib/sync/github";
 import { buildJql, currentSprint, fetchJira, findFields, toTransitions, type JiraConfig } from "../src/lib/sync/jira";
-import { normalizeJiraSite, normalizeRepo } from "../src/lib/sync/validate";
+import { githubGraphqlUrl, normalizeGithubHost, normalizeJiraSite, normalizeRepo } from "../src/lib/sync/validate";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers });
 /** A fetch that answers from a handler and records what was asked. */
@@ -130,10 +130,10 @@ describe("jira", () => {
 const review = (login: string, submittedAt: string | null, state = "APPROVED", type = "User") => ({ submittedAt, state, author: { login, __typename: type } });
 const pull = (n: number, over: Partial<RawPull> = {}): RawPull => ({
   id: `PR_${n}`, number: n, title: "Change", body: "", url: `https://github.com/acme/web/pull/${n}`, headRefName: `feature/orb-${n}-x`,
-  createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-20T00:00:00Z", mergedAt: null, closedAt: null, additions: 1, deletions: 2,
+  createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-20T00:00:00Z", mergedAt: null, closedAt: null, additions: 1, deletions: 2, isDraft: false,
   author: { login: "ann", __typename: "User" }, reviews: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] }, ...over,
 });
-const gh = { token: "ghp_secret123", repos: ["acme/web"], jiraProjects: ["ORB"], historyDays: 90 };
+const gh = { host: "github.com", auth: "token" as const, token: "ghp_secret123", repos: ["acme/web"], jiraProjects: ["ORB"], historyDays: 90 };
 const NOW = new Date("2026-12-25T00:00:00Z");
 
 describe("github", () => {
@@ -177,6 +177,108 @@ describe("github", () => {
   });
 });
 
+describe("github hosts", () => {
+  it("picks the GraphQL endpoint for each kind of host", async () => {
+    expect(githubGraphqlUrl("github.com")).toBe("https://api.github.com/graphql");
+    expect(githubGraphqlUrl("acme.ghe.com")).toBe("https://api.acme.ghe.com/graphql");
+    expect(githubGraphqlUrl("github.acme.com")).toBe("https://github.acme.com/api/graphql");
+    const { net, calls } = fake(() => json({ data: { viewer: { login: "ann" } } }));
+    expect(await checkGithub({ ...gh, host: "github.acme.com" }, net)).toBe("ann");
+    expect(calls[0]!.url.href).toBe("https://github.acme.com/api/graphql");
+  });
+
+  it("accepts bare hostnames and pasted https addresses only", () => {
+    expect(normalizeGithubHost(" GitHub.Acme.com ")).toBe("github.acme.com");
+    expect(normalizeGithubHost("https://acme.ghe.com/org/repo")).toBe("acme.ghe.com");
+    expect(normalizeGithubHost("api.acme.ghe.com")).toBe("acme.ghe.com");
+    expect(normalizeGithubHost("www.github.com")).toBe("github.com");
+    for (const bad of ["", "github", "localhost", "a.localhost", "http://github.acme.com", "github.acme.com:8443", "https://github.acme.com:8443", "u@github.acme.com", "https://u:p@github.acme.com", "github.acme.com/x", "evil.com\\@github.com", "127.0.0.1", "0x7f.0.0.1", "10.1", "[::1]", "-a.com", "a..com", "github.acme.com."])
+      expect(normalizeGithubHost(bad), bad).toBeNull();
+  });
+
+  it("accepts repository addresses on the configured host", () => {
+    expect(normalizeRepo("https://github.acme.com/acme/web.git", "github.acme.com")).toBe("acme/web");
+    expect(normalizeRepo("https://github.com/acme/web", "github.acme.com")).toBeNull();
+    expect(normalizeRepo("jane_acme/tool", "acme.ghe.com")).toBe("jane_acme/tool");
+  });
+
+  it("marks drafts", async () => {
+    const page = { pageInfo: { hasNextPage: false }, nodes: [pull(1, { isDraft: true }), pull(2)] };
+    const d = await fetchGithub(gh, fake(() => json({ data: { repository: { pullRequests: page } } })).net, NOW);
+    expect(d.pulls.map((p) => p.draft)).toEqual([true, false]);
+  });
+
+  it("points at the CLI on a certificate error and explains single sign-on", async () => {
+    const net = (f: () => Promise<Response>) => ({ ...githubNet("github.acme.com", "token"), fetch: f as typeof fetch, sleep: async () => {} });
+    const broken = async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "SELF_SIGNED_CERT_IN_CHAIN" } }); };
+    await expect(checkGithub(gh, net(broken))).rejects.toThrow(/GitHub CLI option/);
+    await expect(checkGithub(gh, net(async () => json({}, 403, { "x-github-sso": "required; url=x" })))).rejects.toThrow(/single sign-on/);
+  });
+});
+
+// The fake is a shell-launched script, which Windows cannot run as "gh".
+describe.skipIf(process.platform === "win32")("github through the CLI", () => {
+  const path = process.env.PATH;
+  const dir = mkdtempSync(join(tmpdir(), "muster-gh-"));
+  const log = join(dir, "log.json");
+  const cli = { ...gh, host: "github.acme.com", auth: "cli" as const, token: "" };
+  const net = () => ({ ...githubNet("github.acme.com", "cli"), sleep: async () => {} });
+
+  /** Puts a `gh` on PATH that records its arguments and body, then prints what it is told to. */
+  function fakeGh(stdout: string, code = 0, stderr = "") {
+    writeFileSync(join(dir, "gh"), `#!${process.execPath}
+const fs = require("fs");
+fs.writeFileSync(${JSON.stringify(log)}, JSON.stringify({ args: process.argv.slice(2), body: fs.readFileSync(0, "utf8") }));
+process.stderr.write(${JSON.stringify(stderr)});
+process.stdout.write(${JSON.stringify(stdout)}, () => process.exit(${code}));
+`);
+    chmodSync(join(dir, "gh"), 0o755);
+    process.env.PATH = `${dir}${delimiter}${path}`;
+  }
+  const http = (status: string, body: unknown, headers: string[] = []) =>
+    `HTTP/2.0 ${status}\n${["Content-Type: application/json", ...headers].map((h) => `${h}\r\n`).join("")}\r\n${JSON.stringify(body)}`;
+  afterEach(() => { process.env.PATH = path; });
+
+  it("runs gh for the host, sends the query on stdin and reads the answer", async () => {
+    fakeGh(http("200 OK", { data: { viewer: { login: "ann" } } }));
+    expect(await checkGithub(cli, net())).toBe("ann");
+    const sent = JSON.parse(readFileSync(log, "utf8"));
+    expect(sent.args).toEqual(["api", "graphql", "--hostname", "github.acme.com", "--include", "--input", "-"]);
+    expect(JSON.parse(sent.body).query).toContain("viewer");
+  });
+
+  it("says when gh is not installed", async () => {
+    process.env.PATH = mkdtempSync(join(tmpdir(), "muster-empty-"));
+    await expect(checkGithub(cli, net())).rejects.toThrow(/not installed.*cli\.github\.com/);
+  });
+
+  it("says how to sign in, without repeating stderr", async () => {
+    fakeGh("", 4, "To get started with GitHub CLI, please run:  gh auth login\nprivate detail");
+    const e = (await checkGithub(cli, net()).catch((x: Error) => x)) as Error;
+    expect(e.message).toContain("gh auth login --hostname github.acme.com");
+    expect(e.message).not.toContain("private");
+  });
+
+  it("reads the body when gh fails on a GraphQL error", async () => {
+    fakeGh(http("200 OK", { data: { repository: null }, errors: [{ type: "NOT_FOUND", message: "secret text" }] }), 1, "gh: secret text");
+    await expect(fetchGithub(cli, net(), NOW)).rejects.toThrow(/No access to repository acme\/web/);
+    fakeGh(http("200 OK", { errors: [{ type: "FORBIDDEN", message: "Resource protected by organization SAML enforcement." }] }), 1);
+    await expect(checkGithub(cli, net())).rejects.toThrow(/gh auth refresh/);
+  });
+
+  it("maps a 403 rate limit and an expired sign-in", async () => {
+    fakeGh(http("403 Forbidden", {}, ["X-Ratelimit-Remaining: 0", `X-Ratelimit-Reset: ${Math.floor(Date.now() / 1000) + 3600}`]), 1);
+    await expect(checkGithub(cli, net())).rejects.toThrow(/rate limit/);
+    fakeGh(http("401 Unauthorized", { message: "Bad credentials" }), 1);
+    await expect(checkGithub(cli, net())).rejects.toThrow(/gh auth login/);
+  });
+
+  it("hints at the VPN when nothing comes back", async () => {
+    fakeGh("", 1, "error connecting to github.acme.com");
+    await expect(checkGithub(cli, net())).rejects.toThrow(/VPN/);
+  });
+});
+
 describe("sync runs", () => {
   let sync: typeof import("../src/lib/sync");
   let db: typeof import("../src/lib/db");
@@ -196,7 +298,7 @@ describe("sync runs", () => {
 
   it("saves a result and records failures", async () => {
     db.setMode("live");
-    db.saveSettings({ githubRepos: ["acme/web"] });
+    db.saveSettings({ githubRepos: ["acme/web"], githubAuth: "token" });
     db.setSecret("githubToken", gh.token);
     vi.stubGlobal("fetch", fake(() => json({ data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes: [pull(1, { updatedAt: new Date().toISOString() })] } } } })).net.fetch);
     expect(await sync.syncGithub()).toEqual({ ok: true, message: "Synced 1 pull request from 1 repository." });

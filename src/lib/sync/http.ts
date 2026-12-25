@@ -6,7 +6,11 @@ export class SyncError extends Error {
 export interface Net {
   fetch: typeof fetch;
   sleep?: (ms: number) => Promise<unknown>;
+  /** Advice that depends on how we are connected. */
+  hints?: { unreachable?: string; rejected?: string; sso?: string; certificate?: string };
 }
+
+const CERT_ERROR = /CERT|SELF_SIGNED|UNABLE_TO_(VERIFY|GET)/;
 
 const TRIES = 4;
 const TIMEOUT_MS = 30_000;
@@ -36,8 +40,11 @@ export async function request<T>(net: Net, url: string, init: RequestInit, servi
       // redirect "error": credentials are only ever sent to the host we validated.
       res = await net.fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (res.ok) return (await res.json()) as T;
-    } catch {
-      if (attempt >= TRIES) throw new SyncError(`Could not reach ${service} while reading ${what}. Check your network and try again.`);
+    } catch (e) {
+      if (e instanceof SyncError) throw e;
+      const code = String((e as { cause?: { code?: unknown } } | null)?.cause?.code ?? "");
+      if (net.hints?.certificate && CERT_ERROR.test(code)) throw new SyncError(net.hints.certificate);
+      if (attempt >= TRIES) throw new SyncError(`Could not reach ${service} while reading ${what}. ${net.hints?.unreachable ?? "Check your network and try again."}`);
       await sleep(backoff);
       continue;
     }
@@ -48,8 +55,9 @@ export async function request<T>(net: Net, url: string, init: RequestInit, servi
       continue;
     }
     if (limited) throw new SyncError(`${service} rate limit reached while reading ${what}. Try again later.`, res.status);
-    if (res.status === 401) throw new SyncError(`${service} rejected the token. Check it has not expired${service === "Jira" ? " and matches the email" : ""}.`, 401);
-    if (res.status === 403 || res.status === 404) throw new SyncError(`No access to ${what} in ${service}. Check the name and the token's permissions.`, res.status);
+    if (res.status === 403 && net.hints?.sso && res.headers.get("x-github-sso")?.startsWith("required")) throw new SyncError(net.hints.sso, 403);
+    if (res.status === 401) throw new SyncError(net.hints?.rejected ?? `${service} rejected the token. Check it has not expired${service === "Jira" ? " and matches the email" : ""}.`, 401);
+    if (res.status === 403 || res.status === 404) throw new SyncError(`No access to ${what} in ${service}. Check the name and your permissions.`, res.status);
     throw new SyncError(`${service} returned an error (${res.status}) while reading ${what}.`, res.status);
   }
 }

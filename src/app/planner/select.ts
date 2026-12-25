@@ -23,10 +23,14 @@ export function fromSprint(x: Sprint): Selection | null {
 export function openSprints(s: Snapshot): OpenSprint[] {
   const all = s.sprints.map((x) => ({ x, sel: fromSprint(x) }));
   const dated = all.flatMap(({ x, sel }) => (sel ? [{ ...sel, state: x.state }] : [])).sort((a, b) => a.start.localeCompare(b.start));
-  const out: OpenSprint[] = dated.filter((d) => d.state !== "closed").map(({ state, ...d }) => ({ ...d, active: state === "active" }));
+  const now = today();
+  const out: OpenSprint[] = dated.filter((d) => d.state !== "closed").map(({ state, ...d }) => {
+    const active = state === "active";
+    // Only open work is counted, so a running sprint must be compared with the days that are left.
+    return { ...d, active, start: active && now > d.start && now <= d.end ? now : d.start };
+  });
   const last = dated.at(-1);
   const length = last ? dayRange(last.start, last.end).length : 14;
-  const now = today();
   let start = last && last.end >= now ? addDays(last.end, 1) : fallback(s).start;
   for (const { x } of all.filter(({ x, sel }) => x.state === "future" && !sel).sort((a, b) => a.x.id - b.x.id)) {
     const end = addDays(start, length - 1);

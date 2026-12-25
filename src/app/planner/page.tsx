@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RangeBar, RangeLegend, TextLink } from "@/components/charts";
-import { Empty, PageHead, Panel } from "@/components/ui";
+import { LoadBar, TextLink } from "@/components/charts";
+import { Empty, Fold, PageHead, Panel } from "@/components/ui";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
+import { plural } from "@/lib/brief";
+import type { MemberPlan } from "@/lib/types";
 import { sizeTable } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { lastDays, nText, type Search } from "../flow/shared";
 import { RangeForm } from "./range-form";
 import { MAX_DAYS, openSprints, select } from "./select";
 
-export const metadata: Metadata = { title: "Sprint planner" };
+export const metadata: Metadata = { title: "Sprint" };
 
 export default async function PlannerPage({ searchParams }: { searchParams: Promise<Search> }) {
   const q = await searchParams;
@@ -21,7 +23,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     return (
       <>
         <PageHead title="Sprint planner" />
-        <Empty title="No one on the team yet"><TextLink href="/team">Add your people</TextLink> to plan a sprint.</Empty>
+        <Empty title="No one on the team yet"><TextLink href="/team/manage">Add your people</TextLink> to plan a sprint.</Empty>
       </>
     );
   }
@@ -33,64 +35,62 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const sizes = sizeTable(s, history.start, history.end);
   const hasHistory = plan.members.some((m) => m.basis !== "none");
   const load = plan.assigned + plan.unassigned;
-  const verdict = !hasHistory ? "Not enough history to suggest a number"
-    : sel.sprintId === null ? `The team is likely to finish about ${plan.likely} points`
-    : load > plan.high ? `${load - plan.high} points over the high estimate`
-    : load > plan.likely ? `${load - plan.likely} points over likely capacity`
-    : `Room for about ${plan.likely - load} more points`;
+  const verdict = !hasHistory ? "Not enough history to suggest a number yet"
+    : sel.sprintId === null ? `Plan for about ${plan.likely} points`
+    : load > plan.high ? `${sel.name} has about ${load - plan.likely} points too many`
+    : load > plan.likely ? `${sel.name} is full`
+    : `${sel.name} has room for about ${plan.likely - load} points`;
+  const running = openSprints(s).some((x) => x.active && x.sprintId === sel.sprintId);
+  /** One short answer per person. */
+  const fit = (m: MemberPlan) => m.basis === "none" ? { text: "No history yet", strong: false }
+    : m.availableDays === 0 ? { text: m.assigned ? `Away, but has ${plural(m.assigned, "point")}` : "Away", strong: m.assigned > 0 }
+    : sel.sprintId === null ? { text: `About ${plural(m.likely, "point")}`, strong: false }
+    : m.assigned > m.high ? { text: `${m.assigned - m.likely} too many`, strong: true }
+    : m.assigned < m.low ? { text: `Room for ${m.likely - m.assigned}`, strong: false }
+    : { text: "Good", strong: false };
 
   return (
     <>
-      <PageHead title="Sprint planner" sub={`${sel.name}: ${formatDay(sel.start)} to ${formatDay(sel.end)}, ${workingDays} working days.${sel.capped ? ` Shortened to ${MAX_DAYS} days.` : ""}${sel.estimated ? " Jira has no dates for this sprint, so these are a guess." : ""}`} />
+      <PageHead title={verdict} sub={`${running ? "What is left: " : ""}${formatDay(sel.start)} to ${formatDay(sel.end)}, ${plural(workingDays, "working day")}.${sel.capped ? ` Shortened to ${MAX_DAYS} days.` : ""}${sel.estimated ? " Jira has no dates for this sprint, so these are a guess." : ""}`} />
       <div className="grid gap-4">
-        <Panel>
-          <RangeForm selected={sel.sprintId} start={sel.start} end={sel.end}
-            sprints={openSprints(s).map((x) => ({ id: x.sprintId!, label: `${x.name} (${x.active ? "active, " : ""}from ${x.estimated ? "about " : ""}${formatDay(x.start)})` }))} />
-        </Panel>
         {!s.issues.length && <Empty title="No Jira data synced yet">Available days come from presence. <TextLink href="/settings">Connect Jira in Settings</TextLink> to get point estimates.</Empty>}
-
-        <Panel title={verdict} note={sel.sprintId === null ? "No sprint selected, so nothing counts as assigned." : "Compared with all points in this sprint that are not done, assigned or not."}>
-          <dl className="mb-4 flex flex-wrap items-baseline gap-x-10 gap-y-3">
-            {([["Likely", plan.likely, "text-6xl"], ["Low", plan.low, "text-3xl"], ["High", plan.high, "text-3xl"], ["Assigned", plan.assigned, "text-3xl"], ["Open in sprint", load, "text-3xl text-accent"]] as const).map(([k, v, size]) => (
-              <div key={k}><dt className="text-sm text-dim">{k}</dt><dd className={`font-medium tabular-nums ${size}`}>{v}</dd></div>
-            ))}
-          </dl>
-          <RangeBar low={plan.low} likely={plan.likely} high={plan.high} assigned={load} max={Math.max(plan.high, load)} word="open in the sprint" />
-          {plan.unassigned > 0 && <p className="mt-2 text-sm">{plan.unassigned} points in this sprint have no one assigned yet.</p>}
-        </Panel>
-
-        <Panel title="By person" note="Points, listed by name. All bars share one scale.">
-          <RangeLegend />
-          <ul className="divide-y divide-line">
-            {rows.map((m) => (
-              <li key={m.memberId} className="grid gap-x-4 gap-y-1 py-3 md:grid-cols-[11rem_minmax(0,1fr)_16rem] md:items-center">
-                <div>
-                  <Link href={`/people/${m.memberId}`} className="font-medium hover:underline">{names.get(m.memberId)}</Link>
-                  <p className="text-sm text-dim">{m.availableDays} of {m.workingDays} days</p>
-                </div>
-                <RangeBar low={m.low} likely={m.likely} high={m.high} assigned={m.assigned} max={max} />
-                <p className="text-sm tabular-nums">
-                  {m.basis === "none" ? `No estimate. ${m.assigned} assigned.` : `Likely ${m.likely} (${m.low} to ${m.high}), ${m.assigned} assigned`}
-                  {m.basis !== "own" && <span className="block text-dim">{m.basis === "team" ? "Based on the team average: too little history of their own." : "No history yet."}</span>}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Panel title="Advice">
-            {plan.advice.length ? (
-              <ul className="grid gap-4">
-                {plan.advice.map((a) => (
-                  <li key={`${a.title}${a.detail}`} className={`border-l-4 pl-3 ${a.tone === "warn" ? "border-accent" : a.tone === "good" ? "border-ink" : "border-line"}`}>
-                    <p className="font-medium">{a.title}</p><p className="text-dim">{a.detail}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-dim">Nothing to flag.</p>}
+        {hasHistory && sel.sprintId !== null && (
+          <Panel>
+            <LoadBar load={load} likely={plan.likely} high={plan.high} over={load > plan.high} />
+            <p className="mt-3">{plural(load, "point")} {running ? "left" : "planned"}. The team usually finishes about {plan.likely} in this time{plan.unassigned > 0 && `. ${plural(plan.unassigned, "point")} not assigned to anyone yet`}.</p>
           </Panel>
-          <Panel title="How big should a task be?" note={`Team cycle time by size over the last ${s.settings.historyDays} days, against this sprint’s ${workingDays} working days`}>
+        )}
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <Panel title="Who can take what">
+            <ul className="-my-3 divide-y divide-line">
+              {rows.map((m) => {
+                const f = fit(m);
+                return (
+                  <li key={m.memberId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_7.5rem]">
+                    <div className="min-w-0">
+                      <Link href={`/people/${m.memberId}`} className="font-medium hover:underline">{names.get(m.memberId)}</Link>
+                      <p className="text-sm text-dim">{m.availableDays === m.workingDays ? "Here throughout" : `In ${m.availableDays} of ${m.workingDays} days`}</p>
+                    </div>
+                    <div className="order-last col-span-2 sm:order-none sm:col-span-1"><LoadBar load={m.assigned} likely={m.likely} high={m.high} scale={max} over={f.strong} /></div>
+                    <span className={`text-right font-medium ${f.strong ? "text-accent" : ""}`}>{f.text}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+          <Panel title="What to change">
+            {plan.advice.length ? (
+              <ul className="-my-3 divide-y divide-line">
+                {plan.advice.slice(0, 4).map((a) => <li key={a.title + a.detail} className="py-3"><p className="font-medium">{a.title}</p><p className="text-sm text-dim">{a.detail}</p></li>)}
+              </ul>
+            ) : <p className="text-dim">Nothing. This looks good.</p>}
+          </Panel>
+        </div>
+        <Fold title="Choose another sprint or dates">
+          <RangeForm selected={sel.sprintId} start={sel.start} end={sel.end}
+            sprints={openSprints(s).map((x) => ({ id: x.sprintId!, label: `${x.name} (${x.active ? "running now" : `from ${x.estimated ? "about " : ""}${formatDay(x.start)}`})` }))} />
+        </Fold>
+        <Fold title="How many points should a task get?" note="What each size has really taken">
             {sizes.length ? (
               <ul className="divide-y divide-line">
                 {sizes.map((r) => {
@@ -106,8 +106,15 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 })}
               </ul>
             ) : <p className="text-dim">No estimated issues have finished yet.</p>}
-          </Panel>
-        </div>
+        </Fold>
+        <Fold title="The numbers behind this">
+          <p className="mb-3 max-w-[70ch]">The team should finish {plan.low} to {plan.high} points, most likely {plan.likely}. This uses each person’s finished work over the last {s.settings.historyDays} days and the days they are in.</p>
+          <ul className="grid gap-1 text-sm">
+            {rows.map((m) => (
+              <li key={m.memberId}><span className="font-medium">{names.get(m.memberId)}</span>: {m.basis === "none" ? "no estimate" : `${m.low} to ${m.high} points, likely ${m.likely}`}, {m.assigned} assigned{m.basis === "team" && ". Based on the team average, as they have little history"}</li>
+            ))}
+          </ul>
+        </Fold>
       </div>
     </>
   );

@@ -1,10 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { getMode, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
+import { getMode, getSecret, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
 import { isDay } from "@/lib/dates";
 import { syncGithub, syncJira } from "@/lib/sync";
-import { isToken } from "@/lib/sync/http";
-import { normalizeJiraSite, normalizeRepo, PROJECT_KEY } from "@/lib/sync/validate";
+import { checkGithub, githubNet } from "@/lib/sync/github";
+import { isToken, SyncError } from "@/lib/sync/http";
+import { normalizeGithubHost, normalizeJiraSite, normalizeRepo, PROJECT_KEY } from "@/lib/sync/validate";
 
 export type Result = { ok: boolean; message: string };
 
@@ -46,17 +47,51 @@ export async function saveJiraConnection(form: FormData): Promise<Result> {
   return done(hasSecret("jiraToken") ? "Jira connection saved." : "Saved. Add an API token before syncing.");
 }
 
+const BAD_HOST = "Enter your GitHub host, such as github.com, acme.ghe.com or github.acme.com.";
+const BAD_TOKEN = "That does not look like a token. Paste it again without spaces.";
+
+/** Host, sign-in method and typed token. A string means the input was refused. */
+function githubAccess(form: unknown) {
+  const host = normalizeGithubHost(text(form, "host"));
+  if (!host) return BAD_HOST;
+  const auth = text(form, "auth");
+  if (auth !== "cli" && auth !== "token") return "Choose how to sign in to GitHub.";
+  const token = auth === "token" ? text(form, "token") : "";
+  if (token && !isToken(token)) return BAD_TOKEN;
+  // A saved token belongs to the host it was saved for and must never be sent to another one.
+  const stale = auth === "token" && !token && hasSecret("githubToken") && getSettings().githubHost !== host;
+  if (stale) return "Enter the token again to use a different host.";
+  return { host, auth, token } as const;
+}
+
 export async function saveGithubConnection(form: FormData): Promise<Result> {
   if (getMode() === "demo") return fail(DEMO);
-  const token = text(form, "token");
-  if (token && !isToken(token)) return fail("That does not look like a token. Paste it again without spaces.");
+  const access = githubAccess(form);
+  if (typeof access === "string") return fail(access);
+  const { host, auth, token } = access;
   const lines = list(text(form, "repos"), /[\n,]+/);
-  const bad = lines.find((l) => !normalizeRepo(l));
-  if (bad) return fail(`"${bad.slice(0, 60)}" is not in owner/repo form.`);
+  const bad = lines.find((l) => !normalizeRepo(l, host));
+  if (bad) return fail(`"${bad.slice(0, 60)}" is not in owner/repo form or is not on ${host}.`);
   if (lines.length > 50) return fail("Add at most 50 repositories.");
-  saveSettings({ githubRepos: [...new Set(lines.map((l) => normalizeRepo(l)!))] });
-  if (token) setSecret("githubToken", token);
-  return done(hasSecret("githubToken") ? "GitHub connection saved." : "Saved. Add a token before syncing.");
+  saveSettings({ githubHost: host, githubAuth: auth, githubRepos: [...new Set(lines.map((l) => normalizeRepo(l, host)!))] });
+  // With the CLI no token is kept.
+  if (auth === "cli") setSecret("githubToken", null);
+  else if (token) setSecret("githubToken", token);
+  return done(auth === "cli" || hasSecret("githubToken") ? "GitHub connection saved." : "Saved. Add a token before syncing.");
+}
+
+/** Tries the sign-in on screen without saving it. */
+export async function checkGithubConnection(form: FormData): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  const access = githubAccess(form);
+  if (typeof access === "string") return fail(access);
+  const token = access.auth === "token" ? access.token || getSecret("githubToken") || "" : "";
+  try {
+    const login = await checkGithub({ ...access, token }, githubNet(access.host, access.auth));
+    return { ok: true, message: `Connected to ${access.host} as ${login}.` };
+  } catch (e) {
+    return fail(e instanceof SyncError ? e.message : "The check failed unexpectedly.");
+  }
 }
 
 export async function removeToken(source: unknown): Promise<Result> {

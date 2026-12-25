@@ -150,6 +150,31 @@ export function issueFlows(s: Snapshot, now: Date = new Date()): IssueFlow[] {
   return out;
 }
 
+/**
+ * Work that has been in progress longer than 85% of similar finished work: the same estimate when
+ * at least 3 of those are finished, else everything finished. Furthest past the limit first.
+ */
+export function overdue(s: Snapshot, flows: IssueFlow[], today: string): { flow: IssueFlow; usual: number }[] {
+  const from = addDays(today, -(Math.max(1, s.settings.historyDays) - 1));
+  const finished = finishedIn(flows, from, today);
+  const any = dist(finished.map((f) => f.cycleDays));
+  const limits = new Map<number | null, number | null>();
+  const limit = (points: number | null) => {
+    if (!limits.has(points)) {
+      const same = points === null ? null : dist(finished.filter((f) => f.issue.points === points).map((f) => f.cycleDays));
+      limits.set(points, same && same.n >= 3 ? same.p85 : any.n >= 5 ? any.p85 : null);
+    }
+    return limits.get(points)!;
+  };
+  const active = new Set(s.members.filter((m) => m.active).map((m) => m.id));
+  return flows
+    .flatMap((flow) => {
+      const usual = limit(flow.issue.points);
+      return flow.ageDays !== null && flow.memberId !== null && active.has(flow.memberId) && usual !== null && flow.ageDays > usual ? [{ flow, usual }] : [];
+    })
+    .sort((a, b) => b.flow.ageDays! - b.usual - (a.flow.ageDays! - a.usual));
+}
+
 /** Flows finished on a local day inside the inclusive range. */
 function finishedIn(flows: IssueFlow[], start: string, end: string, memberId?: number): (IssueFlow & { doneDay: string })[] {
   const out: (IssueFlow & { doneDay: string })[] = [];

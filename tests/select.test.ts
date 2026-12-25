@@ -17,6 +17,6 @@ it("offers undated future sprints straight after the active one, with the same l
   expect(select(s, { sprint: "3" }).start).toBe(addDays(next.end, 1));
 });
 it("falls back to the active sprint, then to the next two weeks", () => {
-  expect(select(snap([active])).sprintId).toBe(1);
+  expect(select(snap([active]))).toMatchObject({ sprintId: 1, start: today(), end: addDays(today(), 10) });
   expect(select(snap([]))).toMatchObject({ sprintId: null, name: "Next two weeks" });
 });

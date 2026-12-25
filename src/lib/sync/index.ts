@@ -1,6 +1,6 @@
 import { getMode, getSecret, getSettings, recordSync, saveGithub, saveJira } from "../db";
 import type { SyncRun } from "../types";
-import { fetchGithub } from "./github";
+import { fetchGithub, githubNet } from "./github";
 import { SyncError } from "./http";
 import { fetchJira } from "./jira";
 
@@ -55,8 +55,11 @@ export async function syncGithub(): Promise<Result> {
   return once("github", async () => {
     const s = getSettings();
     const data = await fetchGithub(
-      { token: getSecret("githubToken") ?? "", repos: s.githubRepos, jiraProjects: s.jiraProjects, historyDays: s.historyDays },
-      { fetch },
+      {
+        host: s.githubHost, auth: s.githubAuth, token: s.githubAuth === "token" ? getSecret("githubToken") ?? "" : "",
+        repos: s.githubRepos, jiraProjects: s.jiraProjects, historyDays: s.historyDays,
+      },
+      githubNet(s.githubHost, s.githubAuth),
     );
     assertStillLive();
     saveGithub(data);

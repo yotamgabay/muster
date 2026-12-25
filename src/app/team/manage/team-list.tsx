@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { Button, Empty, Field, Initials, PageHead, Panel, inputClass } from "@/components/ui";
 import type { DirectoryUser, Member } from "@/lib/types";
-import { addFromJira, linkAccount, removeMember, setActive, submitMember, type Result } from "./actions";
-import { suggestLinks } from "./match";
+import { addFromJira, linkAccount, removeMember, setActive, submitMember, type Result } from "../actions";
+import { suggestLinks } from "../match";
 
 /** What the picker shows for an account. Jira ids are opaque, so show the name and add the id only when names clash. */
 function label(u: DirectoryUser, all: DirectoryUser[]): string {
@@ -95,7 +95,7 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
 
   return (
     <>
-      <PageHead title="Team" sub="Who is on the team, and which Jira and GitHub accounts are theirs."
+      <PageHead title="Manage team" sub="Who is on the team, and which Jira and GitHub accounts are theirs."
         actions={<Button kind="primary" onClick={() => { setEditing("new"); setError(null); }}>Add member</Button>} />
       <div className="space-y-4">
         {error && editing === null && <p role="alert" className="rounded-md border-2 border-accent bg-panel px-3 py-2 font-medium">{error}</p>}

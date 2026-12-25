@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type KeyboardEvent } from "react";
-import { Button, Field, PRESENCE_META, Panel, inputClass } from "@/components/ui";
+import { Button, Field, PRESENCE_META, Panel, inputClass, Fold } from "@/components/ui";
 import { PRESENCE, type PresenceCount, type PresenceEntry, type PresenceStatus } from "@/lib/types";
 import { bookRange, markOfficeToday, paint, type Result } from "./actions";
 
@@ -224,20 +224,18 @@ export function Board({ days, members, entries, year, today }: { days: Day[]; me
         <p className="mt-2 text-sm text-dim">Shaded columns are weekends and holidays. The orange column is today.</p>
       </Panel>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
-        <Totals days={days} members={members} cells={cells} year={year} today={today} />
         <RangeForm members={members} today={today} onBook={(id, from, to, status) => run(null, () => bookRange(id, from, to, status), (n) => {
           const who = members.find((m) => m.id === id)?.name;
           return status ? `Marked ${plural(n, "working day")} as ${PRESENCE_META[status].label.toLowerCase()} for ${who}.` : `Cleared ${plural(n, "working day")} for ${who}.`;
         })} />
-      </div>
+        <Totals days={days} members={members} cells={cells} year={year} today={today} />
     </div>
   );
 }
 
 function Totals({ days, members, cells, year, today }: { days: Day[]; members: Person[]; cells: Cells; year: PresenceCount[]; today: string }) {
   return (
-    <Panel title="Totals" note="Working days this month, with unmarked days counted up to today. The second line covers the last 12 months.">
+    <Fold title="Totals per person" note="This month and the last 12 months">
       <ul className="divide-y divide-line">
         {members.map((m) => {
           const counts = { office: 0, remote: 0, vacation: 0, sick: 0, other: 0 };
@@ -268,7 +266,7 @@ function Totals({ days, members, cells, year, today }: { days: Day[]; members: P
           );
         })}
       </ul>
-    </Panel>
+    </Fold>
   );
 }
 
@@ -278,8 +276,8 @@ function RangeForm({ members, today, onBook }: { members: Person[]; today: strin
   const [to, setTo] = useState(today);
   const [status, setStatus] = useState<PresenceStatus | "clear">("vacation");
   return (
-    <Panel title="Book a range" note="Fills working days only.">
-      <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1" onSubmit={(e) => { e.preventDefault(); onBook(person, from, to, status === "clear" ? null : status); }}>
+    <Panel title="Book time off" note="Fills working days only.">
+      <form className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]" onSubmit={(e) => { e.preventDefault(); onBook(person, from, to, status === "clear" ? null : status); }}>
         <Field label="Person" htmlFor="range-person">
           <select id="range-person" className={inputClass} value={person} onChange={(e) => setPerson(Number(e.target.value))}>
             {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}

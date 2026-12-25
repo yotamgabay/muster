@@ -1,8 +1,10 @@
-import type { DirectoryUser, PullRequest } from "../types";
+import type { DirectoryUser, PullRequest, Settings } from "../types";
+import { ghFetch } from "./gh";
 import { request, SyncError, isToken, type Net } from "./http";
-import { normalizeRepo, PROJECT_KEY } from "./validate";
+import { githubGraphqlUrl, normalizeGithubHost, normalizeRepo, PROJECT_KEY } from "./validate";
 
-export interface GithubConfig { token: string; repos: string[]; jiraProjects: string[]; historyDays: number }
+export interface GithubAccess { host: string; auth: Settings["githubAuth"]; token: string }
+export interface GithubConfig extends GithubAccess { repos: string[]; jiraProjects: string[]; historyDays: number }
 export interface GithubData { pulls: PullRequest[]; users: DirectoryUser[] }
 
 export interface RawActor { __typename?: string; login: string }
@@ -11,7 +13,7 @@ interface Page<T> { pageInfo: { hasNextPage: boolean; endCursor: string | null }
 export interface RawPull {
   id?: string; number: number; title: string; body: string | null; url: string; headRefName: string;
   createdAt: string; updatedAt: string; mergedAt: string | null; closedAt: string | null;
-  additions: number; deletions: number; author: RawActor | null; reviews: Page<RawReview>;
+  additions: number; deletions: number; isDraft: boolean; author: RawActor | null; reviews: Page<RawReview>;
 }
 
 const REVIEWS = `pageInfo { hasNextPage endCursor } nodes { submittedAt state author { __typename login } }`;
@@ -19,7 +21,7 @@ const PULLS = `query($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(first: 50, after: $cursor, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage endCursor }
-      nodes { id number title body url headRefName createdAt updatedAt mergedAt closedAt additions deletions
+      nodes { id number title body url headRefName createdAt updatedAt mergedAt closedAt additions deletions isDraft
         author { __typename login } reviews(first: 50) { ${REVIEWS} } }
     }
   }
@@ -58,41 +60,79 @@ export function toPull(repo: string, p: RawPull, reviews: RawReview[], projects:
   return {
     id: `${repo}#${p.number}`, repo, number: p.number, title: p.title, author: p.author.login,
     createdAt: iso(p.createdAt)!, firstReviewAt: firstReviewAt(p.author.login, reviews),
-    mergedAt: iso(p.mergedAt), closedAt: iso(p.closedAt), additions: p.additions, deletions: p.deletions,
+    mergedAt: iso(p.mergedAt), closedAt: iso(p.closedAt), additions: p.additions, deletions: p.deletions, draft: p.isDraft === true,
     issueKey: findIssueKey([p.headRefName, p.title, p.body], projects), url: p.url,
   };
 }
 
-export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date()): Promise<GithubData> {
-  if (!isToken(cfg.token)) throw new SyncError("Add a GitHub token in Settings.");
-  if (!cfg.repos.length) throw new SyncError("Add at least one repository in Settings.");
+/** How to reach a host: through the GitHub CLI, or directly with a token. */
+export function githubNet(host: string, auth: GithubAccess["auth"]): Net {
+  if (auth === "cli") {
+    return {
+      fetch: ghFetch(host),
+      hints: {
+        unreachable: "Check your network or VPN and try again.",
+        rejected: `GitHub rejected the CLI's sign-in. Run "gh auth login --hostname ${host}" again.`,
+        sso: `Your organisation uses single sign-on. Run "gh auth refresh --hostname ${host}" and authorise the organisation.`,
+      },
+    };
+  }
+  return {
+    fetch,
+    hints: {
+      unreachable: "Check your network or VPN and try again.",
+      sso: `Your organisation uses single sign-on. Authorise the token for it in your token settings on ${host}.`,
+      certificate: `This app does not trust the certificate of ${host}. Choose the GitHub CLI option, which uses this computer's certificates.`,
+    },
+  };
+}
 
-  async function graphql<T>(query: string, variables: object, what: string): Promise<T> {
-    const res = await request<{ data?: T; errors?: { type?: string }[] }>(net, "https://api.github.com/graphql", {
+type Graphql = <T>(query: string, variables: object, what: string) => Promise<T>;
+type GraphqlError = { type?: string; message?: string; extensions?: { saml_failure?: boolean } };
+
+function client(cfg: GithubAccess, net: Net): Graphql {
+  const host = normalizeGithubHost(cfg.host);
+  if (!host) throw new SyncError("The GitHub host is not valid. Check it in Settings.");
+  const cli = cfg.auth === "cli";
+  if (!cli && !isToken(cfg.token)) throw new SyncError("Add a GitHub token in Settings.");
+  return async <T>(query: string, variables: object, what: string): Promise<T> => {
+    const res = await request<{ data?: T; errors?: GraphqlError[] }>(net, githubGraphqlUrl(host), {
       method: "POST",
-      headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json", "User-Agent": "muster" },
+      headers: { ...(cli ? {} : { Authorization: `Bearer ${cfg.token}` }), "Content-Type": "application/json", "User-Agent": "muster" },
       body: JSON.stringify({ query, variables }),
     }, "GitHub", what);
     // GraphQL reports most failures with status 200. The server's text is not repeated.
     if (res.errors?.length || !res.data) {
+      if (net.hints?.sso && res.errors?.some((e) => e.extensions?.saml_failure || /\bSAML\b/.test(e.message ?? ""))) throw new SyncError(net.hints.sso, 403);
       const types = res.errors?.map((e) => e.type) ?? [];
       if (types.includes("RATE_LIMITED") || types.includes("RATE_LIMIT")) throw new SyncError(`GitHub rate limit reached while reading ${what}. Try again later.`);
-      if (types.includes("NOT_FOUND") || types.includes("FORBIDDEN")) throw new SyncError(`No access to ${what} in GitHub. Check the name and the token's permissions.`, 403);
+      if (types.includes("NOT_FOUND") || types.includes("FORBIDDEN")) throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 403);
       throw new SyncError(`GitHub could not answer the query for ${what}.`);
     }
     return res.data;
-  }
+  };
+}
+
+/** Confirms the sign-in works and returns the account's login. */
+export async function checkGithub(cfg: GithubAccess, net: Net): Promise<string> {
+  const data = await client(cfg, net)<{ viewer: { login: string } }>("query { viewer { login } }", {}, "your account");
+  return data.viewer.login;
+}
+
+export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date()): Promise<GithubData> {
+  const graphql = client(cfg, net);
+  if (!cfg.repos.length) throw new SyncError("Add at least one repository in Settings.");
 
   const cutoff = now.getTime() - cfg.historyDays * 864e5;
   const pulls = new Map<string, PullRequest>();
   for (const entry of cfg.repos) {
-    const repo = normalizeRepo(entry);
+    const repo = normalizeRepo(entry, cfg.host);
     if (!repo) throw new SyncError("A repository is not in owner/repo form. Check the list in Settings.");
     const [owner, name] = repo.split("/") as [string, string];
     const what = `repository ${repo}`;
     for (let cursor: string | null = null; ;) {
       const data: { repository: { pullRequests: Page<RawPull> } | null } = await graphql(PULLS, { owner, name, cursor }, what);
-      if (!data.repository) throw new SyncError(`No access to ${what} in GitHub. Check the name and the token's permissions.`, 404);
+      if (!data.repository) throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 404);
       const page: Page<RawPull> = data.repository.pullRequests;
       let older = false;
       for (const p of page.nodes) {

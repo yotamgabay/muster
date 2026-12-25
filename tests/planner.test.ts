@@ -18,7 +18,7 @@ function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot 
   }
   return {
     members, issues, transitions, presence: [], holidays: [], pulls: [], sprints: [],
-    settings: { workWeek: [1, 2, 3, 4, 5], devStatuses: ["In Progress"], reviewStatuses: ["In Review"], doneStatuses: ["Done"], historyDays: 57, jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubRepos: [] },
+    settings: { workWeek: [1, 2, 3, 4, 5], devStatuses: ["In Progress"], reviewStatuses: ["In Review"], doneStatuses: ["Done"], historyDays: 57, jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubHost: "github.com", githubAuth: "cli", githubRepos: [] },
   };
 }
 const range = { start: "2026-03-02", end: "2026-03-13", sprintId: 7 };
@@ -42,7 +42,7 @@ describe("planSprint", () => {
     const p = planSprint(s, range, now);
     expect([p.assigned, p.unassigned]).toEqual([21, 3]);
     expect(p.advice[0]).toMatchObject({ tone: "warn", memberId: 1 });
-    expect(p.advice[0]!.detail).toContain("11 points over");
+    expect(p.advice[0]!.title).toBe("Ana has about 11 points too many");
     expect(p.advice[0]!.detail).toContain("Bo");
     expect(p.advice.some((x) => x.detail.startsWith("S-3 is not counted"))).toBe(true);
     expect(p.advice.length).toBeLessThanOrEqual(6);
