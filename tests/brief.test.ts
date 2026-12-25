@@ -155,7 +155,7 @@ const usualMoves: Transition[] = ["S-1", "S-2", "S-3"].flatMap((issueKey) => [
 
 it("lists each slow task on its own, longest first", () => {
   const s = base({
-    issues: [...usual(), issue("A-1", { url: "u/A-1" }), issue("A-2", { assigneeId: "j1", url: "u/A-2" })],
+    issues: [...usual(), issue("A-1", { url: "u/A-1" }), issue("A-2", { url: "u/A-2" })],
     transitions: [
       ...usualMoves,
       { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
@@ -181,6 +181,7 @@ it("shows a task once, as blocked, even when it is also slow and waiting for rev
   });
   const items = needsYou(s, null, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing"]);
+  expect(items[0]!.detail).toBe("Blocked for 2 days.");
 });
 
 it("keeps the longest waiting pull request for each task", () => {
