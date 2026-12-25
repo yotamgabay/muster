@@ -26,7 +26,8 @@ export default async function try_it({ who, goal }: Input) {
       number of your person, and change nothing else. For each thing: what you
       tried, page by page, where you hesitated or gave up, and what you would
       do instead today. End with the one change that would make you
-      come back tomorrow, and one thing you would remove. Quote the words on the screen. Be honest, not polite.`,
+      come back tomorrow, and one thing you would remove.
+      Quote the words on the screen. Be honest, not polite.`,
     ),
   );
 

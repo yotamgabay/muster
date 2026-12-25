@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -103,8 +103,10 @@ it("finds secrets only in added lines", async () => {
 const hasRein = existsSync(join(homedir(), ".cargo/bin/rein"));
 it.skipIf(!hasRein)("has only programs that Rein accepts", () => {
   for (const app of readdirSync("rein")) {
-    const report = execFileSync(join(homedir(), ".cargo/bin/rein"), ["check", join("rein", app)], { encoding: "utf8" });
-    expect(`${app}: ${report}`).toContain("0 errors, 0 warnings");
+    const { stderr } = spawnSync(join(homedir(), ".cargo/bin/rein"), ["check", join("rein", app)], {
+      encoding: "utf8",
+    });
+    expect(`${app}: ${stderr}`).toContain("0 errors, 0 warnings");
   }
 });
 
