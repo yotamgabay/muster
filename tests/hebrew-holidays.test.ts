@@ -32,7 +32,7 @@ it("labels the working days", () => {
     ["2026-09-25", "Eve of Sukkot"],
     ["2027-04-21", "Eve of Passover"],
     ["2027-06-10", "Eve of Shavuot"],
-  ])
+  ] as const)
     expect(at(day), day).toEqual({ day, name, off: false });
   for (const day of dayRange("2026-09-27", "2026-10-02"))
     expect(at(day), day).toEqual({ day, name: "Sukkot (intermediate days)", off: false });
