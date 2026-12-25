@@ -63,11 +63,11 @@ function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemov
 }
 
 /** Points with a tick box when they are something to do, and plain otherwise. */
-export function Points({ rows, tick, remove }: { rows: Row[]; tick: boolean; remove: boolean }) {
+export function Points({ rows, tick, remove, dir }: { rows: Row[]; tick: boolean; remove: boolean; dir: Dir }) {
   const { busy, run, alert } = useRun();
   return (
     <>
-      <ul className="-my-1 divide-y divide-line">
+      <ul dir={dir} className="-my-1 divide-y divide-line">
         {rows.map((r) => (
           <li key={r.id} className="group flex items-start gap-3 py-2.5">
             {tick && (
@@ -173,7 +173,6 @@ export function AddPoint({
         <select
           aria-label="Who does it (optional)"
           value={voice}
-          dir={dir}
           onChange={(e) => setVoice(e.target.value)}
           className={`${inputClass} mt-2`}
         >

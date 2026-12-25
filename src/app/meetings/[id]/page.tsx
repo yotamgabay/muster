@@ -246,11 +246,9 @@ export default async function MeetingPage({ params }: Props) {
       g && (
         <Panel title={g.title}>
           {rows.length > 0 ? (
-            <Points tick={kind !== "decision"} remove rows={rows} />
+            <Points tick={kind !== "decision"} remove rows={rows} dir={dir} />
           ) : (
-            <p className="text-dim">
-              <bdi>Nothing here yet.</bdi>
-            </p>
+            <p className="text-dim">Nothing here yet.</p>
           )}
           <AddPoint
             meetingId={m.id}
@@ -263,21 +261,21 @@ export default async function MeetingPage({ params }: Props) {
       )
     );
   };
-  // In the direction of the meeting's own language, so headings, names and tick boxes stay beside the words.
+  // Only the content follows the meeting's language. Panels, headings and buttons stay left to right.
   const outcome = (
-    <div dir={dir} className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className="grid min-w-0 gap-4">
         {m.summary && (
           <Panel title="Summary">
-            <p dir={dirOf(m.summary)} className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed">
+            <p
+              dir={dirOf(m.summary)}
+              className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
+            >
               {m.summary}
             </p>
             <p className="mt-3 text-sm text-dim">
-              <bdi>
-                Written by a language model. Check anything important.
-                {m.missed > 0 &&
-                  ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
-              </bdi>
+              Written by a language model. Check anything important.
+              {m.missed > 0 && ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
             </p>
           </Panel>
         )}

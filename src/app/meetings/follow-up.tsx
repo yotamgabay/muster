@@ -9,22 +9,26 @@ import { dirOf } from "./shared";
 /** More than this would hide what the last meeting left behind. */
 const SHOWN = 8;
 
-function ByMeeting({ points }: { points: OpenPoint[] }) {
-  return [...Map.groupBy(points, (p) => p.meetingId)].map(([id, rows]) => (
-    <div key={id} className="mt-3 first:mt-0">
-      <p className="mb-1 text-sm text-dim">
-        <Link href={`/meetings/${id}`} className="underline underline-offset-2 hover:text-ink">
-          <bdi>{rows[0]?.title}</bdi>
-        </Link>
-        , <bdi>{formatDay(rows[0]?.day ?? "")}</bdi>
-      </p>
-      <Points
-        tick
-        remove={false}
-        rows={rows.map((p) => ({ id: p.id, text: p.text, who: p.who, done: false, source: null }))}
-      />
-    </div>
-  ));
+function ByMeeting({ points, dirs }: { points: OpenPoint[]; dirs: Map<number, "rtl" | "ltr"> }) {
+  return [...Map.groupBy(points, (p) => p.meetingId)].map(([id, rows]) => {
+    const dir = dirs.get(id) ?? "ltr";
+    return (
+      <div key={id} className="mt-3 first:mt-0">
+        <p dir={dir} className="mb-1 text-sm text-dim">
+          <Link href={`/meetings/${id}`} className="underline underline-offset-2 hover:text-ink">
+            <bdi>{rows[0]?.title}</bdi>
+          </Link>
+          , <bdi>{formatDay(rows[0]?.day ?? "")}</bdi>
+        </p>
+        <Points
+          tick
+          remove={false}
+          dir={dir}
+          rows={rows.map((p) => ({ id: p.id, text: p.text, who: p.who, done: false, source: null }))}
+        />
+      </div>
+    );
+  });
 }
 const asText = (title: string, points: OpenPoint[]) =>
   points.length ? [`${title}\n${points.map((p) => `- ${p.text}${p.who && ` (${p.who})`}`).join("\n")}`] : [];
@@ -48,8 +52,15 @@ export function FollowUp({
   ].filter((l) => l.points.length);
   if (!todos.length && !lists.length) return null;
   const older = todos.slice(SHOWN);
+  // One direction per meeting, from all its open points, so a meeting reads the same under every heading.
+  const all = [...todos, ...lists.flatMap((l) => l.points)];
+  const dirs = new Map(
+    [...Map.groupBy(all, (p) => p.meetingId)].map(
+      ([id, rows]) => [id, dirOf(rows.map((p) => p.text).join(" "))] as const,
+    ),
+  );
   return (
-    <div dir={dirOf([...todos, ...lists.flatMap((l) => l.points)].map((p) => p.text).join(" "))} className={className}>
+    <div className={className}>
       <Panel
         title={title}
         actions={
@@ -61,12 +72,12 @@ export function FollowUp({
         {todos.length > 0 && (
           <section>
             <h3 className="mb-2 font-medium">Still to do</h3>
-            <ByMeeting points={todos.slice(0, SHOWN)} />
+            <ByMeeting points={todos.slice(0, SHOWN)} dirs={dirs} />
             {older.length > 0 && (
               <details className="mt-3">
                 <summary className="text-sm font-medium">{older.length} more</summary>
                 <div className="mt-3">
-                  <ByMeeting points={older} />
+                  <ByMeeting points={older} dirs={dirs} />
                 </div>
               </details>
             )}
@@ -75,7 +86,7 @@ export function FollowUp({
         {lists.map((l) => (
           <section key={l.title} className="mt-5 border-t border-line pt-5 first:mt-0 first:border-0 first:pt-0">
             <h3 className="mb-2 font-medium">{l.title}</h3>
-            <ByMeeting points={l.points} />
+            <ByMeeting points={l.points} dirs={dirs} />
           </section>
         ))}
       </Panel>
