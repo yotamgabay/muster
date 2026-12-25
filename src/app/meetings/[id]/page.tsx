@@ -187,6 +187,7 @@ export default async function MeetingPage({ params }: Props) {
   const lines = listLines(m.id);
   const points = listPoints(m.id);
   const names = new Map(voices.map((v) => [v.id, voiceName(v, members)]));
+  const owners = [...new Map([...names].map(([id, name]) => [name, id] as const))].map(([name, id]) => ({ id, name }));
   const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
   const at = new Map(lines.map((l) => [l.n, l.at]));
   const who = (p: MeetingPoint) => (p.kind === "todo" && p.voiceId !== null && names.get(p.voiceId)) || "";
@@ -249,7 +250,13 @@ export default async function MeetingPage({ params }: Props) {
               <bdi>Nothing here yet.</bdi>
             </p>
           )}
-          <AddPoint meetingId={m.id} kind={kind} label={g.add} dir={dir} />
+          <AddPoint
+            meetingId={m.id}
+            kind={kind}
+            label={g.add}
+            dir={dir}
+            voices={kind === "todo" ? owners : undefined}
+          />
         </Panel>
       )
     );
