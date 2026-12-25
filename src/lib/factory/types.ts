@@ -48,6 +48,8 @@ export interface FactoryApp {
   name: string;
   title: string;
   description: string;
+  /** The part of the lifecycle it helps with, such as Build. */
+  stage: string;
   inputs: AppInput[];
   /** Ends in a branch that the lead can merge. Otherwise it only writes a report. */
   changesCode: boolean;

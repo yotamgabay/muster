@@ -15,6 +15,7 @@
   },
   "muster": {
     "title": "Review a branch",
+    "stage": "Check",
     "changesCode": false
   }
 }

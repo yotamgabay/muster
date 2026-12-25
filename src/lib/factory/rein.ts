@@ -35,7 +35,7 @@ interface Described {
   inputs: { name: string; type: string; description: string }[];
 }
 interface Manifest {
-  muster?: { title?: string; changesCode?: boolean; hidden?: boolean };
+  muster?: { title?: string; stage?: string; changesCode?: boolean; hidden?: boolean };
 }
 
 export async function listApps(): Promise<FactoryApp[]> {
@@ -51,6 +51,7 @@ export async function listApps(): Promise<FactoryApp[]> {
           name: x.name,
           title: muster?.title ?? x.name,
           description: x.description,
+          stage: muster?.stage ?? "Other",
           inputs: inputs.filter((p) => p.type === "string").map((p) => ({ name: p.name, description: p.description })),
           changesCode: muster?.changesCode ?? false,
         };

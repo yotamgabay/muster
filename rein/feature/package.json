@@ -15,6 +15,7 @@
   },
   "muster": {
     "title": "Build a feature",
+    "stage": "Build",
     "changesCode": true
   }
 }

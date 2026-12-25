@@ -11,6 +11,7 @@
   },
   "muster": {
     "title": "Write release notes",
+    "stage": "Ship",
     "changesCode": false
   }
 }

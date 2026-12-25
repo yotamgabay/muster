@@ -11,6 +11,7 @@
   },
   "muster": {
     "title": "Make a logo",
+    "stage": "Build",
     "changesCode": false
   }
 }
