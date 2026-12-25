@@ -146,12 +146,7 @@ function Holidays({ holidays, hebrew }: { holidays: Holiday[]; hebrew: boolean }
       <p className="mb-4 text-sm text-dim">Days nobody works. They are left out of durations and capacity.</p>
       <SaveForm action={saveHebrewHolidays} className="mb-6">
         <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-md border border-line px-3 has-checked:border-ink has-checked:bg-sunk">
-          <input
-            type="checkbox"
-            name="hebrewHolidays"
-            defaultChecked={hebrew}
-            className="size-4 accent-ink"
-          />
+          <input type="checkbox" name="hebrewHolidays" defaultChecked={hebrew} className="size-4 accent-ink" />
           <span>Show Hebrew holidays (Israel)</span>
         </label>
         <p className="mt-2 text-sm text-dim">
