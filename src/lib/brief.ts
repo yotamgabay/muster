@@ -4,6 +4,7 @@ import {
   dist,
   isAuthor,
   isDoneIssue,
+  isReviewIssue,
   issueFlows,
   isUnderWay,
   isWorkingDay,
@@ -276,7 +277,7 @@ export interface StandupRow {
   member: Member;
   finished: IssueFlow[];
   opened: PullRequest[];
-  now: (IssueFlow & { late: boolean })[];
+  now: (IssueFlow & { late: boolean; inReview: boolean })[];
 }
 export interface Standup {
   since: string;
@@ -310,7 +311,7 @@ export function standup(s: Snapshot, now: Date = new Date()): Standup {
       now: mine
         .filter(isUnderWay)
         .sort((a, b) => b.ageDays - a.ageDays)
-        .map((f) => ({ ...f, late: late.has(f.issue.key) })),
+        .map((f) => ({ ...f, late: late.has(f.issue.key), inReview: isReviewIssue(s, f.issue) })),
     });
   }
   return out;
@@ -324,7 +325,8 @@ export function standupText(st: Standup, day: string): string {
     lines.push("", r.member.name);
     for (const f of r.finished) lines.push(`- Finished: ${issue(f)}`);
     for (const p of r.opened) lines.push(`- Opened: ${p.title}`);
-    for (const f of r.now) lines.push(`- In progress: ${issue(f)}${f.late ? " (longer than usual)" : ""}`);
+    for (const f of r.now)
+      lines.push(`- ${f.inReview ? "In review" : "In progress"}: ${issue(f)}${f.late ? " (longer than usual)" : ""}`);
     if (!r.finished.length && !r.opened.length && !r.now.length) lines.push("- No tracked work");
   }
   if (st.away.length) lines.push("", `Away: ${st.away.map((a) => a.member.name).join(", ")}`);

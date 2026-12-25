@@ -138,6 +138,10 @@ export function isDoneIssue(s: Snapshot, issue: Issue): boolean {
   return issue.statusCategory === "done" || s.settings.doneStatuses.some((x) => norm(x) === norm(issue.status));
 }
 
+export function isReviewIssue(s: Snapshot, issue: Issue): boolean {
+  return statusSet(s.settings.reviewStatuses).has(norm(issue.status));
+}
+
 function groupBy<T>(items: T[], key: (item: T) => string | null): Map<string, T[]> {
   const out = new Map<string, T[]>();
   for (const item of items) {

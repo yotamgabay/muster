@@ -76,11 +76,11 @@ export default function StandupPage() {
                   {r.now.map((f) => (
                     <Line
                       key={f.issue.key}
-                      tag={f.late ? "Slow" : "Doing"}
+                      tag={f.late ? "Slow" : f.inReview ? "In review" : "Doing"}
                       strong={f.late}
                       name={f.issue.summary}
                       href={f.issue.url}
-                      note={`${f.issue.key}${f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`}${f.late ? " so far" : ""}`}
+                      note={`${f.issue.key}${f.late && f.inReview ? ", in review" : ""}${f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`}${f.late ? " so far" : ""}`}
                     />
                   ))}
                   {!r.finished.length && !r.opened.length && !r.now.length && (
