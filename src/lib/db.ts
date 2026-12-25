@@ -230,9 +230,9 @@ export function lastSyncs(): SyncRun[] {
 }
 /** The last successful run per source: the data on screen was last good at that time. */
 export function lastGoodSyncs(): SyncRun[] {
-  return all<SyncRun>("SELECT * FROM sync_run WHERE id IN (SELECT MAX(id) FROM sync_run WHERE ok=1 GROUP BY source)").map(
-    (r) => ({ ...r, ok: !!r.ok }),
-  );
+  return all<SyncRun>(
+    "SELECT * FROM sync_run WHERE id IN (SELECT MAX(id) FROM sync_run WHERE ok=1 GROUP BY source)",
+  ).map((r) => ({ ...r, ok: !!r.ok }));
 }
 /** Sources with the settings they need to sync. Sample data connects nothing. */
 export function connectedSources(): SyncRun["source"][] {

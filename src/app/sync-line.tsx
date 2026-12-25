@@ -12,19 +12,17 @@ export function SyncLine({ updated, failed }: { updated: string; failed: string 
     <div className="-mt-4 mb-4 flex flex-wrap items-center gap-x-3 text-sm text-dim">
       <p role="status">
         {updated}.
-        {pending ? (
-          " This can take a few minutes."
-        ) : (
-          problem && (
-            <>
-              {" "}
-              <span className="font-medium text-accent">{problem}</span>{" "}
-              <Link href="/settings" className="underline underline-offset-2">
-                See why
-              </Link>
-            </>
-          )
-        )}
+        {pending
+          ? " This can take a few minutes."
+          : problem && (
+              <>
+                {" "}
+                <span className="font-medium text-accent">{problem}</span>{" "}
+                <Link href="/settings" className="underline underline-offset-2">
+                  See why
+                </Link>
+              </>
+            )}
       </p>
       <button
         type="button"

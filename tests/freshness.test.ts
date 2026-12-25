@@ -153,7 +153,8 @@ describe("syncConnected", () => {
     db.saveSettings({ jiraSite: "acme.atlassian.net", jiraEmail: "lead@acme.com", jiraProjects: ["ORB"] });
     db.setSecret("jiraToken", "token-12345678");
   };
-  const connectGithub = () => db.saveSettings({ githubHost: "github.com", githubAuth: "cli", githubRepos: ["acme/web"] });
+  const connectGithub = () =>
+    db.saveSettings({ githubHost: "github.com", githubAuth: "cli", githubRepos: ["acme/web"] });
   const now = () => freshness(db.connectedSources(), db.lastSyncs(), db.lastGoodSyncs(), new Date());
   const runs = () => (db.db("live").prepare("SELECT COUNT(*) AS n FROM sync_run").get() as { n: number }).n;
 
@@ -172,7 +173,12 @@ describe("syncConnected", () => {
     expect(mocks.fetchJira).toHaveBeenCalledTimes(1);
     expect(mocks.fetchGithub).toHaveBeenCalledTimes(1);
     expect(runs()).toBe(2);
-    expect(db.lastSyncs().map((r) => r.source).sort()).toEqual(["github", "jira"]);
+    expect(
+      db
+        .lastSyncs()
+        .map((r) => r.source)
+        .sort(),
+    ).toEqual(["github", "jira"]);
   });
 
   it("shows the new time after a successful sync", async () => {
