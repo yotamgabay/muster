@@ -228,6 +228,21 @@ export function lastSyncs(): SyncRun[] {
     ok: !!r.ok,
   }));
 }
+/** The last successful run per source: the data on screen was last good at that time. */
+export function lastGoodSyncs(): SyncRun[] {
+  return all<SyncRun>(
+    "SELECT * FROM sync_run WHERE id IN (SELECT MAX(id) FROM sync_run WHERE ok=1 GROUP BY source)",
+  ).map((r) => ({ ...r, ok: !!r.ok }));
+}
+/** Sources with the settings they need to sync. Sample data connects nothing. */
+export function connectedSources(): SyncRun["source"][] {
+  if (getMode() === "demo") return [];
+  const s = getSettings();
+  const out: SyncRun["source"][] = [];
+  if (s.jiraSite && s.jiraEmail && s.jiraProjects.length && hasSecret("jiraToken")) out.push("jira");
+  if (s.githubHost && s.githubRepos.length && (s.githubAuth === "cli" || hasSecret("githubToken"))) out.push("github");
+  return out;
+}
 /** Syncing only concerns real data, so runs are recorded there even if the mode has changed meanwhile. */
 export function recordSync(source: SyncRun["source"], ok: boolean, message: string) {
   db("live")

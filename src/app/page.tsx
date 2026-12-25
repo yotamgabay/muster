@@ -4,11 +4,13 @@ import { LoadBar, TextLink } from "@/components/charts";
 import { buttonClass, Empty, PageHead, Panel, PRESENCE_META } from "@/components/ui";
 import { type Attention, type Health, inDays, needsYou, plural, sprintHealth } from "@/lib/brief";
 import { addDays, dayRange, formatDay, toDay, today } from "@/lib/dates";
-import { loadSnapshot } from "@/lib/db";
+import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
+import { freshness } from "@/lib/freshness";
 import { isWorkingDay } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { type PresenceStatus, WORKING_STATUSES } from "@/lib/types";
 import { select } from "./planner/select";
+import { SyncLine } from "./sync-line";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -69,6 +71,7 @@ export default function TodayPage() {
       </>
     );
   }
+  const fresh = freshness(connectedSources(), lastSyncs(), lastGoodSyncs());
   const now = today();
   const workingDay = isWorkingDay(s, null, now);
   const holiday = s.holidays.find((h) => h.day === now);
@@ -135,6 +138,7 @@ export default function TodayPage() {
           )
         }
       />
+      {fresh && <SyncLine updated={fresh.updated} failed={fresh.failed} />}
       <ul aria-label="Roll call" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {members.map((m) => {
           const st = marked.get(m.id);
