@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, fromDay } from "@/lib/dates";
-import { loadFacts, planSprint } from "@/lib/planner";
+import { loadFacts, loadWords, planSprint } from "@/lib/planner";
 import type { Issue, Member, MemberPlan, Snapshot, Transition } from "@/lib/types";
 
 const now = new Date(2026, 2, 2, 12); // Monday 2 March 2026
@@ -101,12 +101,19 @@ describe("planSprint", () => {
     expect(p.advice.length).toBeLessThanOrEqual(6);
     expect(JSON.stringify(p.advice)).not.toContain("\u2014");
   });
-  it("sprint load within the team range reads as fitting, even if one person is over", () => {
+  it("sprint load is worded from the team figures, even if one person is over", () => {
     const s = snap([member(1, "Ana"), member(2, "Bo")], [todo("S-1", "j1", 14), todo("S-2", "j2", 6)]);
     const p = planSprint(s, range, now);
     expect(p.members[0]!.assigned).toBeGreaterThan(p.members[0]!.high);
     expect(p.assigned).toBe(20);
-    expect(p.advice.map((x) => x.title)).toContain("Sprint load fits the estimate");
+    expect(p.advice[0]!.title).toBe("Sprint load matches the usual figure");
+    expect(JSON.stringify(p.advice)).not.toContain("Sprint load fits the estimate");
+  });
+  it("sprint load above the usual figure but within the range is worded so", () => {
+    const s = snap([member(1, "Ana"), member(2, "Bo")], [todo("S-1", "j1", 15), todo("S-2", "j2", 6)]);
+    const p = planSprint(s, range, now);
+    expect(p.assigned).toBe(21);
+    expect(p.advice[0]!.title).toBe("Sprint load is above the usual figure, still within the range");
   });
   it("states plain figures for each person", () => {
     const base: MemberPlan = {
@@ -150,5 +157,20 @@ describe("planSprint", () => {
     const p = planSprint(s, range, now);
     expect([p.members[0]!.workingDays, p.members[0]!.availableDays, p.members[0]!.likely]).toEqual([10, 6, 6]);
     expect(p.advice.some((x) => x.title.includes("away"))).toBe(true);
+  });
+});
+
+describe("loadWords", () => {
+  const range = { low: 17, likely: 20, high: 22 };
+  it.each([
+    [23, "S has about 3 points too many", "warn", "Sprint load is 1 point above the team's range"],
+    [22, "S is full", "good", "Sprint load is above the usual figure, still within the range"],
+    [21, "S is full", "good", "Sprint load is above the usual figure, still within the range"],
+    [20, "S is full", "good", "Sprint load matches the usual figure"],
+    [19, "S has room for about 1 point", "good", "Sprint load is below the usual figure, still within the range"],
+    [17, "S has room for about 3 points", "good", "Sprint load is below the usual figure, still within the range"],
+    [16, "S has room for about 4 points", "info", "Sprint has room for about 4 points"],
+  ])("load %i reads as %s", (load, verdict, tone, title) => {
+    expect(loadWords("S", load, range)).toEqual({ verdict, tone, title });
   });
 });

@@ -147,14 +147,46 @@ const about = (members: MemberPlan[]) => {
   return only && !others.length ? { memberId: only.memberId } : {};
 };
 
-/** The sprint as a whole. Load within the team range always reads as fitting, even if one person is over theirs. */
+/** The page title and the first advice about the sprint's load, worded the same way. */
+export function loadWords(
+  name: string,
+  load: number,
+  range: { low: number; likely: number; high: number },
+): { verdict: string; tone: Advice["tone"]; title: string } {
+  const { low, likely, high } = range;
+  if (load > high)
+    return {
+      verdict: `${name} has about ${pts(load - likely)} too many`,
+      tone: "warn",
+      title: `Sprint load is ${pts(load - high)} above the team's range`,
+    };
+  if (load > likely)
+    return {
+      verdict: `${name} is full`,
+      tone: "good",
+      title: "Sprint load is above the usual figure, still within the range",
+    };
+  if (load === likely) return { verdict: `${name} is full`, tone: "good", title: "Sprint load matches the usual figure" };
+  if (load >= low)
+    return {
+      verdict: `${name} has room for about ${pts(likely - load)}`,
+      tone: "good",
+      title: "Sprint load is below the usual figure, still within the range",
+    };
+  return {
+    verdict: `${name} has room for about ${pts(likely - load)}`,
+    tone: "info",
+    title: `Sprint has room for about ${pts(likely - load)}`,
+  };
+}
+
+/** The sprint as a whole. The wording follows the team figures, even if one person is over theirs. */
 function loadAdvice(plan: Plan): Advice[] {
   const load = plan.assigned + plan.unassigned;
   const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
   const detail = `${pts(load)} open in the sprint${loose}. The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
-  if (load > plan.high) return [{ tone: "warn", title: `Sprint is over capacity by ${pts(load - plan.high)}`, detail }];
-  if (load < plan.low) return [{ tone: "info", title: `Sprint has room for about ${pts(plan.likely - load)}`, detail }];
-  return [{ tone: "good", title: "Sprint load fits the estimate", detail }];
+  const { tone, title } = loadWords("Sprint", load, plan);
+  return [{ tone, title, detail }];
 }
 
 function awayAdvice(plan: Plan, name: Name): Advice[] {
