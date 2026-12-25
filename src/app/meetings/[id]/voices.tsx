@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/ui";
 import { setVoice } from "../actions";
+import { dirOf } from "../shared";
 
 export interface VoiceRow {
   id: number;
@@ -67,6 +68,25 @@ function VoiceName({ voice, team }: { voice: VoiceRow; team: { id: number; name:
   );
 }
 
+/** The label changes with data-on, which the player sets; see sound.tsx. */
+function Listen({ at }: { at: number }) {
+  return (
+    <button
+      type="button"
+      data-at={at}
+      data-for={8}
+      className="group inline-flex min-h-7 w-20 shrink-0 items-center justify-center gap-1.5 rounded-md border border-line text-sm font-medium hover:border-ink data-on:border-brand"
+    >
+      <svg aria-hidden viewBox="0 0 12 12" className="size-2.5 fill-current">
+        <path d="M2 1v10l9-5z" className="group-data-on:hidden" />
+        <path d="M2 2h8v8H2z" className="hidden group-data-on:block" />
+      </svg>
+      <span className="group-data-on:hidden">Listen</span>
+      <span className="hidden group-data-on:inline">Stop</span>
+    </button>
+  );
+}
+
 export function Voices({
   voices,
   team,
@@ -80,30 +100,25 @@ export function Voices({
   return (
     <ul className="divide-y divide-line">
       {voices.map((v) => (
-        <li key={v.id} className="grid gap-x-6 gap-y-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_15rem]">
-          <div className="min-w-0">
-            <p dir="auto" className="font-medium">
-              {v.label}
+        <li
+          key={v.id}
+          className="grid items-start gap-x-8 gap-y-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[15rem_minmax(0,1fr)]"
+        >
+          <div>
+            <p className="mb-1 font-medium">
+              <bdi>{v.label}</bdi>
             </p>
-            {v.quotes.map((q) => (
-              <div key={q.text} className="mt-1 flex items-start gap-3">
-                {sound && q.at !== null && (
-                  <button
-                    type="button"
-                    data-at={q.at}
-                    data-for={8}
-                    className="shrink-0 text-sm underline underline-offset-2"
-                  >
-                    Listen
-                  </button>
-                )}
-                <p dir="auto" className="line-clamp-2 min-w-0 flex-1 text-dim">
-                  “{q.text}”
-                </p>
-              </div>
-            ))}
+            <VoiceName voice={v} team={team} />
           </div>
-          <VoiceName voice={v} team={team} />
+          <ul className="grid gap-2">
+            {v.quotes.map((q) => (
+              // The words start right beside their button, whichever way they are read.
+              <li key={q.text} dir={dirOf(q.text)} className="flex items-start gap-3">
+                {sound && q.at !== null && <Listen at={q.at} />}
+                <p className="line-clamp-2 min-w-0 max-w-[65ch] flex-1 [overflow-wrap:anywhere]">{q.text}</p>
+              </li>
+            ))}
+          </ul>
         </li>
       ))}
     </ul>

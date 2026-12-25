@@ -14,11 +14,13 @@ export interface RecorderState {
   id: number;
   status: "idle" | "starting" | "on" | "paused" | "saving";
   seconds: number;
+  /** How much of it Muster has written to disk, in seconds. Only for showing. */
+  saved: number;
   /** 0 to 1. */
   level: number;
   problem: string;
 }
-const IDLE: RecorderState = { id: 0, status: "idle", seconds: 0, level: 0, problem: "" };
+const IDLE: RecorderState = { id: 0, status: "idle", seconds: 0, saved: 0, level: 0, problem: "" };
 let state = IDLE;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<RecorderState>) => {
@@ -69,6 +71,7 @@ function flush(s: Session): Promise<void> {
         await send(s.id, s.sent, body);
         s.waiting.splice(0, count);
         s.sent += body.size;
+        set({ saved: s.sent / 2 / RATE });
       }
       if (state.problem) set({ problem: "" });
     } catch (e) {

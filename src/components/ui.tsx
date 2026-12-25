@@ -21,7 +21,7 @@ export function Panel({
   tone = "bg-panel",
   className = "",
 }: {
-  title?: string;
+  title?: ReactNode;
   note?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;

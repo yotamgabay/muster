@@ -6,6 +6,7 @@ import { Button, buttonClass, inputClass } from "@/components/ui";
 import type { Offer } from "@/lib/meetings/models";
 import type { JobView } from "@/lib/meetings/store";
 import { type Result, startSummary, stopSummary } from "../actions";
+import { Bar } from "../bar";
 import { useProgress } from "../use-progress";
 
 export function Summarise({
@@ -42,8 +43,12 @@ export function Summarise({
   if (running)
     return (
       <div>
-        <p role="status">{job.done < job.total ? `Step ${job.done + 1} of ${job.total}…` : "Writing the summary…"}</p>
-        <progress value={job.done} max={job.total + 1} aria-label="Summary" className="my-3 h-2 w-full accent-brand" />
+        <p role="status">
+          {job.done < job.total
+            ? `Reading the meeting, step ${job.done + 1} of ${job.total}…`
+            : "Putting the summary together…"}
+        </p>
+        <Bar share={job.done / (job.total + 1)} label="Summary" />
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={busy} onClick={() => run(() => stopSummary(meetingId))}>
             Stop
@@ -57,7 +62,7 @@ export function Summarise({
     return (
       <div>
         <p className="mb-3 max-w-[70ch] text-dim">
-          {problem || "Connect your LiteLLM server, and Muster writes the summary, the to-do list and what to change."}
+          {problem || "Connect your LiteLLM server first. The text goes there only when you ask for a summary."}
         </p>
         <div className="flex flex-wrap gap-2">
           <Link href="/settings#llm" className={buttonClass.primary}>
@@ -105,7 +110,7 @@ export function Summarise({
         </select>
       </div>
       <p className="mt-3 text-sm text-dim">
-        {unnamed ? "Name the voices first, so tasks go to the right person. " : ""}
+        {unnamed ? "Tasks go to the right person when the voices have names. " : ""}
         {again
           ? "This replaces the points it wrote before. Ticked and added ones stay."
           : "The text goes to the model you choose. The recording stays here."}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { CopyButton } from "@/app/standup/copy";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
@@ -8,10 +9,14 @@ import { listModels } from "@/lib/meetings/models";
 import { RATE, soundBytes } from "@/lib/meetings/recording";
 import { getMeeting, getRecording, jobView, listLines, listPoints, listVoices, voiceName } from "@/lib/meetings/store";
 import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
+import { Check } from "../bar";
+import { FollowUp } from "../follow-up";
 import { AddPoint, Points, type Row } from "../points";
-import { KIND_LABEL, length, stamp } from "../shared";
-import { DeleteButton } from "./delete-button";
-import { RecordingPanel } from "./recording";
+import { dirOf, KIND_LABEL, length, stamp } from "../shared";
+import { Deleting } from "./deleting";
+import { Find } from "./find";
+import { Again, RecordingPanel } from "./recording";
+import { Rename } from "./rename";
 import { Sound } from "./sound";
 import { Summarise } from "./summarise";
 import { Voices } from "./voices";
@@ -26,16 +31,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const GROUPS: { kind: PointKind; title: string; add: string }[] = [
-  { kind: "change", title: "What to change", add: "Add a change" },
   { kind: "todo", title: "To do", add: "Add a task" },
   { kind: "decision", title: "Decided", add: "Add a decision" },
+  { kind: "change", title: "What to change", add: "Add a change" },
 ];
 
 /** The longest things a voice said are the easiest to recognise someone by. */
 function quotes(lines: MeetingLine[], voiceId: number) {
-  return lines
-    .filter((l) => l.voiceId === voiceId)
-    .sort((a, b) => b.text.length - a.text.length)
+  const own = lines.filter((l) => l.voiceId === voiceId).sort((a, b) => b.text.length - a.text.length);
+  const texts = new Set<string>();
+  return own
+    .filter((l) => !texts.has(l.text) && texts.add(l.text))
     .slice(0, 2)
     .map((l) => ({ text: l.text.slice(0, 240), at: l.at }));
 }
@@ -50,52 +56,120 @@ function asText(m: Meeting, points: MeetingPoint[], who: (p: MeetingPoint) => st
   return [`${m.title}, ${formatDay(m.day)}`, m.summary, ...groups].filter(Boolean).join("\n\n");
 }
 
+const POINT_LABEL: Record<PointKind, string> = { todo: "To do", decision: "Decided", change: "To change" };
+
 function TranscriptLines({
   lines,
   names,
+  points,
   sound,
 }: {
   lines: MeetingLine[];
   names: Map<number, string>;
+  points: MeetingPoint[];
   sound: boolean;
 }) {
+  const kinds = Map.groupBy(points, (p) => p.line);
+  const timed = lines.some((l) => l.at !== null);
   return (
-    <ol className="grid gap-3">
+    <ol
+      id="transcript"
+      dir={dirOf(lines.map((l) => l.text).join(" "))}
+      className={`group/lines ${timed ? "[--cols:8.5rem_3.75rem_minmax(0,1fr)]" : "[--cols:8.5rem_minmax(0,1fr)]"}`}
+    >
       {lines.map((l, i) => {
         const who = names.get(l.voiceId) ?? "";
         const same = who === names.get(lines[i - 1]?.voiceId ?? 0);
+        const time = l.at === null ? "" : stamp(l.at);
         return (
           <li
             key={l.n}
             id={`l${l.n}`}
+            tabIndex={-1}
+            data-who={who}
+            data-from={l.at ?? undefined}
             // Off-screen lines are not laid out, so a two-hour transcript opens at once.
-            className="scroll-mt-8 rounded-md [contain-intrinsic-size:auto_4rem] [content-visibility:auto] target:bg-warn-soft"
+            className={`grid scroll-mt-40 grid-cols-[auto_minmax(0,1fr)] gap-x-4 rounded-md px-2 py-1 outline-none [contain-intrinsic-size:auto_2.5rem] [content-visibility:auto] sm:scroll-mt-24 md:grid-cols-(--cols) data-now:bg-good-soft target:bg-warn-soft focus:bg-warn-soft ${same ? "" : "mt-2 first:mt-0"}`}
           >
-            {!same && (
-              <p className="flex items-baseline gap-2">
-                <bdi className="font-medium">{who}</bdi>
-                {l.at !== null &&
-                  (sound ? (
-                    <button
-                      type="button"
-                      data-at={l.at}
-                      aria-label={`Play from ${stamp(l.at)}`}
-                      className="text-sm text-dim underline underline-offset-2"
-                    >
-                      {stamp(l.at)}
-                    </button>
-                  ) : (
-                    <span className="text-sm text-dim">{stamp(l.at)}</span>
-                  ))}
-              </p>
-            )}
-            <p dir="auto" className="max-w-[80ch] [overflow-wrap:anywhere]">
-              {l.text}
-            </p>
+            {/* The same person going on needs no second name, unless the lines between are hidden. */}
+            <span
+              className={`truncate font-medium ${same ? "max-md:hidden md:invisible group-data-found/lines:visible group-data-found/lines:block" : ""}`}
+            >
+              <bdi>{who}</bdi>
+            </span>
+            {timed &&
+              (sound && time ? (
+                <button
+                  type="button"
+                  data-at={l.at}
+                  aria-label={`Play from ${time}`}
+                  className="self-start justify-self-start text-sm leading-[1.6] tabular-nums text-dim underline underline-offset-2 hover:text-ink data-on:font-medium data-on:text-ink"
+                >
+                  {time}
+                </button>
+              ) : (
+                <span className="text-sm leading-[1.6] tabular-nums text-dim">{time}</span>
+              ))}
+            <div className="max-w-[72ch] max-md:col-span-2 [overflow-wrap:anywhere]">
+              <bdi data-text dir={dirOf(l.text)}>
+                {l.text}
+              </bdi>
+              {[...new Set(kinds.get(l.n)?.map((p) => p.kind))].map((k) => (
+                <span key={k} className="ms-2 inline-block rounded-sm bg-sunk px-1.5 text-sm">
+                  {POINT_LABEL[k]}
+                </span>
+              ))}
+              <a
+                href={`#l${l.n}`}
+                className="ms-2 hidden text-sm text-dim underline underline-offset-2 hover:text-ink group-data-found/lines:inline"
+              >
+                Show around it
+              </a>
+            </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+function Step({
+  n,
+  title,
+  note,
+  done,
+  children,
+}: {
+  n: number;
+  title: string;
+  note?: string;
+  done?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="py-6 first:pt-0 last:pb-0">
+      <div className="mb-4 flex items-start gap-3">
+        <span
+          aria-hidden
+          className={`grid size-7 shrink-0 place-items-center rounded-full font-medium ${done ? "bg-good-soft" : "bg-sunk"}`}
+        >
+          {done ? <Check /> : n}
+        </span>
+        <div>
+          <h2 className="text-lg font-medium leading-7">{title}</h2>
+          {note && <p className="text-sm text-dim">{note}</p>}
+        </div>
+      </div>
+      <div className="sm:ps-10">{children}</div>
+    </li>
+  );
+}
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="py-5 first:pt-0 last:pb-0">
+      <h3 className="mb-3 font-medium">{title}</h3>
+      {children}
+    </section>
   );
 }
 
@@ -107,20 +181,27 @@ export default async function MeetingPage({ params }: Props) {
   const lines = listLines(m.id);
   const points = listPoints(m.id);
   const names = new Map(voices.map((v) => [v.id, voiceName(v, members)]));
-  const unnamed = voices.filter((v) => !v.memberId && !v.name);
+  const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
+  const at = new Map(lines.map((l) => [l.n, l.at]));
   const who = (p: MeetingPoint) => (p.kind === "todo" && p.voiceId !== null && names.get(p.voiceId)) || "";
-  const row = (p: MeetingPoint): Row => ({
-    id: p.id,
-    text: p.text,
-    note: who(p),
-    done: p.done,
-    href: p.line === null ? null : `#l${p.line}`,
-  });
+  const row = (p: MeetingPoint): Row => {
+    const time = p.line === null ? null : at.get(p.line);
+    return {
+      id: p.id,
+      text: p.text,
+      who: who(p),
+      done: p.done,
+      source: time === undefined || p.line === null ? null : { href: `#l${p.line}`, time: time ? stamp(time) : "" },
+    };
+  };
   const job = jobView(m.id);
-  const people = new Set(names.values()).size;
+  const running = job?.state === "running";
+  const people = [...new Set(names.values())];
   const rec = getRecording(m.id);
   const bytes = soundBytes(m.id);
   const sound = rec?.state === "done" && bytes > 0;
+  const dir = dirOf([m.summary, ...points.map((p) => p.text)].join(" ") || m.title);
+
   const naming = (
     <Voices
       voices={voices.map((v) => ({
@@ -134,23 +215,62 @@ export default async function MeetingPage({ params }: Props) {
       team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
     />
   );
-  const whoIsWho = unnamed.length > 0 && (
-    <Panel title="Who is who?" note="Pick a name for each voice. Two voices can be the same person.">
-      {naming}
-    </Panel>
-  );
   const writer = (
     <Summarise
       key={job?.state ?? "none"}
       meetingId={m.id}
       job={job}
-      offer={job?.state === "running" || !lines.length ? { models: [], problem: "" } : await listModels()}
+      offer={running || !lines.length ? { models: [], problem: "" } : await listModels()}
       preferred={getSettings().summaryModel}
       again={!!m.summary}
-      unnamed={unnamed.length > 0}
+      unnamed={unnamed > 0}
     />
   );
-  const recording = rec && <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} />;
+  const group = (kind: PointKind) => {
+    const g = GROUPS.find((x) => x.kind === kind);
+    const rows = points.filter((p) => p.kind === kind).map(row);
+    return (
+      g && (
+        <Panel title={g.title}>
+          {rows.length > 0 ? (
+            <Points tick={kind !== "decision"} remove rows={rows} />
+          ) : (
+            <p className="text-dim">
+              <bdi>Nothing here yet.</bdi>
+            </p>
+          )}
+          <AddPoint meetingId={m.id} kind={kind} label={g.add} dir={dir} />
+        </Panel>
+      )
+    );
+  };
+  // In the direction of the meeting's own language, so headings, names and tick boxes stay beside the words.
+  const outcome = (
+    <div dir={dir} className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-4">
+        {m.summary && (
+          <Panel title="Summary">
+            <p dir={dirOf(m.summary)} className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed">
+              {m.summary}
+            </p>
+            <p className="mt-3 text-sm text-dim">
+              <bdi>
+                Written by a language model. Check anything important.
+                {m.missed > 0 &&
+                  ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
+              </bdi>
+            </p>
+          </Panel>
+        )}
+        {group("decision")}
+      </div>
+      <div className="grid min-w-0 gap-4">
+        {group("todo")}
+        {group("change")}
+      </div>
+    </div>
+  );
+  const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
   return (
     <>
       <PageHead
@@ -159,55 +279,93 @@ export default async function MeetingPage({ params }: Props) {
           KIND_LABEL[m.kind],
           formatDay(m.day, { weekday: "long", day: "numeric", month: "long" }),
           m.seconds ? length(m.seconds) : "",
-          people ? (people === 1 ? "1 voice" : `${people} people`) : "",
+          people.length ? (people.length === 1 ? "1 voice" : `${people.length} people`) : "",
         ]
           .filter(Boolean)
           .join(" · ")}
         actions={(m.summary || points.length > 0) && <CopyButton text={asText(m, points, who)} />}
       />
       <div className="grid gap-4">
-        {rec && rec.state !== "done" && <Panel title="Recording">{recording}</Panel>}
+        {rec && rec.state !== "done" && (
+          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE}>
+            <FollowUp title="From earlier meetings" />
+          </RecordingPanel>
+        )}
         {lines.length > 0 && (
           <>
-            {!m.summary && whoIsWho}
-            <Panel title="Summary">
-              {m.summary && !(job?.state === "running") ? (
-                <p dir="auto" className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed">
-                  {m.summary}
-                </p>
-              ) : (
-                writer
-              )}
-              {m.summary && m.missed > 0 && (
-                <p className="mt-3 text-sm text-dim">
-                  The model could not read {m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.
-                </p>
-              )}
-              {m.summary && (
-                <p className="mt-3 text-sm text-dim">Written by a language model. Check anything important.</p>
-              )}
-            </Panel>
-            <div className="grid items-start gap-4 lg:grid-cols-3">
-              {GROUPS.map((g) => (
-                <Panel key={g.kind} title={g.title}>
-                  <Points tick={g.kind === "todo"} remove rows={points.filter((p) => p.kind === g.kind).map(row)} />
-                  <AddPoint meetingId={m.id} kind={g.kind} label={g.add} />
-                </Panel>
-              ))}
-            </div>
-            {m.summary && whoIsWho}
-            <Fold title="Transcript" note="Everything that was said">
-              {sound && <Sound meetingId={m.id} />}
-              <TranscriptLines lines={lines} names={names} sound={sound} />
+            {!m.summary && (
+              <Panel>
+                <ol className="divide-y divide-line">
+                  {unnamed > 0 ? (
+                    <Step n={1} title="Who is who?" note={namesNote}>
+                      {naming}
+                    </Step>
+                  ) : (
+                    <Step n={1} title="Every voice has a name" done>
+                      <details>
+                        <summary className="list-none [&::-webkit-details-marker]:hidden">
+                          {people.map((p, i) => (
+                            <span key={p}>
+                              {i > 0 && ", "}
+                              <bdi>{p}</bdi>
+                            </span>
+                          ))}
+                          <span className="ms-3 text-sm text-dim underline underline-offset-2">Change</span>
+                        </summary>
+                        <div className="mt-5">{naming}</div>
+                      </details>
+                    </Step>
+                  )}
+                  <Step
+                    n={2}
+                    title={running ? "Writing the summary" : "Get the summary"}
+                    note="The main points, who does what, what was decided and what to change."
+                  >
+                    {writer}
+                  </Step>
+                </ol>
+              </Panel>
+            )}
+            {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
+            {m.summary && job && <Panel title="New summary">{writer}</Panel>}
+            {(m.summary || points.length > 0) && outcome}
+            <Fold title="Transcript" note={sound ? "Read, find and listen" : "Everything that was said"}>
+              <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
+                {sound && <Sound meetingId={m.id} />}
+                <Find people={people} />
+              </div>
+              <TranscriptLines lines={lines} names={names} points={points} sound={sound} />
             </Fold>
-            {unnamed.length === 0 && <Fold title="Change the names">{naming}</Fold>}
-            {m.summary && job?.state !== "running" && <Fold title="Write the summary again">{writer}</Fold>}
-            {rec?.state === "done" && bytes > 0 && <Fold title="Transcribe again">{recording}</Fold>}
+            {m.summary && unnamed > 0 && (
+              <Fold title="Who is who?" note={unnamed === 1 ? "1 voice has no name" : `${unnamed} voices have no name`}>
+                {naming}
+              </Fold>
+            )}
+            {!m.summary && !points.length && (
+              <Fold title="Write it down yourself" note="Tasks, decisions and changes">
+                {outcome}
+              </Fold>
+            )}
           </>
         )}
-        <div>
-          <DeleteButton meetingId={m.id} />
-        </div>
+        <Fold title="Change this meeting" note={lines.length ? "Name, voices, start again, delete" : "Name, delete"}>
+          <div className="divide-y divide-line">
+            <Part title="Name">
+              <Rename key={m.title} meetingId={m.id} title={m.title} />
+            </Part>
+            {m.summary && !unnamed && <Part title="Who is who?">{naming}</Part>}
+            {m.summary && !job && <Part title="Write the summary again">{writer}</Part>}
+            {sound && (
+              <Part title="Transcribe again">
+                <p className="mb-3 max-w-[70ch] text-dim">
+                  Use this when voices are mixed up. It replaces the transcript, its names and what was written from it.
+                </p>
+                <Again rec={rec} label="Transcribe again" />
+              </Part>
+            )}
+            <Deleting meetingId={m.id} sound={sound} />
+          </div>
+        </Fold>
       </div>
     </>
   );

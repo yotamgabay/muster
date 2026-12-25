@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
@@ -68,10 +69,19 @@ export function NewMeeting({ today }: { today: string }) {
       return r.id ?? r.message;
     });
   };
+  if (recorder.id)
+    return (
+      <p>
+        A meeting is being recorded.{" "}
+        <Link href={`/meetings/${recorder.id}`} className="font-medium underline underline-offset-2">
+          Go to it
+        </Link>
+      </p>
+    );
   const off = busy !== "" || recorder.status !== "idle";
   return (
     <form ref={form} onSubmit={start} className="grid gap-4">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem_11rem]">
+      <div className="grid items-end gap-x-3 gap-y-4 sm:grid-cols-[minmax(0,1fr)_8rem_9rem] xl:grid-cols-[minmax(0,1fr)_8rem_9rem_auto]">
         <Field label="Name" htmlFor="title">
           <input
             id="title"
@@ -79,7 +89,7 @@ export function NewMeeting({ today }: { today: string }) {
             dir="auto"
             maxLength={120}
             autoComplete="off"
-            placeholder="Optional"
+            placeholder="You can add this later"
             className={inputClass}
           />
         </Field>
@@ -95,36 +105,37 @@ export function NewMeeting({ today }: { today: string }) {
         <Field label="People talking" htmlFor="people">
           <PeopleSelect id="people" />
         </Field>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" kind="primary" disabled={off}>
+            <span aria-hidden className="size-2.5 rounded-full bg-current" />
+            Record
+          </Button>
+          <Button disabled={off} onClick={() => picker.current?.click()}>
+            Choose a file
+          </Button>
+          <input
+            ref={picker}
+            id="file"
+            type="file"
+            aria-label="Recording or transcript"
+            accept="audio/*,video/mp4,video/webm,.json,.srt,.vtt,.txt"
+            onChange={(e) => bring(e.target.files?.[0])}
+            className="hidden"
+          />
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" kind="primary" disabled={off}>
-          <span aria-hidden className="size-2.5 rounded-full bg-current" />
-          Record
-        </Button>
-        <Button disabled={off} onClick={() => picker.current?.click()}>
-          Choose a file
-        </Button>
-        <input
-          ref={picker}
-          id="file"
-          type="file"
-          aria-label="Recording or transcript"
-          accept="audio/*,video/mp4,video/webm,.json,.srt,.vtt,.txt"
-          onChange={(e) => bring(e.target.files?.[0])}
-          className="hidden"
-        />
-        <p role="status" className="text-dim">
-          {busy}
-        </p>
-      </div>
-      <p className="text-sm text-dim">
-        Tell people that you are recording. A recording from your phone works too, and so does a transcript.
+      <p role="status" className="font-medium empty:hidden">
+        {busy}
       </p>
       {error && (
-        <p role="alert" className="font-medium">
+        <p role="alert" className="rounded-md bg-bad-soft px-3 py-2 font-medium">
           {error}
         </p>
       )}
+      <div className="text-sm text-dim">
+        <p>Tell people that you are recording. The recording stays on this computer.</p>
+        <p>Knowing how many people talk helps to tell the voices apart. A file can be a recording or a transcript.</p>
+      </div>
     </form>
   );
 }

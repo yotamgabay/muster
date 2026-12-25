@@ -1,64 +1,67 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { removeSound } from "../actions";
+import { useEffect, useRef } from "react";
 
 /**
  * The player, and every button on the page with data-at="seconds". One listener serves hundreds of lines.
- * data-for="seconds" stops again after that long.
+ * data-for="seconds" stops again after that long. The button that plays gets data-on, and the line of the
+ * transcript that is being heard gets data-now.
  */
 export function Sound({ meetingId }: { meetingId: number }) {
   const player = useRef<HTMLAudioElement>(null);
-  const [asking, setAsking] = useState(false);
-  const [busy, start] = useTransition();
   useEffect(() => {
     let end = Number.POSITIVE_INFINITY;
+    let on: HTMLElement | null = null;
+    let line: HTMLElement | null = null;
     const audio = player.current;
+    if (!audio) return;
+    const off = () => {
+      on?.removeAttribute("data-on");
+      on = null;
+    };
     const click = (e: MouseEvent) => {
       const b = (e.target as Element).closest<HTMLElement>("button[data-at]");
-      if (!b || !audio) return;
+      if (!b) return;
+      if (b === on) return audio.pause();
+      off();
+      on = b;
+      b.setAttribute("data-on", "");
       const at = Number(b.dataset.at);
-      const within = !audio.paused && audio.currentTime >= at && audio.currentTime < at + 1.5;
-      if (within) return audio.pause();
       end = b.dataset.for ? at + Number(b.dataset.for) : Number.POSITIVE_INFINITY;
       audio.currentTime = at;
-      void audio.play();
+      audio.play().catch(off);
     };
     const tick = () => {
-      if (!audio || audio.currentTime < end) return;
+      let now: HTMLElement | null = null;
+      for (const l of document.querySelectorAll<HTMLElement>("#transcript > [data-from]")) {
+        if (Number(l.dataset.from) > audio.currentTime + 0.05) break;
+        now = l;
+      }
+      if (now !== line) {
+        line?.removeAttribute("data-now");
+        now?.setAttribute("data-now", "");
+        line = now;
+      }
+      if (audio.currentTime < end) return;
       audio.pause();
       end = Number.POSITIVE_INFINITY;
     };
     document.addEventListener("click", click);
-    audio?.addEventListener("timeupdate", tick);
+    audio.addEventListener("timeupdate", tick);
+    audio.addEventListener("pause", off);
     return () => {
       document.removeEventListener("click", click);
-      audio?.removeEventListener("timeupdate", tick);
+      audio.removeEventListener("timeupdate", tick);
+      audio.removeEventListener("pause", off);
     };
   }, []);
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3">
-      {/* biome-ignore lint/a11y/useMediaCaption: the transcript below is the caption */}
-      <audio
-        ref={player}
-        controls
-        preload="metadata"
-        src={`/api/sound/${meetingId}`}
-        className="h-10 w-full max-w-md"
-      />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() =>
-          asking
-            ? start(async () => {
-                await removeSound(meetingId).catch(() => null);
-              })
-            : setAsking(true)
-        }
-        className="text-sm underline underline-offset-2"
-      >
-        {asking ? "Yes, delete the recording and keep the text" : "Delete the recording"}
-      </button>
-    </div>
+    // biome-ignore lint/a11y/useMediaCaption: the transcript below is the caption
+    <audio
+      ref={player}
+      controls
+      preload="metadata"
+      src={`/api/sound/${meetingId}`}
+      className="h-10 w-full min-w-0 sm:w-80"
+    />
   );
 }

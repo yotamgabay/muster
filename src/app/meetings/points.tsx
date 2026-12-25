@@ -3,15 +3,19 @@ import { type FormEvent, useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
 import type { PointKind } from "@/lib/types";
 import { createPoint, type Result, removePoint, tickPoint } from "./actions";
+import { dirOf } from "./shared";
 
+type Dir = "rtl" | "ltr";
 export interface Row {
   id: number;
   text: string;
-  /** Who it belongs to or where it comes from. */
-  note: string;
+  who: string;
   done: boolean;
-  /** Where in the transcript it was said. A plain link, because the browser then opens the closed section by itself. */
-  href: string | null;
+  /**
+   * Where in the transcript it was said, and when. A plain link, because the browser then opens the closed
+   * section by itself.
+   */
+  source: { href: string; time: string } | null;
 }
 
 function useRun() {
@@ -28,11 +32,34 @@ function useRun() {
       }
     });
   const alert = error && (
-    <p role="alert" className="mt-2 font-medium">
+    <p role="alert" dir="ltr" className="mt-2 font-medium">
       {error}
     </p>
   );
   return { busy, run, alert };
+}
+
+/** Asks once more, because what the model wrote cannot be brought back. */
+function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemove: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      aria-label={asking ? `Yes, remove: ${text}` : `Remove: ${text}`}
+      onClick={() => (asking ? onRemove() : setAsking(true))}
+      onBlur={() => setAsking(false)}
+      className={`grid h-6 shrink-0 place-items-center rounded-sm text-sm ${asking ? "bg-bad-soft px-2 font-medium" : "w-6 text-dim hover:bg-sunk hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"}`}
+    >
+      {asking ? (
+        "Remove"
+      ) : (
+        <svg aria-hidden viewBox="0 0 12 12" className="size-3 stroke-current stroke-2">
+          <path d="M2 2 10 10M10 2 2 10" />
+        </svg>
+      )}
+    </button>
+  );
 }
 
 /** Points with a tick box when they are something to do, and plain otherwise. */
@@ -40,9 +67,9 @@ export function Points({ rows, tick, remove }: { rows: Row[]; tick: boolean; rem
   const { busy, run, alert } = useRun();
   return (
     <>
-      <ul className="divide-y divide-line">
+      <ul className="-my-1 divide-y divide-line">
         {rows.map((r) => (
-          <li key={r.id} className="flex items-start gap-3 py-2">
+          <li key={r.id} className="group flex items-start gap-3 py-2.5">
             {tick && (
               <input
                 id={`point-${r.id}`}
@@ -50,40 +77,32 @@ export function Points({ rows, tick, remove }: { rows: Row[]; tick: boolean; rem
                 checked={r.done}
                 disabled={busy}
                 onChange={(e) => run(() => tickPoint(r.id, e.target.checked))}
-                className="mt-0.5 size-5 shrink-0 accent-ink"
+                className="mt-0.5 size-5 shrink-0 accent-brand"
               />
             )}
             <div className="min-w-0 flex-1">
               <label
-                dir="auto"
                 htmlFor={tick ? `point-${r.id}` : undefined}
                 className={`block [overflow-wrap:anywhere] ${r.done ? "text-dim line-through" : ""}`}
               >
-                {r.text}
+                <bdi dir={dirOf(r.text)}>{r.text}</bdi>
               </label>
-              {(r.note || r.href) && (
-                <p className="text-sm text-dim">
-                  {r.note}
-                  {r.note && r.href && " · "}
-                  {r.href && (
-                    <a href={r.href} className="underline underline-offset-2">
-                      In the transcript
+              {(r.who || r.source) && (
+                <p className="flex flex-wrap gap-x-3 text-sm text-dim">
+                  {r.who && <bdi className={r.done ? "" : "font-medium text-ink"}>{r.who}</bdi>}
+                  {r.source && (
+                    <a
+                      href={r.source.href}
+                      aria-label={`In the transcript${r.source.time && `, at ${r.source.time}`}`}
+                      className="underline underline-offset-2 hover:text-ink"
+                    >
+                      {r.source.time ? `Said at ${r.source.time}` : "In the transcript"}
                     </a>
                   )}
                 </p>
               )}
             </div>
-            {remove && (
-              <button
-                type="button"
-                disabled={busy}
-                aria-label={`Remove: ${r.text}`}
-                onClick={() => run(() => removePoint(r.id))}
-                className="shrink-0 text-sm text-dim underline underline-offset-2"
-              >
-                Remove
-              </button>
-            )}
+            {remove && <Remove text={r.text} busy={busy} onRemove={() => run(() => removePoint(r.id))} />}
           </li>
         ))}
       </ul>
@@ -92,7 +111,19 @@ export function Points({ rows, tick, remove }: { rows: Row[]; tick: boolean; rem
   );
 }
 
-export function AddPoint({ meetingId, kind, label }: { meetingId: number; kind: PointKind; label: string }) {
+/** One quiet word until it is needed. */
+export function AddPoint({
+  meetingId,
+  kind,
+  label,
+  dir,
+}: {
+  meetingId: number;
+  kind: PointKind;
+  label: string;
+  dir: Dir;
+}) {
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const { busy, run, alert } = useRun();
   const add = (e: FormEvent) => {
@@ -102,17 +133,30 @@ export function AddPoint({ meetingId, kind, label }: { meetingId: number; kind: 
       () => setText(""),
     );
   };
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-3 min-h-6 text-sm text-dim underline underline-offset-2 hover:text-ink"
+      >
+        {label}
+      </button>
+    );
   return (
     <form onSubmit={add} className="mt-3">
       <div className="flex gap-2">
         <input
+          // biome-ignore lint/a11y/noAutofocus: it replaces the button that was just pressed
+          autoFocus
           aria-label={label}
           placeholder={label}
-          dir="auto"
+          dir={text ? dirOf(text) : dir}
           value={text}
           maxLength={400}
           autoComplete="off"
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
           className={inputClass}
         />
         <Button type="submit" disabled={busy || !text.trim()}>

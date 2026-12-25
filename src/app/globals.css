@@ -99,3 +99,8 @@
     text-wrap: balance;
   }
 }
+/* Words found in a transcript; see meetings/[id]/find.tsx. */
+::highlight(found) {
+  background-color: var(--c-warn-soft);
+  text-decoration: underline 2px var(--c-accent);
+}

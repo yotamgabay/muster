@@ -1,0 +1,97 @@
+"use client";
+import { useEffect, useState } from "react";
+import { inputClass } from "@/components/ui";
+import { places } from "../shared";
+
+const lines = () => document.querySelectorAll<HTMLElement>("#transcript > li");
+
+/**
+ * Shows only the lines with these words or by this person. Returns how many have the words, and null
+ * without words: Muster does not count how much one person said.
+ */
+function show(words: string, who: string): number | null {
+  const all = !words && !who;
+  const ranges: Range[] = [];
+  let count = 0;
+  for (const l of lines()) {
+    const text = l.querySelector("[data-text]")?.firstChild;
+    const found = places(text?.textContent ?? "", words);
+    l.hidden = !all && ((!!who && l.dataset.who !== who) || (!!words && !found.length));
+    if (l.hidden) continue;
+    count++;
+    if (text)
+      for (const [start, end] of found) {
+        const r = new Range();
+        r.setStart(text, start);
+        r.setEnd(text, end);
+        ranges.push(r);
+      }
+  }
+  document.getElementById("transcript")?.toggleAttribute("data-found", !all);
+  // Marks the words without touching the text; older browsers go without.
+  if ("highlights" in CSS) CSS.highlights.set("found", new Highlight(...ranges));
+  return words ? count : null;
+}
+
+/**
+ * Find in the transcript. It works on the lines that are already on the page, so a two-hour meeting is not
+ * sent to the browser a second time.
+ */
+export function Find({ people }: { people: string[] }) {
+  const [words, setWords] = useState("");
+  const [who, setWho] = useState("");
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => setCount(show(words.trim(), who)), [words, who]);
+  useEffect(() => {
+    const click = (e: MouseEvent) => {
+      if (!(e.target as Element).closest('a[href^="#l"]')) return;
+      // The browser goes to the line right after this, so it must be there by then.
+      show("", "");
+      setWords("");
+      setWho("");
+    };
+    document.addEventListener("click", click);
+    // Coming from another page the browser does not open the closed transcript by itself.
+    const line = /^#l\d+$/.test(location.hash) ? document.getElementById(location.hash.slice(1)) : null;
+    const fold = line?.closest("details");
+    if (line && fold) {
+      fold.open = true;
+      line.scrollIntoView();
+      line.focus({ preventScroll: true });
+    }
+    return () => {
+      document.removeEventListener("click", click);
+      if ("highlights" in CSS) CSS.highlights.delete("found");
+    };
+  }, []);
+  return (
+    <>
+      <input
+        type="search"
+        dir="auto"
+        value={words}
+        maxLength={100}
+        aria-label="Find in the transcript"
+        placeholder="Find in the transcript"
+        onChange={(e) => setWords(e.target.value)}
+        className={`${inputClass} min-w-0 flex-1 basis-32 sm:max-w-64`}
+      />
+      {people.length > 1 && (
+        <select
+          aria-label="Who is talking"
+          value={who}
+          onChange={(e) => setWho(e.target.value)}
+          className={`${inputClass} w-auto! min-w-0 max-w-44 flex-1 basis-32`}
+        >
+          <option value="">Everyone</option>
+          {people.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+      )}
+      <p role="status" className="text-sm text-dim empty:hidden">
+        {count === null ? "" : count === 0 ? "Nothing found" : count === 1 ? "1 place" : `${count} places`}
+      </p>
+    </>
+  );
+}

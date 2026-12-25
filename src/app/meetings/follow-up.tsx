@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { CopyButton } from "@/app/standup/copy";
+import { Panel } from "@/components/ui";
+import { formatDay } from "@/lib/dates";
+import { type OpenPoint, openChanges, openTodos } from "@/lib/meetings/store";
+import { Points } from "./points";
+import { dirOf } from "./shared";
+
+/** More than this would hide what the last meeting left behind. */
+const SHOWN = 8;
+
+function ByMeeting({ points }: { points: OpenPoint[] }) {
+  return [...Map.groupBy(points, (p) => p.meetingId)].map(([id, rows]) => (
+    <div key={id} className="mt-3 first:mt-0">
+      <p className="mb-1 text-sm text-dim">
+        <Link href={`/meetings/${id}`} className="underline underline-offset-2 hover:text-ink">
+          <bdi>{rows[0]?.title}</bdi>
+        </Link>
+        , <bdi>{formatDay(rows[0]?.day ?? "")}</bdi>
+      </p>
+      <Points
+        tick
+        remove={false}
+        rows={rows.map((p) => ({ id: p.id, text: p.text, who: p.who, done: false, source: null }))}
+      />
+    </div>
+  ));
+}
+const asText = (title: string, points: OpenPoint[]) =>
+  points.length ? [`${title}\n${points.map((p) => `- ${p.text}${p.who && ` (${p.who})`}`).join("\n")}`] : [];
+
+/** What to come back to in the next meeting. Null when earlier meetings left nothing open. */
+export function FollowUp({ title, className = "" }: { title: string; className?: string }) {
+  const todos = openTodos();
+  const changes = openChanges();
+  if (!todos.length && !changes.length) return null;
+  const older = todos.slice(SHOWN);
+  return (
+    <div dir={dirOf([...todos, ...changes].map((p) => p.text).join(" "))} className={className}>
+      <Panel
+        title={title}
+        actions={<CopyButton text={[...asText("To do", todos), ...asText("What to change", changes)].join("\n\n")} />}
+      >
+        {todos.length > 0 && (
+          <section>
+            <h3 className="mb-2 font-medium">Still to do</h3>
+            <ByMeeting points={todos.slice(0, SHOWN)} />
+            {older.length > 0 && (
+              <details className="mt-3">
+                <summary className="text-sm font-medium">{older.length} more</summary>
+                <div className="mt-3">
+                  <ByMeeting points={older} />
+                </div>
+              </details>
+            )}
+          </section>
+        )}
+        {changes.length > 0 && (
+          <section className={todos.length ? "mt-5 border-t border-line pt-5" : ""}>
+            <h3 className="mb-2 font-medium">What to change</h3>
+            <ByMeeting points={changes} />
+          </section>
+        )}
+      </Panel>
+    </div>
+  );
+}

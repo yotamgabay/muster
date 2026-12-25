@@ -17,3 +17,26 @@ export function length(seconds: number): string {
 }
 /** Keeps a Hebrew name from reordering the English text around it. */
 export const apart = (s: string) => (s ? `\u2068${s}\u2069` : "");
+
+/**
+ * Which way to read a text. The browser's own dir="auto" looks at the first letter only, so a Hebrew
+ * sentence that starts with "PR" or a ticket number would come out in the wrong order.
+ */
+export function dirOf(text: string): "rtl" | "ltr" {
+  const count = (letters: RegExp) => text.match(letters)?.length ?? 0;
+  return count(/[\u0590-\u08ff]/g) * 5 > count(/[a-z]/gi) ? "rtl" : "ltr";
+}
+/** Where `words` occur in `text`, as pairs of start and end. */
+export function places(text: string, words: string): [number, number][] {
+  const out: [number, number][] = [];
+  const low = text.toLowerCase();
+  const w = words.toLowerCase();
+  if (w) for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) out.push([i, i + w.length]);
+  return out;
+}
+/** Seconds left at the pace so far, or null while it is too early to tell. */
+export function timeLeft(first: { at: number; share: number }, now: { at: number; share: number }): number | null {
+  const share = now.share - first.share;
+  const seconds = (now.at - first.at) / 1000;
+  return share < 0.03 || seconds < 8 ? null : (seconds / share) * (1 - now.share);
+}

@@ -123,6 +123,60 @@ describe("adding a meeting", () => {
   });
 });
 
+describe("following up", () => {
+  it("says what each meeting is waiting for", async () => {
+    const next = (id: number) => store.meetingRows().find((m) => m.id === id)?.next;
+    const id = await add();
+    expect(next(id)).toBe("names");
+    await actions.setVoice(store.listVoices(id)[0]!.id, null, "Noor");
+    expect(next(id)).toBe("summary");
+    store.startJob("live", id, 1, true);
+    expect(next(id)).toBe("writing");
+    store.finishJob("live", id, { summary: "Done.", missed: 0, points: [] });
+    expect(next(id)).toBe("");
+    const empty = store.addRecording({ title: "Retro", day: "2026-01-06", kind: "retro" }, 0);
+    expect(next(empty)).toBe("transcript");
+    store.setRecording("live", empty, { state: "working" });
+    expect(next(empty)).toBe("transcribing");
+    for (const m of [id, empty]) await actions.removeMeeting(m);
+  });
+  it("brings back open tasks, newest meeting first, and the changes of the last meeting that had any", async () => {
+    const early = await add();
+    const late = (await actions.importMeeting({ ...about, day: "2026-02-01" }, long(1))).id!;
+    for (const [id, kind, text] of [
+      [early, "change", "Old change"],
+      [early, "todo", "Old task"],
+      [late, "change", "New change"],
+      [late, "change", "Done change"],
+      [late, "todo", "New task"],
+    ] as const)
+      await actions.createPoint(id, kind, text);
+    expect(store.openTodos().map((p) => p.text)).toEqual(["New task", "Old task"]);
+    await actions.tickPoint(store.openChanges().find((p) => p.text === "Done change")!.id, true);
+    expect(store.openChanges().map((p) => p.text)).toEqual(["New change"]);
+    await actions.tickPoint(store.openChanges()[0]!.id, true);
+    expect(store.openChanges()).toEqual([]);
+    for (const m of [early, late]) await actions.removeMeeting(m);
+  });
+  it("renames a meeting, and finds who said something and when", async () => {
+    const id = await add();
+    for (const [target, title] of [
+      [id, " "],
+      [id, "x".repeat(121)],
+      [id, 5],
+      [999_999, "Retro"],
+      ["1", "Retro"],
+    ])
+      expect((await actions.renameMeeting(target, title)).ok).toBe(false);
+    expect((await actions.renameMeeting(id, " Sprint 28 ")).ok).toBe(true);
+    expect(store.searchLines("aaa").map((h) => [h.title, h.who, h.at])).toEqual([
+      ["Sprint 28", "S1", 0],
+      ["Sprint 28", "Dana", 10],
+    ]);
+    await actions.removeMeeting(id);
+  });
+});
+
 describe("the summary", () => {
   it("reads each part, keeps only sources the model could see, and frees the memory at the end", async () => {
     const id = await add(40);

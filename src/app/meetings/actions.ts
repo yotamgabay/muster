@@ -19,6 +19,7 @@ const clean = (v: unknown, max: number) => (typeof v === "string" && v.trim().le
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isTime = (v: unknown): v is number => typeof v === "number" && v >= 0 && v < 360_000;
 const GONE = "That meeting no longer exists.";
+const NAMELESS = "Give the meeting a name of up to 120 characters.";
 
 /** The browser reads the file, but its result is checked again here. */
 function checked(t: unknown): Transcript | null {
@@ -50,7 +51,7 @@ function checkAbout(about: unknown): About | string {
   if (getMode() === "demo") return "This is the sample team. Switch to your own data in Settings to add meetings.";
   const a = isObj(about) ? about : {};
   const title = clean(a.title, 120);
-  if (!title) return "Give the meeting a name of up to 120 characters.";
+  if (!title) return NAMELESS;
   if (!isDay(a.day)) return "Choose the day of the meeting.";
   const kind = MEETING_KINDS.find((k) => k === a.kind);
   return kind ? { title, day: a.day, kind } : "Choose what kind of meeting it was.";
@@ -103,6 +104,13 @@ export async function removeSound(id: unknown): Promise<Result> {
   return done();
 }
 
+export async function renameMeeting(id: unknown, title: unknown): Promise<Result> {
+  if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
+  const words = clean(title, 120);
+  if (!words) return fail(NAMELESS);
+  store.renameMeeting(id, words);
+  return done("Saved.");
+}
 export async function removeMeeting(id: unknown): Promise<Result> {
   if (!isId(id)) return fail(GONE);
   stopTranscribing(id);

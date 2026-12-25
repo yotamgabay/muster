@@ -15,6 +15,23 @@ import type {
 
 export const listMeetings = () => all<Meeting>("SELECT * FROM meeting ORDER BY day DESC, id DESC");
 export const getMeeting = (id: number) => all<Meeting>("SELECT * FROM meeting WHERE id=?", id)[0] ?? null;
+/** A meeting as the list shows it: with what still has to happen before its summary is there. */
+export type MeetingRow = Meeting & { next: "" | "transcribing" | "transcript" | "names" | "writing" | "summary" };
+export const meetingRows = () =>
+  all<MeetingRow>(
+    `SELECT m.*, CASE
+       WHEN EXISTS (SELECT 1 FROM recording WHERE meetingId = m.id AND state = 'working' AND runner = ?1) THEN 'transcribing'
+       WHEN EXISTS (SELECT 1 FROM summary_job WHERE meetingId = m.id AND state = 'running' AND runner = ?1) THEN 'writing'
+       WHEN m.summary <> '' THEN ''
+       WHEN NOT EXISTS (SELECT 1 FROM meeting_line WHERE meetingId = m.id) THEN 'transcript'
+       WHEN EXISTS (SELECT 1 FROM voice WHERE meetingId = m.id AND memberId IS NULL AND name = '') THEN 'names'
+       ELSE 'summary' END AS next
+     FROM meeting m ORDER BY m.day DESC, m.id DESC`,
+    RUNNER,
+  );
+export function renameMeeting(id: number, title: string) {
+  db().prepare("UPDATE meeting SET title=? WHERE id=?").run(title, id);
+}
 export const listVoices = (meetingId: number) =>
   all<Voice>("SELECT * FROM voice WHERE meetingId=? ORDER BY id", meetingId);
 export const listLines = (meetingId: number) =>
@@ -24,20 +41,36 @@ const point = (p: MeetingPoint): MeetingPoint => ({ ...p, auto: !!p.auto, done: 
 export const listPoints = (meetingId: number) =>
   all<MeetingPoint>("SELECT * FROM meeting_point WHERE meetingId=? ORDER BY done, id", meetingId).map(point);
 
-export type OpenTodo = MeetingPoint & { title: string; day: string; who: string };
-/** What meetings left to do and nobody has ticked off yet, oldest first. */
+export type OpenPoint = MeetingPoint & { title: string; day: string; who: string };
+/** What meetings left to do and nobody has ticked off yet, from the newest meeting back. */
 export const openTodos = () =>
-  all<OpenTodo>(
+  all<OpenPoint>(
     `SELECT p.*, m.title, m.day, COALESCE(mb.name, v.name, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
-     WHERE p.kind = 'todo' AND p.done = 0 ORDER BY m.day, p.id`,
+     WHERE p.kind = 'todo' AND p.done = 0 ORDER BY m.day DESC, m.id DESC, p.id`,
+  );
+/** What the last meeting that suggested changes wanted to change, without what is ticked off. */
+export const openChanges = () =>
+  all<OpenPoint>(
+    `SELECT p.*, m.title, m.day, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
+     WHERE p.kind = 'change' AND p.done = 0 AND m.id = (
+       SELECT x.id FROM meeting x JOIN meeting_point c ON c.meetingId = x.id AND c.kind = 'change'
+       ORDER BY x.day DESC, x.id DESC LIMIT 1)
+     ORDER BY p.id`,
   );
 
-export type Hit = { meetingId: number; n: number; text: string; title: string; day: string };
+export type Hit = Pick<MeetingLine, "n" | "at" | "text"> & {
+  meetingId: number;
+  title: string;
+  day: string;
+  who: string;
+};
 export function searchLines(words: string, limit = 50): Hit[] {
   const like = `%${words.replace(/[\\%_]/g, "\\$&")}%`;
   return all<Hit>(
-    `SELECT l.meetingId, l.n, l.text, m.title, m.day FROM meeting_line l JOIN meeting m ON m.id = l.meetingId
+    `SELECT l.meetingId, l.n, l.at, l.text, m.title, m.day, COALESCE(mb.name, NULLIF(v.name, ''), v.label) AS who
+     FROM meeting_line l JOIN meeting m ON m.id = l.meetingId
+     JOIN voice v ON v.id = l.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      WHERE l.text LIKE ? ESCAPE '\\' ORDER BY m.day DESC, m.id DESC, l.n LIMIT ?`,
     like,
     limit,
