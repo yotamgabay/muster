@@ -166,7 +166,8 @@ export function loadWords(
       tone: "good",
       title: "Sprint load is above the usual figure, still within the range",
     };
-  if (load === likely) return { verdict: `${name} is full`, tone: "good", title: "Sprint load matches the usual figure" };
+  if (load === likely)
+    return { verdict: `${name} is full`, tone: "good", title: "Sprint load matches the usual figure" };
   if (load >= low)
     return {
       verdict: `${name} has room for about ${pts(likely - load)}`,
