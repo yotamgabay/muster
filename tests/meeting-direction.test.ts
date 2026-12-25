@@ -35,7 +35,11 @@ function open({
   todos = [],
   questions = [],
   changes = [],
-}: { todos?: OpenPoint[]; questions?: OpenPoint[]; changes?: OpenPoint[] }) {
+}: {
+  todos?: OpenPoint[];
+  questions?: OpenPoint[];
+  changes?: OpenPoint[];
+}) {
   store.openTodos.mockReturnValue(todos);
   store.openQuestions.mockReturnValue(questions);
   store.openChanges.mockReturnValue(changes);

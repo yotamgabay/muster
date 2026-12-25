@@ -275,8 +275,7 @@ export default async function MeetingPage({ params }: Props) {
             </p>
             <p className="mt-3 text-sm text-dim">
               Written by a language model. Check anything important.
-              {m.missed > 0 &&
-                ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
+              {m.missed > 0 && ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
             </p>
           </Panel>
         )}
