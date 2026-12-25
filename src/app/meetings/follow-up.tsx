@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CopyButton } from "@/app/standup/copy";
 import { Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
-import { type OpenPoint, openChanges, openTodos } from "@/lib/meetings/store";
+import { type OpenPoint, openChanges, openQuestions, openTodos } from "@/lib/meetings/store";
 import { Points } from "./points";
 import { dirOf } from "./shared";
 
@@ -30,16 +30,33 @@ const asText = (title: string, points: OpenPoint[]) =>
   points.length ? [`${title}\n${points.map((p) => `- ${p.text}${p.who && ` (${p.who})`}`).join("\n")}`] : [];
 
 /** What to come back to in the next meeting. Null when earlier meetings left nothing open. */
-export function FollowUp({ title, className = "" }: { title: string; className?: string }) {
-  const todos = openTodos();
-  const changes = openChanges();
-  if (!todos.length && !changes.length) return null;
+export function FollowUp({
+  title,
+  outside,
+  className = "",
+}: {
+  title: string;
+  /** Only from meetings with other teams, or only from the team's own: the screen may be shared. Both when left out. */
+  outside?: boolean;
+  className?: string;
+}) {
+  const fits = (p: OpenPoint) => outside === undefined || (p.meetingKind === "outside") === outside;
+  const todos = openTodos().filter(fits);
+  const lists = [
+    { title: "Open questions", points: openQuestions().filter(fits) },
+    { title: "What to change", points: openChanges().filter(fits) },
+  ].filter((l) => l.points.length);
+  if (!todos.length && !lists.length) return null;
   const older = todos.slice(SHOWN);
   return (
-    <div dir={dirOf([...todos, ...changes].map((p) => p.text).join(" "))} className={className}>
+    <div dir={dirOf([...todos, ...lists.flatMap((l) => l.points)].map((p) => p.text).join(" "))} className={className}>
       <Panel
         title={title}
-        actions={<CopyButton text={[...asText("To do", todos), ...asText("What to change", changes)].join("\n\n")} />}
+        actions={
+          <CopyButton
+            text={[...asText("To do", todos), ...lists.flatMap((l) => asText(l.title, l.points))].join("\n\n")}
+          />
+        }
       >
         {todos.length > 0 && (
           <section>
@@ -55,12 +72,12 @@ export function FollowUp({ title, className = "" }: { title: string; className?:
             )}
           </section>
         )}
-        {changes.length > 0 && (
-          <section className={todos.length ? "mt-5 border-t border-line pt-5" : ""}>
-            <h3 className="mb-2 font-medium">What to change</h3>
-            <ByMeeting points={changes} />
+        {lists.map((l) => (
+          <section key={l.title} className="mt-5 border-t border-line pt-5 first:mt-0 first:border-0 first:pt-0">
+            <h3 className="mb-2 font-medium">{l.title}</h3>
+            <ByMeeting points={l.points} />
           </section>
-        )}
+        ))}
       </Panel>
     </div>
   );

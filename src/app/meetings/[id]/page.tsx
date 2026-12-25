@@ -34,6 +34,7 @@ const GROUPS: { kind: PointKind; title: string; add: string }[] = [
   { kind: "todo", title: "To do", add: "Add a task" },
   { kind: "decision", title: "Decided", add: "Add a decision" },
   { kind: "change", title: "What to change", add: "Add a change" },
+  { kind: "question", title: "Open questions", add: "Add a question" },
 ];
 
 /** The longest things a voice said are the easiest to recognise someone by. */
@@ -56,7 +57,12 @@ function asText(m: Meeting, points: MeetingPoint[], who: (p: MeetingPoint) => st
   return [`${m.title}, ${formatDay(m.day)}`, m.summary, ...groups].filter(Boolean).join("\n\n");
 }
 
-const POINT_LABEL: Record<PointKind, string> = { todo: "To do", decision: "Decided", change: "To change" };
+const POINT_LABEL: Record<PointKind, string> = {
+  todo: "To do",
+  decision: "Decided",
+  change: "To change",
+  question: "Open question",
+};
 
 function TranscriptLines({
   lines,
@@ -226,6 +232,10 @@ export default async function MeetingPage({ params }: Props) {
       unnamed={unnamed > 0}
     />
   );
+  // With other teams, what is still open matters more than how the team works.
+  const outside = m.kind === "outside";
+  const last: PointKind = outside ? "question" : "change";
+  const other: PointKind = outside ? "change" : "question";
   const group = (kind: PointKind) => {
     const g = GROUPS.find((x) => x.kind === kind);
     const rows = points.filter((p) => p.kind === kind).map(row);
@@ -266,7 +276,9 @@ export default async function MeetingPage({ params }: Props) {
       </div>
       <div className="grid min-w-0 gap-4">
         {group("todo")}
-        {group("change")}
+        {group(last)}
+        {/* Left from before the kind of meeting was changed. */}
+        {points.some((p) => p.kind === other) && group(other)}
       </div>
     </div>
   );
@@ -288,7 +300,7 @@ export default async function MeetingPage({ params }: Props) {
       <div className="grid gap-4">
         {rec && rec.state !== "done" && (
           <RecordingPanel rec={rec} seconds={bytes / 2 / RATE}>
-            <FollowUp title="From earlier meetings" />
+            <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}
         {lines.length > 0 && (
@@ -319,7 +331,7 @@ export default async function MeetingPage({ params }: Props) {
                   <Step
                     n={2}
                     title={running ? "Writing the summary" : "Get the summary"}
-                    note="The main points, who does what, what was decided and what to change."
+                    note={`The main points, who does what, what was decided and what ${outside ? "is still open" : "to change"}.`}
                   >
                     {writer}
                   </Step>
@@ -342,16 +354,22 @@ export default async function MeetingPage({ params }: Props) {
               </Fold>
             )}
             {!m.summary && !points.length && (
-              <Fold title="Write it down yourself" note="Tasks, decisions and changes">
+              <Fold
+                title="Write it down yourself"
+                note={outside ? "Tasks, decisions and open questions" : "Tasks, decisions and changes"}
+              >
                 {outcome}
               </Fold>
             )}
           </>
         )}
-        <Fold title="Change this meeting" note={lines.length ? "Name, voices, start again, delete" : "Name, delete"}>
+        <Fold
+          title="Change this meeting"
+          note={lines.length ? "Name, kind, voices, start again, delete" : "Name, kind, delete"}
+        >
           <div className="divide-y divide-line">
-            <Part title="Name">
-              <Rename key={m.title} meetingId={m.id} title={m.title} />
+            <Part title="Name and kind">
+              <Rename key={m.title + m.kind} meetingId={m.id} title={m.title} kind={m.kind} />
             </Part>
             {m.summary && !unnamed && <Part title="Who is who?">{naming}</Part>}
             {m.summary && !job && <Part title="Write the summary again">{writer}</Part>}

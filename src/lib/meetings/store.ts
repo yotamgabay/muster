@@ -29,8 +29,16 @@ export const meetingRows = () =>
      FROM meeting m ORDER BY m.day DESC, m.id DESC`,
     RUNNER,
   );
-export function renameMeeting(id: number, title: string) {
-  db().prepare("UPDATE meeting SET title=? WHERE id=?").run(title, id);
+export function editMeeting(id: number, title: string, kind: MeetingKind) {
+  const d = db();
+  tx(d, () => {
+    // Notes from a summary that broke off were taken for the old kind.
+    d.prepare("DELETE FROM summary_part WHERE meetingId IN (SELECT id FROM meeting WHERE id=? AND kind<>?)").run(
+      id,
+      kind,
+    );
+    d.prepare("UPDATE meeting SET title=?, kind=? WHERE id=?").run(title, kind, id);
+  });
 }
 export const listVoices = (meetingId: number) =>
   all<Voice>("SELECT * FROM voice WHERE meetingId=? ORDER BY id", meetingId);
@@ -41,18 +49,21 @@ const point = (p: MeetingPoint): MeetingPoint => ({ ...p, auto: !!p.auto, done: 
 export const listPoints = (meetingId: number) =>
   all<MeetingPoint>("SELECT * FROM meeting_point WHERE meetingId=? ORDER BY done, id", meetingId).map(point);
 
-export type OpenPoint = MeetingPoint & { title: string; day: string; who: string };
+export type OpenPoint = MeetingPoint & { title: string; day: string; meetingKind: MeetingKind; who: string };
 /** What meetings left to do and nobody has ticked off yet, from the newest meeting back. */
-export const openTodos = () =>
+const open = (kind: PointKind) =>
   all<OpenPoint>(
-    `SELECT p.*, m.title, m.day, COALESCE(mb.name, v.name, '') AS who FROM meeting_point p
+    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, COALESCE(mb.name, v.name, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
-     WHERE p.kind = 'todo' AND p.done = 0 ORDER BY m.day DESC, m.id DESC, p.id`,
+     WHERE p.kind = ? AND p.done = 0 ORDER BY m.day DESC, m.id DESC, p.id`,
+    kind,
   );
+export const openTodos = () => open("todo");
+export const openQuestions = () => open("question");
 /** What the last meeting that suggested changes wanted to change, without what is ticked off. */
 export const openChanges = () =>
   all<OpenPoint>(
-    `SELECT p.*, m.title, m.day, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
+    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
      WHERE p.kind = 'change' AND p.done = 0 AND m.id = (
        SELECT x.id FROM meeting x JOIN meeting_point c ON c.meetingId = x.id AND c.kind = 'change'
        ORDER BY x.day DESC, x.id DESC LIMIT 1)

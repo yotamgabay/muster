@@ -124,7 +124,7 @@ export interface Settings {
 }
 export type SecretName = "jiraToken" | "githubToken" | "llmKey";
 
-export const MEETING_KINDS = ["retro", "planning", "other"] as const;
+export const MEETING_KINDS = ["retro", "planning", "outside", "other"] as const;
 export type MeetingKind = (typeof MEETING_KINDS)[number];
 export interface Meeting {
   id: number;
@@ -155,7 +155,7 @@ export interface MeetingLine {
   at: number | null;
   text: string;
 }
-export const POINT_KINDS = ["change", "todo", "decision"] as const;
+export const POINT_KINDS = ["change", "question", "todo", "decision"] as const;
 export type PointKind = (typeof POINT_KINDS)[number];
 export interface MeetingPoint {
   id: number;

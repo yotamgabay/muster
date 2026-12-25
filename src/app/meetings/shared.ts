@@ -1,6 +1,11 @@
 import type { MeetingKind } from "@/lib/types";
 
-export const KIND_LABEL: Record<MeetingKind, string> = { retro: "Retro", planning: "Planning", other: "Meeting" };
+export const KIND_LABEL: Record<MeetingKind, string> = {
+  retro: "Retro",
+  planning: "Planning",
+  outside: "With other teams",
+  other: "Meeting",
+};
 
 /** 3725 -> "1:02:05" */
 export function stamp(seconds: number): string {

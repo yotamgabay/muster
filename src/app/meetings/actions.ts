@@ -19,6 +19,7 @@ const clean = (v: unknown, max: number) => (typeof v === "string" && v.trim().le
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isTime = (v: unknown): v is number => typeof v === "number" && v >= 0 && v < 360_000;
 const GONE = "That meeting no longer exists.";
+const KINDLESS = "Choose what kind of meeting it was.";
 const NAMELESS = "Give the meeting a name of up to 120 characters.";
 
 /** The browser reads the file, but its result is checked again here. */
@@ -54,7 +55,7 @@ function checkAbout(about: unknown): About | string {
   if (!title) return NAMELESS;
   if (!isDay(a.day)) return "Choose the day of the meeting.";
   const kind = MEETING_KINDS.find((k) => k === a.kind);
-  return kind ? { title, day: a.day, kind } : "Choose what kind of meeting it was.";
+  return kind ? { title, day: a.day, kind } : KINDLESS;
 }
 export type Added = Result & { id?: number };
 
@@ -104,11 +105,13 @@ export async function removeSound(id: unknown): Promise<Result> {
   return done();
 }
 
-export async function renameMeeting(id: unknown, title: unknown): Promise<Result> {
+export async function editMeeting(id: unknown, title: unknown, kind: unknown): Promise<Result> {
   if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
   const words = clean(title, 120);
   if (!words) return fail(NAMELESS);
-  store.renameMeeting(id, words);
+  const known = MEETING_KINDS.find((k) => k === kind);
+  if (!known) return fail(KINDLESS);
+  store.editMeeting(id, words, known);
   return done("Saved.");
 }
 export async function removeMeeting(id: unknown): Promise<Result> {

@@ -81,7 +81,7 @@ export function NewMeeting({ today }: { today: string }) {
   const off = busy !== "" || recorder.status !== "idle";
   return (
     <form ref={form} onSubmit={start} className="grid gap-4">
-      <div className="grid items-end gap-x-3 gap-y-4 sm:grid-cols-[minmax(0,1fr)_8rem_9rem] xl:grid-cols-[minmax(0,1fr)_8rem_9rem_auto]">
+      <div className="grid items-end gap-x-3 gap-y-4 sm:grid-cols-[minmax(0,1fr)_11rem_9rem] xl:grid-cols-[minmax(0,1fr)_11rem_9rem_auto]">
         <Field label="Name" htmlFor="title">
           <input
             id="title"

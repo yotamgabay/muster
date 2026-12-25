@@ -85,6 +85,8 @@ Muster records a retro or planning, writes down who said what, and turns it into
 3. Give each voice a name. **Listen** plays what they said.
 4. Choose **Write the summary**. Connect your LiteLLM server under **Settings** first. Any model that writes text will do; it does not need to understand speech.
 
+Choose **With other teams** as the kind for a meeting with product or another lead. Its summary says what the sides agreed on and which questions are still open, instead of what your team should change. While you record one, only points from earlier meetings with other teams are listed. You can change the kind later under **Change this meeting**.
+
 Before the next meeting, **For your next meeting** lists the open tasks and what the last meeting wanted to change. Tick off what has happened.
 
 **Choose a file** takes a recording from your phone, or a finished transcript as JSON, SRT, VTT or TXT.

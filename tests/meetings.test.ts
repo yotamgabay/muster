@@ -167,8 +167,10 @@ describe("following up", () => {
       [999_999, "Retro"],
       ["1", "Retro"],
     ])
-      expect((await actions.renameMeeting(target, title)).ok).toBe(false);
-    expect((await actions.renameMeeting(id, " Sprint 28 ")).ok).toBe(true);
+      expect((await actions.editMeeting(target, title, "retro")).ok).toBe(false);
+    expect((await actions.editMeeting(id, "Retro", "party")).ok).toBe(false);
+    expect((await actions.editMeeting(id, " Sprint 28 ", "planning")).ok).toBe(true);
+    expect(store.getMeeting(id)).toMatchObject({ title: "Sprint 28", kind: "planning" });
     expect(store.searchLines("aaa").map((h) => [h.title, h.who, h.at])).toEqual([
       ["Sprint 28", "S1", 0],
       ["Sprint 28", "Dana", 10],
@@ -259,6 +261,42 @@ const form = (fields: Record<string, string>) => {
   return f;
 };
 const server = () => `http://127.0.0.1:${process.env.MUSTER_OLLAMA_PORT}`;
+
+describe("a meeting with other teams", () => {
+  it("asks for agreements and open questions, and never for what the team should change", async () => {
+    const id = (await actions.importMeeting({ ...about, kind: "outside" }, long(2))).id!;
+    reply = (a) =>
+      a.text.startsWith("Notes:")
+        ? JSON.stringify({
+            summary: "Product wants May.",
+            questions: [{ text: "Who tests it?", line: 2 }],
+            changes: [{ text: "No", line: 2 }],
+          })
+        : JSON.stringify({
+            notes: "Dates.",
+            decisions: [],
+            todos: [],
+            questions: [{ text: "Who tests it?", line: 2 }],
+          });
+    await actions.startSummary(id, "ollama:small:4b", true);
+    await settled(id);
+    expect(store.listPoints(id).map((p) => [p.kind, p.text, p.line])).toEqual([["question", "Who tests it?", 2]]);
+    expect(asked.at(-1)?.text).toContain("Questions:");
+    expect(asked.some((a) => a.system.includes("the team should change"))).toBe(false);
+    expect(store.openQuestions()).toMatchObject([{ text: "Who tests it?", meetingKind: "outside" }]);
+    expect(store.openChanges().some((p) => p.meetingId === id)).toBe(false);
+    await actions.removeMeeting(id);
+  });
+  it("forgets half-finished notes when the kind changes, and keeps them when only the name does", async () => {
+    const id = await add();
+    store.savePart("live", id, 1, "{}");
+    await actions.editMeeting(id, "New name", "retro");
+    expect(store.savedParts("live", id).size).toBe(1);
+    await actions.editMeeting(id, "New name", "outside");
+    expect(store.savedParts("live", id).size).toBe(0);
+    await actions.removeMeeting(id);
+  });
+});
 
 describe("LiteLLM", () => {
   it("saves the server, checks the key, and never sends that key elsewhere", async () => {
