@@ -247,34 +247,30 @@ async function fixPart(job: Job, lines: Said[]) {
   fixLines(mode, m.meetingId, fixed);
   keep(job, FIX_FROM + first(lines), lines, null);
 }
-async function fixAll(job: Job, parts: Said[][]) {
-  const queue = [...parts];
+/** Does the parts, a few side by side, and gives the answers back in the order of the parts. */
+async function inLanes<T>(parts: Said[][], lanes: number, one: (lines: Said[]) => Promise<T>): Promise<T[]> {
+  const out: T[] = [];
+  const queue = [...parts.entries()];
   const lane = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) await fixPart(job, next);
+    for (let next = queue.shift(); next; next = queue.shift()) out[next[0]] = await one(next[1]);
   };
-  await Promise.all(Array.from({ length: LANES }, lane));
+  await Promise.all(Array.from({ length: lanes }, lane));
+  return out;
 }
 
-async function readAll(job: Job, parts: Said[][]): Promise<(Part | null)[]> {
+async function readPartOf(job: Job, lines: Said[]): Promise<Part | null> {
   const { m, ask, signal } = job;
   const { raised } = focus(m.kind);
-  const notes: (Part | null)[] = [];
-  for (const lines of parts) {
-    const old = savedFor(job, first(lines), lines);
-    if (old) {
-      notes.push(old.value as Part | null);
-      continue;
-    }
-    const known = new Set(lines.map((l) => l.n));
-    const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
-    const part = await twice(async () =>
-      readPart(await ask({ system: partPrompt(m.kind), text, schema: partSchema(raised), signal }), known, raised),
-    );
-    signal.throwIfAborted();
-    keep(job, first(lines), lines, part);
-    notes.push(part);
-  }
-  return notes;
+  const old = savedFor(job, first(lines), lines);
+  if (old) return old.value as Part | null;
+  const known = new Set(lines.map((l) => l.n));
+  const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
+  const part = await twice(async () =>
+    readPart(await ask({ system: partPrompt(m.kind), text, schema: partSchema(raised), signal }), known, raised),
+  );
+  signal.throwIfAborted();
+  keep(job, first(lines), lines, part);
+  return part;
 }
 
 async function conclude({ m, ask, signal }: Job, good: Part[]) {
@@ -301,9 +297,10 @@ async function conclude({ m, ask, signal }: Job, good: Part[]) {
 
 async function work(job: Job, fixes: Said[][], parts: Said[][]) {
   const { mode, m, signal } = job;
-  await fixAll(job, fixes);
+  await inLanes(fixes, LANES, (lines) => fixPart(job, lines));
   if (fixes.length) setRecording(mode, m.meetingId, { stage: CORRECTED });
-  const notes = await readAll(job, parts);
+  // A model on this computer answers one at a time; a server takes several at once.
+  const notes = await inLanes(parts, isRemote(m.model) ? LANES : 1, (lines) => readPartOf(job, lines));
   const good = notes.filter((p) => p !== null);
   if (!good.length) throw new ModelError("This model could not summarise the meeting. Try another one.");
   const { summary, results } = await conclude(job, good);

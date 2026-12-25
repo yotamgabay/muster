@@ -98,7 +98,7 @@ Before the next meeting, **For your next meeting** lists the open tasks and what
 
 To keep the text on your computer too, install [Ollama](https://ollama.com/download) and run `ollama pull gemma3:4b`. Its models then show up in the same list.
 
-The speech models are [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) by ivrit.ai (CC BY 4.0), pyannote segmentation 3.0 and 3D-Speaker CAM++, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+The speech models are [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) by ivrit.ai (CC BY 4.0), Silero VAD and 3D-Speaker CAM++, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
 ## Your data
 

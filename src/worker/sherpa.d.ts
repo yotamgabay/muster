@@ -13,14 +13,19 @@ declare module "sherpa-onnx-node" {
     reset(s: Stream): void;
     getResult(s: Stream): { tokens: string[]; timestamps: number[]; start_time?: number };
   }
-  export class OfflineSpeakerDiarization {
-    constructor(config: object);
-    process(samples: Float32Array): { start: number; end: number; speaker: number }[];
+  export class Vad {
+    constructor(config: object, bufferSeconds: number);
+    acceptWaveform(samples: Float32Array): void;
+    flush(): void;
+    reset(): void;
+    isEmpty(): boolean;
+    front(externalBuffer: boolean): { start: number; samples: Float32Array };
+    pop(): void;
   }
   export class SpeakerEmbeddingExtractor {
     constructor(config: object);
     createStream(): Stream;
     isReady(s: Stream): boolean;
-    compute(s: Stream): Float32Array;
+    compute(s: Stream, externalBuffer: boolean): Float32Array;
   }
 }

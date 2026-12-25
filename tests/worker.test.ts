@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeLlmUrl } from "@/lib/sync/validate";
 import { joinPieces, weave } from "@/worker/transcribe";
-import { group, type Local, toTurns } from "@/worker/voices";
+import { cluster, group, type Local, toTurns, windows } from "@/worker/voices";
 
 const local = (print: number[], seconds: number, start = 0): Local => ({
   print,
@@ -30,6 +30,30 @@ describe("voices", () => {
   });
   it("numbers voices in the order they speak", () => {
     expect(toTurns([local(ana, 20, 50), local(noor, 20, 0)], 2).map((t) => t.speaker)).toEqual([0, 1]);
+  });
+});
+
+describe("voices within a block", () => {
+  it("covers speech with windows, and gives every moment to one of them", () => {
+    const w = windows([{ start: 10, end: 13 }]);
+    expect(w.every((x) => x.end - x.start <= 1.5 && x.start >= 10 && x.end <= 13)).toBe(true);
+    expect(w[0]?.from).toBe(10);
+    expect(w.at(-1)?.to).toBe(13);
+    for (const [i, x] of w.slice(1).entries()) expect(x.from).toBeCloseTo(w[i]?.to ?? 0);
+    expect(windows([{ start: 0, end: 0.6 }])).toEqual([{ start: 0, end: 0.6, from: 0, to: 0.6 }]);
+  });
+  it("puts alike windows together", () => {
+    const p = (from: number, print: number[]) => ({ from, to: from + 1, print });
+    const found = cluster([p(0, [1, 0]), p(1, [0.9, 0.1]), p(2, [0, 1]), p(3, [1, 0.1])]);
+    expect(found.map((l) => l.turns)).toEqual([
+      [
+        { start: 0, end: 2 },
+        { start: 3, end: 4 },
+      ],
+      [{ start: 2, end: 3 }],
+    ]);
+    expect(found.map((l) => l.seconds)).toEqual([3, 1]);
+    expect(cluster([])).toEqual([]);
   });
 });
 
