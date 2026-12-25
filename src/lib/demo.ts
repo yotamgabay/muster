@@ -261,6 +261,27 @@ export function seedDemo(d: DatabaseSync) {
   const { issues, transitions, pulls } = history(start, off, sprints, random);
   const next = sprints.find((x) => x.state === "future")?.id ?? null;
   issues.push(...backlog(400 + issues.length, next, random));
+  // A blocked task in the running sprint, so Today has something to show first. No random calls here.
+  const nowMs = Date.now();
+  const blockedKey = `ORB-${400 + issues.length + 1}`;
+  const running = sprints.find((x) => x.state === "active")?.id ?? null;
+  issues.push({
+    key: blockedKey,
+    summary: "Migrate payment provider keys",
+    type: "Story",
+    status: "Blocked",
+    statusCategory: "doing",
+    assigneeId: "demo-2",
+    points: 3,
+    createdAt: iso(nowMs - 9 * 864e5),
+    resolvedAt: null,
+    sprintId: running,
+    url: `https://example.atlassian.net/browse/${blockedKey}`,
+  });
+  transitions.push(
+    { issueKey: blockedKey, at: iso(nowMs - 6 * 864e5), from: "To Do", to: "In Progress" },
+    { issueKey: blockedKey, at: iso(nowMs - 4 * 864e5), from: "In Progress", to: "Blocked" },
+  );
   upsert(d, "issue", ["key"], issues);
   upsert(d, "transition", ["issueKey", "at", "from", "to"], transitions);
   upsert(d, "pull", ["id"], pulls);

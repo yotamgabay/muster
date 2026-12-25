@@ -30,6 +30,14 @@ it("plans the sample team's next sprint with a usable range for everyone", async
   expect(plan.advice.length).toBeGreaterThan(0);
 });
 
+it("has a blocked task in the running sprint that Today shows first", async () => {
+  const { needsYou } = await import("@/lib/brief");
+  const active = s.sprints.find((x) => x.state === "active")!;
+  const blocked = s.issues.find((x) => x.status === "Blocked" && x.sprintId === active.id);
+  expect(blocked).toBeDefined();
+  expect(needsYou(s, null)[0]!.title.startsWith(blocked!.key)).toBe(true);
+});
+
 it("keeps sample data out of the live database", async () => {
   const { db, listMembers, setMode } = await import("@/lib/db");
   setMode("live");
