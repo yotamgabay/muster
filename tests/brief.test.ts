@@ -336,7 +336,13 @@ it("gives the page title on a non-working day with no marks", () => {
 });
 
 it("words the sprint line for a plan with no basis, and for no working days left", () => {
-  const none = { assigned: 1, unassigned: 0, likely: 4, high: 5, members: [{ basis: "none" }] } as unknown as SprintPlan;
+  const none = {
+    assigned: 1,
+    unassigned: 0,
+    likely: 4,
+    high: 5,
+    members: [{ basis: "none" }],
+  } as unknown as SprintPlan;
   expect(sprintWords("S1", none, 4).title).toBe("S1 is running");
   const one = { assigned: 1, unassigned: 0, likely: 4, high: 5, members: [{ basis: "own" }] } as unknown as SprintPlan;
   expect(sprintWords("S1", one, 0).left).toBe("1 point left and no working days to go.");

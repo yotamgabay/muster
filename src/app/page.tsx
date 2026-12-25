@@ -160,7 +160,7 @@ export default function TodayPage() {
             <LoadBar load={load} likely={plan.likely} high={plan.high} over={health === "over"} />
             <p className="mt-3">
               {sprint.left}
-              {health !== "unknown" &&` The team usually finishes about ${plan.likely} in that time.`}
+              {health !== "unknown" && ` The team usually finishes about ${plan.likely} in that time.`}
             </p>
           </Panel>
         ) : hasWork ? (
