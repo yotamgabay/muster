@@ -113,6 +113,8 @@ export interface Settings {
   /** cli = go through the GitHub CLI already signed in on this computer; no token is stored. */
   githubAuth: "cli" | "token";
   githubRepos: string[]; // "owner/repo"
+  /** Adds the Israeli Hebrew holidays computed in hebrew-holidays.ts to the holidays that count. */
+  hebrewHolidays: boolean;
 }
 export type SecretName = "jiraToken" | "githubToken";
 

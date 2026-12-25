@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { seedDemo } from "./demo";
+import { withHebrewHolidays } from "./hebrew-holidays";
 import type {
   DirectoryUser,
   Holiday,
@@ -191,6 +192,7 @@ export const DEFAULT_SETTINGS: Settings = {
   githubHost: "github.com",
   githubAuth: "cli",
   githubRepos: [],
+  hebrewHolidays: false,
 };
 export function getSettings(): Settings {
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
@@ -260,14 +262,16 @@ export function saveGithub(data: { pulls: PullRequest[]; users: DirectoryUser[] 
   });
 }
 export function loadSnapshot(): Snapshot {
+  const settings = getSettings();
+  const manual = listHolidays();
   return {
     members: listMembers(),
     presence: all("SELECT * FROM presence"),
-    holidays: listHolidays(),
+    holidays: settings.hebrewHolidays ? withHebrewHolidays(manual) : manual,
     issues: all("SELECT * FROM issue"),
     transitions: all("SELECT * FROM transition ORDER BY at"),
     pulls: all<PullRequest>("SELECT * FROM pull").map((p) => ({ ...p, draft: !!p.draft })),
     sprints: listSprints(),
-    settings: getSettings(),
+    settings,
   };
 }

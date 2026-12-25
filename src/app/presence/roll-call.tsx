@@ -163,7 +163,7 @@ function Head({ days }: { days: Day[] }) {
             key={d.day}
             scope="col"
             data-today={d.today || undefined}
-            title={d.holiday ? `${d.long}: ${d.holiday}` : d.long}
+            title={(d.holiday ?? d.label) ? `${d.long}: ${d.holiday ?? d.label}` : d.long}
             className={`px-0 pb-1 text-center text-xs font-normal ${d.working ? "" : "bg-sunk text-dim"}`}
           >
             <span className="block text-dim">{d.initial}</span>
@@ -175,7 +175,7 @@ function Head({ days }: { days: Day[] }) {
             <span className="sr-only">
               {d.long}
               {d.today ? ", today" : ""}
-              {d.holiday ? `, ${d.holiday}` : ""}
+              {(d.holiday ?? d.label) ? `, ${d.holiday ?? d.label}` : ""}
             </span>
           </th>
         ))}

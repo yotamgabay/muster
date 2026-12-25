@@ -2,10 +2,21 @@
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { Button, Panel, PRESENCE_META } from "@/components/ui";
 import { plural } from "@/lib/brief";
+import { formatDay } from "@/lib/dates";
 import type { PresenceCount, PresenceEntry } from "@/lib/types";
 import { bookRange, markOfficeToday, paint, type Result } from "./actions";
 import { BrushBar } from "./brush-bar";
-import { applyPatch, type Brush, type Cells, type Day, keyOf, type Patch, type Person, paintable } from "./cells";
+import {
+  applyPatch,
+  type Brush,
+  type Cells,
+  type Day,
+  keyOf,
+  namedDays,
+  type Patch,
+  type Person,
+  paintable,
+} from "./cells";
 import { RangeForm } from "./range-form";
 import { RollCall } from "./roll-call";
 import { Totals } from "./totals";
@@ -81,6 +92,7 @@ export function Board({
           : `Cleared ${plural(n, "working day")} for ${who}.`,
     );
   }
+  const named = namedDays(days);
   const markEveryone = () =>
     marks.run(null, markOfficeToday, (n) =>
       n ? `Marked ${plural(n, "person", "people")} in the office today.` : "Everyone is already marked for today.",
@@ -108,6 +120,19 @@ export function Board({
           {marks.notice && <p className="mb-3 rounded-md bg-sunk px-3 py-2">{marks.notice}</p>}
         </div>
         <RollCall days={days} members={members} cells={cells} brush={brush} stroke={stroke} onCommit={marks.commit} />
+        {named.length > 0 && (
+          <ul aria-label="Holidays this month" className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {named.map((n) => (
+              <li key={n.from} className="min-w-0 break-words">
+                <span className="text-dim">
+                  {n.from === n.to ? formatDay(n.from) : `${formatDay(n.from)} – ${formatDay(n.to)}`}
+                </span>{" "}
+                {n.name}
+                {n.off && <span className="text-dim"> (day off)</span>}
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="mt-2 text-sm text-dim">Shaded columns are weekends and holidays. The orange column is today.</p>
       </Panel>
 

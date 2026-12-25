@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
-import { getMode, hasSecret, lastSyncs, loadSnapshot, type Mode } from "@/lib/db";
+import { getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
 import type { Holiday, Settings, SyncRun } from "@/lib/types";
-import { addHoliday, removeHoliday, saveHistory, saveWorkWeek, switchMode } from "./actions";
+import { addHoliday, removeHoliday, saveHebrewHolidays, saveHistory, saveWorkWeek, switchMode } from "./actions";
 import { GithubForm, JiraForm, type LastSync } from "./connections";
 import { ActionButton, SaveForm } from "./form";
 import { StagesForm } from "./stages";
@@ -138,10 +138,21 @@ function WorkingWeek({ workWeek }: { workWeek: number[] }) {
   );
 }
 
-function Holidays({ holidays }: { holidays: Holiday[] }) {
+/** Only the holidays added by hand are listed; computed Hebrew days have no remove button. */
+function Holidays({ holidays, hebrew }: { holidays: Holiday[]; hebrew: boolean }) {
+  const added = holidays.length ? `${holidays.length} added` : "none added";
   return (
-    <Section title="Holidays" value={holidays.length ? `${holidays.length} added` : "none added"}>
+    <Section title="Holidays" value={hebrew ? `${added}, Hebrew holidays on` : added}>
       <p className="mb-4 text-sm text-dim">Days nobody works. They are left out of durations and capacity.</p>
+      <SaveForm action={saveHebrewHolidays} className="mb-6">
+        <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-md border border-line px-3 has-checked:border-ink has-checked:bg-sunk">
+          <input type="checkbox" name="hebrewHolidays" defaultChecked={hebrew} className="size-4 accent-ink" />
+          <span>Show Hebrew holidays (Israel)</span>
+        </label>
+        <p className="mt-2 text-sm text-dim">
+          Days off count as holidays. Eves, Hanukkah and similar days only get a label.
+        </p>
+      </SaveForm>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <SaveForm action={addHoliday} label="Add holiday" reset>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -197,7 +208,7 @@ function HistoryWindow({ days }: { days: number }) {
 
 export default function Page() {
   const mode = getMode();
-  const { settings: s, holidays, issues, transitions } = loadSnapshot();
+  const { settings: s, issues, transitions } = loadSnapshot();
   const seen = [...new Set([...issues.map((i) => i.status), ...transitions.flatMap((t) => [t.from, t.to])])]
     .filter(Boolean)
     .sort();
@@ -218,7 +229,7 @@ export default function Page() {
             <StagesForm initial={s} seen={seen} />
           </Section>
           <WorkingWeek workWeek={s.workWeek} />
-          <Holidays holidays={holidays} />
+          <Holidays holidays={listHolidays()} hebrew={s.hebrewHolidays} />
           <HistoryWindow days={s.historyDays} />
         </div>
       </div>

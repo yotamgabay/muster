@@ -148,6 +148,15 @@ export async function saveWorkWeek(form: FormData): Promise<Result> {
   return done("Working week saved.");
 }
 
+/** An unticked box sends nothing, so a missing field means off. */
+export async function saveHebrewHolidays(form: FormData): Promise<Result> {
+  if (!(form instanceof FormData)) return fail("Choose whether to show Hebrew holidays.");
+  const value = form.get("hebrewHolidays");
+  if (value !== null && value !== "on") return fail("Choose whether to show Hebrew holidays.");
+  saveSettings({ hebrewHolidays: value === "on" });
+  return done("Hebrew holidays saved.");
+}
+
 export async function addHoliday(form: FormData): Promise<Result> {
   const day = text(form, "day"),
     name = text(form, "name");

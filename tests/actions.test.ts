@@ -82,6 +82,43 @@ describe("settings", () => {
     expect((await settings.saveStages(form(stages))).ok).toBe(false);
   });
 
+  it("keeps Hebrew holidays off by default, switches them on and off, and refuses a bad value", async () => {
+    expect(db.getSettings().hebrewHolidays).toBe(false);
+    expect((await settings.saveHebrewHolidays(form({ hebrewHolidays: "yes" }))).ok).toBe(false);
+    expect((await settings.saveHebrewHolidays("on" as never)).ok).toBe(false);
+    expect(db.getSettings().hebrewHolidays).toBe(false);
+
+    expect(await settings.saveHebrewHolidays(form({ hebrewHolidays: "on" }))).toEqual({
+      ok: true,
+      message: "Hebrew holidays saved.",
+    });
+    expect(db.getSettings().hebrewHolidays).toBe(true);
+    await settings.saveHistory(form({ historyDays: "90" }));
+    expect(db.getSettings().hebrewHolidays).toBe(true);
+
+    // An unticked box sends no field at all.
+    expect((await settings.saveHebrewHolidays(form({}))).ok).toBe(true);
+    expect(db.getSettings().hebrewHolidays).toBe(false);
+  });
+
+  it("counts Hebrew days off as holidays, leaves label days working, and keeps a hand-added name", async () => {
+    const { isWorkingDay } = await import("@/lib/metrics");
+    await settings.saveHebrewHolidays(form({ hebrewHolidays: "on" }));
+    expect(isWorkingDay(db.loadSnapshot(), null, "2026-09-21")).toBe(false);
+    expect(isWorkingDay(db.loadSnapshot(), null, "2027-03-23")).toBe(true);
+    expect(db.loadSnapshot().holidays.some((h) => h.day === "2027-03-23")).toBe(false);
+    expect(db.listHolidays().some((h) => h.day === "2026-09-21")).toBe(false);
+
+    db.setHoliday("2026-09-21", "Office closed");
+    expect(db.loadSnapshot().holidays.filter((h) => h.day === "2026-09-21")).toEqual([
+      { day: "2026-09-21", name: "Office closed" },
+    ]);
+    db.setHoliday("2026-09-21", null);
+
+    await settings.saveHebrewHolidays(form({}));
+    expect(isWorkingDay(db.loadSnapshot(), null, "2026-09-21")).toBe(true);
+  });
+
   it("does not record a sync that the sample team never started", async () => {
     const { syncJira } = await import("@/lib/sync");
     db.setMode("demo");

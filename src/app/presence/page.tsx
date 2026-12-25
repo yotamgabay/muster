@@ -3,6 +3,7 @@ import Link from "next/link";
 import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today } from "@/lib/dates";
 import { listPresence, loadSnapshot } from "@/lib/db";
+import { hebrewHolidays } from "@/lib/hebrew-holidays";
 import { isWorkingDay, presenceCounts } from "@/lib/metrics";
 import { Board, type Day } from "./board";
 
@@ -20,15 +21,23 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
   const snapshot = loadSnapshot();
   const members = snapshot.members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
   const holidays = new Map(snapshot.holidays.map((h) => [h.day, h.name]));
-  const days: Day[] = dayRange(first, last).map((day) => ({
-    day,
-    num: Number(day.slice(8)),
-    initial: formatDay(day, { weekday: "narrow" }),
-    long: formatDay(day, { weekday: "long", day: "numeric", month: "long" }),
-    working: isWorkingDay(snapshot, null, day),
-    holiday: holidays.get(day) ?? null,
-    today: day === now,
-  }));
+  // Labels only: the days off are already in the holidays above.
+  const labels = new Map<string, string>(
+    snapshot.settings.hebrewHolidays ? hebrewHolidays().flatMap((h) => (h.off ? [] : [[h.day, h.name] as const])) : [],
+  );
+  const days: Day[] = dayRange(first, last).map((day) => {
+    const holiday = holidays.get(day) ?? null;
+    return {
+      day,
+      num: Number(day.slice(8)),
+      initial: formatDay(day, { weekday: "narrow" }),
+      long: formatDay(day, { weekday: "long", day: "numeric", month: "long" }),
+      working: isWorkingDay(snapshot, null, day),
+      holiday,
+      label: holiday === null ? (labels.get(day) ?? null) : null,
+      today: day === now,
+    };
+  });
   const year = presenceCounts(snapshot, addDays(now, -364), now);
 
   return (
