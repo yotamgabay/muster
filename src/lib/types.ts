@@ -163,6 +163,10 @@ export interface MeetingPoint {
   kind: PointKind;
   text: string;
   voiceId: number | null;
+  /** A team member given a hand-written task; null when it went to a voice or to nobody. */
+  memberId: number | null;
+  /** Their name at the time, kept when the person is deleted. "" when none. */
+  owner: string;
   /** Transcript line it came from. */
   line: number | null;
   /** Written by the model, so a new summary replaces it. */

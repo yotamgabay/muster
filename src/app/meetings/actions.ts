@@ -6,7 +6,14 @@ import { listModels } from "@/lib/meetings/models";
 import { deleteSound, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
 import { CORRECTED, summarise } from "@/lib/meetings/summary";
-import { MEETING_KINDS, type MeetingKind, POINT_KINDS, type PointKind, type Transcript } from "@/lib/types";
+import {
+  MEETING_KINDS,
+  type MeetingKind,
+  type Member,
+  POINT_KINDS,
+  type PointKind,
+  type Transcript,
+} from "@/lib/types";
 
 export type Result = { ok: boolean; message: string };
 const fail = (message: string): Result => ({ ok: false, message });
@@ -136,20 +143,30 @@ export async function setVoice(voiceId: unknown, memberId: unknown, name: unknow
   return done();
 }
 
-/** A task can be given to one of the meeting's voices; nothing else can. */
+/**
+ * A task can be given to one of the meeting's voices, or to an active team member; nothing else can.
+ * Other kinds of point have no owner.
+ */
 export async function createPoint(
   meetingId: unknown,
   kind: unknown,
   text: unknown,
   voiceId: unknown = null,
+  memberId: unknown = null,
 ): Promise<Result> {
   if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
   if (!POINT_KINDS.includes(kind as PointKind)) return fail("Choose where to add it.");
   const words = clean(text, 400);
   if (!words) return fail("Write up to 400 characters.");
-  const owned = kind === "todo" && voiceId !== null;
+  const todo = kind === "todo";
+  const owned = todo && voiceId !== null;
   if (owned && !store.listVoices(meetingId).some((v) => v.id === voiceId)) return fail("That voice no longer exists.");
-  store.addPoint(meetingId, kind as PointKind, words, owned ? (voiceId as number) : null);
+  let member: Member | null = null;
+  if (todo && !owned && memberId !== null) {
+    member = listMembers().find((m) => m.id === memberId && m.active) ?? null;
+    if (!member) return fail("That person is no longer on the team.");
+  }
+  store.addPoint(meetingId, kind as PointKind, words, owned ? (voiceId as number) : null, member);
   return done();
 }
 export async function tickPoint(id: unknown, ticked: unknown): Promise<Result> {

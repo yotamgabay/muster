@@ -54,8 +54,9 @@ export type OpenPoint = MeetingPoint & { title: string; day: string; meetingKind
 const open = (kind: PointKind) =>
   all<OpenPoint>(
     `SELECT p.*, m.title, m.day, m.kind AS meetingKind,
-       COALESCE(mb.name, NULLIF(v.name, ''), CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
+       COALESCE(pm.name, NULLIF(p.owner, ''), mb.name, NULLIF(v.name, ''), CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
+     LEFT JOIN member pm ON pm.id = p.memberId
      WHERE p.kind = ? AND p.done = 0 ORDER BY m.day DESC, m.id DESC, p.id`,
     kind,
   );
@@ -125,10 +126,16 @@ export function voiceName(v: Voice, members: Member[]): string {
   return members.find((m) => m.id === v.memberId)?.name || v.name || v.label || "Unknown voice";
 }
 
-export function addPoint(meetingId: number, kind: PointKind, text: string, voiceId: number | null = null) {
+export function addPoint(
+  meetingId: number,
+  kind: PointKind,
+  text: string,
+  voiceId: number | null = null,
+  member: Member | null = null,
+) {
   db()
-    .prepare("INSERT INTO meeting_point (meetingId, kind, text, voiceId) VALUES (?,?,?,?)")
-    .run(meetingId, kind, text, voiceId);
+    .prepare("INSERT INTO meeting_point (meetingId, kind, text, voiceId, memberId, owner) VALUES (?,?,?,?,?,?)")
+    .run(meetingId, kind, text, voiceId, member?.id ?? null, member?.name ?? "");
 }
 export function setPointDone(id: number, done: boolean) {
   db().prepare("UPDATE meeting_point SET done=? WHERE id=?").run(Number(done), id);

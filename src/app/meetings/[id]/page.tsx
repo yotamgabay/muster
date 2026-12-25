@@ -190,7 +190,18 @@ export default async function MeetingPage({ params }: Props) {
   const owners = [...new Map([...names].map(([id, name]) => [name, id] as const))].map(([name, id]) => ({ id, name }));
   const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
   const at = new Map(lines.map((l) => [l.n, l.at]));
-  const who = (p: MeetingPoint) => (p.kind === "todo" && p.voiceId !== null && names.get(p.voiceId)) || "";
+  const who = (p: MeetingPoint) => {
+    if (p.kind !== "todo") return "";
+    if (p.voiceId !== null) return names.get(p.voiceId) || "";
+    return members.find((m) => m.id === p.memberId)?.name || p.owner;
+  };
+  // Who can be given a task: the voices' names, then active team members that no voice stands for.
+  const choices = [
+    ...owners.map((o) => ({ value: `v${o.id}`, name: o.name })),
+    ...members
+      .filter((m) => m.active && !voices.some((v) => v.memberId === m.id) && !owners.some((o) => o.name === m.name))
+      .map((m) => ({ value: `m${m.id}`, name: m.name })),
+  ];
   const row = (p: MeetingPoint): Row => {
     const time = p.line === null ? null : at.get(p.line);
     return {
@@ -255,7 +266,7 @@ export default async function MeetingPage({ params }: Props) {
             kind={kind}
             label={g.add}
             dir={dir}
-            voices={kind === "todo" ? owners : undefined}
+            choices={kind === "todo" ? choices : undefined}
           />
         </Panel>
       )
