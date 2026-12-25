@@ -142,6 +142,7 @@ const DEFAULTS: FactorySettings = {
   setupCommand: "npm ci --prefer-offline --no-audit --no-fund",
   checkCommand: "npm run check",
   auditCommand: "npm audit --audit-level=high",
+  appUrl: "http://localhost:3000",
   lightModel: "haiku",
   strongModel: "opus",
   budgetUsd: 3,

@@ -81,7 +81,7 @@ export function readNotes(path: string): Artifact[] {
   const dir = join(path, NOTES);
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true })
-    .filter((f) => f.isFile() && /^[\w.-]+\.(md|svg|patch|log)$/.test(f.name))
+    .filter((f) => f.isFile() && /^[\w.-]+\.(md|svg|patch|log|json)$/.test(f.name))
     .map((f) => ({ name: f.name, content: readFileSync(join(dir, f.name), "utf8").slice(0, MAX_NOTE) }));
 }
 

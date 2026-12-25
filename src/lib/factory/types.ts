@@ -99,12 +99,21 @@ export interface Artifact {
   content: string;
 }
 
+/** Something a run suggests to build next. */
+export interface Idea {
+  title: string;
+  who: string;
+  idea: string;
+}
+
 export interface FactorySettings {
   /** Folder of the git repository that the factory works on. */
   repo: string;
   setupCommand: string;
   checkCommand: string;
   auditCommand: string;
+  /** Where the app under development runs on this computer, so that invented users can walk through it. */
+  appUrl: string;
   lightModel: string;
   strongModel: string;
   /** A run stops before its next step once it has cost this much. */

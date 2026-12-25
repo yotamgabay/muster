@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,6 +58,39 @@ describe("answers", async () => {
     expect(parseAnswer(form, null)).toBeNull();
     expect(answerSchema(form).properties.answer).toMatchObject({ type: "object", required: ["why"] });
   });
+});
+
+it("keeps only the ideas that make sense", async () => {
+  const { readIdeas } = await import("@/lib/factory/answers");
+  const file = (content: string) => [{ name: "ideas.json", content }];
+  expect(readIdeas(file('[{"title":"A","idea":"b"},{"title":1},null]'))).toEqual([{ title: "A", who: "", idea: "b" }]);
+  expect(readIdeas(file("not json"))).toEqual([]);
+  expect(readIdeas(file('{"title":"A"}'))).toEqual([]);
+});
+
+it("walks through a local app without leaving it", async () => {
+  const { tour } = await import("@/lib/factory/tour");
+  const visited: string[] = [];
+  const server = createServer((req, res) => {
+    visited.push(req.url ?? "");
+    res.setHeader("content-type", "text/html");
+    res.end(
+      req.url === "/"
+        ? '<body><h1>Hi &amp; bye</h1><script>no()</script><a href="/two">Two</a><a href="/logout">x</a><a href="https://example.com/">y</a><button>Go</button></body>'
+        : "<body><p>Second</p></body>",
+    );
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as AddressInfo;
+  const signal = new AbortController().signal;
+  const text = await tour(`http://127.0.0.1:${port}/`, signal);
+  server.close();
+  expect(visited).toEqual(["/", "/two"]);
+  expect(text).toContain("# Hi & bye");
+  expect(text).toContain("[Button: Go]");
+  expect(text).toContain("Second");
+  expect(text).not.toContain("no()");
+  expect(await tour("https://example.com/", signal)).toBeNull();
 });
 
 it("finds secrets only in added lines", async () => {

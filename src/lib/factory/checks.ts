@@ -1,5 +1,6 @@
 /** Checks that Muster runs itself. Agents only see the result. */
 import { exec } from "./exec";
+import { tour } from "./tour";
 import type { FactorySettings } from "./types";
 import { changesSinceRelease, writeNote } from "./workspace";
 
@@ -63,6 +64,14 @@ export async function runCheck(name: string, c: CheckContext): Promise<CheckResu
   if (name === "changed") {
     const ok = c.patch.trim() !== "";
     return { ok, note: ok ? "Files were changed." : "No file was changed.", isSetUp: c.isSetUp };
+  }
+  if (name === "tour") {
+    const seen = await tour(c.settings.appUrl, c.signal);
+    if (seen) writeNote(c.path, "tour.md", seen);
+    const note = seen
+      ? `Walked through ${c.settings.appUrl}.`
+      : `No app answered at ${c.settings.appUrl || "an address"}.`;
+    return { ok: seen !== null, note, isSetUp: c.isSetUp };
   }
   if (name === "history") {
     const changes = await changesSinceRelease(c.path);

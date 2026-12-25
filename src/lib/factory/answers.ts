@@ -1,5 +1,5 @@
 /** Turning a program's question into a strict answer, and working out who should give it. */
-import type { Actor, AnswerValue, Ask } from "./types";
+import type { Actor, AnswerValue, Artifact, Ask, Idea } from "./types";
 
 export interface Assignment {
   actor: Actor;
@@ -104,4 +104,23 @@ export function parseAnswer(ask: Ask, v: unknown): AnswerValue | null {
     out[f.name] = x;
   }
   return out;
+}
+
+/** The ideas that a run left in ideas.json. An agent wrote that file, so anything that does not fit is dropped. */
+export function readIdeas(artifacts: Artifact[]): Idea[] {
+  const file = artifacts.find((a) => a.name === "ideas.json");
+  if (!file) return [];
+  try {
+    const list: unknown = JSON.parse(file.content);
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 8).flatMap((x: Partial<Record<keyof Idea, unknown>> | null) => {
+      const { title, who, idea } = x ?? {};
+      if (typeof title !== "string" || typeof idea !== "string" || !title.trim() || !idea.trim()) return [];
+      return [
+        { title: title.slice(0, 80), who: typeof who === "string" ? who.slice(0, 120) : "", idea: idea.slice(0, 2000) },
+      ];
+    });
+  } catch {
+    return [];
+  }
 }

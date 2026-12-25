@@ -1,0 +1,38 @@
+interface Verdict {
+  /** The most valuable idea, in one short sentence. */
+  best: string;
+}
+
+@timeout("1h")
+/**
+ * Turn what the people said into a few ideas that are worth building.
+ */
+export default async function suggest(
+  /** What the team lead wants to learn. */
+  goal: string,
+) {
+  /** What should be built first? */
+  const verdict: Verdict = await request(
+    delegate(
+      model=`strong writer`,
+      task=`You are a product manager. Three invented people tried this app.
+      Read .factory/personas.md and the files in .factory whose names start
+      with feedback. The team lead wants to learn: ${goal}
+
+      Write .factory/suggestions.md: the three to five ideas most worth
+      building, best first, each with who needs it, what happened that shows
+      it, the smallest useful version, and what it would cost in clutter. Then
+      what people asked for that should not be built, and why. Then what only
+      real users can tell you. Check in the code that an idea does not exist
+      already, and follow direction.md.
+
+      Also write .factory/ideas.json with the same ideas in the same order: a
+      list of objects with title (up to 60 characters), who (up to 80) and
+      idea (what should exist and how to tell that it works, up to 1200).
+      Change nothing else.`,
+    ),
+  );
+
+  return `Build this first: ${verdict.best} These people are invented, so check
+  the idea with a real one.`;
+}
