@@ -1,6 +1,6 @@
 /**
  * Turns a recording into a transcript with names for each voice, on this computer.
- * Runs as its own process: speech models need over a gigabyte, and it goes back the moment this ends.
+ * Runs as its own process: speech models need up to two gigabytes, and it goes back the moment this ends.
  *
  *   node transcribe.ts <recording.pcm> <models folder> <people, 0 = find out> <threads>
  *
@@ -288,7 +288,7 @@ function imprint(extractor: Extractor, samples: Float32Array, turns: Turn[]): nu
 }
 type Extractor = InstanceType<Sherpa["SpeakerEmbeddingExtractor"]>;
 
-/** Each takes about half a gigabyte, on a laptop that has other things to do. */
+/** Each takes up to 700 MB, on a laptop that has other things to do. */
 const HELPERS = 3;
 /** The voice models use one core each, so the blocks are shared out over a few processes. */
 async function voices(file: string, dir: string, seconds: number, processes: number): Promise<Local[]> {
