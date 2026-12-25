@@ -155,11 +155,7 @@ const usualMoves: Transition[] = ["S-1", "S-2", "S-3"].flatMap((issueKey) => [
 
 it("lists each slow task on its own, longest first", () => {
   const s = base({
-    issues: [
-      ...usual(),
-      issue("A-1", { url: "u/A-1" }),
-      issue("A-2", { assigneeId: "j1", url: "u/A-2" }),
-    ],
+    issues: [...usual(), issue("A-1", { url: "u/A-1" }), issue("A-2", { assigneeId: "j1", url: "u/A-2" })],
     transitions: [
       ...usualMoves,
       { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
