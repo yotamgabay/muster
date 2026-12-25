@@ -37,6 +37,9 @@ describe("full stop in Hebrew", () => {
     expect(drawn.slice(at(text.indexOf("pull")), at(text.indexOf("pull") + 4))).toBe("pull");
     expect(drawn.slice(at(text.indexOf("staging")), at(text.indexOf("staging") + 7))).toBe("staging");
   });
+  it("moves past a mark the stored text already had", () => {
+    expect(drawnAt("ab cd", "ab\u200f cd")(3)).toBe(4);
+  });
 });
 
 describe("finding words", () => {

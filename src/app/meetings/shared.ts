@@ -36,9 +36,8 @@ export const shown = (text: string) =>
   dirOf(text) === "rtl"
     ? text.replace(/(?<![א-ת])([ובהלכמש]{1,3}[-־]?[A-Za-z][\w+#./-]*[.!?])(?=\s+[A-Za-z])/g, "$1\u200f")
     : text;
-/** Where the character at each place in `text` sits in `shown(text)`, so highlights found in `text` still land. */
-export function drawnAt(text: string): (i: number) => number {
-  const drawn = shown(text);
+/** Where the character at each place in `text` sits in `drawn` (`text` with marks added), so highlights still land. */
+export function drawnAt(text: string, drawn = shown(text)): (i: number) => number {
   const at: number[] = [];
   let j = 0;
   for (let i = 0; i < text.length; i++) {

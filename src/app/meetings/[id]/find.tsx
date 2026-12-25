@@ -15,14 +15,15 @@ function show(words: string, who: string): number | null {
   let count = 0;
   for (const l of lines()) {
     const text = l.querySelector("[data-text]")?.firstChild;
-    // Searched without the marks shown() adds, so 'staging. pull' is still found; the ranges move past them.
-    const plain = (text?.textContent ?? "").replaceAll("\u200f", "");
+    // Searched without right-to-left marks, so 'staging. pull' is still found; the ranges move past them.
+    const drawn = text?.textContent ?? "";
+    const plain = drawn.replaceAll("\u200f", "");
     const found = places(plain, words);
     l.hidden = !all && ((!!who && l.dataset.who !== who) || (!!words && !found.length));
     if (l.hidden) continue;
     count++;
     if (text) {
-      const at = drawnAt(plain);
+      const at = drawnAt(plain, drawn);
       for (const [start, end] of found) {
         const r = new Range();
         r.setStart(text, at(start));
