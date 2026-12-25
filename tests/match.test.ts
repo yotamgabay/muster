@@ -6,6 +6,7 @@ const member = (name: string, over: Partial<Member> = {}): Member => ({
   id: 1,
   name,
   role: "",
+  groupName: "",
   focus: 100,
   jiraAccountId: null,
   githubLogin: null,

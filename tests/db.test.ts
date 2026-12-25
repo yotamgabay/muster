@@ -12,7 +12,7 @@ beforeAll(async () => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-const ana = { name: "Ana", role: "Web", focus: 80, jiraAccountId: "j1", githubLogin: "Ana", active: true };
+const ana = { name: "Ana", role: "Web", groupName: "North", focus: 80, jiraAccountId: "j1", githubLogin: "Ana", active: true };
 
 it("round trips a member and takes their presence and notes with them", () => {
   const id = db.saveMember(ana);

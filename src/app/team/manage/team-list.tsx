@@ -54,6 +54,9 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
       .map((s) => s.id),
   );
   const newcomers = directory.filter((u) => u.source === "jira" && !linked.has(u.id) && !suggested.has(u.id));
+  const groups = [...new Set(members.map((m) => m.groupName).filter((g) => g !== ""))].sort((a, b) =>
+    a.localeCompare(b),
+  );
 
   const stopEditing = () => {
     setEditing(null);
@@ -67,6 +70,7 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
         <MemberForm
           member={m}
           directory={directory}
+          groups={groups}
           pending={pending}
           onCancel={stopEditing}
           onSave={save}
@@ -139,7 +143,14 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
         )}
         {editing === "new" && (
           <Panel title="New member">
-            <MemberForm directory={directory} pending={pending} onCancel={stopEditing} onSave={save} error={error} />
+            <MemberForm
+              directory={directory}
+              groups={groups}
+              pending={pending}
+              onCancel={stopEditing}
+              onSave={save}
+              error={error}
+            />
           </Panel>
         )}
         <Panel>
@@ -202,6 +213,12 @@ function MemberSummary({
         </div>
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-sm">
+        {m.groupName && (
+          <>
+            <dt className="text-dim">Group</dt>
+            <dd className="break-words">{m.groupName}</dd>
+          </>
+        )}
         <dt className="text-dim">Jira</dt>
         <dd className="break-words">{shown("jira", m.jiraAccountId, directory) || "Not linked"}</dd>
         <dt className="text-dim">GitHub</dt>
@@ -251,6 +268,7 @@ function ConfirmDelete({
 function MemberForm({
   member,
   directory,
+  groups,
   pending,
   error,
   onSave,
@@ -258,6 +276,7 @@ function MemberForm({
 }: {
   member?: Member;
   directory: DirectoryUser[];
+  groups: string[];
   pending: boolean;
   error: string | null;
   onSave: (input: MemberInput) => void;
@@ -265,6 +284,7 @@ function MemberForm({
 }) {
   const [name, setName] = useState(member?.name ?? "");
   const [role, setRole] = useState(member?.role ?? "");
+  const [groupName, setGroupName] = useState(member?.groupName ?? "");
   const [focus, setFocus] = useState(String(member?.focus ?? 100));
   const [jira, setJira] = useState(() => shown("jira", member?.jiraAccountId ?? null, directory));
   const [github, setGithub] = useState(member?.githubLogin ?? "");
@@ -275,7 +295,15 @@ function MemberForm({
     e.preventDefault();
     // A picked name becomes its account id; anything else is taken as typed.
     const match = accounts("jira").find((u) => label(u, directory) === jira.trim());
-    onSave({ id: member?.id, name, role, focus: Number(focus), jiraAccountId: match?.id ?? jira, githubLogin: github });
+    onSave({
+      id: member?.id,
+      name,
+      role,
+      groupName,
+      focus: Number(focus),
+      jiraAccountId: match?.id ?? jira,
+      githubLogin: github,
+    });
   }
 
   return (
@@ -300,6 +328,26 @@ function MemberForm({
           value={role}
           onChange={(e) => setRole(e.target.value)}
         />
+      </Field>
+      <Field
+        label="Group"
+        htmlFor={`${id}-group`}
+        hint="Optional. With two or more groups, Today shows a count for each."
+      >
+        <input
+          id={`${id}-group`}
+          list={`${id}-group-list`}
+          autoComplete="off"
+          maxLength={40}
+          className={inputClass}
+          value={groupName}
+          onChange={(e) => setGroupName(e.target.value)}
+        />
+        <datalist id={`${id}-group-list`}>
+          {groups.map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
       </Field>
       <Field
         label="Jira account"

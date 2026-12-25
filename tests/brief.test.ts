@@ -6,6 +6,7 @@ import {
   standup,
   standupText,
   talkingPoints,
+  teamGroups,
   thinDays,
   todayText,
   workItems,
@@ -20,6 +21,7 @@ const member = (id: number, name: string): Member => ({
   id,
   name,
   role: "",
+  groupName: "",
   focus: 100,
   jiraAccountId: `j${id}`,
   githubLogin: `g${id}`,
@@ -346,4 +348,115 @@ it("words the sprint line for a plan with no basis, and for no working days left
   expect(sprintWords("S1", none, 4).title).toBe("S1 is running");
   const one = { assigned: 1, unassigned: 0, likely: 4, high: 5, members: [{ basis: "own" }] } as unknown as SprintPlan;
   expect(sprintWords("S1", one, 0).left).toBe("1 point left and no working days to go.");
+});
+
+const grouped = (id: number, name: string, groupName: string, over: Partial<Member> = {}): Member => ({
+  ...member(id, name),
+  groupName,
+  ...over,
+});
+
+it("gives one count per group in name order, with people without a group last", () => {
+  const s = base({
+    members: [
+      grouped(1, "Ana Lee", "North"),
+      grouped(2, "Bo Ek", "North"),
+      grouped(3, "Cy Fox", "South"),
+      grouped(4, "Di Gu", "East"),
+      grouped(5, "Ed Hu", "West"),
+      grouped(6, "Fi Ita", ""),
+      grouped(7, "Gu Jo", "North", { active: false }),
+    ],
+    presence: [
+      { memberId: 1, day: day(7), status: "office" },
+      { memberId: 2, day: day(7), status: "sick" },
+      { memberId: 3, day: day(7), status: "office" },
+      { memberId: 4, day: day(7), status: "office" },
+      { memberId: 5, day: day(7), status: "vacation" },
+    ],
+  });
+  const groups = teamGroups(s, day(7));
+  expect(groups.map((g) => g.title)).toEqual([
+    "East: 1 of 1 in",
+    "North: 1 of 2 in",
+    "South: 1 of 1 in",
+    "West: 0 of 1 in",
+    "No group: 0 of 1 in",
+  ]);
+  const head = headcount(s, day(7));
+  expect(groups.reduce((n, g) => n + g.here, 0)).toBe(head.here);
+  expect(groups.reduce((n, g) => n + g.total, 0)).toBe(head.total);
+  expect(groups.at(-1)?.name).toBe("No group");
+});
+
+it("merges names that differ only in case or spacing, keeping the first spelling", () => {
+  const s = base({
+    members: [grouped(1, "Ana Lee", "north"), grouped(2, "Bo Ek", " NORTH "), grouped(3, "Cy Fox", "South")],
+  });
+  expect(teamGroups(s, day(7)).map((g) => [g.name, g.total])).toEqual([
+    ["north", 2],
+    ["South", 1],
+  ]);
+  expect(teamGroups(s, day(7))[0]!.members.map((m) => m.id)).toEqual([1, 2]);
+});
+
+it("sorts numbers inside group names naturally", () => {
+  const s = base({
+    members: [grouped(1, "Ana Lee", "Team 10"), grouped(2, "Bo Ek", "Team 2")],
+  });
+  expect(teamGroups(s, day(7)).map((g) => g.name)).toEqual(["Team 2", "Team 10"]);
+});
+
+it("shows no groups unless two are named, and then the copied text matches the page", () => {
+  const one = base({ members: [grouped(1, "Ana Lee", "North"), grouped(2, "Bo Ek", ""), member(3, "Cy Fox")] });
+  expect(teamGroups(one, day(7))).toEqual([]);
+  expect(todayText(day(7), headcount(one, day(7)), null, [], teamGroups(one, day(7)))).toBe(
+    todayText(day(7), headcount(one, day(7)), null, []),
+  );
+  expect(teamGroups(base(), day(7))).toEqual([]);
+});
+
+it("lists group counts under the headcount line, with no names and no percentages", () => {
+  const s = base({
+    members: [
+      grouped(1, "Ana Lee", "North"),
+      grouped(2, "Bo Ek", "North"),
+      grouped(3, "Cy Fox", "South"),
+      grouped(4, "Di Gu", "East"),
+      grouped(5, "Ed Hu", "West"),
+      grouped(6, "Fi Ita", ""),
+    ],
+    presence: [
+      { memberId: 1, day: day(7), status: "office" },
+      { memberId: 2, day: day(7), status: "sick" },
+      { memberId: 3, day: day(7), status: "office" },
+      { memberId: 4, day: day(7), status: "office" },
+      { memberId: 5, day: day(7), status: "vacation" },
+    ],
+  });
+  const text = todayText(day(7), headcount(s, day(7)), null, [], teamGroups(s, day(7)));
+  expect(text).toBe(
+    [
+      dateLine(7),
+      "",
+      "3 of 6 in, 2 away, 1 not marked.",
+      "- East: 1 of 1 in",
+      "- North: 1 of 2 in",
+      "- South: 1 of 1 in",
+      "- West: 0 of 1 in",
+      "- No group: 0 of 1 in",
+    ].join("\n"),
+  );
+  expect(text).not.toMatch(/%|\b(Ana|Lee|Bo|Ek|Cy|Fox|Di|Gu|Ed|Hu|Fi|Ita)\b/);
+});
+
+it("says group size instead of a count on a day off with nobody marked", () => {
+  const s = base({
+    members: [grouped(1, "Ana Lee", "North"), grouped(2, "Bo Ek", "North"), grouped(3, "Cy Fox", "South")],
+    presence: [],
+  });
+  expect(teamGroups(s, day(10)).map((g) => g.title)).toEqual(["North: 2 people", "South: 1 person"]);
+  expect(todayText(day(10), headcount(s, day(10)), null, [], teamGroups(s, day(10)))).toBe(
+    [dateLine(10), "", "Nobody is due in today."].join("\n"),
+  );
 });

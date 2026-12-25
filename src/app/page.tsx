@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadBar, TextLink } from "@/components/charts";
-import { buttonClass, Empty, PageHead, Panel, PRESENCE_META } from "@/components/ui";
+import { buttonClass, Empty, Fold, PageHead, Panel, PRESENCE_META } from "@/components/ui";
 import {
   type Attention,
   type Health,
@@ -10,6 +10,7 @@ import {
   needsYou,
   sprintHealth,
   sprintWords,
+  teamGroups,
   todayText,
   workItems,
 } from "@/lib/brief";
@@ -18,7 +19,7 @@ import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/
 import { freshness } from "@/lib/freshness";
 import { isWorkingDay } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
-import { type PresenceStatus, WORKING_STATUSES } from "@/lib/types";
+import { type Member, type PresenceStatus, WORKING_STATUSES } from "@/lib/types";
 import { select } from "./planner/select";
 import { CopyButton } from "./standup/copy";
 import { SyncLine } from "./sync-line";
@@ -62,6 +63,38 @@ function Item({ item }: { item: Attention }) {
   );
 }
 
+/** A row of person tiles: the status colour when marked, dashed when not. */
+function Tiles({
+  members,
+  marked,
+  label,
+  className,
+}: {
+  members: Member[];
+  marked: Map<number, PresenceStatus>;
+  label: string;
+  className: string;
+}) {
+  return (
+    <ul aria-label={label} className={`${className} grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6`.trim()}>
+      {members.map((m) => {
+        const st = marked.get(m.id);
+        return (
+          <li key={m.id} className="min-w-0">
+            <Link
+              href={`/people/${m.id}`}
+              className={`flex h-24 flex-col justify-between rounded-lg p-3 sm:h-28 sm:p-4 ${st ? ON[st] : "border-2 border-dashed border-dim"}`}
+            >
+              <span className="line-clamp-2 text-lg font-medium leading-tight sm:text-xl">{m.name}</span>
+              <span>{st ? PRESENCE_META[st].label : "Not marked"}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function TodayPage() {
   const s = loadSnapshot();
   const members = s.members.filter((m) => m.active);
@@ -79,6 +112,7 @@ export default function TodayPage() {
   const fresh = freshness(connectedSources(), lastSyncs(), lastGoodSyncs());
   const now = today();
   const count = headcount(s, now);
+  const groups = teamGroups(s, now);
   const marked = new Map(s.presence.filter((p) => p.day === now).map((p) => [p.memberId, p.status]));
 
   const hasWork = s.issues.length > 0;
@@ -127,7 +161,7 @@ export default function TodayPage() {
         sub={formatDay(now, { weekday: "long", day: "numeric", month: "long" })}
         actions={
           <>
-            <CopyButton text={todayText(now, count, sprint, workItems(s))} />
+            <CopyButton text={todayText(now, count, sprint, workItems(s), groups)} />
             {hasWork && (
               <Link href="/standup" className={buttonClass.primary}>
                 Start standup
@@ -137,22 +171,19 @@ export default function TodayPage() {
         }
       />
       {fresh && <SyncLine updated={fresh.updated} failed={fresh.failed} />}
-      <ul aria-label="Roll call" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {members.map((m) => {
-          const st = marked.get(m.id);
-          return (
-            <li key={m.id} className="min-w-0">
-              <Link
-                href={`/people/${m.id}`}
-                className={`flex h-24 flex-col justify-between rounded-lg p-3 sm:h-28 sm:p-4 ${st ? ON[st] : "border-2 border-dashed border-dim"}`}
-              >
-                <span className="line-clamp-2 text-lg font-medium leading-tight sm:text-xl">{m.name}</span>
-                <span>{st ? PRESENCE_META[st].label : "Not marked"}</span>
-              </Link>
+      {groups.length === 0 ? (
+        <Tiles members={members} marked={marked} label="Roll call" className="mb-4" />
+      ) : (
+        <ul aria-label="Roll call by group" className="mb-4 space-y-2">
+          {groups.map((g) => (
+            <li key={g.name}>
+              <Fold title={g.title}>
+                <Tiles members={g.members} marked={marked} label={g.name} className="" />
+              </Fold>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {plan && sprint ? (

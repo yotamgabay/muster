@@ -58,10 +58,20 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     chmodSync(file, 0o600); // holds API tokens and personal absence data
     d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
     d.exec(SCHEMA);
+    addGroupColumn(d);
     open.set(file, d);
     if (mode === "demo") seedIfEmpty(d);
   }
   return d;
+}
+
+/** Files made before groups existed get the column; new and old files take the same path. */
+function addGroupColumn(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(member)").all();
+    if (!cols.some((c) => c.name === "groupName"))
+      d.exec("ALTER TABLE member ADD COLUMN groupName TEXT NOT NULL DEFAULT ''");
+  });
 }
 
 function seedIfEmpty(d: DatabaseSync) {
@@ -114,16 +124,16 @@ export function listMembers(): Member[] {
   return all<Member>("SELECT * FROM member ORDER BY name").map((m) => ({ ...m, active: !!m.active }));
 }
 export function saveMember(m: Omit<Member, "id"> & { id?: number }): number {
-  const v = [m.name, m.role, m.focus, m.jiraAccountId || null, m.githubLogin || null, Number(m.active)];
+  const v = [m.name, m.role, m.focus, m.jiraAccountId || null, m.githubLogin || null, Number(m.active), m.groupName];
   if (m.id) {
     db()
-      .prepare("UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=? WHERE id=?")
+      .prepare("UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=?, groupName=? WHERE id=?")
       .run(...v, m.id);
     return m.id;
   }
   return Number(
     db()
-      .prepare("INSERT INTO member (name, role, focus, jiraAccountId, githubLogin, active) VALUES (?,?,?,?,?,?)")
+      .prepare("INSERT INTO member (name, role, focus, jiraAccountId, githubLogin, active, groupName) VALUES (?,?,?,?,?,?,?)")
       .run(...v).lastInsertRowid,
   );
 }
