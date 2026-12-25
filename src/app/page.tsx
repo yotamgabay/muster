@@ -86,7 +86,7 @@ function Tiles({
               className={`flex h-20 flex-col justify-between rounded-lg p-2 sm:h-28 sm:p-4 ${st ? ON[st] : "border-2 border-dashed border-dim"}`}
             >
               <span className="line-clamp-2 break-words text-base font-medium leading-tight sm:text-xl">{m.name}</span>
-              <span className="max-sm:text-sm">{st ? PRESENCE_META[st].label : "Not marked"}</span>
+              <span className="whitespace-nowrap max-sm:text-sm">{st ? PRESENCE_META[st].label : "Not marked"}</span>
             </Link>
           </li>
         );
