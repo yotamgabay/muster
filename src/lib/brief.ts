@@ -256,9 +256,7 @@ export function teamGroups(s: Snapshot, day: string): TeamGroup[] {
   }
   const named = [...buckets.entries()].filter(([key]) => key !== "");
   if (named.length < 2) return [];
-  const ordered = named
-    .map(([, b]) => b)
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const ordered = named.map(([, b]) => b).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const none = buckets.get("");
   if (none) ordered.push(none);
   const whole = isCount(headcount(s, day));
@@ -343,9 +341,7 @@ export function todayText(
 ): string {
   const { total, here, away, unmarked } = count;
   const lines = [formatDay(day, { weekday: "long", day: "numeric", month: "long" }), ""];
-  lines.push(
-    isCount(count) ? `${here} of ${total} in, ${away} away, ${unmarked} not marked.` : `${count.title}.`,
-  );
+  lines.push(isCount(count) ? `${here} of ${total} in, ${away} away, ${unmarked} not marked.` : `${count.title}.`);
   if (isCount(count)) for (const g of groups) lines.push(`- ${g.title}`);
   if (sprint) lines.push(`${sprint.title}. ${sprint.left}`);
   if (work.length) {

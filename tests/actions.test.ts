@@ -21,7 +21,15 @@ beforeAll(async () => {
   team = await import("@/app/team/actions");
   notes = await import("@/app/people/[id]/actions");
   db.setMode("live");
-  ana = db.saveMember({ name: "Ana", role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: "ana", active: true });
+  ana = db.saveMember({
+    name: "Ana",
+    role: "",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: null,
+    githubLogin: "ana",
+    active: true,
+  });
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 

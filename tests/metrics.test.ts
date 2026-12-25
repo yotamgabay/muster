@@ -17,7 +17,16 @@ const d = (day: number) => `2026-01-${String(day).padStart(2, "0")}`;
 function snap(over: Partial<Snapshot> = {}): Snapshot {
   return {
     members: [
-      { id: 1, name: "Ana", role: "", groupName: "", focus: 100, jiraAccountId: "j1", githubLogin: "Ana", active: true },
+      {
+        id: 1,
+        name: "Ana",
+        role: "",
+        groupName: "",
+        focus: 100,
+        jiraAccountId: "j1",
+        githubLogin: "Ana",
+        active: true,
+      },
     ],
     presence: [],
     holidays: [],

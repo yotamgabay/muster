@@ -127,13 +127,17 @@ export function saveMember(m: Omit<Member, "id"> & { id?: number }): number {
   const v = [m.name, m.role, m.focus, m.jiraAccountId || null, m.githubLogin || null, Number(m.active), m.groupName];
   if (m.id) {
     db()
-      .prepare("UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=?, groupName=? WHERE id=?")
+      .prepare(
+        "UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=?, groupName=? WHERE id=?",
+      )
       .run(...v, m.id);
     return m.id;
   }
   return Number(
     db()
-      .prepare("INSERT INTO member (name, role, focus, jiraAccountId, githubLogin, active, groupName) VALUES (?,?,?,?,?,?,?)")
+      .prepare(
+        "INSERT INTO member (name, role, focus, jiraAccountId, githubLogin, active, groupName) VALUES (?,?,?,?,?,?,?)",
+      )
       .run(...v).lastInsertRowid,
   );
 }

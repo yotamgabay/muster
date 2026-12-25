@@ -24,7 +24,16 @@ INSERT INTO note (id, memberId, day, text, done) VALUES (1, 1, '2026-01-05', 'As
   db.setMode("live");
   const first = { members: db.listMembers(), presence: db.loadSnapshot().presence, notes: db.listNotes() };
   expect(first.members).toEqual([
-    { id: 1, name: "Ana", role: "Web", groupName: "", focus: 80, jiraAccountId: "j1", githubLogin: "ana", active: true },
+    {
+      id: 1,
+      name: "Ana",
+      role: "Web",
+      groupName: "",
+      focus: 80,
+      jiraAccountId: "j1",
+      githubLogin: "ana",
+      active: true,
+    },
   ]);
   expect(first.presence).toEqual([{ memberId: 1, day: "2026-01-05", status: "remote" }]);
   expect(first.notes).toEqual([{ id: 1, memberId: 1, day: "2026-01-05", text: "Ask about leave", done: false }]);
