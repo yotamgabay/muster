@@ -39,6 +39,10 @@ export function places(text: string, words: string): [number, number][] {
   if (w) for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) out.push([i, i + w.length]);
   return out;
 }
+/** Whether the lists stand open above the transcript, or wait in their closed row below it. */
+export function listsOpen(o: { summary: string; points: number; models: number; running: boolean }): boolean {
+  return !!o.summary || o.points > 0 || (!o.running && o.models === 0);
+}
 /** Seconds left at the pace so far, or null while it is too early to tell. */
 export function timeLeft(first: { at: number; share: number }, now: { at: number; share: number }): number | null {
   const share = now.share - first.share;

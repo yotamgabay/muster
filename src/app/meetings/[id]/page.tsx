@@ -12,7 +12,7 @@ import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types"
 import { Check } from "../bar";
 import { FollowUp } from "../follow-up";
 import { AddPoint, Points, type Row } from "../points";
-import { dirOf, KIND_LABEL, length, stamp } from "../shared";
+import { dirOf, KIND_LABEL, length, listsOpen, stamp } from "../shared";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
 import { Again, RecordingPanel } from "./recording";
@@ -222,12 +222,14 @@ export default async function MeetingPage({ params }: Props) {
       team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
     />
   );
+  const offer = running || !lines.length ? { models: [], problem: "" } : await listModels();
+  const open = listsOpen({ summary: m.summary, points: points.length, models: offer.models.length, running });
   const writer = (
     <Summarise
       key={job?.state ?? "none"}
       meetingId={m.id}
       job={job}
-      offer={running || !lines.length ? { models: [], problem: "" } : await listModels()}
+      offer={offer}
       preferred={getSettings().summaryModel}
       again={!!m.summary}
       unnamed={unnamed > 0}
@@ -347,7 +349,7 @@ export default async function MeetingPage({ params }: Props) {
             )}
             {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
             {m.summary && job && <Panel title="New summary">{writer}</Panel>}
-            {(m.summary || points.length > 0) && outcome}
+            {open && outcome}
             <Fold title="Transcript" note={sound ? "Read, find and listen" : "Everything that was said"}>
               <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
                 {sound && <Sound meetingId={m.id} />}
@@ -360,7 +362,7 @@ export default async function MeetingPage({ params }: Props) {
                 {naming}
               </Fold>
             )}
-            {!m.summary && !points.length && (
+            {!open && (
               <Fold
                 title="Write it down yourself"
                 note={outside ? "Tasks, decisions and open questions" : "Tasks, decisions and changes"}
