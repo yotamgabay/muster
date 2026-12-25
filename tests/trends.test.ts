@@ -55,6 +55,7 @@ function snap(tasks: { day: string; points: number; length: number }[], over: Pa
       githubAuth: "cli",
       githubRepos: [],
       hebrewHolidays: false,
+      llmUrl: "",
       summaryModel: "",
     },
     ...over,

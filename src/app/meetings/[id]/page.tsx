@@ -4,12 +4,15 @@ import { CopyButton } from "@/app/standup/copy";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getSettings, listMembers } from "@/lib/db";
-import { localModels } from "@/lib/meetings/ollama";
-import { getMeeting, jobView, listLines, listPoints, listVoices, voiceName } from "@/lib/meetings/store";
+import { listModels } from "@/lib/meetings/models";
+import { RATE, soundBytes } from "@/lib/meetings/recording";
+import { getMeeting, getRecording, jobView, listLines, listPoints, listVoices, voiceName } from "@/lib/meetings/store";
 import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { AddPoint, Points, type Row } from "../points";
 import { KIND_LABEL, length, stamp } from "../shared";
 import { DeleteButton } from "./delete-button";
+import { RecordingPanel } from "./recording";
+import { Sound } from "./sound";
 import { Summarise } from "./summarise";
 import { Voices } from "./voices";
 
@@ -29,12 +32,12 @@ const GROUPS: { kind: PointKind; title: string; add: string }[] = [
 ];
 
 /** The longest things a voice said are the easiest to recognise someone by. */
-function quotes(lines: MeetingLine[], voiceId: number): string[] {
+function quotes(lines: MeetingLine[], voiceId: number) {
   return lines
     .filter((l) => l.voiceId === voiceId)
     .sort((a, b) => b.text.length - a.text.length)
     .slice(0, 2)
-    .map((l) => l.text.slice(0, 240));
+    .map((l) => ({ text: l.text.slice(0, 240), at: l.at }));
 }
 
 function asText(m: Meeting, points: MeetingPoint[], who: (p: MeetingPoint) => string) {
@@ -47,7 +50,15 @@ function asText(m: Meeting, points: MeetingPoint[], who: (p: MeetingPoint) => st
   return [`${m.title}, ${formatDay(m.day)}`, m.summary, ...groups].filter(Boolean).join("\n\n");
 }
 
-function TranscriptLines({ lines, names }: { lines: MeetingLine[]; names: Map<number, string> }) {
+function TranscriptLines({
+  lines,
+  names,
+  sound,
+}: {
+  lines: MeetingLine[];
+  names: Map<number, string>;
+  sound: boolean;
+}) {
   return (
     <ol className="grid gap-3">
       {lines.map((l, i) => {
@@ -63,7 +74,19 @@ function TranscriptLines({ lines, names }: { lines: MeetingLine[]; names: Map<nu
             {!same && (
               <p className="flex items-baseline gap-2">
                 <bdi className="font-medium">{who}</bdi>
-                {l.at !== null && <span className="text-sm text-dim">{stamp(l.at)}</span>}
+                {l.at !== null &&
+                  (sound ? (
+                    <button
+                      type="button"
+                      data-at={l.at}
+                      aria-label={`Play from ${stamp(l.at)}`}
+                      className="text-sm text-dim underline underline-offset-2"
+                    >
+                      {stamp(l.at)}
+                    </button>
+                  ) : (
+                    <span className="text-sm text-dim">{stamp(l.at)}</span>
+                  ))}
               </p>
             )}
             <p dir="auto" className="max-w-[80ch] [overflow-wrap:anywhere]">
@@ -95,6 +118,9 @@ export default async function MeetingPage({ params }: Props) {
   });
   const job = jobView(m.id);
   const people = new Set(names.values()).size;
+  const rec = getRecording(m.id);
+  const bytes = soundBytes(m.id);
+  const sound = rec?.state === "done" && bytes > 0;
   const naming = (
     <Voices
       voices={voices.map((v) => ({
@@ -104,6 +130,7 @@ export default async function MeetingPage({ params }: Props) {
         name: v.name,
         quotes: quotes(lines, v.id),
       }))}
+      sound={sound}
       team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
     />
   );
@@ -117,12 +144,13 @@ export default async function MeetingPage({ params }: Props) {
       key={job?.state ?? "none"}
       meetingId={m.id}
       job={job}
-      models={job?.state === "running" ? [] : await localModels()}
+      offer={job?.state === "running" || !lines.length ? { models: [], problem: "" } : await listModels()}
       preferred={getSettings().summaryModel}
       again={!!m.summary}
       unnamed={unnamed.length > 0}
     />
   );
+  const recording = rec && <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} />;
   return (
     <>
       <PageHead
@@ -131,45 +159,52 @@ export default async function MeetingPage({ params }: Props) {
           KIND_LABEL[m.kind],
           formatDay(m.day, { weekday: "long", day: "numeric", month: "long" }),
           m.seconds ? length(m.seconds) : "",
-          people === 1 ? "1 voice" : `${people} people`,
+          people ? (people === 1 ? "1 voice" : `${people} people`) : "",
         ]
           .filter(Boolean)
           .join(" · ")}
         actions={(m.summary || points.length > 0) && <CopyButton text={asText(m, points, who)} />}
       />
       <div className="grid gap-4">
-        {!m.summary && whoIsWho}
-        <Panel title="Summary">
-          {m.summary && !(job?.state === "running") ? (
-            <p dir="auto" className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed">
-              {m.summary}
-            </p>
-          ) : (
-            writer
-          )}
-          {m.summary && m.missed > 0 && (
-            <p className="mt-3 text-sm text-dim">
-              The model could not read {m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.
-            </p>
-          )}
-          {m.summary && (
-            <p className="mt-3 text-sm text-dim">Written by a small language model. Check anything important.</p>
-          )}
-        </Panel>
-        <div className="grid items-start gap-4 lg:grid-cols-3">
-          {GROUPS.map((g) => (
-            <Panel key={g.kind} title={g.title}>
-              <Points tick={g.kind === "todo"} remove rows={points.filter((p) => p.kind === g.kind).map(row)} />
-              <AddPoint meetingId={m.id} kind={g.kind} label={g.add} />
+        {rec && rec.state !== "done" && <Panel title="Recording">{recording}</Panel>}
+        {lines.length > 0 && (
+          <>
+            {!m.summary && whoIsWho}
+            <Panel title="Summary">
+              {m.summary && !(job?.state === "running") ? (
+                <p dir="auto" className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed">
+                  {m.summary}
+                </p>
+              ) : (
+                writer
+              )}
+              {m.summary && m.missed > 0 && (
+                <p className="mt-3 text-sm text-dim">
+                  The model could not read {m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.
+                </p>
+              )}
+              {m.summary && (
+                <p className="mt-3 text-sm text-dim">Written by a language model. Check anything important.</p>
+              )}
             </Panel>
-          ))}
-        </div>
-        {m.summary && whoIsWho}
-        <Fold title="Transcript" note="Everything that was said">
-          <TranscriptLines lines={lines} names={names} />
-        </Fold>
-        {unnamed.length === 0 && <Fold title="Change the names">{naming}</Fold>}
-        {m.summary && job?.state !== "running" && <Fold title="Write the summary again">{writer}</Fold>}
+            <div className="grid items-start gap-4 lg:grid-cols-3">
+              {GROUPS.map((g) => (
+                <Panel key={g.kind} title={g.title}>
+                  <Points tick={g.kind === "todo"} remove rows={points.filter((p) => p.kind === g.kind).map(row)} />
+                  <AddPoint meetingId={m.id} kind={g.kind} label={g.add} />
+                </Panel>
+              ))}
+            </div>
+            {m.summary && whoIsWho}
+            <Fold title="Transcript" note="Everything that was said">
+              {sound && <Sound meetingId={m.id} />}
+              <TranscriptLines lines={lines} names={names} sound={sound} />
+            </Fold>
+            {unnamed.length === 0 && <Fold title="Change the names">{naming}</Fold>}
+            {m.summary && job?.state !== "running" && <Fold title="Write the summary again">{writer}</Fold>}
+            {rec?.state === "done" && bytes > 0 && <Fold title="Transcribe again">{recording}</Fold>}
+          </>
+        )}
         <div>
           <DeleteButton meetingId={m.id} />
         </div>

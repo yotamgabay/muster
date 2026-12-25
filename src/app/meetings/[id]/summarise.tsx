@@ -1,38 +1,30 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import { Button, inputClass } from "@/components/ui";
+import { useState, useTransition } from "react";
+import { Button, buttonClass, inputClass } from "@/components/ui";
+import type { Offer } from "@/lib/meetings/models";
 import type { JobView } from "@/lib/meetings/store";
 import { type Result, startSummary, stopSummary } from "../actions";
-
-/** Looks for progress only while a summary is running and the page is in view. */
-function useProgress(running: boolean) {
-  const router = useRouter();
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => document.hidden || router.refresh(), 5000);
-    return () => clearInterval(t);
-  }, [running, router]);
-}
+import { useProgress } from "../use-progress";
 
 export function Summarise({
   meetingId,
   job,
-  models,
+  offer: { models, problem },
   preferred,
   again,
   unnamed,
 }: {
   meetingId: number;
   job: JobView | null;
-  /** null when Ollama is not running. */
-  models: string[] | null;
+  offer: Offer;
   preferred: string;
   again: boolean;
   unnamed: boolean;
 }) {
   const router = useRouter();
-  const [model, setModel] = useState(models?.includes(preferred) ? preferred : (models?.[0] ?? ""));
+  const [model, setModel] = useState((models.find((m) => m.id === preferred) ?? models[0])?.id ?? "");
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const running = job?.state === "running";
@@ -50,9 +42,7 @@ export function Summarise({
   if (running)
     return (
       <div>
-        <p role="status">
-          {job.done < job.total ? `Reading part ${job.done + 1} of ${job.total}…` : "Writing the summary…"}
-        </p>
+        <p role="status">{job.done < job.total ? `Step ${job.done + 1} of ${job.total}…` : "Writing the summary…"}</p>
         <progress value={job.done} max={job.total + 1} aria-label="Summary" className="my-3 h-2 w-full accent-brand" />
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={busy} onClick={() => run(() => stopSummary(meetingId))}>
@@ -63,31 +53,20 @@ export function Summarise({
       </div>
     );
 
-  if (!models?.length)
+  if (!models.length)
     return (
-      <div className="max-w-[70ch] text-dim">
-        <p>
-          {models ? "Ollama has no model yet. " : "Muster can write a summary with a language model on this computer. "}
-          {!models && (
-            <>
-              Install{" "}
-              <a
-                href="https://ollama.com/download"
-                target="_blank"
-                rel="noreferrer"
-                className="text-ink underline underline-offset-2"
-              >
-                Ollama
-              </a>
-              , then run this once:
-            </>
-          )}
-          {models && "Run this once:"}
+      <div>
+        <p className="mb-3 max-w-[70ch] text-dim">
+          {problem || "Connect your LiteLLM server, and Muster writes the summary, the to-do list and what to change."}
         </p>
-        <pre className="my-3 overflow-x-auto rounded-md bg-sunk px-3 py-2 text-ink">ollama pull gemma3:4b</pre>
-        <Button disabled={busy} onClick={() => router.refresh()}>
-          Check again
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/settings#llm" className={buttonClass.primary}>
+            Open settings
+          </Link>
+          <Button disabled={busy} onClick={() => router.refresh()}>
+            Check again
+          </Button>
+        </div>
       </div>
     );
 
@@ -102,7 +81,7 @@ export function Summarise({
       <div className="flex flex-wrap items-center gap-2">
         {half && (
           <Button kind="primary" disabled={busy} onClick={() => run(() => startSummary(meetingId, model, false))}>
-            Go on from part {Math.min(job.done + 1, job.total)}
+            Go on
           </Button>
         )}
         <Button
@@ -119,7 +98,9 @@ export function Summarise({
           className={`${inputClass} w-auto! max-w-full`}
         >
           {models.map((m) => (
-            <option key={m}>{m}</option>
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
           ))}
         </select>
       </div>
@@ -127,7 +108,7 @@ export function Summarise({
         {unnamed ? "Name the voices first, so tasks go to the right person. " : ""}
         {again
           ? "This replaces the points it wrote before. Ticked and added ones stay."
-          : "A long meeting takes a while. It can run in the background."}
+          : "The text goes to the model you choose. The recording stays here."}
       </p>
       {error && (
         <p role="alert" className="mt-2 font-medium">

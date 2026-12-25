@@ -8,7 +8,7 @@ export interface VoiceRow {
   label: string;
   memberId: number | null;
   name: string;
-  quotes: string[];
+  quotes: { text: string; at: number | null }[];
 }
 const OTHER = "other";
 
@@ -67,7 +67,16 @@ function VoiceName({ voice, team }: { voice: VoiceRow; team: { id: number; name:
   );
 }
 
-export function Voices({ voices, team }: { voices: VoiceRow[]; team: { id: number; name: string }[] }) {
+export function Voices({
+  voices,
+  team,
+  sound,
+}: {
+  voices: VoiceRow[];
+  team: { id: number; name: string }[];
+  /** There is a recording to listen to. */
+  sound: boolean;
+}) {
   return (
     <ul className="divide-y divide-line">
       {voices.map((v) => (
@@ -77,9 +86,21 @@ export function Voices({ voices, team }: { voices: VoiceRow[]; team: { id: numbe
               {v.label}
             </p>
             {v.quotes.map((q) => (
-              <p key={q} dir="auto" className="mt-1 line-clamp-2 text-dim">
-                “{q}”
-              </p>
+              <div key={q.text} className="mt-1 flex items-start gap-3">
+                {sound && q.at !== null && (
+                  <button
+                    type="button"
+                    data-at={q.at}
+                    data-for={8}
+                    className="shrink-0 text-sm underline underline-offset-2"
+                  >
+                    Listen
+                  </button>
+                )}
+                <p dir="auto" className="line-clamp-2 min-w-0 flex-1 text-dim">
+                  “{q.text}”
+                </p>
+              </div>
             ))}
           </div>
           <VoiceName voice={v} team={team} />

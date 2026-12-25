@@ -67,6 +67,7 @@ function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot 
       githubAuth: "cli",
       githubRepos: [],
       hebrewHolidays: false,
+      llmUrl: "",
       summaryModel: "",
     },
   };

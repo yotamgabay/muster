@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "node --max-old-space-size=256 --max-semi-space-size=2 node_modules/next/dist/bin/next start -H 127.0.0.1",
+    "start": "node --use-system-ca --max-old-space-size=256 --max-semi-space-size=2 node_modules/next/dist/bin/next start -H 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "biome check .",
@@ -20,7 +20,8 @@
     "geist": "^1.10.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sherpa-onnx-node": "^2.0.4"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

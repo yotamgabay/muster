@@ -1,4 +1,4 @@
-/** Shared transport for both sources. Errors carry messages that are safe to show: never a token, never a response body. */
+/** Shared transport for every service. Errors carry messages that are safe to show: never a token, never a response body. */
 export class SyncError extends Error {
   constructor(
     message: string,
@@ -42,8 +42,9 @@ export async function request<T>(
   net: Net,
   url: string,
   init: RequestInit,
-  service: "Jira" | "GitHub",
+  service: "Jira" | "GitHub" | "LiteLLM",
   what: string,
+  timeout = TIMEOUT_MS,
 ): Promise<T> {
   const sleep = net.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   for (let attempt = 1; ; attempt++) {
@@ -51,10 +52,15 @@ export async function request<T>(
     let res: Response;
     try {
       // redirect "error": credentials are only ever sent to the host we validated.
-      res = await net.fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+      res = await net.fetch(url, {
+        ...init,
+        redirect: "error",
+        signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(init.signal ? [init.signal] : [])]),
+      });
       if (res.ok) return (await res.json()) as T;
     } catch (e) {
       if (e instanceof SyncError) throw e;
+      init.signal?.throwIfAborted();
       const code = String((e as { cause?: { code?: unknown } } | null)?.cause?.code ?? "");
       if (net.hints?.certificate && CERT_ERROR.test(code)) throw new SyncError(net.hints.certificate);
       if (attempt >= TRIES)

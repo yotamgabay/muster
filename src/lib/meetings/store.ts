@@ -1,6 +1,17 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
+import type { DatabaseSync } from "node:sqlite";
 import { all, db, getMode, type Mode, tx, upsert } from "../db";
-import type { Meeting, MeetingKind, MeetingLine, MeetingPoint, Member, PointKind, Transcript, Voice } from "../types";
+import type {
+  Meeting,
+  MeetingKind,
+  MeetingLine,
+  MeetingPoint,
+  Member,
+  PointKind,
+  Recording,
+  Transcript,
+  Voice,
+} from "../types";
 
 export const listMeetings = () => all<Meeting>("SELECT * FROM meeting ORDER BY day DESC, id DESC");
 export const getMeeting = (id: number) => all<Meeting>("SELECT * FROM meeting WHERE id=?", id)[0] ?? null;
@@ -33,18 +44,26 @@ export function searchLines(words: string, limit = 50): Hit[] {
   );
 }
 
-export function addMeeting(m: { title: string; day: string; kind: MeetingKind }, t: Transcript): number {
+type About = { title: string; day: string; kind: MeetingKind };
+const insertMeeting = (d: DatabaseSync, m: About) =>
+  Number(
+    d.prepare("INSERT INTO meeting (title, day, kind) VALUES (?,?,?)").run(m.title, m.day, m.kind).lastInsertRowid,
+  );
+
+function writeTranscript(d: DatabaseSync, id: number, t: Transcript) {
+  // Voices take their lines with them.
+  d.prepare("DELETE FROM voice WHERE meetingId=?").run(id);
+  d.prepare("UPDATE meeting SET seconds=? WHERE id=?").run(t.seconds, id);
+  const voice = d.prepare("INSERT INTO voice (meetingId, label) VALUES (?,?)");
+  const ids = t.voices.map((label) => Number(voice.run(id, label).lastInsertRowid));
+  const line = d.prepare("INSERT INTO meeting_line (meetingId, n, voiceId, at, text) VALUES (?,?,?,?,?)");
+  for (const [n, l] of t.lines.entries()) line.run(id, n + 1, ids[l.voice] ?? null, l.at, l.text);
+}
+export function addMeeting(m: About, t: Transcript): number {
   const d = db();
   return tx(d, () => {
-    const id = Number(
-      d
-        .prepare("INSERT INTO meeting (title, day, kind, seconds) VALUES (?,?,?,?)")
-        .run(m.title, m.day, m.kind, t.seconds).lastInsertRowid,
-    );
-    const voice = d.prepare("INSERT INTO voice (meetingId, label) VALUES (?,?)");
-    const ids = t.voices.map((label) => Number(voice.run(id, label).lastInsertRowid));
-    const line = d.prepare("INSERT INTO meeting_line (meetingId, n, voiceId, at, text) VALUES (?,?,?,?,?)");
-    for (const [n, l] of t.lines.entries()) line.run(id, n + 1, ids[l.voice] ?? null, l.at, l.text);
+    const id = insertMeeting(d, m);
+    writeTranscript(d, id, t);
     return id;
   });
 }
@@ -136,5 +155,52 @@ export function finishJob(
     for (const p of result.points) add.run(meetingId, p.kind, p.text, p.voiceId, p.line);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
+  });
+}
+
+/* Recordings. The sound itself is a file; see recording.ts. */
+
+export function addRecording(m: About, people: number): number {
+  const d = db();
+  return tx(d, () => {
+    const id = insertMeeting(d, m);
+    upsert(d, "recording", ["meetingId"], [{ meetingId: id, state: "recording", people }]);
+    return id;
+  });
+}
+export function getRecording(meetingId: number): Recording | null {
+  const r = all<Recording & { runner: string }>("SELECT * FROM recording WHERE meetingId=?", meetingId)[0];
+  if (!r) return null;
+  const { runner, ...rec } = r;
+  if (r.state !== "working" || runner === RUNNER) return rec;
+  return { ...rec, state: "failed", message: "Muster was closed before the transcript was finished." };
+}
+export function setRecording(mode: Mode, meetingId: number, patch: Partial<Omit<Recording, "meetingId">>) {
+  const keys = Object.keys(patch) as (string & keyof typeof patch)[];
+  db(mode)
+    .prepare(`UPDATE recording SET runner=?, ${keys.map((k) => `"${k}"=?`)} WHERE meetingId=?`)
+    .run(RUNNER, ...keys.map((k) => patch[k] ?? null), meetingId);
+}
+/** One at a time: each one keeps half of the processor busy. */
+export const transcribing = () =>
+  !!db().prepare("SELECT 1 FROM recording WHERE state='working' AND runner=?").get(RUNNER);
+
+/** Unlike the first import, this can run again. What was written about the old transcript no longer fits the new one. */
+export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
+  const d = db(mode);
+  tx(d, () => {
+    writeTranscript(d, meetingId, t);
+    d.prepare("DELETE FROM meeting_point WHERE meetingId=? AND auto=1").run(meetingId);
+    d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
+    d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
+    d.prepare("UPDATE meeting SET summary='', missed=0 WHERE id=?").run(meetingId);
+    d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
+  });
+}
+export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text: string }[]) {
+  const d = db(mode);
+  const q = d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=?");
+  tx(d, () => {
+    for (const l of lines) q.run(l.text, meetingId, l.n);
   });
 }

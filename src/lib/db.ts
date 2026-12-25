@@ -21,7 +21,7 @@ import type {
   Transition,
 } from "./types";
 
-const DIR = process.env.MUSTER_DATA_DIR ?? join(/*turbopackIgnore: true*/ process.cwd(), "data");
+export const DIR = process.env.MUSTER_DATA_DIR ?? join(/*turbopackIgnore: true*/ process.cwd(), "data");
 
 /** Sample data lives in its own file, so it can never mix with real data. */
 export type Mode = "demo" | "live";
@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS meeting_point (id INTEGER PRIMARY KEY, meetingId INTE
 CREATE INDEX IF NOT EXISTS point_meeting ON meeting_point (meetingId);
 CREATE TABLE IF NOT EXISTS summary_job (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, runner TEXT NOT NULL, total INTEGER NOT NULL, message TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS summary_part (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY (meetingId, n));
+CREATE TABLE IF NOT EXISTS recording (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, people INTEGER NOT NULL DEFAULT 0, runner TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT '', share REAL NOT NULL DEFAULT 0, message TEXT NOT NULL DEFAULT '');
 `;
 
 const open = new Map<string, DatabaseSync>();
@@ -224,6 +225,7 @@ export const DEFAULT_SETTINGS: Settings = {
   githubAuth: "cli",
   githubRepos: [],
   hebrewHolidays: false,
+  llmUrl: "",
   summaryModel: "",
 };
 export function getSettings(): Settings {

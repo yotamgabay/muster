@@ -8,6 +8,7 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { getMode } from "@/lib/db";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
+import { RecorderBadge } from "./meetings/recorder-badge";
 
 export const metadata: Metadata = {
   title: { default: "Muster", template: "%s · Muster" },
@@ -38,7 +39,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               Muster
             </Link>
             <Nav />
-            <div className="lg:mt-auto">
+            <div className="contents lg:mt-auto lg:block">
+              <RecorderBadge />
               <ThemeSwitch initial={theme} />
             </div>
           </aside>

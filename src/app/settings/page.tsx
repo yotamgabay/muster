@@ -4,7 +4,16 @@ import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
 import type { Holiday, Settings, SyncRun } from "@/lib/types";
-import { addHoliday, removeHoliday, saveHebrewHolidays, saveHistory, saveWorkWeek, switchMode } from "./actions";
+import {
+  addHoliday,
+  removeHoliday,
+  removeLlm,
+  saveHebrewHolidays,
+  saveHistory,
+  saveLlm,
+  saveWorkWeek,
+  switchMode,
+} from "./actions";
 import { GithubForm, JiraForm, type LastSync } from "./connections";
 import { ActionButton, SaveForm } from "./form";
 import { StagesForm } from "./stages";
@@ -77,7 +86,7 @@ function lastSync(runs: SyncRun[], source: SyncRun["source"]): LastSync | null {
 function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) {
   if (mode === "demo") {
     return (
-      <Panel title="Jira and GitHub" note="Switch to your own data to connect them.">
+      <Panel title="Jira, GitHub and LiteLLM" note="Switch to your own data to connect them.">
         <ActionButton action={switchMode.bind(null, "live")} pendingLabel="Switching…">
           Switch to my own data
         </ActionButton>
@@ -105,6 +114,48 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
           saved={hasSecret("githubToken")}
           last={lastSync(runs, "github")}
         />
+      </Panel>
+    </div>
+  );
+}
+
+function LanguageModel({ url, saved }: { url: string; saved: boolean }) {
+  return (
+    <div id="llm" className="scroll-mt-8">
+      <Panel title="LiteLLM" note="Writes meeting summaries. Transcripts are sent to it, recordings are not.">
+        <SaveForm action={saveLlm} label="Save and check">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Field label="Address" htmlFor="llm-url">
+              <input
+                id="llm-url"
+                name="url"
+                defaultValue={url}
+                placeholder="https://litellm.yourcompany.com"
+                autoCapitalize="none"
+                spellCheck={false}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Key" htmlFor="llm-key" hint={saved ? "Saved. Leave empty to keep it." : undefined}>
+              <input
+                id="llm-key"
+                name="token"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={saved ? "Saved" : ""}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+        </SaveForm>
+        {url && (
+          <div className="mt-3">
+            <ActionButton action={removeLlm} pendingLabel="Disconnecting…">
+              Disconnect
+            </ActionButton>
+          </div>
+        )}
       </Panel>
     </div>
   );
@@ -220,6 +271,7 @@ export default function Page() {
       <div className="grid gap-4">
         <DataPanel mode={mode} />
         <Connections mode={mode} settings={s} />
+        {mode === "live" && <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} />}
         <div className="grid gap-2">
           <Section
             title="Workflow stages"

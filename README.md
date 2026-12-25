@@ -30,7 +30,7 @@ The people and tasks in these pictures are invented.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 22.13 or newer.
+You need [Node.js](https://nodejs.org) 22.18 or newer.
 
 ```bash
 git clone https://github.com/yotamgabay/muster.git
@@ -78,24 +78,28 @@ Work is matched when a pull request's branch, title or description contains the 
 
 ## Meetings
 
-Muster turns the transcript of a retro or planning into a summary, a to-do list and suggested changes. Nothing leaves your computer.
+Muster records a retro or planning, writes down who said what, and turns it into a summary, a to-do list and suggested changes. It is made for Hebrew meetings with English terms and one microphone in the room.
 
-1. Record the meeting, and tell people that you are recording.
-2. Turn the recording into text with a tool that runs on your computer and tells speakers apart, such as [Whisper Transcriber Suite](https://github.com/milomilo777/whisper-transcriber-suite). For Hebrew, pick its Hebrew model. Without a graphics card, let a long meeting run overnight.
-3. In **Meetings**, add the file it exports. JSON, SRT, VTT and TXT all work.
-4. Give each voice a name.
-5. Choose **Write the summary**. This needs [Ollama](https://ollama.com/download) and one small model:
+1. In **Meetings**, say how many people will talk and choose **Record**. Tell them that you are recording. You can keep using Muster meanwhile, in the same tab.
+2. Choose **Finish**. Muster writes the transcript by itself. The first time it downloads its speech models, about 100 MB from huggingface.co.
+3. Give each voice a name. **Listen** plays what they said.
+4. Choose **Write the summary**. Connect your LiteLLM server under **Settings** first. Any model that writes text will do; it does not need to understand speech.
 
-   ```bash
-   ollama pull gemma3:4b
-   ```
+**Choose a file** takes a recording from your phone, or a finished transcript as JSON, SRT, VTT or TXT.
 
-Everything but the summary works without Ollama. Muster only talks to Ollama on your own computer and leaves out models that run in its cloud. The model is unloaded from memory when the summary is done.
+| What | Where it goes |
+| --- | --- |
+| The recording | Stays on your computer. Delete it from the meeting when you no longer need it. |
+| The transcript | Stays on your computer until you ask for a summary. Then its text goes to the LiteLLM server you connected. |
+
+To keep the text on your computer too, install [Ollama](https://ollama.com/download) and run `ollama pull gemma3:4b`. Its models then show up in the same list.
+
+The speech models are [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) by ivrit.ai (CC BY 4.0), pyannote segmentation 3.0 and 3D-Speaker CAM++, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
 ## Your data
 
 - Everything is stored in `data/`, which git ignores. Set `MUSTER_DATA_DIR` to keep it elsewhere.
-- The files hold your tokens, 1:1 notes, meeting transcripts and people's sick days. They are **not encrypted**, but only your user account can read them.
+- The files hold your tokens, 1:1 notes, meeting recordings and transcripts, and people's sick days. They are **not encrypted**, but only your user account can read them.
 - Muster has **no login**, so it only listens on your own computer. Don't put it on a network without adding authentication in front of it.
 
 ## How the numbers work

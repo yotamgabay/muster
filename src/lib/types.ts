@@ -117,10 +117,12 @@ export interface Settings {
   githubRepos: string[]; // "owner/repo"
   /** Adds the Israeli Hebrew holidays computed in hebrew-holidays.ts to the holidays that count. */
   hebrewHolidays: boolean;
-  /** Ollama model that summarises meetings on this computer. "" = the first one installed. */
+  /** Address of the LiteLLM proxy, without /v1. "" when none is connected. */
+  llmUrl: string;
+  /** Model that writes summaries, as named by listModels(). "" = the first one offered. */
   summaryModel: string;
 }
-export type SecretName = "jiraToken" | "githubToken";
+export type SecretName = "jiraToken" | "githubToken" | "llmKey";
 
 export const MEETING_KINDS = ["retro", "planning", "other"] as const;
 export type MeetingKind = (typeof MEETING_KINDS)[number];
@@ -166,6 +168,20 @@ export interface MeetingPoint {
   /** Written by the model, so a new summary replaces it. */
   auto: boolean;
   done: boolean;
+}
+/** The sound of a meeting. It stays on this computer; see meetings/recording.ts. */
+export interface Recording {
+  meetingId: number;
+  /**
+   * recording: sound is still coming in, or the browser went away. saved: complete, not transcribed yet.
+   * working: being transcribed. failed: that went wrong. done: the transcript is there.
+   */
+  state: "recording" | "saved" | "working" | "failed" | "done";
+  /** How many people spoke, 0 = find out. */
+  people: number;
+  stage: string;
+  share: number;
+  message: string;
 }
 /** A transcript as read from a file. `voice` is an index into `voices`. */
 export interface Transcript {

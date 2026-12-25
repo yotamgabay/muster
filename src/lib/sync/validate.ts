@@ -47,3 +47,24 @@ export function normalizeRepo(input: string, host = "github.com"): string | null
   const m = /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}\/([A-Za-z0-9._-]{1,100})$/.exec(s);
   return m && m[1] !== "." && m[1] !== ".." ? s : null;
 }
+
+/**
+ * The address of a LiteLLM proxy, without the /v1 that is added to every call. It often runs inside a
+ * company network, so plain http, ports and bare names are fine here.
+ */
+export function normalizeLlmUrl(input: string): string | null {
+  const raw = input.trim();
+  if (!raw || raw.length > 300 || /[\s\\]/.test(raw)) return null;
+  let u: URL;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password || u.search || u.hash) return null;
+  const path = u.pathname
+    .replace(/\/+$/, "")
+    .replace(/\/v1(\/(models|chat\/completions))?$/, "")
+    .replace(/\/ui$/, "");
+  return u.origin + path;
+}

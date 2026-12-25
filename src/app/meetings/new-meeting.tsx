@@ -1,0 +1,130 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useRef, useState } from "react";
+import { Button, Field, inputClass } from "@/components/ui";
+import { toDay } from "@/lib/dates";
+import { decode, parseTranscript } from "@/lib/meetings/parse";
+import { MEETING_KINDS } from "@/lib/types";
+import { importMeeting } from "./actions";
+import { PeopleSelect } from "./people-select";
+import { record, sendFile, useRecorder } from "./recorder";
+import { KIND_LABEL } from "./shared";
+
+const TEXT = /\.(json|srt|vtt|txt)$/i;
+const MAX_TEXT = 60_000_000;
+const MAX_SOUND = 1_900_000_000;
+
+/** Record now, or bring a recording or a finished transcript. All three end up on the meeting's page. */
+export function NewMeeting({ today }: { today: string }) {
+  const router = useRouter();
+  const recorder = useRecorder();
+  const form = useRef<HTMLFormElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+
+  const about = (file?: File) => {
+    const f = new FormData(form.current ?? undefined);
+    const kind = String(f.get("kind")) as keyof typeof KIND_LABEL;
+    const named = file?.name.replace(/(\.[a-z]\w{1,9})+$/i, "").replace(/[_-]+/g, " ");
+    return {
+      title: String(f.get("title")).trim() || named || KIND_LABEL[kind],
+      day: file ? toDay(new Date(file.lastModified)) : today,
+      kind,
+      people: Number(f.get("people")),
+    };
+  };
+  const run = async (label: string, job: () => Promise<number | string>) => {
+    setError("");
+    setBusy(label);
+    try {
+      const r = await job();
+      if (typeof r === "number") router.push(`/meetings/${r}`);
+      else setError(r);
+    } catch {
+      setError("Not saved. Is Muster still running?");
+    } finally {
+      setBusy("");
+    }
+  };
+  const start = (e: FormEvent) => {
+    e.preventDefault();
+    const { people, ...a } = about();
+    void run("Starting…", () => record(a, people));
+  };
+  const bring = (file: File | undefined) => {
+    if (!file) return;
+    const { people, ...a } = about(file);
+    if (picker.current) picker.current.value = "";
+    if (file.size > (TEXT.test(file.name) ? MAX_TEXT : MAX_SOUND)) return setError("That file is too big.");
+    if (!TEXT.test(file.name))
+      return void run("Opening the recording…", () =>
+        sendFile(file, a, people, (share) => setBusy(`Saving ${Math.round(share * 100)}%`)),
+      );
+    void run("Reading…", async () => {
+      const t = parseTranscript(decode(new Uint8Array(await file.arrayBuffer())));
+      if (!t) return "No speech was found in that file.";
+      const r = await importMeeting(a, t);
+      return r.id ?? r.message;
+    });
+  };
+  const off = busy !== "" || recorder.status !== "idle";
+  return (
+    <form ref={form} onSubmit={start} className="grid gap-4">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem_11rem]">
+        <Field label="Name" htmlFor="title">
+          <input
+            id="title"
+            name="title"
+            dir="auto"
+            maxLength={120}
+            autoComplete="off"
+            placeholder="Optional"
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Kind" htmlFor="kind">
+          <select id="kind" name="kind" className={inputClass}>
+            {MEETING_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {KIND_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="People talking" htmlFor="people">
+          <PeopleSelect id="people" />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" kind="primary" disabled={off}>
+          <span aria-hidden className="size-2.5 rounded-full bg-current" />
+          Record
+        </Button>
+        <Button disabled={off} onClick={() => picker.current?.click()}>
+          Choose a file
+        </Button>
+        <input
+          ref={picker}
+          id="file"
+          type="file"
+          aria-label="Recording or transcript"
+          accept="audio/*,video/mp4,video/webm,.json,.srt,.vtt,.txt"
+          onChange={(e) => bring(e.target.files?.[0])}
+          className="hidden"
+        />
+        <p role="status" className="text-dim">
+          {busy}
+        </p>
+      </div>
+      <p className="text-sm text-dim">
+        Tell people that you are recording. A recording from your phone works too, and so does a transcript.
+      </p>
+      {error && (
+        <p role="alert" className="font-medium">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

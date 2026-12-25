@@ -8,7 +8,8 @@ Self-hosted Next.js (App Router) app for one team lead. SQLite through `node:sql
 - Secrets are server-only: pass `hasSecret()` to the client, never the value.
 - Days are local `YYYY-MM-DD` strings; use `src/lib/dates.ts`, never `toISOString()`, to get one.
 - Colours come only from the tokens in `globals.css` (`bg-panel`, `text-dim`, `bg-office`...). Default Tailwind colours are switched off.
-- Meetings: transcripts and summaries never leave the computer. `meetings/ollama.ts` only talks to 127.0.0.1 and hides cloud models.
+- Meetings: recordings never leave the computer. The text goes only to the LiteLLM server the lead connected, and only when they ask for a summary. `meetings/ollama.ts` only talks to 127.0.0.1 and hides cloud models.
+- `src/worker/` runs as its own Node process, so the speech models leave memory when it ends. Node runs those files as they are: relative imports with `.ts`, and types that can simply be erased.
 - It runs beside other work on an ordinary laptop: no polling at rest, no heavy dependencies, nothing big kept in memory.
 - Statistics always show their sample size. No single score or ranking of people.
 - This Next.js version may differ from what you remember. Docs are in `node_modules/next/dist/docs/`.

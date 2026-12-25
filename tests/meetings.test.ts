@@ -20,6 +20,10 @@ let summary: typeof import("@/lib/meetings/summary");
 
 beforeAll(async () => {
   ollama = createServer(async (req, res) => {
+    if (req.url === "/v1/models") {
+      if (req.headers.authorization !== "Bearer secret-key") return res.writeHead(401).end("{}");
+      return res.end(JSON.stringify({ data: [{ id: "team/chat" }, { id: "text-embedding-3" }, { id: "whisper-1" }] }));
+    }
     if (req.url === "/api/tags")
       return res.end(
         JSON.stringify({
@@ -33,6 +37,8 @@ beforeAll(async () => {
     asked.push(a);
     const r = await reply(a, asked.length);
     if (typeof r === "number") res.writeHead(r).end("{}");
+    else if (req.url === "/v1/chat/completions")
+      res.end(JSON.stringify({ choices: [{ message: { content: `Sure!\n\`\`\`json\n${r}\n\`\`\`` } }] }));
     else res.end(JSON.stringify({ message: { content: r } }));
   });
   await new Promise<void>((ok) => ollama.listen(0, "127.0.0.1", ok));
@@ -120,7 +126,7 @@ describe("adding a meeting", () => {
 describe("the summary", () => {
   it("reads each part, keeps only sources the model could see, and frees the memory at the end", async () => {
     const id = await add(40);
-    expect((await actions.startSummary(id, "small:4b", true)).ok).toBe(true);
+    expect((await actions.startSummary(id, "ollama:small:4b", true)).ok).toBe(true);
     await settled(id);
     expect(store.jobView(id)).toBeNull();
     expect(store.getMeeting(id)).toMatchObject({ summary: "All in all, reviews.", missed: 0 });
@@ -139,11 +145,11 @@ describe("the summary", () => {
   it("replaces its own points only: ticked and added ones stay", async () => {
     const id = await add();
     await actions.createPoint(id, "todo", "Mine");
-    await actions.startSummary(id, "small:4b", true);
+    await actions.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     await actions.tickPoint(store.listPoints(id).find((p) => p.text === "Add an alert")!.id, true);
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : JSON.stringify({ notes: "Nothing." }));
-    await actions.startSummary(id, "small:4b", true);
+    await actions.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     const todos = store.listPoints(id).filter((p) => p.kind === "todo");
     expect(todos.map((t) => t.text).sort()).toEqual(["Add an alert", "Mine"]);
@@ -153,7 +159,7 @@ describe("the summary", () => {
     const id = await add(40);
     const bad = "[1] ";
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : a.text.startsWith(bad) ? '{"notes": "cut o' : PART);
-    await actions.startSummary(id, "small:4b", true);
+    await actions.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     expect(asked.filter((a) => a.text.startsWith(bad))).toHaveLength(2);
     expect(store.getMeeting(id)?.missed).toBe(1);
@@ -161,13 +167,13 @@ describe("the summary", () => {
   it("keeps finished parts after a failure and goes on from there", async () => {
     const id = await add(40);
     reply = (_, nth) => (nth === 2 ? 500 : PART);
-    await actions.startSummary(id, "small:4b", true);
+    await actions.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     expect(store.jobView(id)).toMatchObject({ state: "failed", done: 1 });
     expect(store.getMeeting(id)?.summary).toBe("");
     asked = [];
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
-    await actions.startSummary(id, "small:4b", false);
+    await actions.startSummary(id, "ollama:small:4b", false);
     await settled(id);
     expect(asked.some((a) => a.text.startsWith("[1] "))).toBe(false);
     expect(store.getMeeting(id)?.summary).not.toBe("");
@@ -176,8 +182,8 @@ describe("the summary", () => {
     const [a, b] = [await add(), await add()];
     let answer = (_: string) => {};
     reply = () => new Promise<string>((ok) => (answer = ok));
-    await actions.startSummary(a, "small:4b", true);
-    expect((await actions.startSummary(b, "small:4b", true)).ok).toBe(false);
+    await actions.startSummary(a, "ollama:small:4b", true);
+    expect((await actions.startSummary(b, "ollama:small:4b", true)).ok).toBe(false);
     await actions.stopSummary(a);
     expect(store.jobView(a)).toMatchObject({ state: "failed", message: "Stopped." });
     await new Promise((r) => setTimeout(r, 2300));
@@ -189,6 +195,94 @@ describe("the summary", () => {
     const { localModels } = await import("@/lib/meetings/ollama");
     expect(await localModels()).toEqual(["small:4b"]);
     const id = await add();
-    expect((await actions.startSummary(id, "big:cloud", true)).ok).toBe(false);
+    expect((await actions.startSummary(id, "ollama:big:cloud", true)).ok).toBe(false);
+  });
+});
+
+const form = (fields: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.set(k, v);
+  return f;
+};
+const server = () => `http://127.0.0.1:${process.env.MUSTER_OLLAMA_PORT}`;
+
+describe("LiteLLM", () => {
+  it("saves the server, checks the key, and never sends that key elsewhere", async () => {
+    const { saveLlm } = await import("@/app/settings/actions");
+    expect((await saveLlm(form({ url: "ftp://x", token: "" }))).ok).toBe(false);
+    expect((await saveLlm(form({ url: server(), token: "wrong-key" }))).message).toContain("rejected the key");
+    expect(await saveLlm(form({ url: `${server()}/v1/`, token: "secret-key" }))).toEqual({
+      ok: true,
+      message: "Connected. 1 model to choose from.",
+    });
+    expect((await saveLlm(form({ url: "https://other.example.com", token: "" }))).ok).toBe(false);
+    expect(db.getSettings().llmUrl).toBe(server());
+  });
+  it("corrects English words in what Muster heard, once, and summarises the corrected text", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    const heard = ["פתחתי פול ריקווסט אתמול", "בסדר גמור"];
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: heard.map((text, i) => ({ voice: i, at: i * 5, text })),
+      seconds: 10,
+    });
+    const good = "פתחתי pull request אתמול";
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return FINAL;
+      if (!a.system.startsWith("You correct")) return PART;
+      return JSON.stringify({
+        lines: [
+          { line: 1, text: good },
+          { line: 2, text: "Something else entirely that nobody in this room has ever said out loud" },
+          { line: 77, text: "x" },
+        ],
+      });
+    };
+    expect(await actions.startSummary(id, "litellm:team/chat", true)).toMatchObject({ ok: true });
+    await settled(id);
+    expect(store.listLines(id).map((l) => l.text)).toEqual([good, heard[1]]);
+    expect(asked[1]?.text).toContain("pull request");
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+    asked = [];
+    await actions.startSummary(id, "litellm:team/chat", true);
+    await settled(id);
+    expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
+  });
+});
+
+describe("sound", () => {
+  const call = async (id: number, at: number, body: Uint8Array<ArrayBuffer>, origin = "http://localhost:3000") => {
+    const { POST } = await import("@/app/api/sound/[id]/route");
+    const req = new Request(`http://localhost:3000/api/sound/${id}?at=${at}`, {
+      method: "POST",
+      body,
+      headers: { origin, host: "localhost:3000" },
+    });
+    return (await POST(req, { params: Promise.resolve({ id: String(id) }) })).status;
+  };
+  it("takes pieces in order, repeats included, and refuses gaps, other sites and finished meetings", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 0);
+    const piece = new Uint8Array([1, 2, 3, 4]);
+    expect(await call(id, 0, piece)).toBe(204);
+    expect(await call(id, 4, piece)).toBe(204);
+    expect(await call(id, 4, piece)).toBe(204);
+    expect(await call(id, 12, piece)).toBe(409);
+    expect(await call(id, 1, piece)).toBe(400);
+    expect(await call(id, 0, piece, "https://evil.example")).toBe(403);
+    expect(await call(id + 50, 0, piece)).toBe(404);
+    const { GET } = await import("@/app/api/sound/[id]/route");
+    const get = (range?: string) =>
+      GET(new Request("http://localhost:3000/", { headers: range ? { range } : {} }), {
+        params: Promise.resolve({ id: String(id) }),
+      });
+    const whole = new Uint8Array(await (await get()).arrayBuffer());
+    expect(whole.length).toBe(44 + 8);
+    const part = await get("bytes=42-46");
+    expect(part.status).toBe(206);
+    expect([...new Uint8Array(await part.arrayBuffer())]).toEqual([...whole.slice(42, 47)]);
+    store.setRecording("live", id, { state: "done" });
+    expect(await call(id, 8, piece)).toBe(404);
+    await actions.removeMeeting(id);
+    expect((await get()).status).toBe(404);
   });
 });

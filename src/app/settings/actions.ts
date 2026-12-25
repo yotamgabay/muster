@@ -13,10 +13,17 @@ import {
   setSecret,
 } from "@/lib/db";
 import { syncFailed } from "@/lib/freshness";
+import { chatModels } from "@/lib/meetings/litellm";
 import { syncGithub, syncJira } from "@/lib/sync";
 import { checkGithub, githubNet } from "@/lib/sync/github";
 import { isToken, SyncError } from "@/lib/sync/http";
-import { normalizeGithubHost, normalizeJiraSite, normalizeRepo, PROJECT_KEY } from "@/lib/sync/validate";
+import {
+  normalizeGithubHost,
+  normalizeJiraSite,
+  normalizeLlmUrl,
+  normalizeRepo,
+  PROJECT_KEY,
+} from "@/lib/sync/validate";
 
 export type Result = { ok: boolean; message: string };
 
@@ -122,6 +129,35 @@ export async function checkGithubConnection(form: FormData): Promise<Result> {
   } catch (e) {
     return fail(e instanceof SyncError ? e.message : "The check failed unexpectedly.");
   }
+}
+
+/** Saves first and checks after: with the VPN off, the settings are right and only the check fails. */
+export async function saveLlm(form: FormData): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  const url = normalizeLlmUrl(text(form, "url"));
+  if (!url) return fail("Enter the address of your LiteLLM server, such as https://litellm.yourcompany.com.");
+  const key = text(form, "token");
+  if (key && !isToken(key)) return fail(BAD_TOKEN);
+  const previous = getSettings().llmUrl;
+  // A saved key belongs to the server it was saved for and must never be sent to another one.
+  if (!key && hasSecret("llmKey") && previous && previous !== url)
+    return fail("Enter the key again to use a different server.");
+  saveSettings({ llmUrl: url });
+  if (key) setSecret("llmKey", key);
+  revalidatePath("/", "layout");
+  try {
+    const n = (await chatModels({ url, key: getSecret("llmKey") ?? "" })).length;
+    if (!n) return fail("Saved, but this key cannot use any model that writes text.");
+    return { ok: true, message: `Connected. ${n === 1 ? "1 model" : `${n} models`} to choose from.` };
+  } catch (e) {
+    return fail(`Saved, but the check failed. ${e instanceof SyncError ? e.message : ""}`.trim());
+  }
+}
+export async function removeLlm(): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  setSecret("llmKey", null);
+  saveSettings({ llmUrl: "", summaryModel: "" });
+  return done("LiteLLM disconnected.");
 }
 
 export async function removeToken(source: unknown): Promise<Result> {

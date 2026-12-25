@@ -2,9 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
-import { localModels } from "@/lib/meetings/ollama";
+import { listModels } from "@/lib/meetings/models";
+import { deleteSound, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
-import { summarise } from "@/lib/meetings/summary";
+import { CORRECTED, summarise } from "@/lib/meetings/summary";
 import { MEETING_KINDS, type MeetingKind, POINT_KINDS, type PointKind, type Transcript } from "@/lib/types";
 
 export type Result = { ok: boolean; message: string };
@@ -39,23 +40,74 @@ function checked(t: unknown): Transcript | null {
   return good ? { voices, lines, seconds: Math.round(t.seconds) } : null;
 }
 
-export async function importMeeting(
-  about: { title: string; day: string; kind: string },
-  transcript: unknown,
-): Promise<Result & { id?: number }> {
-  const title = clean(about?.title, 120);
-  if (!title) return fail("Give the meeting a name of up to 120 characters.");
-  if (!isDay(about.day)) return fail("Choose the day of the meeting.");
-  if (!MEETING_KINDS.includes(about.kind as MeetingKind)) return fail("Choose what kind of meeting it was.");
+interface About {
+  title: string;
+  day: string;
+  kind: MeetingKind;
+}
+/** A string says what is wrong. */
+function checkAbout(about: unknown): About | string {
+  if (getMode() === "demo") return "This is the sample team. Switch to your own data in Settings to add meetings.";
+  const a = isObj(about) ? about : {};
+  const title = clean(a.title, 120);
+  if (!title) return "Give the meeting a name of up to 120 characters.";
+  if (!isDay(a.day)) return "Choose the day of the meeting.";
+  const kind = MEETING_KINDS.find((k) => k === a.kind);
+  return kind ? { title, day: a.day, kind } : "Choose what kind of meeting it was.";
+}
+export type Added = Result & { id?: number };
+
+export async function importMeeting(about: unknown, transcript: unknown): Promise<Added> {
+  const a = checkAbout(about);
+  if (typeof a === "string") return fail(a);
   const t = checked(transcript);
   if (!t) return fail("Muster could not read that transcript.");
-  const id = store.addMeeting({ title, day: about.day, kind: about.kind as MeetingKind }, t);
+  return { ...done(), id: store.addMeeting(a, t) };
+}
+
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 30;
+
+/** Makes the meeting that the sound is then sent to, piece by piece; see api/sound. */
+export async function startRecording(about: unknown, people: unknown): Promise<Added> {
+  const a = checkAbout(about);
+  if (typeof a === "string") return fail(a);
+  if (!isCount(people)) return fail("Choose how many people spoke.");
+  const id = store.addRecording(a, people);
+  deleteSound(id); // left over from a deleted meeting with the same number
   return { ...done(), id };
+}
+/** Also used to finish a recording whose browser went away, and to try again. */
+export async function startTranscript(id: unknown, people: unknown): Promise<Result> {
+  const rec = isId(id) ? store.getRecording(id) : null;
+  if (!rec) return fail(GONE);
+  if (!isCount(people)) return fail("Choose how many people spoke.");
+  if (rec.state === "working") return done();
+  if (!soundBytes(rec.meetingId)) return fail("Nothing was recorded.");
+  if (store.transcribing()) {
+    store.setRecording(getMode(), rec.meetingId, { state: "saved", people });
+    revalidatePath("/", "layout");
+    return fail("Another recording is being transcribed. Start this one when that is finished.");
+  }
+  void transcribe(rec.meetingId, people);
+  return done();
+}
+export async function stopTranscript(id: unknown): Promise<Result> {
+  if (!isId(id)) return fail(GONE);
+  stopTranscribing(id);
+  return done();
+}
+/** The transcript stays. */
+export async function removeSound(id: unknown): Promise<Result> {
+  if (!isId(id) || store.getRecording(id)?.state === "working") return fail("Wait until the transcript is finished.");
+  deleteSound(id);
+  return done();
 }
 
 export async function removeMeeting(id: unknown): Promise<Result> {
   if (!isId(id)) return fail(GONE);
+  stopTranscribing(id);
   store.deleteMeeting(id);
+  deleteSound(id);
   return done();
 }
 
@@ -96,15 +148,18 @@ export async function startSummary(id: unknown, model: unknown, fresh: unknown):
   const meeting = isId(id) ? store.getMeeting(id) : null;
   if (!meeting) return fail(GONE);
   if (store.runningJob() !== null) return fail("Another summary is still running. Try again when it is finished.");
-  const models = await localModels();
-  if (!models) return fail("Ollama is not running on this computer.");
-  if (typeof model !== "string" || !models.includes(model)) return fail("Choose a model that is installed.");
+  const { models, problem } = await listModels();
+  if (typeof model !== "string" || !models.some((m) => m.id === model))
+    return fail(problem || "That model is not available now. Choose another one.");
   if (store.runningJob() !== null) return fail("Another summary is still running. Try again when it is finished.");
   if (getSettings().summaryModel !== model) saveSettings({ summaryModel: model });
   const members = listMembers();
   const names = new Map(store.listVoices(meeting.id).map((v) => [v.id, store.voiceName(v, members)]));
   const lines = store.listLines(meeting.id).map((l) => ({ ...l, who: names.get(l.voiceId) ?? "" }));
-  void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines }, fresh === true);
+  if (!lines.length) return fail("There is no transcript to summarise yet.");
+  const rec = store.getRecording(meeting.id);
+  const fix = rec !== null && rec.stage !== CORRECTED;
+  void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines, fix }, fresh === true);
   return done();
 }
 /** What is finished so far is kept, so it can go on later. */

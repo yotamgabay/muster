@@ -1,40 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Button, Fold, inputClass, PageHead, Panel } from "@/components/ui";
+import { Button, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay, today } from "@/lib/dates";
+import { getMode } from "@/lib/db";
 import { listMeetings, openTodos, searchLines } from "@/lib/meetings/store";
 import type { Meeting } from "@/lib/types";
-import { ImportForm } from "./import-form";
+import { NewMeeting } from "./new-meeting";
 import { Points } from "./points";
 import { apart, KIND_LABEL, length } from "./shared";
 
 export const metadata: Metadata = { title: "Meetings" };
 
 const FULL = { day: "numeric", month: "short", year: "numeric" } as const;
-
-function HowTo() {
-  return (
-    <Fold title="How do I get a transcript?" className="mt-4">
-      <ol className="max-w-[70ch] list-decimal space-y-1 pl-5">
-        <li>Record the meeting with your computer’s own recorder. Tell people that you are recording.</li>
-        <li>
-          Turn the recording into text with a tool that runs on your computer, such as{" "}
-          <a
-            href="https://github.com/milomilo777/whisper-transcriber-suite"
-            target="_blank"
-            rel="noreferrer"
-            className="underline underline-offset-2"
-          >
-            Whisper Transcriber Suite
-          </a>
-          . Pick its Hebrew model for Hebrew, and turn on speaker labels.
-        </li>
-        <li>Export it as JSON or SRT, and add the file here.</li>
-      </ol>
-      <p className="mt-3 text-sm text-dim">A long meeting can take a laptop hours, so let it run overnight.</p>
-    </Fold>
-  );
-}
 
 function Search({ words }: { words: string }) {
   return (
@@ -117,15 +94,27 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     <>
       <PageHead
         title="Meetings"
-        sub="Who said what, what was agreed, and what to change. Everything stays on this computer."
+        sub="Who said what, what was agreed, and what to change."
         actions={meetings.length > 0 && <Search key={words} words={words} />}
       />
       {words ? (
         <Found words={words} />
       ) : (
         <>
+          <Panel title="New meeting" className="mb-4">
+            {getMode() === "live" ? (
+              <NewMeeting today={today()} />
+            ) : (
+              <p>
+                <Link href="/settings" className="font-medium underline underline-offset-2">
+                  Switch to your own data
+                </Link>{" "}
+                to record a meeting, so it doesn’t end up in the sample team.
+              </p>
+            )}
+          </Panel>
           {meetings.length > 0 && (
-            <div className="mb-4 grid items-start gap-4 lg:grid-cols-2">
+            <div className="grid items-start gap-4 lg:grid-cols-2">
               <MeetingList meetings={meetings} />
               <Panel title="Still to do" note={todos.length ? undefined : "Nothing is left over from your meetings."}>
                 {todos.length > 0 && (
@@ -144,10 +133,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
               </Panel>
             </div>
           )}
-          <Panel title="Add a meeting">
-            <ImportForm today={today()} />
-          </Panel>
-          <HowTo />
         </>
       )}
     </>
