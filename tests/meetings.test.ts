@@ -188,6 +188,42 @@ describe("following up", () => {
     expect(store.listPoints(id)).toHaveLength(4);
     for (const m of [id, other]) await actions.removeMeeting(m);
   });
+  it("gives a task to an active team member, keeps the name when they leave, and refuses anyone else", async () => {
+    const id = await add();
+    const member = (name: string, active = true) =>
+      db.saveMember({ name, role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active });
+    const [noor, omer, gone] = [member("Noor"), member("Omer"), member("Yael", false)];
+    expect(db.db().prepare("PRAGMA table_info(meeting_point)").all().map((c) => c.name)).toEqual(
+      expect.arrayContaining(["memberId", "owner"]),
+    );
+    expect((await actions.createPoint(id, "todo", "For Noor", null, noor)).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "For Yael", null, gone)).ok).toBe(false);
+    expect((await actions.createPoint(id, "todo", "For nobody", null, 999_999)).ok).toBe(false);
+    expect((await actions.createPoint(id, "todo", "Not a number", null, "1")).ok).toBe(false);
+    expect((await actions.createPoint(id, "decision", "Decided", null, noor)).ok).toBe(true);
+    expect(store.listPoints(id).map((p) => [p.text, p.memberId, p.owner])).toEqual([
+      ["For Noor", noor, "Noor"],
+      ["Decided", null, ""],
+    ]);
+    const who = (text: string) => store.openTodos().find((p) => p.meetingId === id && p.text === text)?.who;
+    expect(who("For Noor")).toBe("Noor");
+    db.saveMember({
+      id: noor,
+      name: "Noor K.",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    expect(who("For Noor")).toBe("Noor K.");
+    await actions.createPoint(id, "todo", "For Omer", null, omer);
+    db.deleteMember(omer);
+    expect(who("For Omer")).toBe("Omer");
+    await actions.removeMeeting(id);
+    for (const m of [noor, omer, gone]) db.deleteMember(m);
+  });
   it("shows a task given to a voice with no label as Unknown voice", async () => {
     const id = (await actions.importMeeting(about, { ...long(2), voices: ["", "S2"] })).id!;
     const [unnamed] = store.listVoices(id);

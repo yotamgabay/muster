@@ -70,6 +70,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     const hadMeetings = !!d.prepare("SELECT 1 FROM sqlite_master WHERE name='meeting'").get();
     d.exec(SCHEMA);
     addGroupColumn(d);
+    addPointOwnerColumns(d);
     open.set(file, d);
     if (mode === "demo") {
       seedIfEmpty(d);
@@ -85,6 +86,17 @@ function addGroupColumn(d: DatabaseSync) {
     const cols = d.prepare("PRAGMA table_info(member)").all();
     if (!cols.some((c) => c.name === "groupName"))
       d.exec("ALTER TABLE member ADD COLUMN groupName TEXT NOT NULL DEFAULT ''");
+  });
+}
+
+/** Tasks given to a team member: the name stays after the person is deleted, as a voice's does. */
+function addPointOwnerColumns(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(meeting_point)").all();
+    if (!cols.some((c) => c.name === "memberId"))
+      d.exec("ALTER TABLE meeting_point ADD COLUMN memberId INTEGER REFERENCES member(id) ON DELETE SET NULL");
+    if (!cols.some((c) => c.name === "owner"))
+      d.exec("ALTER TABLE meeting_point ADD COLUMN owner TEXT NOT NULL DEFAULT ''");
   });
 }
 

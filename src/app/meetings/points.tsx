@@ -117,25 +117,28 @@ export function AddPoint({
   kind,
   label,
   dir,
-  voices,
+  choices,
 }: {
   meetingId: number;
   kind: PointKind;
   label: string;
   dir: Dir;
-  voices?: { id: number; name: string }[];
+  /** `v<voiceId>` for a voice, `m<memberId>` for a team member. */
+  choices?: { value: string; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [voice, setVoice] = useState("");
+  const [who, setWho] = useState("");
   const { busy, run, alert } = useRun();
   const add = (e: FormEvent) => {
     e.preventDefault();
+    const voiceId = who.startsWith("v") ? Number(who.slice(1)) : null;
+    const memberId = who.startsWith("m") ? Number(who.slice(1)) : null;
     run(
-      () => createPoint(meetingId, kind, text, voice ? Number(voice) : null),
+      () => createPoint(meetingId, kind, text, voiceId, memberId),
       () => {
         setText("");
-        setVoice("");
+        setWho("");
       },
     );
   };
@@ -169,17 +172,17 @@ export function AddPoint({
           Add
         </Button>
       </div>
-      {voices?.length ? (
+      {choices?.length ? (
         <select
           aria-label="Who does it (optional)"
-          value={voice}
-          onChange={(e) => setVoice(e.target.value)}
+          value={who}
+          onChange={(e) => setWho(e.target.value)}
           className={`${inputClass} mt-2`}
         >
           <option value="">Who does it? (optional)</option>
-          {voices.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
+          {choices.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.name}
             </option>
           ))}
         </select>

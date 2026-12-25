@@ -20,6 +20,8 @@ function point(o: Partial<OpenPoint> & Pick<OpenPoint, "id" | "meetingId" | "tex
   return {
     kind: "todo",
     voiceId: null,
+    memberId: null,
+    owner: "",
     line: null,
     auto: false,
     done: false,
