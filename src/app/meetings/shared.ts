@@ -35,7 +35,7 @@ export function dirOf(text: string): "rtl" | "ltr" {
 export const shown = (text: string) =>
   dirOf(text) === "rtl"
     ? text.replace(
-        /(?<=(?<![א-ת])[ובהלכמש]{1,3}[-־]?[A-Za-z](?:[\w+#./-]*[\w+#])?(?: +[A-Za-z0-9](?:[\w+#./-]*[\w+#])?)*)[.!?](?=\s+[A-Za-z])/g,
+        /(?<=(?<![א-ת])[ובהלכמש]{1,3}[-־]?[A-Za-z](?:[\w+#./-]*[\w+#])?(?: +[A-Za-z0-9](?:[\w+#./-]*[\w+#])?)*)(?:\.+|[!?])(?=\s+[A-Za-z])/g,
         "$&\u200f",
       )
     : text;
