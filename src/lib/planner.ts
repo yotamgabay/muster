@@ -1,16 +1,33 @@
 import { addDays, dayRange, toDay } from "./dates";
-import { dist, firstSeen, isDoneIssue, isWorkingDay, issueFlows, memberStats, overdue, quantile, sizeTable } from "./metrics";
+import {
+  dist,
+  firstSeen,
+  isDoneIssue,
+  issueFlows,
+  isWorkingDay,
+  memberStats,
+  overdue,
+  quantile,
+  sizeTable,
+} from "./metrics";
 import type { Advice, IssueFlow, Member, MemberPlan, MemberStats, Snapshot, SprintPlan } from "./types";
 
 const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 const days = (n: number) => `${n.toFixed(1)} working days`;
-const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+const list = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /**
  * 25th and 75th percentile of a member's points per available day over rolling two-week windows;
  * null under 4 usable windows. Single weeks swing too much: one long task makes a week read as zero.
  */
-function pointsSpread(s: Snapshot, memberId: number, flows: IssueFlow[], from: string, todayDay: string): [number, number] | null {
+function pointsSpread(
+  s: Snapshot,
+  memberId: number,
+  flows: IssueFlow[],
+  from: string,
+  todayDay: string,
+): [number, number] | null {
   const points = new Map<string, number>();
   for (const f of flows) {
     if (f.memberId !== memberId || !f.doneAt) continue;
@@ -30,7 +47,11 @@ function pointsSpread(s: Snapshot, memberId: number, flows: IssueFlow[], from: s
 }
 
 /** Plan for an inclusive day range. sprintId selects which issues count as already assigned. */
-export function planSprint(s: Snapshot, opts: { start: string; end: string; sprintId: number | null }, now: Date = new Date()): SprintPlan {
+export function planSprint(
+  s: Snapshot,
+  opts: { start: string; end: string; sprintId: number | null },
+  now: Date = new Date(),
+): SprintPlan {
   // For a sprint already underway the plan still covers the whole range passed in, not just what is left.
   const { start, end, sprintId } = opts;
   const todayDay = toDay(now);
@@ -62,17 +83,41 @@ export function planSprint(s: Snapshot, opts: { start: string; end: string; spri
       low: Math.round(Math.min(low, likely)),
       likely: Math.round(likely),
       high: Math.round(Math.max(high, likely)),
-      assigned: open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId).reduce((n, i) => n + (i.points ?? 0), 0),
+      assigned: open
+        .filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId)
+        .reduce((n, i) => n + (i.points ?? 0), 0),
       basis,
     };
   });
 
   const accounts = new Set(active.map((m) => m.jiraAccountId).filter(Boolean));
-  const unassigned = open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId)).reduce((n, i) => n + (i.points ?? 0), 0);
+  const unassigned = open
+    .filter((i) => !i.assigneeId || !accounts.has(i.assigneeId))
+    .reduce((n, i) => n + (i.points ?? 0), 0);
   const total = (k: "low" | "likely" | "high" | "assigned") => members.reduce((n, m) => n + m[k], 0);
-  const plan = { start, end, members, low: total("low"), likely: total("likely"), high: total("high"), assigned: total("assigned"), unassigned };
+  const plan = {
+    start,
+    end,
+    members,
+    low: total("low"),
+    likely: total("likely"),
+    high: total("high"),
+    assigned: total("assigned"),
+    unassigned,
+  };
 
-  return { ...plan, advice: advise(s, plan, { active, flows, open, from, todayDay, teamDays: teamDays.length, hasSprint: sprintId !== null }) };
+  return {
+    ...plan,
+    advice: advise(s, plan, {
+      active,
+      flows,
+      open,
+      from,
+      todayDay,
+      teamDays: teamDays.length,
+      hasSprint: sprintId !== null,
+    }),
+  };
 }
 
 interface Context {
@@ -94,7 +139,9 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
   const room = c.hasSprint
     ? known.filter((m) => m.assigned < m.low).sort((a, b) => b.likely - b.assigned - (a.likely - a.assigned))
     : [];
-  const over = c.hasSprint ? known.filter((m) => m.assigned > m.high).sort((a, b) => b.assigned - b.high - (a.assigned - a.high)) : [];
+  const over = c.hasSprint
+    ? known.filter((m) => m.assigned > m.high).sort((a, b) => b.assigned - b.high - (a.assigned - a.high))
+    : [];
   const spare = (m: MemberPlan) => `${name(m.memberId)} (about ${pts(m.likely - m.assigned)})`;
 
   for (const m of over.slice(0, 3)) {
@@ -102,8 +149,11 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
       tone: "warn",
       memberId: m.memberId,
       title: `${name(m.memberId)} has about ${pts(m.assigned - m.likely)} too many`,
-      detail: `${pts(m.assigned)} assigned, about ${m.likely} fits. `
-        + (room.length ? `Room to take some: ${list(room.slice(0, 2).map(spare))}.` : "Nobody else has clear room, so consider moving work out of the sprint."),
+      detail:
+        `${pts(m.assigned)} assigned, about ${m.likely} fits. ` +
+        (room.length
+          ? `Room to take some: ${list(room.slice(0, 2).map(spare))}.`
+          : "Nobody else has clear room, so consider moving work out of the sprint."),
     });
   }
 
@@ -111,17 +161,24 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
   if (c.hasSprint && known.length) {
     const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
     const figures = `${pts(load)} open in the sprint${loose}. The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
-    if (load > plan.high) out.push({ tone: "warn", title: `Sprint is over capacity by ${pts(load - plan.high)}`, detail: figures });
-    else if (load < plan.low) out.push({ tone: "info", title: `Sprint has room for about ${pts(plan.likely - load)}`, detail: figures });
+    if (load > plan.high)
+      out.push({ tone: "warn", title: `Sprint is over capacity by ${pts(load - plan.high)}`, detail: figures });
+    else if (load < plan.low)
+      out.push({ tone: "info", title: `Sprint has room for about ${pts(plan.likely - load)}`, detail: figures });
     else if (!over.length) out.push({ tone: "good", title: "Sprint load fits the estimate", detail: figures });
   }
 
-  const away = plan.members.filter((m) => m.workingDays > 0 && (m.workingDays - m.availableDays) / m.workingDays >= 0.4);
+  const away = plan.members.filter(
+    (m) => m.workingDays > 0 && (m.workingDays - m.availableDays) / m.workingDays >= 0.4,
+  );
   if (away.length) {
     out.push({
       tone: "warn",
       ...(away.length === 1 ? { memberId: away[0]!.memberId } : {}),
-      title: away.length === 1 ? `${name(away[0]!.memberId)} is away for much of the sprint` : "Several people are away for much of the sprint",
+      title:
+        away.length === 1
+          ? `${name(away[0]!.memberId)} is away for much of the sprint`
+          : "Several people are away for much of the sprint",
       detail: `${list(away.map((m) => `${name(m.memberId)} is out ${m.workingDays - m.availableDays} of ${m.workingDays} working days`))}. Plan handovers early.`,
     });
   }
@@ -143,8 +200,11 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
       tone: "warn",
       memberId: f.memberId!,
       title: `${f.issue.key} is taking longer than usual`,
-      detail: `${name(f.memberId!)} has had it in progress for ${days(f.ageDays!)}; 85% of similar work finished within ${usual.toFixed(1)}. Ask what is blocking it.`
-        + (stuck.length > 1 ? ` ${stuck.length - 1} more in progress ${stuck.length === 2 ? "is" : "are"} also past the usual time.` : ""),
+      detail:
+        `${name(f.memberId!)} has had it in progress for ${days(f.ageDays!)}; 85% of similar work finished within ${usual.toFixed(1)}. Ask what is blocking it.` +
+        (stuck.length > 1
+          ? ` ${stuck.length - 1} more in progress ${stuck.length === 2 ? "is" : "are"} also past the usual time.`
+          : ""),
     });
   }
 
@@ -167,7 +227,8 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
   }
 
   const recent = c.flows.filter((f) => f.doneAt && toDay(new Date(f.doneAt)) >= c.from);
-  const review = dist(recent.map((f) => f.reviewDays)), cycle = dist(recent.map((f) => f.cycleDays));
+  const review = dist(recent.map((f) => f.reviewDays)),
+    cycle = dist(recent.map((f) => f.cycleDays));
   if (review.n >= 5 && cycle.n >= 5 && cycle.median! > 0 && review.median! / cycle.median! > 0.4) {
     out.push({
       tone: "info",
@@ -182,9 +243,10 @@ function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advi
       tone: "info",
       ...(thin.length === 1 ? { memberId: thin[0]!.memberId } : {}),
       title: "Not enough history for some estimates",
-      detail: thin.length === plan.members.length && !known.length
-        ? "Nobody has enough finished, estimated work yet, so no capacity is suggested."
-        : `${list(thin.map((m) => name(m.memberId)))}: the team average is used instead.`,
+      detail:
+        thin.length === plan.members.length && !known.length
+          ? "Nobody has enough finished, estimated work yet, so no capacity is suggested."
+          : `${list(thin.map((m) => name(m.memberId)))}: the team average is used instead.`,
     });
   }
 

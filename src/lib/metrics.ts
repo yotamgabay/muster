@@ -1,10 +1,27 @@
-import { addDays, dayRange, toDay, weekStart, weekday } from "./dates";
+import { addDays, dayRange, toDay, weekday, weekStart } from "./dates";
+import type {
+  Dist,
+  Issue,
+  IssueFlow,
+  Member,
+  MemberStats,
+  PresenceCount,
+  PresenceStatus,
+  PullRequest,
+  SizeRow,
+  Snapshot,
+  Transition,
+  WeekPoint,
+} from "./types";
 import { PRESENCE, WORKING_STATUSES } from "./types";
-import type { Dist, Issue, IssueFlow, Member, MemberStats, PresenceCount, PresenceStatus, PullRequest, SizeRow, Snapshot, Transition, WeekPoint } from "./types";
 
 /* ---------- calendar ---------- */
 
-interface DayInfo { next: number; key: string; dow: number }
+interface DayInfo {
+  next: number;
+  key: string;
+  dow: number;
+}
 interface Calendar {
   workWeek: Set<number>;
   holidays: Set<string>;
@@ -38,7 +55,8 @@ export function isWorkingDay(s: Snapshot, memberId: number | null, day: string):
 
 /** A person's working days (fractional, 1 = one full calendar day that was a working day for them) between two instants. memberId null = no personal days off applied. */
 export function workingDaysBetween(s: Snapshot, memberId: number | null, from: string, to: string): number {
-  const a = Date.parse(from), b = Date.parse(to);
+  const a = Date.parse(from),
+    b = Date.parse(to);
   if (!(b > a)) return 0;
   const c = calendar(s);
   const off = memberId === null ? undefined : c.off.get(memberId);
@@ -49,7 +67,11 @@ export function workingDaysBetween(s: Snapshot, memberId: number | null, from: s
     let info = c.days.get(start);
     if (!info) {
       const d = new Date(start);
-      info = { next: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(), key: toDay(d), dow: d.getDay() };
+      info = {
+        next: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(),
+        key: toDay(d),
+        dow: d.getDay(),
+      };
       c.days.set(start, info);
     }
     if (c.workWeek.has(info.dow) && !c.holidays.has(info.key) && !off?.has(info.key)) {
@@ -65,13 +87,17 @@ export function workingDaysBetween(s: Snapshot, memberId: number | null, from: s
 
 /** Linear interpolation between closest ranks; `sorted` must be non-empty and ascending. */
 export function quantile(sorted: number[], q: number): number {
-  const i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+  const i = (sorted.length - 1) * q,
+    lo = Math.floor(i),
+    hi = Math.ceil(i);
   return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (i - lo);
 }
 
 export function dist(values: (number | null)[]): Dist {
   const v = values.filter((x): x is number => x !== null).sort((a, b) => a - b);
-  return v.length ? { n: v.length, median: quantile(v, 0.5), p85: quantile(v, 0.85) } : { n: 0, median: null, p85: null };
+  return v.length
+    ? { n: v.length, median: quantile(v, 0.5), p85: quantile(v, 0.85) }
+    : { n: 0, median: null, p85: null };
 }
 
 /* ---------- flows ---------- */
@@ -99,7 +125,9 @@ const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
 
 /** One entry per issue that ever entered a dev status, or finished. */
 export function issueFlows(s: Snapshot, now: Date = new Date()): IssueFlow[] {
-  const dev = statusSet(s.settings.devStatuses), review = statusSet(s.settings.reviewStatuses), done = statusSet(s.settings.doneStatuses);
+  const dev = statusSet(s.settings.devStatuses),
+    review = statusSet(s.settings.reviewStatuses),
+    done = statusSet(s.settings.doneStatuses);
   const history = groupBy<Transition>(s.transitions, (t) => t.issueKey);
   const linked = groupBy<PullRequest>(
     s.pulls.filter((p) => p.mergedAt || !p.closedAt), // closed without merging is ignored
@@ -116,21 +144,25 @@ export function issueFlows(s: Snapshot, now: Date = new Date()): IssueFlow[] {
     let doneAt: string | null = null;
     if (isDone) {
       // "Done -> Closed" is not finishing again, so only moves from outside the done statuses count.
-      doneAt = moves.findLast((t) => done.has(norm(t.to)) && !done.has(norm(t.from)))?.at
-        ?? moves.findLast((t) => done.has(norm(t.to)))?.at
-        ?? issue.resolvedAt;
+      doneAt =
+        moves.findLast((t) => done.has(norm(t.to)) && !done.has(norm(t.from)))?.at ??
+        moves.findLast((t) => done.has(norm(t.to)))?.at ??
+        issue.resolvedAt;
     }
     if (!devStartedAt && !doneAt) continue;
 
     const memberId = (issue.assigneeId && members.get(issue.assigneeId)) || null;
-    const days = (from: string, to: string) => (byTime(from, to) > 0 ? null : workingDaysBetween(s, memberId, from, to));
+    const days = (from: string, to: string) =>
+      byTime(from, to) > 0 ? null : workingDaysBetween(s, memberId, from, to);
 
     const pulls = [...(linked.get(issue.key.toUpperCase()) ?? [])].sort((a, b) => byTime(a.createdAt, b.createdAt));
     const merged = pulls.filter((p) => p.mergedAt);
     const lastMerged = [...merged].sort((a, b) => byTime(a.mergedAt!, b.mergedAt!)).at(-1) ?? null;
-    const reviewAt = moves.find((t) => review.has(norm(t.to)) && (!devStartedAt || byTime(t.at, devStartedAt) >= 0))?.at ?? null;
+    const reviewAt =
+      moves.find((t) => review.has(norm(t.to)) && (!devStartedAt || byTime(t.at, devStartedAt) >= 0))?.at ?? null;
 
-    let devDays: number | null = null, reviewDays: number | null = null;
+    let devDays: number | null = null,
+      reviewDays: number | null = null;
     const opened = pulls[0]?.createdAt ?? reviewAt;
     if (devStartedAt && opened) devDays = days(devStartedAt, opened);
     if (pulls.length) {
@@ -140,9 +172,13 @@ export function issueFlows(s: Snapshot, now: Date = new Date()): IssueFlow[] {
     const status = norm(issue.status);
     const active = !isDone && devStartedAt !== null && (dev.has(status) || review.has(status));
     out.push({
-      issue, memberId,
+      issue,
+      memberId,
       pull: lastMerged ?? pulls.at(-1) ?? null,
-      devStartedAt, doneAt, devDays, reviewDays,
+      devStartedAt,
+      doneAt,
+      devDays,
+      reviewDays,
       cycleDays: devStartedAt && doneAt ? days(devStartedAt, doneAt) : null,
       ageDays: active ? workingDaysBetween(s, memberId, devStartedAt, nowIso) : null,
     });
@@ -161,7 +197,8 @@ export function overdue(s: Snapshot, flows: IssueFlow[], today: string): { flow:
   const limits = new Map<number | null, number | null>();
   const limit = (points: number | null) => {
     if (!limits.has(points)) {
-      const same = points === null ? null : dist(finished.filter((f) => f.issue.points === points).map((f) => f.cycleDays));
+      const same =
+        points === null ? null : dist(finished.filter((f) => f.issue.points === points).map((f) => f.cycleDays));
       limits.set(points, same && same.n >= 3 ? same.p85 : any.n >= 5 ? any.p85 : null);
     }
     return limits.get(points)!;
@@ -170,13 +207,24 @@ export function overdue(s: Snapshot, flows: IssueFlow[], today: string): { flow:
   return flows
     .flatMap((flow) => {
       const usual = limit(flow.issue.points);
-      return flow.ageDays !== null && flow.memberId !== null && active.has(flow.memberId) && usual !== null && flow.ageDays > usual ? [{ flow, usual }] : [];
+      return flow.ageDays !== null &&
+        flow.memberId !== null &&
+        active.has(flow.memberId) &&
+        usual !== null &&
+        flow.ageDays > usual
+        ? [{ flow, usual }]
+        : [];
     })
     .sort((a, b) => b.flow.ageDays! - b.usual - (a.flow.ageDays! - a.usual));
 }
 
 /** Flows finished on a local day inside the inclusive range. */
-function finishedIn(flows: IssueFlow[], start: string, end: string, memberId?: number): (IssueFlow & { doneDay: string })[] {
+function finishedIn(
+  flows: IssueFlow[],
+  start: string,
+  end: string,
+  memberId?: number,
+): (IssueFlow & { doneDay: string })[] {
   const out: (IssueFlow & { doneDay: string })[] = [];
   for (const f of flows) {
     if (!f.doneAt || (memberId !== undefined && f.memberId !== memberId)) continue;
@@ -193,7 +241,9 @@ const activeMembers = (s: Snapshot): Member[] => s.members.filter((m) => m.activ
 export function firstSeen(s: Snapshot, memberId: number, flows: IssueFlow[]): string | null {
   const login = s.members.find((m) => m.id === memberId)?.githubLogin?.toLowerCase();
   let first: string | null = null;
-  const see = (day: string) => { if (!first || day < first) first = day; };
+  const see = (day: string) => {
+    if (!first || day < first) first = day;
+  };
   for (const p of s.presence) if (p.memberId === memberId) see(p.day);
   for (const f of flows) if (f.memberId === memberId) see(toDay(new Date((f.devStartedAt ?? f.doneAt)!)));
   if (login) for (const p of s.pulls) if (p.author.toLowerCase() === login) see(toDay(new Date(p.createdAt)));
@@ -229,12 +279,16 @@ export function memberStats(s: Snapshot, start: string, end: string, now: Date =
       dev: dist(mine.map((f) => f.devDays)),
       review: dist(mine.map((f) => f.reviewDays)),
       cycle: dist(mine.map((f) => f.cycleDays)),
-      firstReview: dist(pulls.map((p) => (p.firstReviewAt ? workingDaysBetween(s, m.id, p.createdAt, p.firstReviewAt) : null))),
+      firstReview: dist(
+        pulls.map((p) => (p.firstReviewAt ? workingDaysBetween(s, m.id, p.createdAt, p.firstReviewAt) : null)),
+      ),
       mergedPulls: pulls.length,
       medianPullSize: dist(pulls.map((p) => p.additions + p.deletions)).median,
       availableDays,
       pointsPerDay: estimated >= 3 && availableDays >= 5 ? donePoints / availableDays : null,
-      inProgress: flows.filter((f) => f.memberId === m.id && f.ageDays !== null).sort((a, b) => b.ageDays! - a.ageDays!),
+      inProgress: flows
+        .filter((f) => f.memberId === m.id && f.ageDays !== null)
+        .sort((a, b) => b.ageDays! - a.ageDays!),
     };
   });
 }
@@ -258,11 +312,15 @@ export function presenceCounts(s: Snapshot, start: string, end: string): Presenc
 /** First day of the working week: the one that follows the longest break. */
 export function firstWorkday(workWeek: number[]): number {
   const set = new Set(workWeek);
-  let best = Math.min(7, ...set) % 7, longest = 0;
+  let best = Math.min(7, ...set) % 7,
+    longest = 0;
   for (const d of [...set].sort((a, b) => a - b)) {
     let gap = 0;
     while (gap < 6 && !set.has((d + 6 - gap) % 7)) gap++;
-    if (gap > longest) { best = d; longest = gap; }
+    if (gap > longest) {
+      best = d;
+      longest = gap;
+    }
   }
   return best;
 }
@@ -274,7 +332,12 @@ export function weeklyTrend(s: Snapshot, start: string, end: string, memberId?: 
   const out: WeekPoint[] = [];
   for (let w = weekStart(start, first); w <= end; w = addDays(w, 7)) {
     const flows = weeks.get(w) ?? [];
-    out.push({ weekStart: w, issues: flows.length, points: sumPoints(flows), medianCycle: dist(flows.map((f) => f.cycleDays)).median });
+    out.push({
+      weekStart: w,
+      issues: flows.length,
+      points: sumPoints(flows),
+      medianCycle: dist(flows.map((f) => f.cycleDays)).median,
+    });
   }
   return out;
 }

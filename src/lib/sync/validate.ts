@@ -6,7 +6,11 @@ export function normalizeJiraSite(input: string): string | null {
   const raw = input.trim();
   if (!raw || /[\s\\]/.test(raw)) return null;
   let u: URL;
-  try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
   if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
   return /^[a-z0-9][a-z0-9-]*\.(atlassian\.net|jira\.com)$/.test(u.hostname) ? u.hostname : null;
 }
@@ -19,7 +23,8 @@ export function normalizeGithubHost(input: string): string | null {
   const m = /^(?:https:\/\/([a-z0-9.-]+)(?:[/?#][^\s\\]*)?|([a-z0-9.-]+))$/i.exec(input.trim());
   const host = (m?.[1] ?? m?.[2] ?? "").toLowerCase();
   const labels = host.split(".");
-  if (host.length > 253 || labels.length < 2 || !labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l))) return null;
+  if (host.length > 253 || labels.length < 2 || !labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)))
+    return null;
   // A real top-level name starts with a letter, which rules out every way of writing an IP address.
   const top = labels.at(-1)!;
   if (!/^[a-z]/.test(top) || top === "localhost") return null;

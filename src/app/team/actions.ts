@@ -4,10 +4,20 @@ import { deleteMember, listDirectory, listMembers, saveMember } from "@/lib/db";
 import type { Member } from "@/lib/types";
 
 export type Result = { ok: true } | { ok: false; error: string };
-export interface MemberInput { id?: number; name: string; role: string; focus: number; jiraAccountId: string; githubLogin: string }
+export interface MemberInput {
+  id?: number;
+  name: string;
+  role: string;
+  focus: number;
+  jiraAccountId: string;
+  githubLogin: string;
+}
 
 const fail = (error: string): Result => ({ ok: false, error });
-const done = (): Result => { revalidatePath("/", "layout"); return { ok: true }; };
+const done = (): Result => {
+  revalidatePath("/", "layout");
+  return { ok: true };
+};
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim().length <= max ? v.trim() : null);
 const find = (id: unknown) => listMembers().find((m) => m.id === id);
 const GONE = "That person is no longer on the team. Reload the page.";
@@ -16,8 +26,10 @@ const GONE = "That person is no longer on the team. Reload the page.";
 function clash(m: { id?: number; jiraAccountId: string | null; githubLogin: string | null }): string | null {
   for (const o of listMembers()) {
     if (o.id === m.id) continue;
-    if (m.jiraAccountId && o.jiraAccountId === m.jiraAccountId) return `That Jira account is already linked to ${o.name}.`;
-    if (m.githubLogin && o.githubLogin?.toLowerCase() === m.githubLogin.toLowerCase()) return `That GitHub login is already linked to ${o.name}.`;
+    if (m.jiraAccountId && o.jiraAccountId === m.jiraAccountId)
+      return `That Jira account is already linked to ${o.name}.`;
+    if (m.githubLogin && o.githubLogin?.toLowerCase() === m.githubLogin.toLowerCase())
+      return `That GitHub login is already linked to ${o.name}.`;
   }
   return null;
 }
@@ -27,7 +39,8 @@ function write(m: Omit<Member, "id"> & { id?: number }): Result {
   try {
     saveMember(m);
   } catch (e) {
-    if (e instanceof Error && e.message.includes("UNIQUE")) return fail("That Jira account or GitHub login is already linked to someone else.");
+    if (e instanceof Error && e.message.includes("UNIQUE"))
+      return fail("That Jira account or GitHub login is already linked to someone else.");
     throw e;
   }
   return done();
@@ -37,20 +50,32 @@ export async function submitMember(input: MemberInput): Promise<Result> {
   if (!input || typeof input !== "object") return fail("Nothing to save.");
   const old = input.id === undefined ? undefined : find(input.id);
   if (input.id !== undefined && !old) return fail(GONE);
-  const name = text(input.name, 80), role = text(input.role, 80);
-  const jira = text(input.jiraAccountId, 128), github = text(input.githubLogin, 64);
+  const name = text(input.name, 80),
+    role = text(input.role, 80);
+  const jira = text(input.jiraAccountId, 128),
+    github = text(input.githubLogin, 64);
   if (!name) return fail("Enter a name of up to 80 characters.");
   if (role === null) return fail("Keep the role under 80 characters.");
   if (jira === null || github === null) return fail("That account name is too long.");
-  if (!Number.isInteger(input.focus) || input.focus < 0 || input.focus > 100) return fail("Focus must be a whole number from 0 to 100.");
-  return write({ id: old?.id, name, role, focus: input.focus, jiraAccountId: jira || null, githubLogin: github || null, active: old?.active ?? true });
+  if (!Number.isInteger(input.focus) || input.focus < 0 || input.focus > 100)
+    return fail("Focus must be a whole number from 0 to 100.");
+  return write({
+    id: old?.id,
+    name,
+    role,
+    focus: input.focus,
+    jiraAccountId: jira || null,
+    githubLogin: github || null,
+    active: old?.active ?? true,
+  });
 }
 
 export async function linkAccount(id: number, source: "jira" | "github", account: string): Promise<Result> {
   const m = find(id);
   if (!m) return fail(GONE);
   if (source !== "jira" && source !== "github") return fail("Unknown source.");
-  if (!listDirectory().some((u) => u.source === source && u.id === account)) return fail("That account is not in the directory.");
+  if (!listDirectory().some((u) => u.source === source && u.id === account))
+    return fail("That account is not in the directory.");
   return write({ ...m, ...(source === "jira" ? { jiraAccountId: account } : { githubLogin: account }) });
 }
 

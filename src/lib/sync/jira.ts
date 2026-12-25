@@ -1,5 +1,5 @@
 import type { DirectoryUser, Issue, Sprint, Transition } from "../types";
-import { request, SyncError, isToken, type Net } from "./http";
+import { isToken, type Net, request, SyncError } from "./http";
 import { normalizeJiraSite, PROJECT_KEY } from "./validate";
 
 /*
@@ -8,14 +8,46 @@ import { normalizeJiraSite, PROJECT_KEY } from "./validate";
  * GET /rest/api/3/field, GET /rest/agile/1.0/board/{id}/sprint.
  */
 
-export interface JiraConfig { site: string; email: string; token: string; projects: string[]; boardId: number | null; historyDays: number }
-export interface JiraData { issues: Issue[]; transitions: Transition[]; sprints: Sprint[]; users: DirectoryUser[] }
+export interface JiraConfig {
+  site: string;
+  email: string;
+  token: string;
+  projects: string[];
+  boardId: number | null;
+  historyDays: number;
+}
+export interface JiraData {
+  issues: Issue[];
+  transitions: Transition[];
+  sprints: Sprint[];
+  users: DirectoryUser[];
+}
 
-export interface RawUser { accountId?: string; displayName?: string; accountType?: string }
-export interface RawSprint { id?: number; name?: string; state?: string; startDate?: string; endDate?: string }
-export interface RawIssue { id: string; key: string; fields: Record<string, any> }
-export interface RawHistory { created?: string | number; items?: { field?: string; fieldId?: string; fromString?: unknown; toString?: unknown }[] }
-export interface Fields { points: string[]; sprint: string | null }
+export interface RawUser {
+  accountId?: string;
+  displayName?: string;
+  accountType?: string;
+}
+export interface RawSprint {
+  id?: number;
+  name?: string;
+  state?: string;
+  startDate?: string;
+  endDate?: string;
+}
+export interface RawIssue {
+  id: string;
+  key: string;
+  fields: Record<string, any>;
+}
+export interface RawHistory {
+  created?: string | number;
+  items?: { field?: string; fieldId?: string; fromString?: unknown; toString?: unknown }[];
+}
+export interface Fields {
+  points: string[];
+  sprint: string | null;
+}
 
 /** ISO UTC from Jira's "2024-01-01T10:00:00.000+0200". Bulk changelogs can also send epoch numbers. */
 export function toIso(v: unknown): string | null {
@@ -25,7 +57,9 @@ export function toIso(v: unknown): string | null {
 
 export function findFields(fields: { id: string; name?: string; schema?: { custom?: string } }[]): Fields {
   return {
-    points: ["story points", "story point estimate"].flatMap((n) => fields.filter((f) => f.name?.trim().toLowerCase() === n).map((f) => f.id)),
+    points: ["story points", "story point estimate"].flatMap((n) =>
+      fields.filter((f) => f.name?.trim().toLowerCase() === n).map((f) => f.id),
+    ),
     sprint: fields.find((f) => f.schema?.custom === "com.pyxis.greenhopper.jira:gh-sprint")?.id ?? null,
   };
 }
@@ -39,7 +73,9 @@ export function toSprint(s: RawSprint): Sprint | null {
 /** The active sprint, else the next future one, else the last closed one. */
 export function currentSprint(all: Sprint[]): Sprint | null {
   const by = (state: Sprint["state"], key: "startAt" | "endAt") =>
-    all.filter((s) => s.state === state).sort((a, b) => (a[key] ?? "9999").localeCompare(b[key] ?? "9999") || a.id - b.id);
+    all
+      .filter((s) => s.state === state)
+      .sort((a, b) => (a[key] ?? "9999").localeCompare(b[key] ?? "9999") || a.id - b.id);
   return by("active", "startAt")[0] ?? by("future", "startAt")[0] ?? by("closed", "endAt").at(-1) ?? null;
 }
 
@@ -48,7 +84,8 @@ export function sprintsOf(raw: RawIssue, fields: Fields): Sprint[] {
   return Array.isArray(v) ? v.map(toSprint).filter((s) => s !== null) : [];
 }
 
-export const isEpic = (raw: RawIssue) => raw.fields.issuetype?.hierarchyLevel === 1 || raw.fields.issuetype?.name?.toLowerCase() === "epic";
+export const isEpic = (raw: RawIssue) =>
+  raw.fields.issuetype?.hierarchyLevel === 1 || raw.fields.issuetype?.name?.toLowerCase() === "epic";
 
 export function toIssue(raw: RawIssue, fields: Fields, site: string): Issue {
   const f = raw.fields;
@@ -89,7 +126,8 @@ export function toTransitions(issueKey: string, histories: RawHistory[]): Transi
 export function toUsers(users: (RawUser | null | undefined)[]): DirectoryUser[] {
   const out = new Map<string, DirectoryUser>();
   for (const u of users) {
-    if (u?.accountId && (u.accountType ?? "atlassian") === "atlassian") out.set(u.accountId, { source: "jira", id: u.accountId, name: u.displayName ?? u.accountId });
+    if (u?.accountId && (u.accountType ?? "atlassian") === "atlassian")
+      out.set(u.accountId, { source: "jira", id: u.accountId, name: u.displayName ?? u.accountId });
   }
   return [...out.values()];
 }
@@ -108,11 +146,22 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
   if (!site) throw new SyncError("The Jira site must look like yourteam.atlassian.net.");
   if (!cfg.email || !isToken(cfg.token)) throw new SyncError("Add your Jira email and API token in Settings.");
   const auth = `Basic ${Buffer.from(`${cfg.email}:${cfg.token}`).toString("base64")}`;
-  const call = <T>(path: string, what: string, body?: unknown) => request<T>(net, `https://${site}${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { Authorization: auth, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  }, "Jira", what);
+  const call = <T>(path: string, what: string, body?: unknown) =>
+    request<T>(
+      net,
+      `https://${site}${path}`,
+      {
+        method: body ? "POST" : "GET",
+        headers: {
+          Authorization: auth,
+          Accept: "application/json",
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      },
+      "Jira",
+      what,
+    );
   const projectsLabel = `project ${cfg.projects.join(", ")}`;
   buildJql(cfg.projects, cfg.historyDays, false); // fail on bad keys before any request
 
@@ -120,13 +169,25 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
   await call("/rest/api/3/myself", "your account");
   const fields = findFields(await call("/rest/api/3/field", "the field list"));
   const jql = buildJql(cfg.projects, cfg.historyDays, !!fields.sprint);
-  const want = ["summary", "issuetype", "status", "assignee", "created", "resolutiondate", ...fields.points, ...(fields.sprint ? [fields.sprint] : [])];
+  const want = [
+    "summary",
+    "issuetype",
+    "status",
+    "assignee",
+    "created",
+    "resolutiondate",
+    ...fields.points,
+    ...(fields.sprint ? [fields.sprint] : []),
+  ];
 
   const raw = new Map<string, RawIssue>();
   const seen = new Set<string>();
-  for (let token: string | undefined; ;) {
-    const page: { issues?: RawIssue[]; nextPageToken?: string; isLast?: boolean } =
-      await call("/rest/api/3/search/jql", projectsLabel, { jql, fields: want, maxResults: 100, nextPageToken: token });
+  for (let token: string | undefined; ; ) {
+    const page: { issues?: RawIssue[]; nextPageToken?: string; isLast?: boolean } = await call(
+      "/rest/api/3/search/jql",
+      projectsLabel,
+      { jql, fields: want, maxResults: 100, nextPageToken: token },
+    );
     for (const i of page.issues ?? []) if (!isEpic(i)) raw.set(i.id, i);
     token = page.nextPageToken;
     // isLast has been unreliable for some sites, so a repeated token also ends the loop.
@@ -140,9 +201,11 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
 
   const sprints = new Map<number, Sprint>();
   if (cfg.boardId !== null) {
-    for (let startAt = 0; ;) {
-      const page: { values?: RawSprint[]; isLast?: boolean } =
-        await call(`/rest/agile/1.0/board/${Math.trunc(cfg.boardId)}/sprint?startAt=${startAt}&maxResults=50`, `board ${cfg.boardId}`);
+    for (let startAt = 0; ; ) {
+      const page: { values?: RawSprint[]; isLast?: boolean } = await call(
+        `/rest/agile/1.0/board/${Math.trunc(cfg.boardId)}/sprint?startAt=${startAt}&maxResults=50`,
+        `board ${cfg.boardId}`,
+      );
       const values = page.values ?? [];
       for (const s of values.map(toSprint)) if (s) sprints.set(s.id, s);
       startAt += values.length;
@@ -157,7 +220,10 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
   const keys = encodeURIComponent(cfg.projects.map((p) => p.toUpperCase()).join(","));
   try {
     for (let startAt = 0, empty = 0; startAt < 1000 && empty < 2; startAt += 100) {
-      const page = await call<RawUser[]>(`/rest/api/3/user/assignable/multiProjectSearch?projectKeys=${keys}&startAt=${startAt}&maxResults=100`, projectsLabel);
+      const page = await call<RawUser[]>(
+        `/rest/api/3/user/assignable/multiProjectSearch?projectKeys=${keys}&startAt=${startAt}&maxResults=100`,
+        projectsLabel,
+      );
       people.push(...page);
       empty = page.length ? 0 : empty + 1;
     }
@@ -179,9 +245,16 @@ async function fetchHistories(call: Call, issues: RawIssue[]): Promise<Map<strin
     for (let n = 0; n < issues.length; n += 1000) {
       const ids = issues.slice(n, n + 1000).map((i) => i.id);
       const seen = new Set<string>();
-      for (let token: string | undefined; ;) {
-        const page: { issueChangeLogs?: { issueId: string; changeHistories?: RawHistory[] }[]; nextPageToken?: string } =
-          await call("/rest/api/3/changelog/bulkfetch", "issue history", { issueIdsOrKeys: ids, fieldIds: ["status"], maxResults: 1000, nextPageToken: token });
+      for (let token: string | undefined; ; ) {
+        const page: {
+          issueChangeLogs?: { issueId: string; changeHistories?: RawHistory[] }[];
+          nextPageToken?: string;
+        } = await call("/rest/api/3/changelog/bulkfetch", "issue history", {
+          issueIdsOrKeys: ids,
+          fieldIds: ["status"],
+          maxResults: 1000,
+          nextPageToken: token,
+        });
         for (const c of page.issueChangeLogs ?? []) add(String(c.issueId), c.changeHistories ?? []);
         token = page.nextPageToken;
         if (!token || seen.has(token)) break;
@@ -194,9 +267,11 @@ async function fetchHistories(call: Call, issues: RawIssue[]): Promise<Map<strin
   }
   out.clear();
   for (const issue of issues) {
-    for (let startAt = 0; ;) {
-      const page: { values?: RawHistory[]; isLast?: boolean } =
-        await call(`/rest/api/3/issue/${encodeURIComponent(issue.key)}/changelog?startAt=${startAt}&maxResults=100`, `history of ${issue.key}`);
+    for (let startAt = 0; ; ) {
+      const page: { values?: RawHistory[]; isLast?: boolean } = await call(
+        `/rest/api/3/issue/${encodeURIComponent(issue.key)}/changelog?startAt=${startAt}&maxResults=100`,
+        `history of ${issue.key}`,
+      );
       const values = page.values ?? [];
       add(issue.id, values);
       startAt += values.length;

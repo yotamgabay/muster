@@ -29,18 +29,32 @@ export async function paint(cells: Cell[], status: PresenceStatus | null): Promi
   if (!isStatus(status)) return fail("Unknown status.");
   if (!Array.isArray(cells) || cells.length < 1 || cells.length > MAX) return fail(`Pick between 1 and ${MAX} cells.`);
   const known = memberIds();
-  if (!cells.every((c) => c && known.has(c.memberId) && isDay(c.day))) return fail("That person or day does not exist. Reload the page.");
-  return save(cells.map((c) => ({ memberId: c.memberId, day: c.day })), status);
+  if (!cells.every((c) => c && known.has(c.memberId) && isDay(c.day)))
+    return fail("That person or day does not exist. Reload the page.");
+  return save(
+    cells.map((c) => ({ memberId: c.memberId, day: c.day })),
+    status,
+  );
 }
 
 export async function markOfficeToday(): Promise<Result> {
   const day = today();
   if (!workingDay()(day)) return fail("Today is not a working day.");
   const marked = new Set(listPresence(day, day).map((p) => p.memberId));
-  return save(listMembers().filter((m) => m.active && !marked.has(m.id)).map((m) => ({ memberId: m.id, day })), "office");
+  return save(
+    listMembers()
+      .filter((m) => m.active && !marked.has(m.id))
+      .map((m) => ({ memberId: m.id, day })),
+    "office",
+  );
 }
 
-export async function bookRange(memberId: number, from: string, to: string, status: PresenceStatus | null): Promise<Result> {
+export async function bookRange(
+  memberId: number,
+  from: string,
+  to: string,
+  status: PresenceStatus | null,
+): Promise<Result> {
   if (!isStatus(status)) return fail("Unknown status.");
   if (!memberIds().has(memberId)) return fail("Pick a person.");
   if (!isDay(from) || !isDay(to)) return fail("Enter both dates.");
@@ -50,5 +64,8 @@ export async function bookRange(memberId: number, from: string, to: string, stat
   const working = workingDay();
   const days = dayRange(from, to).filter(working);
   if (!days.length) return fail("There are no working days in that range.");
-  return save(days.map((day) => ({ memberId, day })), status);
+  return save(
+    days.map((day) => ({ memberId, day })),
+    status,
+  );
 }

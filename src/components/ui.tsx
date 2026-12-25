@@ -13,7 +13,19 @@ export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNo
     </header>
   );
 }
-export function Panel({ title, note, actions, children, className = "" }: { title?: string; note?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({
+  title,
+  note,
+  actions,
+  children,
+  className = "",
+}: {
+  title?: string;
+  note?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={`min-w-0 rounded-lg bg-panel p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
@@ -30,12 +42,31 @@ export function Panel({ title, note, actions, children, className = "" }: { titl
   );
 }
 /** A panel that starts closed. For detail most visits do not need. */
-export function Fold({ title, note, children, className = "" }: { title: string; note?: ReactNode; children: ReactNode; className?: string }) {
+export function Fold({
+  title,
+  note,
+  children,
+  className = "",
+}: {
+  title: string;
+  note?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <details className={`group min-w-0 rounded-lg bg-panel ${className}`}>
       <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
-        <svg aria-hidden viewBox="0 0 12 12" className="size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform group-open:rotate-90"><path d="M4 1.5 8.500 6 4 10.500" /></svg>
-        <span className="min-w-0"><span className="font-medium">{title}</span>{note && <span className="ml-3 text-sm text-dim">{note}</span>}</span>
+        <svg
+          aria-hidden
+          viewBox="0 0 12 12"
+          className="size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform group-open:rotate-90"
+        >
+          <path d="M4 1.5 8.500 6 4 10.500" />
+        </svg>
+        <span className="min-w-0">
+          <span className="font-medium">{title}</span>
+          {note && <span className="ml-3 text-sm text-dim">{note}</span>}
+        </span>
       </summary>
       <div className="px-4 pb-5 pt-1 sm:px-5">{children}</div>
     </details>
@@ -46,21 +77,43 @@ export const buttonClass = {
   primary: `${BTN} bg-ink text-ground hover:bg-accent hover:text-panel`,
   plain: `${BTN} border border-line bg-panel hover:border-ink`,
 };
-export function Button({ kind = "plain", className = "", ...p }: ComponentProps<"button"> & { kind?: keyof typeof buttonClass }) {
+export function Button({
+  kind = "plain",
+  className = "",
+  ...p
+}: ComponentProps<"button"> & { kind?: keyof typeof buttonClass }) {
   return <button type="button" {...p} className={`${buttonClass[kind]} ${className}`} />;
 }
-export const inputClass = "min-h-10 w-full rounded-md border border-line bg-panel px-3 text-base text-ink placeholder:text-dim";
-export function Field({ label, hint, htmlFor, children }: { label: string; hint?: ReactNode; htmlFor: string; children: ReactNode }) {
+export const inputClass =
+  "min-h-10 w-full rounded-md border border-line bg-panel px-3 text-base text-ink placeholder:text-dim";
+export function Field({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  htmlFor: string;
+  children: ReactNode;
+}) {
   return (
     <div className="min-w-0">
-      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium">{label}</label>
+      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium">
+        {label}
+      </label>
       {children}
       {hint && <p className="mt-1 text-sm text-dim">{hint}</p>}
     </div>
   );
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="rounded-md border border-dashed border-line p-6 text-center"><p className="font-medium">{title}</p>{children && <div className="mt-1 text-dim">{children}</div>}</div>;
+  return (
+    <div className="rounded-md border border-dashed border-line p-6 text-center">
+      <p className="font-medium">{title}</p>
+      {children && <div className="mt-1 text-dim">{children}</div>}
+    </div>
+  );
 }
 
 export const PRESENCE_META: Record<PresenceStatus, { label: string; letter: string; bg: string; border: string }> = {
@@ -80,5 +133,14 @@ export function PresenceTag({ status }: { status: PresenceStatus | null }) {
   );
 }
 export function Initials({ name }: { name: string }) {
-  return <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-sunk text-sm font-medium">{name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>;
+  return (
+    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-sunk text-sm font-medium">
+      {name
+        .split(/\s+/)
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase()}
+    </span>
+  );
 }

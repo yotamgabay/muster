@@ -1,7 +1,7 @@
-import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { addDays, toDay } from "@/lib/dates";
 import type { Snapshot } from "@/lib/types";
@@ -17,7 +17,11 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 it("plans the sample team's next sprint with a usable range for everyone", async () => {
   const { planSprint } = await import("@/lib/planner");
   const next = s.sprints.find((x) => x.state === "future")!;
-  const plan = planSprint(s, { start: toDay(new Date(next.startAt!)), end: toDay(new Date(next.endAt!)), sprintId: next.id });
+  const plan = planSprint(s, {
+    start: toDay(new Date(next.startAt!)),
+    end: toDay(new Date(next.endAt!)),
+    sprintId: next.id,
+  });
   for (const m of plan.members) {
     expect(m.basis).toBe("own");
     expect(m.low).toBeGreaterThan(0); // long tasks must not make the low estimate read as zero
@@ -41,7 +45,13 @@ it("replaces synced Jira data, so nothing survives a change of project", async (
   const { loadSnapshot, saveJira, setMode } = await import("@/lib/db");
   setMode("live");
   const issue = { ...s.issues[0]!, sprintId: null };
-  const sync = (key: string) => saveJira({ issues: [{ ...issue, key }], transitions: [{ issueKey: key, at: "2026-01-05T10:00:00.000Z", from: "To Do", to: "Done" }], sprints: [], users: [] });
+  const sync = (key: string) =>
+    saveJira({
+      issues: [{ ...issue, key }],
+      transitions: [{ issueKey: key, at: "2026-01-05T10:00:00.000Z", from: "To Do", to: "Done" }],
+      sprints: [],
+      users: [],
+    });
   sync("OLD-1");
   sync("NEW-1");
   const after = loadSnapshot();

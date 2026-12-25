@@ -1,19 +1,52 @@
 import type { DirectoryUser, PullRequest, Settings } from "../types";
 import { ghFetch } from "./gh";
-import { request, SyncError, isToken, type Net } from "./http";
+import { isToken, type Net, request, SyncError } from "./http";
 import { githubGraphqlUrl, normalizeGithubHost, normalizeRepo, PROJECT_KEY } from "./validate";
 
-export interface GithubAccess { host: string; auth: Settings["githubAuth"]; token: string }
-export interface GithubConfig extends GithubAccess { repos: string[]; jiraProjects: string[]; historyDays: number }
-export interface GithubData { pulls: PullRequest[]; users: DirectoryUser[] }
+export interface GithubAccess {
+  host: string;
+  auth: Settings["githubAuth"];
+  token: string;
+}
+export interface GithubConfig extends GithubAccess {
+  repos: string[];
+  jiraProjects: string[];
+  historyDays: number;
+}
+export interface GithubData {
+  pulls: PullRequest[];
+  users: DirectoryUser[];
+}
 
-export interface RawActor { __typename?: string; login: string }
-export interface RawReview { submittedAt: string | null; state: string; author: RawActor | null }
-interface Page<T> { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: T[] }
+export interface RawActor {
+  __typename?: string;
+  login: string;
+}
+export interface RawReview {
+  submittedAt: string | null;
+  state: string;
+  author: RawActor | null;
+}
+interface Page<T> {
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+  nodes: T[];
+}
 export interface RawPull {
-  id?: string; number: number; title: string; body: string | null; url: string; headRefName: string;
-  createdAt: string; updatedAt: string; mergedAt: string | null; closedAt: string | null;
-  additions: number; deletions: number; isDraft: boolean; author: RawActor | null; reviews: Page<RawReview>;
+  id?: string;
+  number: number;
+  title: string;
+  body: string | null;
+  url: string;
+  headRefName: string;
+  createdAt: string;
+  updatedAt: string;
+  mergedAt: string | null;
+  closedAt: string | null;
+  additions: number;
+  deletions: number;
+  isDraft: boolean;
+  author: RawActor | null;
+  reviews: Page<RawReview>;
 }
 
 const REVIEWS = `pageInfo { hasNextPage endCursor } nodes { submittedAt state author { __typename login } }`;
@@ -46,7 +79,13 @@ export function findIssueKey(texts: (string | null | undefined)[], projects: str
 /** Earliest submitted review by a person other than the author. */
 export function firstReviewAt(author: string, reviews: RawReview[]): string | null {
   const times = reviews
-    .filter((r) => r.state !== "PENDING" && r.submittedAt && !isBot(r.author) && r.author?.login.toLowerCase() !== author.toLowerCase())
+    .filter(
+      (r) =>
+        r.state !== "PENDING" &&
+        r.submittedAt &&
+        !isBot(r.author) &&
+        r.author?.login.toLowerCase() !== author.toLowerCase(),
+    )
     .map((r) => new Date(r.submittedAt!).toISOString())
     .sort();
   return times[0] ?? null;
@@ -58,10 +97,20 @@ const iso = (v: string | null) => (v ? new Date(v).toISOString() : null);
 export function toPull(repo: string, p: RawPull, reviews: RawReview[], projects: string[]): PullRequest | null {
   if (!p.author || isBot(p.author)) return null;
   return {
-    id: `${repo}#${p.number}`, repo, number: p.number, title: p.title, author: p.author.login,
-    createdAt: iso(p.createdAt)!, firstReviewAt: firstReviewAt(p.author.login, reviews),
-    mergedAt: iso(p.mergedAt), closedAt: iso(p.closedAt), additions: p.additions, deletions: p.deletions, draft: p.isDraft === true,
-    issueKey: findIssueKey([p.headRefName, p.title, p.body], projects), url: p.url,
+    id: `${repo}#${p.number}`,
+    repo,
+    number: p.number,
+    title: p.title,
+    author: p.author.login,
+    createdAt: iso(p.createdAt)!,
+    firstReviewAt: firstReviewAt(p.author.login, reviews),
+    mergedAt: iso(p.mergedAt),
+    closedAt: iso(p.closedAt),
+    additions: p.additions,
+    deletions: p.deletions,
+    draft: p.isDraft === true,
+    issueKey: findIssueKey([p.headRefName, p.title, p.body], projects),
+    url: p.url,
   };
 }
 
@@ -96,17 +145,30 @@ function client(cfg: GithubAccess, net: Net): Graphql {
   const cli = cfg.auth === "cli";
   if (!cli && !isToken(cfg.token)) throw new SyncError("Add a GitHub token in Settings.");
   return async <T>(query: string, variables: object, what: string): Promise<T> => {
-    const res = await request<{ data?: T; errors?: GraphqlError[] }>(net, githubGraphqlUrl(host), {
-      method: "POST",
-      headers: { ...(cli ? {} : { Authorization: `Bearer ${cfg.token}` }), "Content-Type": "application/json", "User-Agent": "muster" },
-      body: JSON.stringify({ query, variables }),
-    }, "GitHub", what);
+    const res = await request<{ data?: T; errors?: GraphqlError[] }>(
+      net,
+      githubGraphqlUrl(host),
+      {
+        method: "POST",
+        headers: {
+          ...(cli ? {} : { Authorization: `Bearer ${cfg.token}` }),
+          "Content-Type": "application/json",
+          "User-Agent": "muster",
+        },
+        body: JSON.stringify({ query, variables }),
+      },
+      "GitHub",
+      what,
+    );
     // GraphQL reports most failures with status 200. The server's text is not repeated.
     if (res.errors?.length || !res.data) {
-      if (net.hints?.sso && res.errors?.some((e) => e.extensions?.saml_failure || /\bSAML\b/.test(e.message ?? ""))) throw new SyncError(net.hints.sso, 403);
+      if (net.hints?.sso && res.errors?.some((e) => e.extensions?.saml_failure || /\bSAML\b/.test(e.message ?? "")))
+        throw new SyncError(net.hints.sso, 403);
       const types = res.errors?.map((e) => e.type) ?? [];
-      if (types.includes("RATE_LIMITED") || types.includes("RATE_LIMIT")) throw new SyncError(`GitHub rate limit reached while reading ${what}. Try again later.`);
-      if (types.includes("NOT_FOUND") || types.includes("FORBIDDEN")) throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 403);
+      if (types.includes("RATE_LIMITED") || types.includes("RATE_LIMIT"))
+        throw new SyncError(`GitHub rate limit reached while reading ${what}. Try again later.`);
+      if (types.includes("NOT_FOUND") || types.includes("FORBIDDEN"))
+        throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 403);
       throw new SyncError(`GitHub could not answer the query for ${what}.`);
     }
     return res.data;
@@ -130,18 +192,30 @@ export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date())
     if (!repo) throw new SyncError("A repository is not in owner/repo form. Check the list in Settings.");
     const [owner, name] = repo.split("/") as [string, string];
     const what = `repository ${repo}`;
-    for (let cursor: string | null = null; ;) {
-      const data: { repository: { pullRequests: Page<RawPull> } | null } = await graphql(PULLS, { owner, name, cursor }, what);
-      if (!data.repository) throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 404);
+    for (let cursor: string | null = null; ; ) {
+      const data: { repository: { pullRequests: Page<RawPull> } | null } = await graphql(
+        PULLS,
+        { owner, name, cursor },
+        what,
+      );
+      if (!data.repository)
+        throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 404);
       const page: Page<RawPull> = data.repository.pullRequests;
       let older = false;
       for (const p of page.nodes) {
-        if (Date.parse(p.updatedAt) < cutoff) { older = true; break; }
+        if (Date.parse(p.updatedAt) < cutoff) {
+          older = true;
+          break;
+        }
         if (!p.author || isBot(p.author)) continue;
         let reviews = p.reviews.nodes;
         // Rare: the first page holds only the author's or bots' reviews.
-        for (let info = p.reviews.pageInfo; info.hasNextPage && !firstReviewAt(p.author.login, reviews);) {
-          const more: { node: { reviews: Page<RawReview> } } = await graphql(MORE_REVIEWS, { id: p.id, cursor: info.endCursor }, what);
+        for (let info = p.reviews.pageInfo; info.hasNextPage && !firstReviewAt(p.author.login, reviews); ) {
+          const more: { node: { reviews: Page<RawReview> } } = await graphql(
+            MORE_REVIEWS,
+            { id: p.id, cursor: info.endCursor },
+            what,
+          );
           reviews = reviews.concat(more.node.reviews.nodes);
           info = more.node.reviews.pageInfo;
         }

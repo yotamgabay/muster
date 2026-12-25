@@ -1,25 +1,59 @@
 "use client";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import type { Settings } from "@/lib/types";
 import { checkGithubConnection, removeToken, saveGithubConnection, saveJiraConnection, syncNow } from "./actions";
 import { Status, useAction } from "./form";
 
-export interface LastSync { ok: boolean; message: string; at: string }
+export interface LastSync {
+  ok: boolean;
+  message: string;
+  at: string;
+}
 type Source = "jira" | "github";
 
 const link = "underline underline-offset-2";
 
-function TokenField({ source, label, saved, hint }: { source: Source; label: string; saved: boolean; hint?: ReactNode }) {
+function TokenField({
+  source,
+  label,
+  saved,
+  hint,
+}: {
+  source: Source;
+  label: string;
+  saved: boolean;
+  hint?: ReactNode;
+}) {
   return (
     <Field label={label} htmlFor={`${source}-token`} hint={saved ? "Saved. Leave empty to keep it." : hint}>
-      <input id={`${source}-token`} name="token" type="password" autoComplete="off" spellCheck={false} placeholder={saved ? "Saved" : ""} className={inputClass} />
+      <input
+        id={`${source}-token`}
+        name="token"
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={saved ? "Saved" : ""}
+        className={inputClass}
+      />
     </Field>
   );
 }
 
-function Connection({ source, save, check, removable, last, children }: {
-  source: Source; save: typeof saveJiraConnection; check?: typeof checkGithubConnection; removable: boolean; last: LastSync | null; children: ReactNode;
+function Connection({
+  source,
+  save,
+  check,
+  removable,
+  last,
+  children,
+}: {
+  source: Source;
+  save: typeof saveJiraConnection;
+  check?: typeof checkGithubConnection;
+  removable: boolean;
+  last: LastSync | null;
+  children: ReactNode;
 }) {
   const { pending, result, run, busy } = useAction();
   const formRef = useRef<HTMLFormElement>(null);
@@ -31,7 +65,13 @@ function Connection({ source, save, check, removable, last, children }: {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = data();
-    run("save", () => save(form), (r) => { if (r.ok) clearToken(); });
+    run(
+      "save",
+      () => save(form),
+      (r) => {
+        if (r.ok) clearToken();
+      },
+    );
   };
   /** Sync saves what is on screen first, so it never runs against stale settings. */
   const sync = () => {
@@ -47,15 +87,30 @@ function Connection({ source, save, check, removable, last, children }: {
     <form ref={formRef} onSubmit={submit} noValidate className="space-y-4">
       {children}
       {removable && (
-        <button type="button" disabled={pending} onClick={() => run("remove", () => removeToken(source))} className={`text-sm font-medium ${link}`}>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => run("remove", () => removeToken(source))}
+          className={`text-sm font-medium ${link}`}
+        >
           Remove saved token
         </button>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" kind="primary" disabled={pending}>{busy("save") ? "Saving…" : "Save"}</Button>
-        <Button disabled={pending} onClick={sync}>{busy("sync") ? "Syncing…" : "Sync now"}</Button>
+        <Button type="submit" kind="primary" disabled={pending}>
+          {busy("save") ? "Saving…" : "Save"}
+        </Button>
+        <Button disabled={pending} onClick={sync}>
+          {busy("sync") ? "Syncing…" : "Sync now"}
+        </Button>
         {check && (
-          <Button disabled={pending} onClick={() => { const form = data(); run("check", () => check(form)); }}>
+          <Button
+            disabled={pending}
+            onClick={() => {
+              const form = data();
+              run("check", () => check(form));
+            }}
+          >
             {busy("check") ? "Checking…" : "Check connection"}
           </Button>
         )}
@@ -64,32 +119,95 @@ function Connection({ source, save, check, removable, last, children }: {
         {busy("sync") && <p className="text-sm text-dim">This can take a few minutes. Keep this page open.</p>}
         <Status result={result} />
         <p className="mt-2 text-sm break-words text-dim">
-          {last ? <>Last sync {last.at}: {last.ok ? "" : <span className="font-medium text-accent">failed. </span>}{last.message}</> : "Not synced yet."}
+          {last ? (
+            <>
+              Last sync {last.at}: {last.ok ? "" : <span className="font-medium text-accent">failed. </span>}
+              {last.message}
+            </>
+          ) : (
+            "Not synced yet."
+          )}
         </p>
       </div>
     </form>
   );
 }
 
-export function JiraForm(p: { site: string; email: string; projects: string[]; boardId: number | null; saved: boolean; last: LastSync | null }) {
+export function JiraForm(p: {
+  site: string;
+  email: string;
+  projects: string[];
+  boardId: number | null;
+  saved: boolean;
+  last: LastSync | null;
+}) {
   return (
     <Connection source="jira" save={saveJiraConnection} removable={p.saved} last={p.last}>
       <Field label="Site" htmlFor="jira-site">
-        <input id="jira-site" name="site" defaultValue={p.site} placeholder="yourteam.atlassian.net" autoCapitalize="none" spellCheck={false} className={inputClass} />
+        <input
+          id="jira-site"
+          name="site"
+          defaultValue={p.site}
+          placeholder="yourteam.atlassian.net"
+          autoCapitalize="none"
+          spellCheck={false}
+          className={inputClass}
+        />
       </Field>
       <Field label="Email" htmlFor="jira-email">
-        <input id="jira-email" name="email" type="email" defaultValue={p.email} autoComplete="off" className={inputClass} />
+        <input
+          id="jira-email"
+          name="email"
+          type="email"
+          defaultValue={p.email}
+          autoComplete="off"
+          className={inputClass}
+        />
       </Field>
-      <TokenField source="jira" label="API token" saved={p.saved}
-        hint={<><a className={link} href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">Create a token</a> for that account.</>} />
+      <TokenField
+        source="jira"
+        label="API token"
+        saved={p.saved}
+        hint={
+          <>
+            <a
+              className={link}
+              href="https://id.atlassian.com/manage-profile/security/api-tokens"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Create a token
+            </a>{" "}
+            for that account.
+          </>
+        }
+      />
       <Field label="Project keys" htmlFor="jira-projects">
-        <input id="jira-projects" name="projects" defaultValue={p.projects.join(", ")} placeholder="ABC, WEB" autoCapitalize="characters" spellCheck={false} className={inputClass} />
+        <input
+          id="jira-projects"
+          name="projects"
+          defaultValue={p.projects.join(", ")}
+          placeholder="ABC, WEB"
+          autoCapitalize="characters"
+          spellCheck={false}
+          className={inputClass}
+        />
       </Field>
       <details>
         <summary className="text-sm font-medium">More options</summary>
         <div className="mt-3">
-          <Field label="Board ID (optional)" htmlFor="jira-board" hint="The number after /boards/ in the board's address.">
-            <input id="jira-board" name="board" inputMode="numeric" defaultValue={p.boardId ?? ""} className={inputClass} />
+          <Field
+            label="Board ID (optional)"
+            htmlFor="jira-board"
+            hint="The number after /boards/ in the board's address."
+          >
+            <input
+              id="jira-board"
+              name="board"
+              inputMode="numeric"
+              defaultValue={p.boardId ?? ""}
+              className={inputClass}
+            />
           </Field>
         </div>
       </details>
@@ -97,36 +215,87 @@ export function JiraForm(p: { site: string; email: string; projects: string[]; b
   );
 }
 
-const SIGN_IN = [["cli", "Use the GitHub CLI on this computer (recommended)"], ["token", "Paste a token"]] as const;
+const SIGN_IN = [
+  ["cli", "Use the GitHub CLI on this computer (recommended)"],
+  ["token", "Paste a token"],
+] as const;
 
-export function GithubForm(p: { host: string; auth: Settings["githubAuth"]; repos: string[]; saved: boolean; last: LastSync | null }) {
+export function GithubForm(p: {
+  host: string;
+  auth: Settings["githubAuth"];
+  repos: string[];
+  saved: boolean;
+  last: LastSync | null;
+}) {
   const [auth, setAuth] = useState(p.auth);
   const [host, setHost] = useState(p.host);
   // Only used to build help text; the server validates the real value.
-  const name = host.trim().replace(/^https:\/\//i, "").split("/")[0] || "github.com";
+  const name =
+    host
+      .trim()
+      .replace(/^https:\/\//i, "")
+      .split("/")[0] || "github.com";
   return (
-    <Connection source="github" save={saveGithubConnection} check={checkGithubConnection} removable={auth === "token" && p.saved} last={p.last}>
+    <Connection
+      source="github"
+      save={saveGithubConnection}
+      check={checkGithubConnection}
+      removable={auth === "token" && p.saved}
+      last={p.last}
+    >
       <Field label="Host" htmlFor="github-host" hint="github.com, or your company's GitHub address.">
-        <input id="github-host" name="host" value={host} onChange={(e) => setHost(e.target.value)} autoCapitalize="none" spellCheck={false} className={inputClass} />
+        <input
+          id="github-host"
+          name="host"
+          value={host}
+          onChange={(e) => setHost(e.target.value)}
+          autoCapitalize="none"
+          spellCheck={false}
+          className={inputClass}
+        />
       </Field>
       <Field label="Repositories" htmlFor="github-repos" hint="One per line, as owner/repo.">
-        <textarea id="github-repos" name="repos" rows={3} defaultValue={p.repos.join("\n")} autoCapitalize="none" spellCheck={false} className={`${inputClass} py-2`} />
+        <textarea
+          id="github-repos"
+          name="repos"
+          rows={3}
+          defaultValue={p.repos.join("\n")}
+          autoCapitalize="none"
+          spellCheck={false}
+          className={`${inputClass} py-2`}
+        />
       </Field>
       <fieldset>
         <legend className="mb-1 text-sm font-medium">Sign in</legend>
         {SIGN_IN.map(([value, label]) => (
           <label key={value} className="flex min-h-8 cursor-pointer items-center gap-2">
-            <input type="radio" name="auth" value={value} checked={auth === value} onChange={() => setAuth(value)} className="size-4 shrink-0 accent-ink" />
+            <input
+              type="radio"
+              name="auth"
+              value={value}
+              checked={auth === value}
+              onChange={() => setAuth(value)}
+              className="size-4 shrink-0 accent-ink"
+            />
             {label}
           </label>
         ))}
       </fieldset>
       {auth === "cli" ? (
         <p className="text-sm break-words text-dim">
-          No token is stored. Install it from <a className={link} href="https://cli.github.com" target="_blank" rel="noreferrer">cli.github.com</a>, then run <code>gh auth login --hostname {name}</code>
+          No token is stored. Install it from{" "}
+          <a className={link} href="https://cli.github.com" target="_blank" rel="noreferrer">
+            cli.github.com
+          </a>
+          , then run <code>gh auth login --hostname {name}</code>
         </p>
       ) : (
-        <TokenField source="github" label="Token" saved={p.saved} hint={`A token from ${name} that can read pull requests on these repositories.`} />
+        <TokenField
+          source="github"
+          label="Token"
+          saved={p.saved}
+          hint={`A token from ${name} that can read pull requests on these repositories.`}
+        />
       )}
     </Connection>
   );

@@ -11,7 +11,7 @@ Self-hosted Next.js (App Router) app for one team lead. SQLite through `node:sql
 - Statistics always show their sample size. No single score or ranking of people.
 - This Next.js version may differ from what you remember. Docs are in `node_modules/next/dist/docs/`.
 
-Checks: `npm run typecheck`, `npm test`, `npm run build`.
+Checks: `npm run check` (Biome, TypeScript, tests) and `npm run build`. `npm run fix` formats.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

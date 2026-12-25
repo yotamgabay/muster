@@ -3,8 +3,17 @@ import { firstWorkday } from "@/lib/metrics";
 import type { Snapshot, Sprint } from "@/lib/types";
 
 export const MAX_DAYS = 60;
-export interface Selection { start: string; end: string; sprintId: number | null; name: string; capped: boolean; /** Jira has no dates for this sprint, so these are guessed. */ estimated?: boolean }
-export interface OpenSprint extends Selection { active: boolean }
+export interface Selection {
+  start: string;
+  end: string;
+  sprintId: number | null;
+  name: string;
+  capped: boolean /** Jira has no dates for this sprint, so these are guessed. */;
+  estimated?: boolean;
+}
+export interface OpenSprint extends Selection {
+  active: boolean;
+}
 
 const day = (iso: string) => toDay(new Date(iso));
 const cap = (start: string, end: string) => {
@@ -13,7 +22,8 @@ const cap = (start: string, end: string) => {
 };
 export function fromSprint(x: Sprint): Selection | null {
   if (!x.startAt || !x.endAt) return null;
-  const start = day(x.startAt), end = day(x.endAt);
+  const start = day(x.startAt),
+    end = day(x.endAt);
   return end < start ? null : { ...cap(start, end), sprintId: x.id, name: x.name };
 }
 /**
@@ -22,13 +32,17 @@ export function fromSprint(x: Sprint): Selection | null {
  */
 export function openSprints(s: Snapshot): OpenSprint[] {
   const all = s.sprints.map((x) => ({ x, sel: fromSprint(x) }));
-  const dated = all.flatMap(({ x, sel }) => (sel ? [{ ...sel, state: x.state }] : [])).sort((a, b) => a.start.localeCompare(b.start));
+  const dated = all
+    .flatMap(({ x, sel }) => (sel ? [{ ...sel, state: x.state }] : []))
+    .sort((a, b) => a.start.localeCompare(b.start));
   const now = today();
-  const out: OpenSprint[] = dated.filter((d) => d.state !== "closed").map(({ state, ...d }) => {
-    const active = state === "active";
-    // Only open work is counted, so a running sprint must be compared with the days that are left.
-    return { ...d, active, start: active && now > d.start && now <= d.end ? now : d.start };
-  });
+  const out: OpenSprint[] = dated
+    .filter((d) => d.state !== "closed")
+    .map(({ state, ...d }) => {
+      const active = state === "active";
+      // Only open work is counted, so a running sprint must be compared with the days that are left.
+      return { ...d, active, start: active && now > d.start && now <= d.end ? now : d.start };
+    });
   const last = dated.at(-1);
   const length = last ? dayRange(last.start, last.end).length : 14;
   let start = last && last.end >= now ? addDays(last.end, 1) : fallback(s).start;

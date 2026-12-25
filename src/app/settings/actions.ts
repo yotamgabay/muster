@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { getMode, getSecret, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
 import { isDay } from "@/lib/dates";
+import { getMode, getSecret, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
 import { syncGithub, syncJira } from "@/lib/sync";
 import { checkGithub, githubNet } from "@/lib/sync/github";
 import { isToken, SyncError } from "@/lib/sync/http";
@@ -19,7 +19,14 @@ const text = (f: unknown, name: string) => {
   const v = f instanceof FormData ? f.get(name) : null;
   return typeof v === "string" ? v.trim() : "";
 };
-const list = (s: string, by: RegExp) => [...new Set(s.split(by).map((x) => x.trim()).filter(Boolean))];
+const list = (s: string, by: RegExp) => [
+  ...new Set(
+    s
+      .split(by)
+      .map((x) => x.trim())
+      .filter(Boolean),
+  ),
+];
 const DEMO = "Connections are off while you are looking at the sample team. Switch to your own data first.";
 
 export async function switchMode(mode: unknown): Promise<Result> {
@@ -33,15 +40,19 @@ export async function saveJiraConnection(form: FormData): Promise<Result> {
   const site = normalizeJiraSite(text(form, "site"));
   if (!site) return fail("Enter your Jira Cloud site, such as yourteam.atlassian.net.");
   const email = text(form, "email");
-  if (email.length > 254 || !/^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/.test(email)) return fail("Enter the email address of your Atlassian account.");
+  if (email.length > 254 || !/^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/.test(email))
+    return fail("Enter the email address of your Atlassian account.");
   const token = text(form, "token");
   if (token && !isToken(token)) return fail("That does not look like an API token. Paste it again without spaces.");
   const projects = list(text(form, "projects"), /[\s,]+/).map((p) => p.toUpperCase());
-  if (!projects.length || projects.length > 50 || !projects.every((p) => PROJECT_KEY.test(p))) return fail("Enter project keys separated by commas, such as ABC, WEB.");
+  if (!projects.length || projects.length > 50 || !projects.every((p) => PROJECT_KEY.test(p)))
+    return fail("Enter project keys separated by commas, such as ABC, WEB.");
   const board = text(form, "board");
-  if (board && !/^[1-9]\d{0,9}$/.test(board)) return fail("The board ID is the number at the end of the board's address.");
+  if (board && !/^[1-9]\d{0,9}$/.test(board))
+    return fail("The board ID is the number at the end of the board's address.");
   const previous = getSettings().jiraSite;
-  if (!token && hasSecret("jiraToken") && previous && previous !== site) return fail("Enter the API token again to use a different site.");
+  if (!token && hasSecret("jiraToken") && previous && previous !== site)
+    return fail("Enter the API token again to use a different site.");
   saveSettings({ jiraSite: site, jiraEmail: email, jiraProjects: projects, jiraBoardId: board ? Number(board) : null });
   if (token) setSecret("jiraToken", token);
   return done(hasSecret("jiraToken") ? "Jira connection saved." : "Saved. Add an API token before syncing.");
@@ -73,11 +84,17 @@ export async function saveGithubConnection(form: FormData): Promise<Result> {
   const bad = lines.find((l) => !normalizeRepo(l, host));
   if (bad) return fail(`"${bad.slice(0, 60)}" is not in owner/repo form or is not on ${host}.`);
   if (lines.length > 50) return fail("Add at most 50 repositories.");
-  saveSettings({ githubHost: host, githubAuth: auth, githubRepos: [...new Set(lines.map((l) => normalizeRepo(l, host)!))] });
+  saveSettings({
+    githubHost: host,
+    githubAuth: auth,
+    githubRepos: [...new Set(lines.map((l) => normalizeRepo(l, host)!))],
+  });
   // With the CLI no token is kept.
   if (auth === "cli") setSecret("githubToken", null);
   else if (token) setSecret("githubToken", token);
-  return done(auth === "cli" || hasSecret("githubToken") ? "GitHub connection saved." : "Saved. Add a token before syncing.");
+  return done(
+    auth === "cli" || hasSecret("githubToken") ? "GitHub connection saved." : "Saved. Add a token before syncing.",
+  );
 }
 
 /** Tries the sign-in on screen without saving it. */
@@ -112,7 +129,8 @@ export async function syncNow(source: unknown): Promise<Result> {
 export async function saveStages(form: FormData): Promise<Result> {
   const stages = ["devStatuses", "reviewStatuses", "doneStatuses"].map((k) => list(text(form, k), /,/));
   if (stages.some((s) => !s.length)) return fail("Each stage needs at least one status name.");
-  if (stages.some((s) => s.length > 30 || s.some((x) => x.length > 80))) return fail("That is too many or too long status names.");
+  if (stages.some((s) => s.length > 30 || s.some((x) => x.length > 80)))
+    return fail("That is too many or too long status names.");
   const all = stages.flat().map((s) => s.toLowerCase());
   if (new Set(all).size !== all.length) return fail("A status can belong to one stage only.");
   saveSettings({ devStatuses: stages[0], reviewStatuses: stages[1], doneStatuses: stages[2] });
@@ -129,7 +147,8 @@ export async function saveWorkWeek(form: FormData): Promise<Result> {
 }
 
 export async function addHoliday(form: FormData): Promise<Result> {
-  const day = text(form, "day"), name = text(form, "name");
+  const day = text(form, "day"),
+    name = text(form, "name");
   if (!isDay(day) || day < "2000-01-01" || day > "2100-12-31") return fail("Choose a date.");
   if (!name || name.length > 80) return fail("Give the holiday a name of up to 80 characters.");
   setHoliday(day, name);

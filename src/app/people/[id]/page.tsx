@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { finishedIn, lastDays, median, nText, parseDays, type Search } from "../../flow/shared";
-import { Bar, FinishedTable, Legend, IssueLink, RangeSwitch, SizeChart, TextLink, WeeklyTrend } from "@/components/charts";
+import {
+  Bar,
+  FinishedTable,
+  IssueLink,
+  Legend,
+  RangeSwitch,
+  SizeChart,
+  TextLink,
+  WeeklyTrend,
+} from "@/components/charts";
 import { Empty, Fold, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
+import { talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
-import { talkingPoints } from "@/lib/brief";
+import { type Dist, PRESENCE } from "@/lib/types";
+import { finishedIn, lastDays, median, nText, parseDays, type Search } from "../../flow/shared";
 import { Notes } from "./notes";
-import { PRESENCE, type Dist } from "@/lib/types";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Search> };
 
@@ -35,18 +44,29 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const sizes = sizeTable(s, start, end, member.id);
   const status = s.presence.find((p) => p.memberId === member.id && p.day === today())?.status ?? null;
   const directory = listDirectory();
-  const jiraName = directory.find((u) => u.source === "jira" && u.id === member.jiraAccountId)?.name ?? member.jiraAccountId;
+  const jiraName =
+    directory.find((u) => u.source === "jira" && u.id === member.jiraAccountId)?.name ?? member.jiraAccountId;
   const site = s.settings.jiraSite;
 
-  const durations: { label: string; d: Dist; team: number | null }[] = ([["Dev time", "devDays", me.dev], ["Review time", "reviewDays", me.review], ["Cycle time", "cycleDays", me.cycle]] as const)
-    .map(([label, k, d]) => ({ label, d, team: dist(teamDone.map((f) => f[k])).median }));
+  const durations: { label: string; d: Dist; team: number | null }[] = (
+    [
+      ["Dev time", "devDays", me.dev],
+      ["Review time", "reviewDays", me.review],
+      ["Cycle time", "cycleDays", me.cycle],
+    ] as const
+  ).map(([label, k, d]) => ({ label, d, team: dist(teamDone.map((f) => f[k])).median }));
   const firstReviewTeam = median(all.map((x) => x.firstReview.median));
   durations.push({ label: "First review", d: me.firstReview, team: firstReviewTeam });
   const num = (n: number | null, digits = 0) => (n === null ? "–" : n.toFixed(digits));
   const counts = [
     ["Finished issues", num(me.doneIssues), num(median(all.map((x) => x.doneIssues)), 1), ""],
     ["Finished points", num(me.donePoints), num(median(all.map((x) => x.donePoints)), 1), ""],
-    ["Points per available day", num(me.pointsPerDay, 2), num(median(all.map((x) => x.pointsPerDay)), 2), `${me.availableDays} available days`],
+    [
+      "Points per available day",
+      num(me.pointsPerDay, 2),
+      num(median(all.map((x) => x.pointsPerDay)), 2),
+      `${me.availableDays} available days`,
+    ],
     ["Merged pull requests", num(me.mergedPulls), num(median(all.map((x) => x.mergedPulls)), 1), ""],
     ["Median PR size", num(me.medianPullSize), num(median(all.map((x) => x.medianPullSize))), "lines changed"],
   ] as const;
@@ -60,26 +80,91 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHead title={member.name}
-        sub={<span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Initials name={member.name} />
-          <span>{member.role || "No role set"}{member.active ? "" : " (inactive)"}</span>
-          <span className="inline-flex items-center gap-2">Today: <PresenceTag status={status} /></span>
-          <span>Jira: {!member.jiraAccountId ? "not linked" : site
-            ? <a className="underline underline-offset-2" href={`https://${site}/jira/people/${encodeURIComponent(member.jiraAccountId)}`} target="_blank" rel="noreferrer">{jiraName}</a> : jiraName}</span>
-          <span>GitHub: {!member.githubLogin ? "not linked"
-            : <a className="underline underline-offset-2" href={`https://${s.settings.githubHost}/${encodeURIComponent(member.githubLogin)}`} target="_blank" rel="noreferrer">{member.githubLogin}</a>}</span>
-        </span>}
-        actions={<TextLink href="/team">Whole team</TextLink>} />
+      <PageHead
+        title={member.name}
+        sub={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Initials name={member.name} />
+            <span>
+              {member.role || "No role set"}
+              {member.active ? "" : " (inactive)"}
+            </span>
+            <span className="inline-flex items-center gap-2">
+              Today: <PresenceTag status={status} />
+            </span>
+            <span>
+              Jira:{" "}
+              {!member.jiraAccountId ? (
+                "not linked"
+              ) : site ? (
+                <a
+                  className="underline underline-offset-2"
+                  href={`https://${site}/jira/people/${encodeURIComponent(member.jiraAccountId)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {jiraName}
+                </a>
+              ) : (
+                jiraName
+              )}
+            </span>
+            <span>
+              GitHub:{" "}
+              {!member.githubLogin ? (
+                "not linked"
+              ) : (
+                <a
+                  className="underline underline-offset-2"
+                  href={`https://${s.settings.githubHost}/${encodeURIComponent(member.githubLogin)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {member.githubLogin}
+                </a>
+              )}
+            </span>
+          </span>
+        }
+        actions={<TextLink href="/team">Whole team</TextLink>}
+      />
 
       <div className="grid gap-4 xl:grid-cols-2">
-        {!hasWork ? <Empty title="No Jira data synced yet"><TextLink href="/settings">Connect Jira in Settings</TextLink> to see their work.</Empty> : (
+        {!hasWork ? (
+          <Empty title="No Jira data synced yet">
+            <TextLink href="/settings">Connect Jira in Settings</TextLink> to see their work.
+          </Empty>
+        ) : (
           <div className="grid content-start gap-4">
-            <Panel title={me.cycle.median === null ? "No finished work yet" : `A task usually takes ${formatDays(me.cycle.median)}`}
-              note={me.cycle.median === null ? undefined : `${formatDays(me.review.median)} of that in review. Team: ${formatDays(durations[2]!.team)}. Last ${days} days, ${nText(me.cycle.n)}.`}>
-              <Bar className="h-4" max={(me.dev.median ?? 0) + (me.review.median ?? 0)} label={`Development ${formatDays(me.dev.median)}, review ${formatDays(me.review.median)}`} segments={[
-                { value: me.dev.median ?? 0, color: "bg-ink", title: `Development ${formatDays(me.dev.median)}` }, { value: me.review.median ?? 0, color: "bg-accent", title: `Review ${formatDays(me.review.median)}` }]} />
-              <div className="mt-3"><Legend items={[["size-3 rounded-sm bg-ink", "Development"], ["size-3 rounded-sm bg-accent", "Review"]]} /></div>
+            <Panel
+              title={
+                me.cycle.median === null
+                  ? "No finished work yet"
+                  : `A task usually takes ${formatDays(me.cycle.median)}`
+              }
+              note={
+                me.cycle.median === null
+                  ? undefined
+                  : `${formatDays(me.review.median)} of that in review. Team: ${formatDays(durations[2]!.team)}. Last ${days} days, ${nText(me.cycle.n)}.`
+              }
+            >
+              <Bar
+                className="h-4"
+                max={(me.dev.median ?? 0) + (me.review.median ?? 0)}
+                label={`Development ${formatDays(me.dev.median)}, review ${formatDays(me.review.median)}`}
+                segments={[
+                  { value: me.dev.median ?? 0, color: "bg-ink", title: `Development ${formatDays(me.dev.median)}` },
+                  { value: me.review.median ?? 0, color: "bg-accent", title: `Review ${formatDays(me.review.median)}` },
+                ]}
+              />
+              <div className="mt-3">
+                <Legend
+                  items={[
+                    ["size-3 rounded-sm bg-ink", "Development"],
+                    ["size-3 rounded-sm bg-accent", "Review"],
+                  ]}
+                />
+              </div>
             </Panel>
             <Panel title="In progress now">
               {me.inProgress.length ? (
@@ -87,79 +172,146 @@ export default async function PersonPage({ params, searchParams }: Props) {
                   {me.inProgress.map((f) => (
                     <li key={f.issue.key} className="flex items-baseline gap-3 py-2">
                       <IssueLink flow={f} />
-                      <span className="min-w-0 flex-1">{f.issue.summary}<span className="block text-sm text-dim">{f.issue.status}{f.issue.points !== null && `, ${f.issue.points} ${f.issue.points === 1 ? "point" : "points"}`}</span></span>
+                      <span className="min-w-0 flex-1">
+                        {f.issue.summary}
+                        <span className="block text-sm text-dim">
+                          {f.issue.status}
+                          {f.issue.points !== null &&
+                            `, ${f.issue.points} ${f.issue.points === 1 ? "point" : "points"}`}
+                        </span>
+                      </span>
                       <span className="whitespace-nowrap font-medium tabular-nums">{formatDays(f.ageDays)} so far</span>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="text-dim">Nothing in progress.</p>}
+              ) : (
+                <p className="text-dim">Nothing in progress.</p>
+              )}
             </Panel>
           </div>
         )}
         <Panel title="For your next 1:1" note="Only you can see this.">
           {points.length > 0 && (
             <ul className="mb-4 grid gap-2">
-              {points.map((x) => <li key={x} className="rounded-md bg-ground px-3 py-2">{x}</li>)}
+              {points.map((x) => (
+                <li key={x} className="rounded-md bg-ground px-3 py-2">
+                  {x}
+                </li>
+              ))}
             </ul>
           )}
           <Notes memberId={member.id} notes={listNotes(member.id)} />
         </Panel>
       </div>
       <Fold title="All statistics" note={`Last ${days} days`} className="mt-4">
-        <div className="mb-4 flex"><RangeSwitch base={`/people/${member.id}`} days={days} /></div>
+        <div className="mb-4 flex">
+          <RangeSwitch base={`/people/${member.id}`} days={days} />
+        </div>
         <div className="grid gap-8 xl:grid-cols-2 [&>section]:p-0 sm:[&>section]:p-0">
-        {hasWork && (
-          <Panel title="Time taken" note={`${formatDay(start)} to ${formatDay(end)}, working days`}>
-            <ul className="divide-y divide-line">
-              {durations.map((x) => (
-                <li key={x.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-                  <span className="font-medium">{x.label}</span>
-                  <span className="text-3xl font-medium tabular-nums">{formatDays(x.d.median)}</span>
-                  <span className="col-span-2 text-sm text-dim">
-                    85% within {formatDays(x.d.p85)}, {x.d.n < 5 ? <strong className="font-medium text-ink">{x.d.n === 0 ? "None" : `Only ${x.d.n}`} {x.label === "First review" ? "reviewed" : "finished"}</strong> : nText(x.d.n)}. Team median {formatDays(x.team)}.
-                  </span>
+          {hasWork && (
+            <Panel title="Time taken" note={`${formatDay(start)} to ${formatDay(end)}, working days`}>
+              <ul className="divide-y divide-line">
+                {durations.map((x) => (
+                  <li key={x.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
+                    <span className="font-medium">{x.label}</span>
+                    <span className="text-3xl font-medium tabular-nums">{formatDays(x.d.median)}</span>
+                    <span className="col-span-2 text-sm text-dim">
+                      85% within {formatDays(x.d.p85)},{" "}
+                      {x.d.n < 5 ? (
+                        <strong className="font-medium text-ink">
+                          {x.d.n === 0 ? "None" : `Only ${x.d.n}`}{" "}
+                          {x.label === "First review" ? "reviewed" : "finished"}
+                        </strong>
+                      ) : (
+                        nText(x.d.n)
+                      )}
+                      . Team median {formatDays(x.team)}.
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+          {hasWork && (
+            <Panel title="Output" note="Depends on the kind of work taken on">
+              <dl className="divide-y divide-line">
+                {counts.map(([label, value, team, unit]) => (
+                  <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
+                    <dt className="font-medium">{label}</dt>
+                    <dd className="text-3xl font-medium tabular-nums">{value}</dd>
+                    <dd className="col-span-2 text-sm text-dim">
+                      Team median {team}
+                      {unit && `, ${unit}`}
+                      {label.startsWith("Finished") || label.startsWith("Points")
+                        ? me.doneIssues === 0
+                          ? ". None finished"
+                          : me.doneIssues < 5
+                            ? `. Only ${me.doneIssues} finished`
+                            : ""
+                        : ""}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Panel>
+          )}
+
+          <Panel
+            title="Presence"
+            note={`${total} working days, ${formatDay(start)} to ${formatDay(end)}`}
+            actions={<TextLink href="/presence">Calendar</TextLink>}
+            className="xl:col-span-2"
+          >
+            <div
+              role="img"
+              aria-label={segments.map((x) => `${x.label} ${x.n}`).join(", ")}
+              className="mb-3 flex h-8 gap-0.5 overflow-hidden rounded-sm"
+            >
+              {segments.map((x) => (
+                <span
+                  key={x.label}
+                  title={`${x.label}: ${x.n} days`}
+                  className={x.color}
+                  style={{ flexGrow: x.n, flexBasis: 0 }}
+                />
+              ))}
+            </div>
+            <ul className="flex flex-wrap gap-x-6 gap-y-2">
+              {segments.map((x) => (
+                <li key={x.label} className="flex items-center gap-2">
+                  <span aria-hidden className={`size-3 rounded-sm ${x.color}`} />
+                  {x.label} <span className="font-medium tabular-nums">{x.n}</span>
                 </li>
               ))}
             </ul>
           </Panel>
-        )}
-        {hasWork && (
-          <Panel title="Output" note="Depends on the kind of work taken on">
-            <dl className="divide-y divide-line">
-              {counts.map(([label, value, team, unit]) => (
-                <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-                  <dt className="font-medium">{label}</dt>
-                  <dd className="text-3xl font-medium tabular-nums">{value}</dd>
-                  <dd className="col-span-2 text-sm text-dim">Team median {team}{unit && `, ${unit}`}{label.startsWith("Finished") || label.startsWith("Points") ? (me.doneIssues === 0 ? ". None finished" : me.doneIssues < 5 ? `. Only ${me.doneIssues} finished` : "") : ""}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
-        )}
 
-        <Panel title="Presence" note={`${total} working days, ${formatDay(start)} to ${formatDay(end)}`} actions={<TextLink href="/presence">Calendar</TextLink>} className="xl:col-span-2">
-          <div role="img" aria-label={segments.map((x) => `${x.label} ${x.n}`).join(", ")} className="mb-3 flex h-8 gap-0.5 overflow-hidden rounded-sm">
-            {segments.map((x) => <span key={x.label} title={`${x.label}: ${x.n} days`} className={x.color} style={{ flexGrow: x.n, flexBasis: 0 }} />)}
-          </div>
-          <ul className="flex flex-wrap gap-x-6 gap-y-2">
-            {segments.map((x) => (
-              <li key={x.label} className="flex items-center gap-2"><span aria-hidden className={`size-3 rounded-sm ${x.color}`} />{x.label} <span className="font-medium tabular-nums">{x.n}</span></li>
-            ))}
-          </ul>
-        </Panel>
-
-        {hasWork && (
-          <>
-            <Panel title="Week by week"><WeeklyTrend points={weeklyTrend(s, start, end, member.id)} /></Panel>
-            <Panel title="What each estimate takes them" note="Cycle time by story points, in working days">
-              {sizes.length ? <SizeChart rows={sizes} /> : <p className="text-dim">No estimated issues finished in this range.</p>}
-            </Panel>
-            <Panel title="Recently finished" note={mine.length > 15 ? `Latest 15 of ${mine.length}` : `${mine.length} in this range`} className="xl:col-span-2">
-              {mine.length ? <FinishedTable flows={mine.slice(0, 15)} /> : <p className="text-dim">Nothing finished in this range.</p>}
-            </Panel>
-          </>
-        )}
-      </div>
+          {hasWork && (
+            <>
+              <Panel title="Week by week">
+                <WeeklyTrend points={weeklyTrend(s, start, end, member.id)} />
+              </Panel>
+              <Panel title="What each estimate takes them" note="Cycle time by story points, in working days">
+                {sizes.length ? (
+                  <SizeChart rows={sizes} />
+                ) : (
+                  <p className="text-dim">No estimated issues finished in this range.</p>
+                )}
+              </Panel>
+              <Panel
+                title="Recently finished"
+                note={mine.length > 15 ? `Latest 15 of ${mine.length}` : `${mine.length} in this range`}
+                className="xl:col-span-2"
+              >
+                {mine.length ? (
+                  <FinishedTable flows={mine.slice(0, 15)} />
+                ) : (
+                  <p className="text-dim">Nothing finished in this range.</p>
+                )}
+              </Panel>
+            </>
+          )}
+        </div>
       </Fold>
     </>
   );

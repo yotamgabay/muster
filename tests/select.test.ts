@@ -5,7 +5,13 @@ import type { Snapshot, Sprint } from "@/lib/types";
 
 const at = (day: string) => fromDay(day).toISOString();
 const snap = (sprints: Sprint[]) => ({ sprints, settings: { workWeek: [0, 1, 2, 3, 4] } }) as unknown as Snapshot;
-const active: Sprint = { id: 1, name: "S1", state: "active", startAt: at(addDays(today(), -3)), endAt: at(addDays(today(), 10)) };
+const active: Sprint = {
+  id: 1,
+  name: "S1",
+  state: "active",
+  startAt: at(addDays(today(), -3)),
+  endAt: at(addDays(today(), 10)),
+};
 const undated = (id: number): Sprint => ({ id, name: `S${id}`, state: "future", startAt: null, endAt: null });
 
 it("offers undated future sprints straight after the active one, with the same length", () => {

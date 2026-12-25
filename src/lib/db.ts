@@ -1,11 +1,23 @@
-import { DatabaseSync } from "node:sqlite";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  DirectoryUser, Holiday, Issue, Member, Note, PresenceEntry, PresenceStatus, PullRequest,
-  SecretName, Settings, Snapshot, Sprint, SyncRun, Transition,
-} from "./types";
+import { DatabaseSync } from "node:sqlite";
 import { seedDemo } from "./demo";
+import type {
+  DirectoryUser,
+  Holiday,
+  Issue,
+  Member,
+  Note,
+  PresenceEntry,
+  PresenceStatus,
+  PullRequest,
+  SecretName,
+  Settings,
+  Snapshot,
+  Sprint,
+  SyncRun,
+  Transition,
+} from "./types";
 
 const DIR = process.env.MUSTER_DATA_DIR ?? join(/*turbopackIgnore: true*/ process.cwd(), "data");
 
@@ -46,15 +58,24 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
     d.exec(SCHEMA);
     open.set(file, d);
-    if (mode === "demo") tx(d, () => { if (!d!.prepare("SELECT 1 FROM member LIMIT 1").get()) seedDemo(d!); });
+    if (mode === "demo")
+      tx(d, () => {
+        if (!d!.prepare("SELECT 1 FROM member LIMIT 1").get()) seedDemo(d!);
+      });
   }
   return d;
 }
 
 export function tx<T>(d: DatabaseSync, fn: () => T): T {
   d.exec("BEGIN IMMEDIATE");
-  try { const r = fn(); d.exec("COMMIT"); return r; }
-  catch (e) { d.exec("ROLLBACK"); throw e; }
+  try {
+    const r = fn();
+    d.exec("COMMIT");
+    return r;
+  } catch (e) {
+    d.exec("ROLLBACK");
+    throw e;
+  }
 }
 
 type Val = string | number | null;
@@ -66,14 +87,22 @@ export function upsert(d: DatabaseSync, table: string, pk: string[], rows: objec
   const rest = cols.filter((c) => !pk.includes(c));
   const stmt = d.prepare(
     `INSERT INTO "${table}" (${cols.map(q)}) VALUES (${cols.map(() => "?")}) ON CONFLICT (${pk.map(q)}) ` +
-    (rest.length ? `DO UPDATE SET ${rest.map((c) => `${q(c)}=excluded.${q(c)}`)}` : "DO NOTHING"));
-  for (const r of rows) stmt.run(...cols.map((c) => {
-    const v = (r as Record<string, unknown>)[c];
-    return (typeof v === "boolean" ? Number(v) : v ?? null) as Val;
-  }));
+      (rest.length ? `DO UPDATE SET ${rest.map((c) => `${q(c)}=excluded.${q(c)}`)}` : "DO NOTHING"),
+  );
+  for (const r of rows)
+    stmt.run(
+      ...cols.map((c) => {
+        const v = (r as Record<string, unknown>)[c];
+        return (typeof v === "boolean" ? Number(v) : (v ?? null)) as Val;
+      }),
+    );
 }
 // Spread: node:sqlite rows have a null prototype, which React refuses to pass to client components.
-const all = <T>(sql: string, ...p: Val[]) => db().prepare(sql).all(...p).map((r) => ({ ...r })) as T[];
+const all = <T>(sql: string, ...p: Val[]) =>
+  db()
+    .prepare(sql)
+    .all(...p)
+    .map((r) => ({ ...r })) as T[];
 
 /* members */
 export function listMembers(): Member[] {
@@ -82,21 +111,37 @@ export function listMembers(): Member[] {
 export function saveMember(m: Omit<Member, "id"> & { id?: number }): number {
   const v = [m.name, m.role, m.focus, m.jiraAccountId || null, m.githubLogin || null, Number(m.active)];
   if (m.id) {
-    db().prepare("UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=? WHERE id=?").run(...v, m.id);
+    db()
+      .prepare("UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=? WHERE id=?")
+      .run(...v, m.id);
     return m.id;
   }
-  return Number(db().prepare("INSERT INTO member (name, role, focus, jiraAccountId, githubLogin, active) VALUES (?,?,?,?,?,?)").run(...v).lastInsertRowid);
+  return Number(
+    db()
+      .prepare("INSERT INTO member (name, role, focus, jiraAccountId, githubLogin, active) VALUES (?,?,?,?,?,?)")
+      .run(...v).lastInsertRowid,
+  );
 }
-export function deleteMember(id: number) { db().prepare("DELETE FROM member WHERE id=?").run(id); }
+export function deleteMember(id: number) {
+  db().prepare("DELETE FROM member WHERE id=?").run(id);
+}
 
 /* notes */
 export function listNotes(memberId?: number): Note[] {
-  const rows = memberId ? all<Note>("SELECT * FROM note WHERE memberId=? ORDER BY done, id DESC", memberId) : all<Note>("SELECT * FROM note ORDER BY done, id DESC");
+  const rows = memberId
+    ? all<Note>("SELECT * FROM note WHERE memberId=? ORDER BY done, id DESC", memberId)
+    : all<Note>("SELECT * FROM note ORDER BY done, id DESC");
   return rows.map((n) => ({ ...n, done: !!n.done }));
 }
-export function addNote(memberId: number, day: string, text: string) { db().prepare("INSERT INTO note (memberId, day, text) VALUES (?,?,?)").run(memberId, day, text); }
-export function setNoteDone(id: number, done: boolean) { db().prepare("UPDATE note SET done=? WHERE id=?").run(Number(done), id); }
-export function deleteNote(id: number) { db().prepare("DELETE FROM note WHERE id=?").run(id); }
+export function addNote(memberId: number, day: string, text: string) {
+  db().prepare("INSERT INTO note (memberId, day, text) VALUES (?,?,?)").run(memberId, day, text);
+}
+export function setNoteDone(id: number, done: boolean) {
+  db().prepare("UPDATE note SET done=? WHERE id=?").run(Number(done), id);
+}
+export function deleteNote(id: number) {
+  db().prepare("DELETE FROM note WHERE id=?").run(id);
+}
 
 /* presence */
 export function listPresence(from: string, to: string): PresenceEntry[] {
@@ -106,11 +151,22 @@ export function listPresence(from: string, to: string): PresenceEntry[] {
 export function setPresence(cells: { memberId: number; day: string }[], status: PresenceStatus | null) {
   const d = db();
   tx(d, () => {
-    if (status) upsert(d, "presence", ["memberId", "day"], cells.map((c) => ({ memberId: c.memberId, day: c.day, status })));
-    else { const s = d.prepare("DELETE FROM presence WHERE memberId=? AND day=?"); for (const c of cells) s.run(c.memberId, c.day); }
+    if (status)
+      upsert(
+        d,
+        "presence",
+        ["memberId", "day"],
+        cells.map((c) => ({ memberId: c.memberId, day: c.day, status })),
+      );
+    else {
+      const s = d.prepare("DELETE FROM presence WHERE memberId=? AND day=?");
+      for (const c of cells) s.run(c.memberId, c.day);
+    }
   });
 }
-export function listHolidays(): Holiday[] { return all("SELECT * FROM holiday ORDER BY day"); }
+export function listHolidays(): Holiday[] {
+  return all("SELECT * FROM holiday ORDER BY day");
+}
 export function setHoliday(day: string, name: string | null) {
   if (name) upsert(db(), "holiday", ["day"], [{ day, name }]);
   else db().prepare("DELETE FROM holiday WHERE day=?").run(day);
@@ -123,7 +179,13 @@ export const DEFAULT_SETTINGS: Settings = {
   reviewStatuses: ["In Review", "Code Review"],
   doneStatuses: ["Done", "Closed"],
   historyDays: 90,
-  jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubHost: "github.com", githubAuth: "cli", githubRepos: [],
+  jiraSite: "",
+  jiraEmail: "",
+  jiraProjects: [],
+  jiraBoardId: null,
+  githubHost: "github.com",
+  githubAuth: "cli",
+  githubRepos: [],
 };
 export function getSettings(): Settings {
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
@@ -131,13 +193,20 @@ export function getSettings(): Settings {
   return s as unknown as Settings;
 }
 export function saveSettings(patch: Partial<Settings>) {
-  upsert(db(), "setting", ["key"], Object.entries(patch).map(([key, v]) => ({ key, value: JSON.stringify(v) })));
+  upsert(
+    db(),
+    "setting",
+    ["key"],
+    Object.entries(patch).map(([key, v]) => ({ key, value: JSON.stringify(v) })),
+  );
 }
 /** Server-only. Never pass the value to a client component; use hasSecret for UI. */
 export function getSecret(name: SecretName): string | null {
   return all<{ value: string }>("SELECT value FROM secret WHERE name=?", name)[0]?.value ?? null;
 }
-export function hasSecret(name: SecretName): boolean { return getSecret(name) !== null; }
+export function hasSecret(name: SecretName): boolean {
+  return getSecret(name) !== null;
+}
 export function setSecret(name: SecretName, value: string | null) {
   if (value) upsert(db(), "secret", ["name"], [{ name, value }]);
   else db().prepare("DELETE FROM secret WHERE name=?").run(name);
@@ -147,16 +216,26 @@ export function setSecret(name: SecretName, value: string | null) {
 export const listSprints = () => all<Sprint>("SELECT * FROM sprint ORDER BY startAt");
 export const listDirectory = () => all<DirectoryUser>("SELECT * FROM directory ORDER BY name");
 export function lastSyncs(): SyncRun[] {
-  return all<SyncRun>("SELECT * FROM sync_run WHERE id IN (SELECT MAX(id) FROM sync_run GROUP BY source)").map((r) => ({ ...r, ok: !!r.ok }));
+  return all<SyncRun>("SELECT * FROM sync_run WHERE id IN (SELECT MAX(id) FROM sync_run GROUP BY source)").map((r) => ({
+    ...r,
+    ok: !!r.ok,
+  }));
 }
 export function recordSync(source: SyncRun["source"], ok: boolean, message: string) {
-  db().prepare("INSERT INTO sync_run (source, finishedAt, ok, message) VALUES (?,?,?,?)").run(source, new Date().toISOString(), Number(ok), message);
+  db()
+    .prepare("INSERT INTO sync_run (source, finishedAt, ok, message) VALUES (?,?,?,?)")
+    .run(source, new Date().toISOString(), Number(ok), message);
 }
 /**
  * Each sync fetches the whole history window, so it replaces what was stored: issues that were
  * deleted, moved or belong to a project no longer configured disappear. Runs only after a full fetch.
  */
-export function saveJira(data: { issues: Issue[]; transitions: Transition[]; sprints: Sprint[]; users: DirectoryUser[] }) {
+export function saveJira(data: {
+  issues: Issue[];
+  transitions: Transition[];
+  sprints: Sprint[];
+  users: DirectoryUser[];
+}) {
   const d = db();
   tx(d, () => {
     d.exec("DELETE FROM issue; DELETE FROM sprint; DELETE FROM directory WHERE source='jira';"); // transitions cascade
@@ -176,8 +255,13 @@ export function saveGithub(data: { pulls: PullRequest[]; users: DirectoryUser[] 
 }
 export function loadSnapshot(): Snapshot {
   return {
-    members: listMembers(), presence: all("SELECT * FROM presence"), holidays: listHolidays(),
-    issues: all("SELECT * FROM issue"), transitions: all('SELECT * FROM transition ORDER BY at'),
-    pulls: all<PullRequest>("SELECT * FROM pull").map((p) => ({ ...p, draft: !!p.draft })), sprints: listSprints(), settings: getSettings(),
+    members: listMembers(),
+    presence: all("SELECT * FROM presence"),
+    holidays: listHolidays(),
+    issues: all("SELECT * FROM issue"),
+    transitions: all("SELECT * FROM transition ORDER BY at"),
+    pulls: all<PullRequest>("SELECT * FROM pull").map((p) => ({ ...p, draft: !!p.draft })),
+    sprints: listSprints(),
+    settings: getSettings(),
   };
 }

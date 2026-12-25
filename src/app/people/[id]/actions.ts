@@ -4,12 +4,16 @@ import { today } from "@/lib/dates";
 import { addNote, deleteNote, listMembers, setNoteDone } from "@/lib/db";
 
 export type Result = { ok: boolean; message: string };
-const done = (): Result => { revalidatePath("/", "layout"); return { ok: true, message: "" }; };
+const done = (): Result => {
+  revalidatePath("/", "layout");
+  return { ok: true, message: "" };
+};
 const fail = (message: string): Result => ({ ok: false, message });
 const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
 export async function createNote(memberId: unknown, text: unknown): Promise<Result> {
-  if (!isId(memberId) || !listMembers().some((m) => m.id === memberId)) return fail("That person is no longer on the team.");
+  if (!isId(memberId) || !listMembers().some((m) => m.id === memberId))
+    return fail("That person is no longer on the team.");
   const clean = typeof text === "string" ? text.trim() : "";
   if (!clean || clean.length > 1000) return fail("Write a note of up to 1000 characters.");
   addNote(memberId, today(), clean);

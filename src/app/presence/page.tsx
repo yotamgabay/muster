@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Empty, PageHead, Panel, buttonClass } from "@/components/ui";
+import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today, weekday } from "@/lib/dates";
 import { listPresence, loadSnapshot } from "@/lib/db";
 import { presenceCounts } from "@/lib/metrics";
@@ -38,9 +38,15 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
         sub={formatDay(first, { month: "long", year: "numeric" })}
         actions={
           <nav aria-label="Month" className="flex gap-2">
-            <Link href={`/presence?month=${shift(-1)}`} className={buttonClass.plain}>Previous</Link>
-            <Link href="/presence" className={buttonClass.plain}>Today</Link>
-            <Link href={`/presence?month=${shift(1)}`} className={buttonClass.plain}>Next</Link>
+            <Link href={`/presence?month=${shift(-1)}`} className={buttonClass.plain}>
+              Previous
+            </Link>
+            <Link href="/presence" className={buttonClass.plain}>
+              Today
+            </Link>
+            <Link href={`/presence?month=${shift(1)}`} className={buttonClass.plain}>
+              Next
+            </Link>
           </nav>
         }
       />
@@ -49,7 +55,10 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
       ) : (
         <Panel>
           <Empty title="No one to mark yet">
-            <Link href="/team/manage" className="font-medium underline underline-offset-2">Add people on the Team page</Link>, then come back to fill in their days.
+            <Link href="/team/manage" className="font-medium underline underline-offset-2">
+              Add people on the Team page
+            </Link>
+            , then come back to fill in their days.
           </Empty>
         </Panel>
       )}

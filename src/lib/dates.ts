@@ -11,14 +11,18 @@ export function addDays(day: string, n: number): string {
   d.setDate(d.getDate() + n);
   return toDay(d);
 }
-export function today(): string { return toDay(new Date()); }
+export function today(): string {
+  return toDay(new Date());
+}
 /** Inclusive on both ends. */
 export function dayRange(start: string, end: string): string[] {
   const out: string[] = [];
   for (let d = start; d <= end; d = addDays(d, 1)) out.push(d);
   return out;
 }
-export function weekday(day: string): number { return fromDay(day).getDay(); }
+export function weekday(day: string): number {
+  return fromDay(day).getDay();
+}
 export function isDay(v: unknown): v is string {
   return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && toDay(fromDay(v)) === v;
 }

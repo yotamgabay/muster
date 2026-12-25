@@ -18,9 +18,15 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
     return (
       <>
         <PageHead title="Delivery times" />
-        {!members.length
-          ? <Empty title="No one on the team yet"><TextLink href="/team/manage">Add your people</TextLink> first.</Empty>
-          : <Empty title="No Jira data synced yet"><TextLink href="/settings">Connect Jira in Settings</TextLink> and sync to see how long work takes.</Empty>}
+        {!members.length ? (
+          <Empty title="No one on the team yet">
+            <TextLink href="/team/manage">Add your people</TextLink> first.
+          </Empty>
+        ) : (
+          <Empty title="No Jira data synced yet">
+            <TextLink href="/settings">Connect Jira in Settings</TextLink> and sync to see how long work takes.
+          </Empty>
+        )}
       </>
     );
   }
@@ -33,41 +39,91 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHead title="Delivery times" sub={`How long work took, ${formatDay(start)} to ${formatDay(end)}. All durations are working days.`} actions={<RangeSwitch base="/flow" days={days} />} />
+      <PageHead
+        title="Delivery times"
+        sub={`How long work took, ${formatDay(start)} to ${formatDay(end)}. All durations are working days.`}
+        actions={<RangeSwitch base="/flow" days={days} />}
+      />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Panel title="Dev and review time by person" note="Median dev plus median review. Listed by name." className="xl:col-span-2">
-          <Legend items={[["size-3 rounded-sm bg-ink", "Dev"], ["size-3 rounded-sm bg-accent", "Review"]]} />
+        <Panel
+          title="Dev and review time by person"
+          note="Median dev plus median review. Listed by name."
+          className="xl:col-span-2"
+        >
+          <Legend
+            items={[
+              ["size-3 rounded-sm bg-ink", "Dev"],
+              ["size-3 rounded-sm bg-accent", "Review"],
+            ]}
+          />
           <ul className="grid gap-4">
             {rows.map(({ m, st }) => {
               const text = `${m.name}: median dev ${formatDays(st.dev.median)}, median review ${formatDays(st.review.median)}`;
               return (
-                <li key={m.id} className="grid gap-x-4 gap-y-1 md:grid-cols-[10rem_minmax(0,1fr)_21rem] md:items-center">
-                  <Link href={`/people/${m.id}?days=${days}`} className="font-medium hover:underline">{m.name}</Link>
-                  <Bar className="h-6" max={max} label={text} segments={[
-                    { value: st.dev.median ?? 0, color: "bg-ink", title: `${m.name} dev: ${formatDays(st.dev.median)} (${st.dev.n} finished)` },
-                    { value: st.review.median ?? 0, color: "bg-accent", title: `${m.name} review: ${formatDays(st.review.median)} (${st.review.n} finished)` },
-                  ]} />
+                <li
+                  key={m.id}
+                  className="grid gap-x-4 gap-y-1 md:grid-cols-[10rem_minmax(0,1fr)_21rem] md:items-center"
+                >
+                  <Link href={`/people/${m.id}?days=${days}`} className="font-medium hover:underline">
+                    {m.name}
+                  </Link>
+                  <Bar
+                    className="h-6"
+                    max={max}
+                    label={text}
+                    segments={[
+                      {
+                        value: st.dev.median ?? 0,
+                        color: "bg-ink",
+                        title: `${m.name} dev: ${formatDays(st.dev.median)} (${st.dev.n} finished)`,
+                      },
+                      {
+                        value: st.review.median ?? 0,
+                        color: "bg-accent",
+                        title: `${m.name} review: ${formatDays(st.review.median)} (${st.review.n} finished)`,
+                      },
+                    ]}
+                  />
                   <p className="text-sm tabular-nums">
                     Dev {formatDays(st.dev.median)}, review {formatDays(st.review.median)}
-                    <span className="block text-dim">In total {formatDays(st.cycle.median)}, 85% within {formatDays(st.cycle.p85)}, {nText(st.cycle.n)}</span>
+                    <span className="block text-dim">
+                      In total {formatDays(st.cycle.median)}, 85% within {formatDays(st.cycle.p85)}, {nText(st.cycle.n)}
+                    </span>
                   </p>
                 </li>
               );
             })}
           </ul>
         </Panel>
-        <Panel title="Week by week"><WeeklyTrend points={weeklyTrend(s, start, end)} /></Panel>
-        <Panel title="What each estimate really takes" note="Cycle time by story points, in working days">
-          {sizes.length ? <SizeChart rows={sizes} /> : <p className="text-dim">No estimated issues finished in this range.</p>}
+        <Panel title="Week by week">
+          <WeeklyTrend points={weeklyTrend(s, start, end)} />
         </Panel>
-        <Fold title="Recently finished" note={finished.length > 20 ? `Latest 20 of ${finished.length}` : `${finished.length} in this range`} className="xl:col-span-2">
-          {finished.length ? <FinishedTable flows={finished.slice(0, 20)} names={names} /> : <p className="text-dim">Nothing finished in this range.</p>}
+        <Panel title="What each estimate really takes" note="Cycle time by story points, in working days">
+          {sizes.length ? (
+            <SizeChart rows={sizes} />
+          ) : (
+            <p className="text-dim">No estimated issues finished in this range.</p>
+          )}
+        </Panel>
+        <Fold
+          title="Recently finished"
+          note={finished.length > 20 ? `Latest 20 of ${finished.length}` : `${finished.length} in this range`}
+          className="xl:col-span-2"
+        >
+          {finished.length ? (
+            <FinishedTable flows={finished.slice(0, 20)} names={names} />
+          ) : (
+            <p className="text-dim">Nothing finished in this range.</p>
+          )}
         </Fold>
       </div>
       <Fold title="How this is measured" className="mt-4">
         <ul className="mt-2 max-w-[70ch] list-disc space-y-1 pl-5">
           <li>Working days exclude weekends, holidays and the person’s days off.</li>
-          <li>Dev runs from the In progress status to the pull request being opened. Review runs from the pull request being opened to merge.</li>
+          <li>
+            Dev runs from the In progress status to the pull request being opened. Review runs from the pull request
+            being opened to merge.
+          </li>
           <li>Medians add up differently from totals, so median dev plus median review need not equal median cycle.</li>
           <li>"85% within" means 85% of finished issues took that long or less. The median is the middle one.</li>
           <li>These numbers describe the work, not a person’s worth.</li>

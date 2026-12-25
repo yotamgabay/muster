@@ -16,10 +16,23 @@ export interface Member {
   active: boolean;
 }
 
-export interface PresenceEntry { memberId: number; day: string; status: PresenceStatus }
+export interface PresenceEntry {
+  memberId: number;
+  day: string;
+  status: PresenceStatus;
+}
 /** Private to the team lead. Open notes show up on the person's page until ticked off. */
-export interface Note { id: number; memberId: number; day: string; text: string; done: boolean }
-export interface Holiday { day: string; name: string }
+export interface Note {
+  id: number;
+  memberId: number;
+  day: string;
+  text: string;
+  done: boolean;
+}
+export interface Holiday {
+  day: string;
+  name: string;
+}
 
 export interface Issue {
   key: string;
@@ -34,7 +47,12 @@ export interface Issue {
   sprintId: number | null;
   url: string;
 }
-export interface Transition { issueKey: string; at: string; from: string; to: string }
+export interface Transition {
+  issueKey: string;
+  at: string;
+  from: string;
+  to: string;
+}
 
 export interface PullRequest {
   /** "owner/repo#12" */
@@ -63,7 +81,11 @@ export interface Sprint {
   endAt: string | null;
 }
 
-export interface DirectoryUser { source: "jira" | "github"; id: string; name: string }
+export interface DirectoryUser {
+  source: "jira" | "github";
+  id: string;
+  name: string;
+}
 
 export interface SyncRun {
   id: number;
@@ -109,7 +131,11 @@ export interface Snapshot {
 /* ---------- metrics output (src/lib/metrics.ts) ---------- */
 
 /** Durations are in working days: elapsed time minus weekends, holidays and that person's days off. */
-export interface Dist { n: number; median: number | null; p85: number | null }
+export interface Dist {
+  n: number;
+  median: number | null;
+  p85: number | null;
+}
 
 export interface IssueFlow {
   issue: Issue;
@@ -151,9 +177,17 @@ export interface PresenceCount {
   workingDays: number;
 }
 
-export interface WeekPoint { weekStart: string; issues: number; points: number; medianCycle: number | null }
+export interface WeekPoint {
+  weekStart: string;
+  issues: number;
+  points: number;
+  medianCycle: number | null;
+}
 /** What an estimate has really cost: working days per story-point size. */
-export interface SizeRow { points: number; cycle: Dist }
+export interface SizeRow {
+  points: number;
+  cycle: Dist;
+}
 
 export interface MemberPlan {
   memberId: number;
@@ -168,7 +202,12 @@ export interface MemberPlan {
   /** "own" history, or "team" average when the person has too little history, "none" when nobody has. */
   basis: "own" | "team" | "none";
 }
-export interface Advice { tone: "warn" | "info" | "good"; title: string; detail: string; memberId?: number }
+export interface Advice {
+  tone: "warn" | "info" | "good";
+  title: string;
+  detail: string;
+  memberId?: number;
+}
 export interface SprintPlan {
   start: string;
   end: string;

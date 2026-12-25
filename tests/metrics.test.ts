@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { dist, issueFlows, memberStats, presenceCounts, sizeTable, weeklyTrend, workingDaysBetween } from "@/lib/metrics";
+import {
+  dist,
+  issueFlows,
+  memberStats,
+  presenceCounts,
+  sizeTable,
+  weeklyTrend,
+  workingDaysBetween,
+} from "@/lib/metrics";
 import type { Issue, PullRequest, Snapshot, Transition } from "@/lib/types";
 
 /** Local time in January 2026. The 5th is a Monday. */
@@ -9,14 +17,71 @@ const d = (day: number) => `2026-01-${String(day).padStart(2, "0")}`;
 function snap(over: Partial<Snapshot> = {}): Snapshot {
   return {
     members: [{ id: 1, name: "Ana", role: "", focus: 100, jiraAccountId: "j1", githubLogin: "Ana", active: true }],
-    presence: [], holidays: [], issues: [], transitions: [], pulls: [], sprints: [],
-    settings: { workWeek: [1, 2, 3, 4, 5], devStatuses: ["In Progress"], reviewStatuses: ["In Review"], doneStatuses: ["Done"], historyDays: 90, jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubHost: "github.com", githubAuth: "cli", githubRepos: [] },
+    presence: [],
+    holidays: [],
+    issues: [],
+    transitions: [],
+    pulls: [],
+    sprints: [],
+    settings: {
+      workWeek: [1, 2, 3, 4, 5],
+      devStatuses: ["In Progress"],
+      reviewStatuses: ["In Review"],
+      doneStatuses: ["Done"],
+      historyDays: 90,
+      jiraSite: "",
+      jiraEmail: "",
+      jiraProjects: [],
+      jiraBoardId: null,
+      githubHost: "github.com",
+      githubAuth: "cli",
+      githubRepos: [],
+    },
     ...over,
   };
 }
-const issue = (key: string, over: Partial<Issue> = {}): Issue => ({ key, summary: key, type: "Story", status: "Done", statusCategory: "done", assigneeId: "j1", points: 3, createdAt: at(1), resolvedAt: null, sprintId: null, url: "", ...over });
-const move = (issueKey: string, day: number, to: string, from = "To Do"): Transition => ({ issueKey, at: at(day, 12), from, to });
-const pull = (number: number, created: number, merged: number | null, over: Partial<PullRequest> = {}): PullRequest => ({ id: `a/b#${number}`, repo: "a/b", number, title: "", author: "ana", createdAt: at(created, 12), firstReviewAt: null, mergedAt: merged ? at(merged, 12) : null, closedAt: merged ? at(merged, 12) : null, additions: 10, deletions: 5, draft: false, issueKey: "A-1", url: "", ...over });
+const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
+  key,
+  summary: key,
+  type: "Story",
+  status: "Done",
+  statusCategory: "done",
+  assigneeId: "j1",
+  points: 3,
+  createdAt: at(1),
+  resolvedAt: null,
+  sprintId: null,
+  url: "",
+  ...over,
+});
+const move = (issueKey: string, day: number, to: string, from = "To Do"): Transition => ({
+  issueKey,
+  at: at(day, 12),
+  from,
+  to,
+});
+const pull = (
+  number: number,
+  created: number,
+  merged: number | null,
+  over: Partial<PullRequest> = {},
+): PullRequest => ({
+  id: `a/b#${number}`,
+  repo: "a/b",
+  number,
+  title: "",
+  author: "ana",
+  createdAt: at(created, 12),
+  firstReviewAt: null,
+  mergedAt: merged ? at(merged, 12) : null,
+  closedAt: merged ? at(merged, 12) : null,
+  additions: 10,
+  deletions: 5,
+  draft: false,
+  issueKey: "A-1",
+  url: "",
+  ...over,
+});
 
 describe("workingDaysBetween", () => {
   it("skips weekends and counts fractions", () => {
@@ -25,34 +90,56 @@ describe("workingDaysBetween", () => {
     expect(workingDaysBetween(snap(), 1, at(6), at(5))).toBe(0);
   });
   it("skips holidays and only that member's days off", () => {
-    const s = snap({ holidays: [{ day: d(6), name: "h" }], presence: [{ memberId: 1, day: d(7), status: "sick" }, { memberId: 1, day: d(8), status: "remote" }] });
+    const s = snap({
+      holidays: [{ day: d(6), name: "h" }],
+      presence: [
+        { memberId: 1, day: d(7), status: "sick" },
+        { memberId: 1, day: d(8), status: "remote" },
+      ],
+    });
     expect(workingDaysBetween(s, 1, at(5), at(10))).toBeCloseTo(3);
     expect(workingDaysBetween(s, null, at(5), at(10))).toBeCloseTo(4);
   });
 });
 
 describe("issueFlows", () => {
-  const base = { issues: [issue("A-1")], transitions: [move("A-1", 5, " in progress "), move("A-1", 7, "In Review"), move("A-1", 9, "done")] };
+  const base = {
+    issues: [issue("A-1")],
+    transitions: [move("A-1", 5, " in progress "), move("A-1", 7, "In Review"), move("A-1", 9, "done")],
+  };
   it("falls back to review status without a PR", () => {
     const [f] = issueFlows(snap(base));
     expect([f!.devDays, f!.reviewDays, f!.cycleDays, f!.pull]).toEqual([2, 2, 4, null]);
   });
   it("uses first merged PR start and latest merge end, ignoring closed ones", () => {
-    const [f] = issueFlows(snap({ ...base, pulls: [pull(1, 5, null, { closedAt: at(5, 13) }), pull(2, 6, 7), pull(3, 7, 8)] }));
+    const [f] = issueFlows(
+      snap({ ...base, pulls: [pull(1, 5, null, { closedAt: at(5, 13) }), pull(2, 6, 7), pull(3, 7, 8)] }),
+    );
     expect([f!.devDays, f!.reviewDays, f!.pull!.number]).toEqual([1, 2, 3]);
   });
   it("leaves devDays null when the PR predates development", () => {
     expect(issueFlows(snap({ ...base, pulls: [pull(1, 2, 6)] }))[0]!.devDays).toBeNull();
   });
   it("does not treat a reopened issue as done", () => {
-    const [f] = issueFlows(snap({
-      issues: [issue("A-1", { status: "In Progress", statusCategory: "doing", resolvedAt: at(9) })],
-      transitions: [...base.transitions, move("A-1", 12, "In Progress", "Done")],
-    }), new Date(at(13, 12)));
+    const [f] = issueFlows(
+      snap({
+        issues: [issue("A-1", { status: "In Progress", statusCategory: "doing", resolvedAt: at(9) })],
+        transitions: [...base.transitions, move("A-1", 12, "In Progress", "Done")],
+      }),
+      new Date(at(13, 12)),
+    );
     expect([f!.doneAt, f!.cycleDays, f!.ageDays]).toEqual([null, null, 6]);
   });
   it("takes the last time it was finished, not a later done-to-done move", () => {
-    const s = snap({ ...base, transitions: [...base.transitions, move("A-1", 12, "In Progress", "Done"), move("A-1", 13, "Done", "In Progress"), move("A-1", 15, "Done", "Done")] });
+    const s = snap({
+      ...base,
+      transitions: [
+        ...base.transitions,
+        move("A-1", 12, "In Progress", "Done"),
+        move("A-1", 13, "Done", "In Progress"),
+        move("A-1", 15, "Done", "Done"),
+      ],
+    });
     expect(issueFlows(s)[0]!.doneAt).toBe(at(13, 12));
   });
 });
@@ -60,9 +147,17 @@ describe("issueFlows", () => {
 describe("aggregates", () => {
   const s = snap({
     issues: [issue("A-1"), issue("A-2", { points: 5 })],
-    transitions: [move("A-1", 5, "In Progress"), move("A-1", 7, "Done"), move("A-2", 12, "In Progress"), move("A-2", 16, "Done")],
+    transitions: [
+      move("A-1", 5, "In Progress"),
+      move("A-1", 7, "Done"),
+      move("A-2", 12, "In Progress"),
+      move("A-2", 16, "Done"),
+    ],
     pulls: [pull(1, 5, 6, { firstReviewAt: at(5, 18) })],
-    presence: [{ memberId: 1, day: d(8), status: "vacation" }, { memberId: 1, day: d(5), status: "office" }],
+    presence: [
+      { memberId: 1, day: d(8), status: "vacation" },
+      { memberId: 1, day: d(5), status: "office" },
+    ],
   });
   it("interpolates percentiles and ignores nulls", () => {
     expect(dist([null, 4, 2])).toEqual({ n: 2, median: 3, p85: 3.7 });
@@ -70,11 +165,19 @@ describe("aggregates", () => {
   });
   it("computes member stats up to today", () => {
     const [m] = memberStats(s, d(5), d(30), new Date(at(16, 18)));
-    expect([m!.doneIssues, m!.donePoints, m!.availableDays, m!.pointsPerDay, m!.mergedPulls, m!.medianPullSize]).toEqual([2, 8, 9, null, 1, 15]);
+    expect([
+      m!.doneIssues,
+      m!.donePoints,
+      m!.availableDays,
+      m!.pointsPerDay,
+      m!.mergedPulls,
+      m!.medianPullSize,
+    ]).toEqual([2, 8, 9, null, 1, 15]);
     expect(m!.firstReview.median).toBeCloseTo(0.25);
   });
   it("does not count days before a new hire's first trace", () => {
-    const stats = (presence: Snapshot["presence"]) => memberStats(snap({ presence }), d(5), d(16), new Date(at(16, 18)))[0]!.availableDays;
+    const stats = (presence: Snapshot["presence"]) =>
+      memberStats(snap({ presence }), d(5), d(16), new Date(at(16, 18)))[0]!.availableDays;
     expect(stats([{ memberId: 1, day: d(14), status: "office" }])).toBe(3);
     expect(stats([])).toBe(10);
   });
@@ -83,9 +186,16 @@ describe("aggregates", () => {
     expect([p!.counts.office, p!.counts.vacation, p!.unmarked, p!.workingDays]).toEqual([1, 1, 3, 5]);
   });
   it("builds weekly trend and size table", () => {
-    expect(weeklyTrend(s, d(5), d(25)).map((w) => [w.weekStart, w.points])).toEqual([[d(5), 3], [d(12), 5], [d(19), 0]]);
+    expect(weeklyTrend(s, d(5), d(25)).map((w) => [w.weekStart, w.points])).toEqual([
+      [d(5), 3],
+      [d(12), 5],
+      [d(19), 0],
+    ]);
     const sunday = snap({ settings: { ...s.settings, workWeek: [4, 0, 1, 2, 3] } });
     expect(weeklyTrend(sunday, d(5), d(5))[0]!.weekStart).toBe(d(4));
-    expect(sizeTable(s, d(1), d(30)).map((r) => [r.points, r.cycle.n])).toEqual([[3, 1], [5, 1]]);
+    expect(sizeTable(s, d(1), d(30)).map((r) => [r.points, r.cycle.n])).toEqual([
+      [3, 1],
+      [5, 1],
+    ]);
   });
 });

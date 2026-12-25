@@ -22,11 +22,15 @@ function once(source: SyncRun["source"], job: () => Promise<string>): Promise<Re
 async function run(source: SyncRun["source"], job: () => Promise<string>): Promise<Result> {
   let result: Result;
   try {
-    if (getMode() === "demo") throw new SyncError("Sync is off while you are looking at the sample team. Switch to your own data first.");
+    if (getMode() === "demo")
+      throw new SyncError("Sync is off while you are looking at the sample team. Switch to your own data first.");
     result = { ok: true, message: await job() };
   } catch (e) {
     // Only our own messages are shown: other errors could quote request headers.
-    result = { ok: false, message: e instanceof SyncError ? e.message : "The sync failed unexpectedly. Nothing was saved." };
+    result = {
+      ok: false,
+      message: e instanceof SyncError ? e.message : "The sync failed unexpectedly. Nothing was saved.",
+    };
   }
   recordSync(source, result.ok, result.message);
   return result;
@@ -42,7 +46,14 @@ export async function syncJira(): Promise<Result> {
   return once("jira", async () => {
     const s = getSettings();
     const data = await fetchJira(
-      { site: s.jiraSite, email: s.jiraEmail, token: getSecret("jiraToken") ?? "", projects: s.jiraProjects, boardId: s.jiraBoardId, historyDays: s.historyDays },
+      {
+        site: s.jiraSite,
+        email: s.jiraEmail,
+        token: getSecret("jiraToken") ?? "",
+        projects: s.jiraProjects,
+        boardId: s.jiraBoardId,
+        historyDays: s.historyDays,
+      },
       { fetch },
     );
     assertStillLive();
@@ -56,8 +67,12 @@ export async function syncGithub(): Promise<Result> {
     const s = getSettings();
     const data = await fetchGithub(
       {
-        host: s.githubHost, auth: s.githubAuth, token: s.githubAuth === "token" ? getSecret("githubToken") ?? "" : "",
-        repos: s.githubRepos, jiraProjects: s.jiraProjects, historyDays: s.historyDays,
+        host: s.githubHost,
+        auth: s.githubAuth,
+        token: s.githubAuth === "token" ? (getSecret("githubToken") ?? "") : "",
+        repos: s.githubRepos,
+        jiraProjects: s.jiraProjects,
+        historyDays: s.historyDays,
       },
       githubNet(s.githubHost, s.githubAuth),
     );

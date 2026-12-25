@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { lastDays } from "../flow/shared";
 import { TextLink } from "@/components/charts";
 import { buttonClass, PageHead, PresenceTag } from "@/components/ui";
+import { plural } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { listNotes, loadSnapshot } from "@/lib/db";
 import { memberStats } from "@/lib/metrics";
-import { plural } from "@/lib/brief";
+import { lastDays } from "../flow/shared";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -24,8 +24,23 @@ export default function TeamPage() {
 
   return (
     <>
-      <PageHead title="Team" sub={s.issues.length ? <>Pick a person, or see <TextLink href="/flow">delivery times for everyone</TextLink>.</> : "Pick a person."}
-        actions={<Link href="/team/manage" className={buttonClass.plain}>Manage team</Link>} />
+      <PageHead
+        title="Team"
+        sub={
+          s.issues.length ? (
+            <>
+              Pick a person, or see <TextLink href="/flow">delivery times for everyone</TextLink>.
+            </>
+          ) : (
+            "Pick a person."
+          )
+        }
+        actions={
+          <Link href="/team/manage" className={buttonClass.plain}>
+            Manage team
+          </Link>
+        }
+      />
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {members.map((m) => {
           const x = stats.get(m.id)!;
@@ -33,15 +48,28 @@ export default function TeamPage() {
           const notes = open.get(m.id);
           return (
             <li key={m.id} className="min-w-0">
-              <Link href={`/people/${m.id}`} className="flex h-full flex-col gap-4 rounded-lg border-2 border-transparent bg-panel p-4 hover:border-ink sm:p-5">
+              <Link
+                href={`/people/${m.id}`}
+                className="flex h-full flex-col gap-4 rounded-lg border-2 border-transparent bg-panel p-4 hover:border-ink sm:p-5"
+              >
                 <span className="flex items-start justify-between gap-3">
-                  <span className="min-w-0"><span className="block text-xl font-medium leading-tight">{m.name}</span><span className="text-dim">{m.role}</span></span>
+                  <span className="min-w-0">
+                    <span className="block text-xl font-medium leading-tight">{m.name}</span>
+                    <span className="text-dim">{m.role}</span>
+                  </span>
                   <PresenceTag status={status.get(m.id) ?? null} />
                 </span>
                 {s.issues.length > 0 && (
                   <span className="mt-auto block">
-                    <span className="block truncate">{doing ? `Doing: ${doing.issue.summary}` : "Nothing in progress"}</span>
-                    <span className="block text-sm text-dim">{x.cycle.median === null ? "No finished tasks in 30 days" : `A task usually takes ${formatDays(x.cycle.median)}${x.cycle.n < 5 ? ` (only ${x.cycle.n} finished)` : ""}`}{notes ? ` · ${plural(notes, "note")} for 1:1` : ""}</span>
+                    <span className="block truncate">
+                      {doing ? `Doing: ${doing.issue.summary}` : "Nothing in progress"}
+                    </span>
+                    <span className="block text-sm text-dim">
+                      {x.cycle.median === null
+                        ? "No finished tasks in 30 days"
+                        : `A task usually takes ${formatDays(x.cycle.median)}${x.cycle.n < 5 ? ` (only ${x.cycle.n} finished)` : ""}`}
+                      {notes ? ` · ${plural(notes, "note")} for 1:1` : ""}
+                    </span>
                   </span>
                 )}
               </Link>
