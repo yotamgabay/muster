@@ -107,4 +107,10 @@ describe("meeting direction", () => {
     expect(page).toMatch(/<Points[^>]*dir=\{dir\}/);
     expect(page).toContain("rtl:ml-auto rtl:mr-0");
   });
+
+  it("draws the summary and the transcript through shown()", () => {
+    const page = read("../src/app/meetings/[id]/page.tsx");
+    expect(page).toContain("{shown(m.summary)}");
+    expect(page).toContain("{shown(l.text)}");
+  });
 });

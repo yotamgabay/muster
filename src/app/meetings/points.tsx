@@ -3,7 +3,7 @@ import { type FormEvent, useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
 import type { PointKind } from "@/lib/types";
 import { createPoint, type Result, removePoint, tickPoint } from "./actions";
-import { dirOf } from "./shared";
+import { dirOf, shown } from "./shared";
 
 type Dir = "rtl" | "ltr";
 export interface Row {
@@ -85,7 +85,7 @@ export function Points({ rows, tick, remove, dir }: { rows: Row[]; tick: boolean
                 htmlFor={tick ? `point-${r.id}` : undefined}
                 className={`block [overflow-wrap:anywhere] ${r.done ? "text-dim line-through" : ""}`}
               >
-                <bdi dir={dirOf(r.text)}>{r.text}</bdi>
+                <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>
               </label>
               {(r.who || r.source) && (
                 <p className="flex flex-wrap gap-x-3 text-sm text-dim">

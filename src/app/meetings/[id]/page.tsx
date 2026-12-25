@@ -12,7 +12,7 @@ import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types"
 import { Check } from "../bar";
 import { FollowUp } from "../follow-up";
 import { AddPoint, Points, type Row } from "../points";
-import { dirOf, KIND_LABEL, length, listsOpen, stamp } from "../shared";
+import { dirOf, KIND_LABEL, length, listsOpen, shown, stamp } from "../shared";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
 import { Again, RecordingPanel } from "./recording";
@@ -118,7 +118,7 @@ function TranscriptLines({
               ))}
             <div className="max-w-[72ch] max-md:col-span-2 [overflow-wrap:anywhere]">
               <bdi data-text dir={dirOf(l.text)}>
-                {l.text}
+                {shown(l.text)}
               </bdi>
               {[...new Set(kinds.get(l.n)?.map((p) => p.kind))].map((k) => (
                 <span key={k} className="ms-2 inline-block rounded-sm bg-sunk px-1.5 text-sm">
@@ -271,7 +271,7 @@ export default async function MeetingPage({ params }: Props) {
               dir={dirOf(m.summary)}
               className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
             >
-              {m.summary}
+              {shown(m.summary)}
             </p>
             <p className="mt-3 text-sm text-dim">
               Written by a language model. Check anything important.

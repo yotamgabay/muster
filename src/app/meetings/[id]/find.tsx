@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { inputClass } from "@/components/ui";
-import { places } from "../shared";
+import { drawnAt, places } from "../shared";
 
 const lines = () => document.querySelectorAll<HTMLElement>("#transcript > li");
 
@@ -15,17 +15,22 @@ function show(words: string, who: string): number | null {
   let count = 0;
   for (const l of lines()) {
     const text = l.querySelector("[data-text]")?.firstChild;
-    const found = places(text?.textContent ?? "", words);
+    // Searched without right-to-left marks, so 'staging. pull' is still found; the ranges move past them.
+    const drawn = text?.textContent ?? "";
+    const plain = drawn.replaceAll("\u200f", "");
+    const found = places(plain, words);
     l.hidden = !all && ((!!who && l.dataset.who !== who) || (!!words && !found.length));
     if (l.hidden) continue;
     count++;
-    if (text)
+    if (text) {
+      const at = drawnAt(plain, drawn);
       for (const [start, end] of found) {
         const r = new Range();
-        r.setStart(text, start);
-        r.setEnd(text, end);
+        r.setStart(text, at(start));
+        r.setEnd(text, at(end));
         ranges.push(r);
       }
+    }
   }
   document.getElementById("transcript")?.toggleAttribute("data-found", !all);
   // Marks the words without touching the text; older browsers go without.

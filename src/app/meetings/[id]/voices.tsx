@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/ui";
 import { setVoice } from "../actions";
-import { dirOf } from "../shared";
+import { dirOf, shown } from "../shared";
 
 export interface VoiceRow {
   id: number;
@@ -115,7 +115,7 @@ export function Voices({
               // The words start right beside their button, whichever way they are read.
               <li key={q.text} dir={dirOf(q.text)} className="flex items-start gap-3">
                 {sound && q.at !== null && <Listen at={q.at} />}
-                <p className="line-clamp-2 min-w-0 max-w-[65ch] flex-1 [overflow-wrap:anywhere]">{q.text}</p>
+                <p className="line-clamp-2 min-w-0 max-w-[65ch] flex-1 [overflow-wrap:anywhere]">{shown(q.text)}</p>
               </li>
             ))}
           </ul>
