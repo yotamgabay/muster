@@ -7,7 +7,7 @@ import type {
 } from "./types";
 import { seedDemo } from "./demo";
 
-const DIR = process.env.MUSTER_DATA_DIR ?? join(process.cwd(), "data");
+const DIR = process.env.MUSTER_DATA_DIR ?? join(/*turbopackIgnore: true*/ process.cwd(), "data");
 
 /** Sample data lives in its own file, so it can never mix with real data. */
 export type Mode = "demo" | "live";
@@ -142,13 +142,15 @@ export function lastSyncs(): SyncRun[] {
 export function recordSync(source: SyncRun["source"], ok: boolean, message: string) {
   db().prepare("INSERT INTO sync_run (source, finishedAt, ok, message) VALUES (?,?,?,?)").run(source, new Date().toISOString(), Number(ok), message);
 }
-/** Replaces each given issue's transitions with the given ones. */
+/**
+ * Each sync fetches the whole history window, so it replaces what was stored: issues that were
+ * deleted, moved or belong to a project no longer configured disappear. Runs only after a full fetch.
+ */
 export function saveJira(data: { issues: Issue[]; transitions: Transition[]; sprints: Sprint[]; users: DirectoryUser[] }) {
   const d = db();
   tx(d, () => {
+    d.exec("DELETE FROM issue; DELETE FROM sprint; DELETE FROM directory WHERE source='jira';"); // transitions cascade
     upsert(d, "issue", ["key"], data.issues);
-    const del = d.prepare("DELETE FROM transition WHERE issueKey=?");
-    for (const i of data.issues) del.run(i.key);
     upsert(d, "transition", ["issueKey", "at", "from", "to"], data.transitions);
     upsert(d, "sprint", ["id"], data.sprints);
     upsert(d, "directory", ["source", "id"], data.users);
@@ -156,7 +158,11 @@ export function saveJira(data: { issues: Issue[]; transitions: Transition[]; spr
 }
 export function saveGithub(data: { pulls: PullRequest[]; users: DirectoryUser[] }) {
   const d = db();
-  tx(d, () => { upsert(d, "pull", ["id"], data.pulls); upsert(d, "directory", ["source", "id"], data.users); });
+  tx(d, () => {
+    d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';");
+    upsert(d, "pull", ["id"], data.pulls);
+    upsert(d, "directory", ["source", "id"], data.users);
+  });
 }
 export function loadSnapshot(): Snapshot {
   return {

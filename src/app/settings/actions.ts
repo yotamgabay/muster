@@ -1,0 +1,115 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { getMode, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
+import { isDay } from "@/lib/dates";
+import { syncGithub, syncJira } from "@/lib/sync";
+import { isToken } from "@/lib/sync/http";
+import { normalizeJiraSite, normalizeRepo, PROJECT_KEY } from "@/lib/sync/validate";
+
+export type Result = { ok: boolean; message: string };
+
+const fail = (message: string): Result => ({ ok: false, message });
+function done(message: string): Result {
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+}
+/** Arguments arrive from the network, so nothing is trusted to have the declared type. */
+const text = (f: unknown, name: string) => {
+  const v = f instanceof FormData ? f.get(name) : null;
+  return typeof v === "string" ? v.trim() : "";
+};
+const list = (s: string, by: RegExp) => [...new Set(s.split(by).map((x) => x.trim()).filter(Boolean))];
+const DEMO = "Connections are off while you are looking at the sample team. Switch to your own data first.";
+
+export async function switchMode(mode: unknown): Promise<Result> {
+  if (mode !== "demo" && mode !== "live") return fail("Choose sample team or your own data.");
+  setMode(mode);
+  return done(mode === "live" ? "Now showing your own data." : "Now showing the sample team.");
+}
+
+export async function saveJiraConnection(form: FormData): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  const site = normalizeJiraSite(text(form, "site"));
+  if (!site) return fail("Enter your Jira Cloud site, such as yourteam.atlassian.net.");
+  const email = text(form, "email");
+  if (email.length > 254 || !/^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/.test(email)) return fail("Enter the email address of your Atlassian account.");
+  const token = text(form, "token");
+  if (token && !isToken(token)) return fail("That does not look like an API token. Paste it again without spaces.");
+  const projects = list(text(form, "projects"), /[\s,]+/).map((p) => p.toUpperCase());
+  if (!projects.length || projects.length > 50 || !projects.every((p) => PROJECT_KEY.test(p))) return fail("Enter project keys separated by commas, such as ABC, WEB.");
+  const board = text(form, "board");
+  if (board && !/^[1-9]\d{0,9}$/.test(board)) return fail("The board ID is the number at the end of the board's address.");
+  const previous = getSettings().jiraSite;
+  if (!token && hasSecret("jiraToken") && previous && previous !== site) return fail("Enter the API token again to use a different site.");
+  saveSettings({ jiraSite: site, jiraEmail: email, jiraProjects: projects, jiraBoardId: board ? Number(board) : null });
+  if (token) setSecret("jiraToken", token);
+  return done(hasSecret("jiraToken") ? "Jira connection saved." : "Saved. Add an API token before syncing.");
+}
+
+export async function saveGithubConnection(form: FormData): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  const token = text(form, "token");
+  if (token && !isToken(token)) return fail("That does not look like a token. Paste it again without spaces.");
+  const lines = list(text(form, "repos"), /[\n,]+/);
+  const bad = lines.find((l) => !normalizeRepo(l));
+  if (bad) return fail(`"${bad.slice(0, 60)}" is not in owner/repo form.`);
+  if (lines.length > 50) return fail("Add at most 50 repositories.");
+  saveSettings({ githubRepos: [...new Set(lines.map((l) => normalizeRepo(l)!))] });
+  if (token) setSecret("githubToken", token);
+  return done(hasSecret("githubToken") ? "GitHub connection saved." : "Saved. Add a token before syncing.");
+}
+
+export async function removeToken(source: unknown): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  if (source !== "jira" && source !== "github") return fail("Unknown connection.");
+  setSecret(source === "jira" ? "jiraToken" : "githubToken", null);
+  return done("Token removed.");
+}
+
+export async function syncNow(source: unknown): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  if (source !== "jira" && source !== "github") return fail("Unknown connection.");
+  const result = await (source === "jira" ? syncJira() : syncGithub());
+  revalidatePath("/", "layout");
+  return result;
+}
+
+export async function saveStages(form: FormData): Promise<Result> {
+  const stages = ["devStatuses", "reviewStatuses", "doneStatuses"].map((k) => list(text(form, k), /,/));
+  if (stages.some((s) => !s.length)) return fail("Each stage needs at least one status name.");
+  if (stages.some((s) => s.length > 30 || s.some((x) => x.length > 80))) return fail("That is too many or too long status names.");
+  const all = stages.flat().map((s) => s.toLowerCase());
+  if (new Set(all).size !== all.length) return fail("A status can belong to one stage only.");
+  saveSettings({ devStatuses: stages[0], reviewStatuses: stages[1], doneStatuses: stages[2] });
+  return done("Workflow stages saved.");
+}
+
+export async function saveWorkWeek(form: FormData): Promise<Result> {
+  const raw = form instanceof FormData ? form.getAll("day") : [];
+  if (!raw.every((d) => typeof d === "string" && /^[0-6]$/.test(d))) return fail("Choose days of the week.");
+  const workWeek = [...new Set(raw.map(Number))].sort((a, b) => a - b);
+  if (!workWeek.length) return fail("Choose at least one working day.");
+  saveSettings({ workWeek });
+  return done("Working week saved.");
+}
+
+export async function addHoliday(form: FormData): Promise<Result> {
+  const day = text(form, "day"), name = text(form, "name");
+  if (!isDay(day) || day < "2000-01-01" || day > "2100-12-31") return fail("Choose a date.");
+  if (!name || name.length > 80) return fail("Give the holiday a name of up to 80 characters.");
+  setHoliday(day, name);
+  return done("Holiday saved.");
+}
+
+export async function removeHoliday(day: unknown): Promise<Result> {
+  if (!isDay(day)) return fail("Unknown date.");
+  setHoliday(day, null);
+  return done("Holiday removed.");
+}
+
+export async function saveHistory(form: FormData): Promise<Result> {
+  const historyDays = Number(text(form, "historyDays"));
+  if (![30, 60, 90, 180].includes(historyDays)) return fail("Choose 30, 60, 90 or 180 days.");
+  saveSettings({ historyDays });
+  return done("History window saved.");
+}

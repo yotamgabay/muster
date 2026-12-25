@@ -1,1 +1,58 @@
-export default function Page() { return null; }
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Empty, PageHead, Panel, buttonClass } from "@/components/ui";
+import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today, weekday } from "@/lib/dates";
+import { listPresence, loadSnapshot } from "@/lib/db";
+import { presenceCounts } from "@/lib/metrics";
+import { Board, type Day } from "./board";
+
+export const metadata: Metadata = { title: "Presence" };
+
+export default async function PresencePage({ searchParams }: { searchParams: Promise<{ month?: string | string[] }> }) {
+  const { month: raw } = await searchParams;
+  const now = today();
+  const month = typeof raw === "string" && isDay(`${raw}-01`) && raw >= "2000" && raw < "2100" ? raw : now.slice(0, 7);
+  const first = `${month}-01`;
+  const d = fromDay(first);
+  const shift = (n: number) => toDay(new Date(d.getFullYear(), d.getMonth() + n, 1)).slice(0, 7);
+  const last = addDays(`${shift(1)}-01`, -1);
+
+  const snapshot = loadSnapshot();
+  const members = snapshot.members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
+  const holidays = new Map(snapshot.holidays.map((h) => [h.day, h.name]));
+  const days: Day[] = dayRange(first, last).map((day) => ({
+    day,
+    num: Number(day.slice(8)),
+    initial: formatDay(day, { weekday: "narrow" }),
+    long: formatDay(day, { weekday: "long", day: "numeric", month: "long" }),
+    working: snapshot.settings.workWeek.includes(weekday(day)) && !holidays.has(day),
+    holiday: holidays.get(day) ?? null,
+    today: day === now,
+  }));
+  const year = presenceCounts(snapshot, addDays(now, -364), now);
+
+  return (
+    <>
+      <PageHead
+        title="Presence"
+        sub={formatDay(first, { month: "long", year: "numeric" })}
+        actions={
+          <nav aria-label="Month" className="flex gap-2">
+            <Link href={`/presence?month=${shift(-1)}`} className={buttonClass.plain}>Previous</Link>
+            <Link href="/presence" className={buttonClass.plain}>Today</Link>
+            <Link href={`/presence?month=${shift(1)}`} className={buttonClass.plain}>Next</Link>
+          </nav>
+        }
+      />
+      {members.length ? (
+        <Board key={month} days={days} members={members} entries={listPresence(first, last)} year={year} today={now} />
+      ) : (
+        <Panel>
+          <Empty title="No one to mark yet">
+            <Link href="/team" className="font-medium underline underline-offset-2">Add people on the Team page</Link>, then come back to fill in their days.
+          </Empty>
+        </Panel>
+      )}
+    </>
+  );
+}

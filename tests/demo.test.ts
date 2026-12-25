@@ -1,0 +1,51 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { addDays, toDay } from "@/lib/dates";
+import type { Snapshot } from "@/lib/types";
+
+const dir = mkdtempSync(join(tmpdir(), "muster-"));
+let s: Snapshot;
+beforeAll(async () => {
+  process.env.MUSTER_DATA_DIR = dir;
+  s = (await import("@/lib/db")).loadSnapshot();
+});
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+it("plans the sample team's next sprint with a usable range for everyone", async () => {
+  const { planSprint } = await import("@/lib/planner");
+  const next = s.sprints.find((x) => x.state === "future")!;
+  const plan = planSprint(s, { start: toDay(new Date(next.startAt!)), end: toDay(new Date(next.endAt!)), sprintId: next.id });
+  for (const m of plan.members) {
+    expect(m.basis).toBe("own");
+    expect(m.low).toBeGreaterThan(0); // long tasks must not make the low estimate read as zero
+    expect(m.low).toBeLessThanOrEqual(m.likely);
+    expect(m.likely).toBeLessThanOrEqual(m.high);
+  }
+  expect(plan.advice.length).toBeGreaterThan(0);
+});
+
+it("keeps sample data out of the live database", async () => {
+  const { db, listMembers, setMode } = await import("@/lib/db");
+  setMode("live");
+  expect(listMembers()).toEqual([]);
+  setMode("demo");
+  expect(listMembers()).toHaveLength(6);
+  expect(db("live")).toBeInstanceOf(DatabaseSync);
+  expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+});
+
+it("replaces synced Jira data, so nothing survives a change of project", async () => {
+  const { loadSnapshot, saveJira, setMode } = await import("@/lib/db");
+  setMode("live");
+  const issue = { ...s.issues[0]!, sprintId: null };
+  const sync = (key: string) => saveJira({ issues: [{ ...issue, key }], transitions: [{ issueKey: key, at: "2026-01-05T10:00:00.000Z", from: "To Do", to: "Done" }], sprints: [], users: [] });
+  sync("OLD-1");
+  sync("NEW-1");
+  const after = loadSnapshot();
+  expect(after.issues.map((i) => i.key)).toEqual(["NEW-1"]);
+  expect(after.transitions.map((t) => t.issueKey)).toEqual(["NEW-1"]);
+  setMode("demo");
+});

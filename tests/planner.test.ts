@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { planSprint } from "@/lib/planner";
+import { addDays, fromDay } from "@/lib/dates";
+import type { Issue, Member, Snapshot, Transition } from "@/lib/types";
+
+const now = new Date(2026, 2, 2, 12); // Monday 2 March 2026
+const member = (id: number, name: string, focus = 100): Member => ({ id, name, role: "", focus, jiraAccountId: `j${id}`, githubLogin: null, active: true });
+const issue = (key: string, over: Partial<Issue>): Issue => ({ key, summary: key, type: "Story", status: "Done", statusCategory: "done", assigneeId: "j1", points: 5, createdAt: "2026-01-01T00:00:00Z", resolvedAt: null, sprintId: null, url: "", ...over });
+
+/** One 5 point issue finished every week for 8 weeks by member 1. */
+function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot {
+  const issues = [...extra], transitions: Transition[] = [];
+  if (history) for (let w = 1; w <= 8; w++) {
+    const monday = addDays("2026-03-02", -7 * w);
+    const t = (n: number, to: string): Transition => ({ issueKey: `H-${w}`, at: new Date(fromDay(addDays(monday, n)).getTime() + 12 * 36e5).toISOString(), from: "x", to });
+    issues.push(issue(`H-${w}`, {}));
+    transitions.push(t(0, "In Progress"), t(3, "Done"));
+  }
+  return {
+    members, issues, transitions, presence: [], holidays: [], pulls: [], sprints: [],
+    settings: { workWeek: [1, 2, 3, 4, 5], devStatuses: ["In Progress"], reviewStatuses: ["In Review"], doneStatuses: ["Done"], historyDays: 57, jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubRepos: [] },
+  };
+}
+const range = { start: "2026-03-02", end: "2026-03-13", sprintId: 7 };
+const todo = (key: string, assigneeId: string | null, points: number | null) => issue(key, { status: "To Do", statusCategory: "todo", sprintId: 7, assigneeId, points });
+
+describe("planSprint", () => {
+  it("uses own history without focus, team average with it", () => {
+    const p = planSprint(snap([member(1, "Ana", 50), member(2, "Bo", 50)]), range, now);
+    const [a, b] = p.members;
+    expect([a!.basis, a!.low, a!.likely, a!.high]).toEqual(["own", 10, 10, 10]);
+    // team rate 40 / 41 days, times 10 days, times 0.5
+    expect([b!.basis, b!.low, b!.likely, b!.high]).toEqual(["team", 4, 5, 6]);
+  });
+  it("says none when nobody has history", () => {
+    const p = planSprint(snap([member(1, "Ana")], [], false), range, now);
+    expect([p.members[0]!.basis, p.likely]).toEqual(["none", 0]);
+    expect(p.advice.map((x) => x.title)).toContain("Not enough history for some estimates");
+  });
+  it("reports overload, who has room, unassigned and missing estimates", () => {
+    const s = snap([member(1, "Ana"), member(2, "Bo")], [todo("S-1", "j1", 21), todo("S-2", null, 3), todo("S-3", "j2", null)]);
+    const p = planSprint(s, range, now);
+    expect([p.assigned, p.unassigned]).toEqual([21, 3]);
+    expect(p.advice[0]).toMatchObject({ tone: "warn", memberId: 1 });
+    expect(p.advice[0]!.detail).toContain("11 points over");
+    expect(p.advice[0]!.detail).toContain("Bo");
+    expect(p.advice.some((x) => x.detail.startsWith("S-3 is not counted"))).toBe(true);
+    expect(p.advice.length).toBeLessThanOrEqual(6);
+    expect(JSON.stringify(p.advice)).not.toContain("\u2014");
+  });
+  it("reduces capacity for days off and flags long absences", () => {
+    const s = snap([member(1, "Ana")]);
+    s.presence = [2, 3, 4, 5].map((d) => ({ memberId: 1, day: `2026-03-0${d}`, status: "vacation" as const }));
+    const p = planSprint(s, range, now);
+    expect([p.members[0]!.workingDays, p.members[0]!.availableDays, p.members[0]!.likely]).toEqual([10, 6, 6]);
+    expect(p.advice.some((x) => x.title.includes("away"))).toBe(true);
+  });
+});

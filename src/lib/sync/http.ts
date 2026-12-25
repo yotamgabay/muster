@@ -1,0 +1,58 @@
+/** Shared transport for both sources. Errors carry messages that are safe to show: never a token, never a response body. */
+export class SyncError extends Error {
+  constructor(message: string, readonly status?: number) { super(message); this.name = "SyncError"; }
+}
+
+export interface Net {
+  fetch: typeof fetch;
+  sleep?: (ms: number) => Promise<unknown>;
+}
+
+const TRIES = 4;
+const TIMEOUT_MS = 30_000;
+const MAX_WAIT_MS = 60_000;
+
+/** Seconds or an HTTP date, else x-ratelimit-reset (GitHub) once the budget is spent. */
+function retryAfterMs(h: Headers): number | null {
+  const ra = h.get("retry-after");
+  if (ra !== null) {
+    const ms = /^\d+$/.test(ra.trim()) ? Number(ra) * 1000 : Date.parse(ra) - Date.now();
+    if (Number.isFinite(ms)) return Math.max(0, ms);
+  }
+  if (h.get("x-ratelimit-remaining") === "0") return Math.max(0, Number(h.get("x-ratelimit-reset")) * 1000 - Date.now());
+  return null;
+}
+
+/**
+ * Fetches JSON with a timeout, retrying 429, 5xx, rate-limit 403 and network failures a few times.
+ * `what` names the thing being read, for error messages.
+ */
+export async function request<T>(net: Net, url: string, init: RequestInit, service: "Jira" | "GitHub", what: string): Promise<T> {
+  const sleep = net.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  for (let attempt = 1; ; attempt++) {
+    const backoff = 500 * 2 ** (attempt - 1);
+    let res: Response;
+    try {
+      // redirect "error": credentials are only ever sent to the host we validated.
+      res = await net.fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.ok) return (await res.json()) as T;
+    } catch {
+      if (attempt >= TRIES) throw new SyncError(`Could not reach ${service} while reading ${what}. Check your network and try again.`);
+      await sleep(backoff);
+      continue;
+    }
+    const wait = retryAfterMs(res.headers);
+    const limited = res.status === 429 || (res.status === 403 && wait !== null);
+    if ((limited || res.status >= 500) && attempt < TRIES && (wait ?? 0) <= MAX_WAIT_MS) {
+      await sleep(wait ?? backoff);
+      continue;
+    }
+    if (limited) throw new SyncError(`${service} rate limit reached while reading ${what}. Try again later.`, res.status);
+    if (res.status === 401) throw new SyncError(`${service} rejected the token. Check it has not expired${service === "Jira" ? " and matches the email" : ""}.`, 401);
+    if (res.status === 403 || res.status === 404) throw new SyncError(`No access to ${what} in ${service}. Check the name and the token's permissions.`, res.status);
+    throw new SyncError(`${service} returned an error (${res.status}) while reading ${what}.`, res.status);
+  }
+}
+
+/** Tokens go into headers, so anything outside visible ASCII is refused up front. */
+export const isToken = (v: string) => /^[\x21-\x7e]{8,1000}$/.test(v);
