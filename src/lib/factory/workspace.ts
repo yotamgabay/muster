@@ -121,6 +121,18 @@ export async function mergeInto(repo: string, w: Pick<Workspace, "branch" | "bas
   }
 }
 
+/** Pushes only this run's branch, then opens a pull request with the GitHub CLI the lead is signed in to. */
+export async function openPull(path: string, w: Pick<Workspace, "branch" | "baseBranch">, title: string, body: string) {
+  await git(path, "push", "--no-verify", "--set-upstream", "origin", `${w.branch}:refs/heads/${w.branch}`);
+  const args = ["pr", "create", "--base", w.baseBranch, "--head", w.branch, "--title", title, "--body-file", "-"];
+  const r = await exec("gh", args, { cwd: path, input: body, timeoutMs: 60_000 });
+  if (r.problem === "missing") throw new Error("The branch is on GitHub, but the GitHub CLI is not installed.");
+  const url = /https:\/\/\S+\/pull\/\d+/.exec(r.stdout)?.[0];
+  if (r.code !== 0 || !url)
+    throw new Error(`The branch is on GitHub, but the pull request was not opened. ${r.stderr.trim()}`);
+  return url;
+}
+
 /** Removes the working copy. The branch and its commits stay in the repository. */
 export async function closeWorkspace(repo: string, path: string) {
   if (!path.startsWith(join(ROOT, "run-"))) throw new Error("That folder does not belong to the factory.");

@@ -10,6 +10,7 @@ import {
   addStep,
   getFactorySettings,
   getRun,
+  listArtifacts,
   moveRun,
   nextQueued,
   requeueInterrupted,
@@ -17,7 +18,7 @@ import {
   updateRun,
 } from "./store";
 import type { Actor, AnswerValue, Ask, FactorySettings, Run } from "./types";
-import { closeWorkspace, commitAll, diff, mergeInto, openWorkspace, readNotes, writeNote } from "./workspace";
+import { closeWorkspace, commitAll, diff, mergeInto, openPull, openWorkspace, readNotes, writeNote } from "./workspace";
 
 /** Next.js can load this file more than once in a process, so the live state sits on globalThis. */
 interface Live {
@@ -221,6 +222,17 @@ export async function mergeRun(id: number) {
   await mergeInto(run.repo, run, run.title);
   moveRun(id, ["ready"], "merged");
   await leave(run);
+}
+
+/** For teams that land work through pull requests. The run stays ready, because the pull request may still change. */
+export async function openPullRequest(id: number): Promise<string> {
+  const run = need(id);
+  if (run.status !== "ready" || !isPlaced(run)) throw new Error("This run has nothing to send.");
+  if (run.pullUrl) return run.pullUrl;
+  const plan = listArtifacts(id).find((a) => a.name === "plan.md")?.content ?? run.outcome;
+  const pullUrl = await openPull(run.workspace, run, run.title, plan);
+  updateRun(id, { pullUrl });
+  return pullUrl;
 }
 
 /** Clears the working copy. The commits stay on the run's branch, so nothing is lost. */

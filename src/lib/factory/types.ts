@@ -71,6 +71,8 @@ export interface Run {
   branch: string | null;
   baseBranch: string | null;
   baseCommit: string | null;
+  /** Link of the pull request, once the lead opened one for this run. */
+  pullUrl: string | null;
   costUsd: number;
   createdAt: string;
   updatedAt: string;

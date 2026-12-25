@@ -9,6 +9,7 @@ Self-hosted Next.js (App Router) app for one team lead. SQLite through `node:sql
 - Days are local `YYYY-MM-DD` strings; use `src/lib/dates.ts`, never `toISOString()`, to get one.
 - Colours come only from the tokens in `globals.css` (`bg-panel`, `text-dim`, `bg-office`...). Default Tailwind colours are switched off.
 - Statistics always show their sample size. No single score or ranking of people.
+- `src/lib/factory` carries out the Rein programs in `rein/`. `store.ts` is its only SQL, agents never get a shell, and only `checks.ts` runs commands. Check programs with `rein check rein/NAME`.
 - This Next.js version may differ from what you remember. Docs are in `node_modules/next/dist/docs/`.
 
 Checks: `npm run check` (Biome, TypeScript, tests) and `npm run build`. `npm run fix` formats.

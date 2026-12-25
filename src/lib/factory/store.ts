@@ -7,7 +7,7 @@ import type { AnswerValue, Artifact, Ask, FactorySettings, Run, RunStatus, Step 
 const DIR = process.env.MUSTER_DATA_DIR ?? join(/*turbopackIgnore: true*/ process.cwd(), "data");
 
 const SCHEMA = `
-CREATE TABLE IF NOT EXISTS run (id INTEGER PRIMARY KEY, app TEXT NOT NULL, title TEXT NOT NULL, inputs TEXT NOT NULL, status TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}', clock TEXT NOT NULL DEFAULT 'null', pending TEXT NOT NULL DEFAULT 'null', outcome TEXT NOT NULL DEFAULT '', repo TEXT NOT NULL, workspace TEXT, branch TEXT, baseBranch TEXT, baseCommit TEXT, costUsd REAL NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS run (id INTEGER PRIMARY KEY, app TEXT NOT NULL, title TEXT NOT NULL, inputs TEXT NOT NULL, status TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}', clock TEXT NOT NULL DEFAULT 'null', pending TEXT NOT NULL DEFAULT 'null', outcome TEXT NOT NULL DEFAULT '', repo TEXT NOT NULL, workspace TEXT, branch TEXT, baseBranch TEXT, baseCommit TEXT, pullUrl TEXT, costUsd REAL NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS step (id INTEGER PRIMARY KEY, runId INTEGER NOT NULL REFERENCES run(id) ON DELETE CASCADE, key TEXT NOT NULL, actor TEXT NOT NULL, model TEXT, instruction TEXT NOT NULL, answer TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL, costUsd REAL NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS artifact (runId INTEGER NOT NULL REFERENCES run(id) ON DELETE CASCADE, name TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (runId, name));
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -72,6 +72,7 @@ const EDITABLE: readonly (keyof Editable)[] = [
   "branch",
   "baseBranch",
   "baseCommit",
+  "pullUrl",
   "costUsd",
 ];
 export function updateRun(id: number, change: Partial<Editable>) {
