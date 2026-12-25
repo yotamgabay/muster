@@ -22,6 +22,12 @@ describe("full stop in Hebrew", () => {
     expect(shown("בדקנו את ה-pull request. Staging נפל.")).toBe("בדקנו את ה-pull request.\u200f Staging נפל.");
     expect(shown("בדקנו את ה-pull request... Staging נפל.")).toBe("בדקנו את ה-pull request...\u200f Staging נפל.");
   });
+  it("handles a very long English run after a Hebrew prefix quickly", () => {
+    const long = `בדקנו ה-${"a ".repeat(20000)}end. Next`;
+    const start = Date.now();
+    expect(shown(long)).toContain("end.\u200f Next");
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
   it("leaves an English sentence quoted in Hebrew in its order", () => {
     const quoted = 'הוא אמר "Ship it. Then test." ואז הלכנו';
     expect(shown(quoted)).toBe(quoted);
