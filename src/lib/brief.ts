@@ -29,7 +29,6 @@ export interface Attention {
 }
 
 /** Open pull requests nobody has reviewed after a full working day. */
-/** Open pull requests nobody has reviewed after a full working day. */
 export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; days: number }[] {
   const people = new Set(s.members.flatMap((m) => (m.active && m.githubLogin ? [loginKey(m.githubLogin)] : [])));
   return s.pulls
