@@ -188,6 +188,13 @@ describe("following up", () => {
     expect(store.listPoints(id)).toHaveLength(4);
     for (const m of [id, other]) await actions.removeMeeting(m);
   });
+  it("shows a task given to a voice with no label as Unknown voice", async () => {
+    const id = (await actions.importMeeting(about, { ...long(2), voices: ["", "S2"] })).id!;
+    const [unnamed] = store.listVoices(id);
+    expect((await actions.createPoint(id, "todo", "To the unnamed", unnamed!.id)).ok).toBe(true);
+    expect(store.openTodos().find((p) => p.text === "To the unnamed")?.who).toBe("Unknown voice");
+    await actions.removeMeeting(id);
+  });
   it("renames a meeting, and finds who said something and when", async () => {
     const id = await add();
     for (const [target, title] of [
