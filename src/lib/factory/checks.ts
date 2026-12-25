@@ -90,6 +90,8 @@ export async function runCheck(name: string, c: CheckContext): Promise<CheckResu
       throw new Error(`The setup command failed.\n${tail(setup.log, 12)}`);
     }
   }
+  // What it cannot fix shows up in the check itself, so its own result does not matter.
+  if (name === "tests" && c.settings.fixCommand.trim()) await command(c.path, c.settings.fixCommand, c.signal);
   const { ok, log } = await command(c.path, line, c.signal);
   writeNote(c.path, "checks.log", tail(log, 400));
   return { ok, note: `${line} ${ok ? "passed" : "failed"}.`, isSetUp: true };

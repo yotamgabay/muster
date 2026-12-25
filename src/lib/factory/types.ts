@@ -110,6 +110,8 @@ export interface FactorySettings {
   /** Folder of the git repository that the factory works on. */
   repo: string;
   setupCommand: string;
+  /** Runs before each check, so that no agent is paid to fix formatting. */
+  fixCommand: string;
   checkCommand: string;
   auditCommand: string;
   /** Where the app under development runs on this computer, so that invented users can walk through it. */

@@ -151,7 +151,13 @@ let task = ""; process.stdin.on("data", (d) => (task += d)).on("end", () => {
     runner = await import("@/lib/factory/runner");
   });
   beforeEach(() => {
-    store.saveFactorySettings({ repo, setupCommand: "", checkCommand: "grep -q good hello.txt", budgetUsd: 3 });
+    store.saveFactorySettings({
+      repo,
+      setupCommand: "",
+      fixCommand: "touch tidied.txt",
+      checkCommand: "grep -q good hello.txt",
+      budgetUsd: 3,
+    });
   });
 
   const until = (id: number, status: string) =>
@@ -190,6 +196,7 @@ let task = ""; process.stdin.on("data", (d) => (task += d)).on("end", () => {
     expect(store.getRun(id)).toMatchObject({ status: "merged", workspace: null });
     expect(readFileSync(join(repo, "hello.txt"), "utf8")).toContain("good");
     expect(git("ls-files")).not.toContain(".factory");
+    expect(git("ls-files")).toContain("tidied.txt");
     expect(git("worktree", "list").split("\n")).toHaveLength(1);
   }, 30_000);
 

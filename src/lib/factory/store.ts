@@ -140,6 +140,7 @@ export function listArtifacts(runId: number): Artifact[] {
 const DEFAULTS: FactorySettings = {
   repo: process.cwd(),
   setupCommand: "npm ci --prefer-offline --no-audit --no-fund",
+  fixCommand: "npm run fix --if-present",
   checkCommand: "npm run check",
   auditCommand: "npm audit --audit-level=high",
   appUrl: "http://localhost:3000",

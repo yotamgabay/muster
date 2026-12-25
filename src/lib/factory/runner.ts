@@ -134,6 +134,7 @@ async function advance(id: number, signal: AbortSignal) {
       const r = await runCheck(job.check, { path: run.workspace, settings, patch, isSetUp, signal });
       if (signal.aborted) return;
       isSetUp = r.isSetUp;
+      await commitAll(run.workspace, `${run.title}\n\nAutomatic fixes`);
       record("host", null, r.ok, r.note, 0);
       continue;
     }
