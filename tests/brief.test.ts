@@ -260,6 +260,36 @@ it("builds standup from the previous working day and lists who is away", () => {
   );
 });
 
+it("says in review for work in a review status, slow or not", () => {
+  const s = base({
+    settings: { ...base().settings, reviewStatuses: ["Code Review"] },
+    issues: [
+      ...usual(),
+      issue("A-1", { status: " code review ", assigneeId: "j1" }),
+      issue("A-2", { status: "Code Review", assigneeId: "j3" }),
+      issue("A-3", { status: "In Progress", assigneeId: "j3" }),
+    ],
+    transitions: [
+      ...usualMoves,
+      { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-1", at: at(5), from: "In Progress", to: "Code Review" },
+      { issueKey: "A-2", at: at(7), from: "To Do", to: "In Progress" },
+      { issueKey: "A-2", at: at(7, 9), from: "In Progress", to: "Code Review" },
+      { issueKey: "A-3", at: at(7), from: "To Do", to: "In Progress" },
+    ],
+  });
+  const st = standup(s, now);
+  const flows = st.rows.flatMap((r) => r.now);
+  const find = (key: string) => flows.find((f) => f.issue.key === key)!;
+  expect(find("A-1")).toMatchObject({ late: true, inReview: true });
+  expect(find("A-2")).toMatchObject({ late: false, inReview: true });
+  expect(find("A-3")).toMatchObject({ late: false, inReview: false });
+  const text = standupText(st, day(7));
+  expect(text).toContain("- In review: A-1 Thing (longer than usual)");
+  expect(text).toContain("- In review: A-2 Thing");
+  expect(text).toContain("- In progress: A-3 Thing");
+});
+
 it("suggests a break only with 90 days of records and no vacation booked", () => {
   const old = { memberId: 1, day: "2025-09-01", status: "office" as const };
   expect(talkingPoints(base({ presence: [old] }), 1, now)).toHaveLength(1);
