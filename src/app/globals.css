@@ -104,3 +104,16 @@
   background-color: var(--c-warn-soft);
   text-decoration: underline 2px var(--c-accent);
 }
+
+/* A new word on the recording screen. */
+@media (prefers-reduced-motion: no-preference) {
+  .heard {
+    animation: heard 0.5s ease-out;
+    transition: color 0.4s;
+  }
+}
+@keyframes heard {
+  from {
+    opacity: 0;
+  }
+}

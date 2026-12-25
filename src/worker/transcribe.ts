@@ -74,7 +74,11 @@ export interface Spoken {
   text: string;
 }
 export type Report =
-  { stage: "models" | "words" | "voices"; share: number } | { segments: Spoken[]; seconds: number } | { error: string };
+  | { stage: "models" | "words" | "voices"; share: number }
+  /** The last words said, while a meeting is being recorded. */
+  | { words: string[] }
+  | { segments: Spoken[]; seconds: number }
+  | { error: string };
 
 class Told extends Error {}
 const report = (r: Report) => process.stdout.write(`${JSON.stringify(r)}\n`);
@@ -180,12 +184,16 @@ const blockCount = (file: string) => Math.max(1, Math.ceil(samplesIn(file) / RAT
 /** A recording that is still going on is complete once it says so. */
 const complete = (file: string, live: boolean) => !live || existsSync(doneFile(file));
 
+/** Called every moment while a meeting goes on, between and during blocks. */
+type Tick = () => Promise<unknown>;
+
 /** Waits until `enough`, or until the recording is complete. */
-async function arrival(file: string, live: boolean, enough: number) {
+async function arrival(file: string, live: boolean, enough: number, tick?: Tick) {
   let size = samplesIn(file);
   let grown = Date.now();
   while (!complete(file, live) && size <= enough) {
-    await setTimeout(2000);
+    await tick?.();
+    await setTimeout(tick ? 700 : 2000);
     const now = samplesIn(file);
     if (now !== size) grown = Date.now();
     else if (Date.now() - grown > IDLE) throw new Told("The recording stood still for too long.");
@@ -197,10 +205,10 @@ async function arrival(file: string, live: boolean, enough: number) {
  * Every `step`-th block of the recording, starting with `first`. `at` is its place in seconds. With `live`, blocks
  * are given as the meeting fills them, and end the same way as if the whole recording had been there.
  */
-export async function* blocks(file: string, first: number, step: number, live = false) {
+export async function* blocks(file: string, first: number, step: number, live = false, tick?: Tick) {
   for (let i = first; ; i += step) {
     // More than the block, so that it is known not to be the last one.
-    await arrival(file, live, (i + 1) * BLOCK * RATE);
+    await arrival(file, live, (i + 1) * BLOCK * RATE, tick);
     const size = samplesIn(file);
     const count = blockCount(file);
     if (i >= count || !size) return;
@@ -238,6 +246,48 @@ export function joinPieces(tokens: string[], times: number[]): Word[] {
 
 type Sherpa = typeof import("sherpa-onnx-node");
 
+/** How many of the last words are shown. */
+export const SHOWN = 14;
+
+/**
+ * Follows the end of a growing recording a second at a time, for showing on screen only. It uses its own stream of the
+ * same model, so it costs no memory, and it has no say in the transcript.
+ */
+function captions(recognizer: InstanceType<Sherpa["OnlineRecognizer"]>, file: string) {
+  const stream = recognizer.createStream();
+  const said: string[] = [];
+  let heard = 0;
+  let shown = "";
+  return async () => {
+    const size = samplesIn(file);
+    // Never far behind: after a wait, only the last few seconds are worth showing.
+    heard = Math.max(heard, size - 10 * RATE);
+    if (size - heard < RATE / 2) return;
+    const fd = openSync(file, "r");
+    let samples: Float32Array;
+    try {
+      // Loudness is judged over ten seconds, so that a silence is not turned up into noise.
+      samples = level(read(fd, Math.max(0, size - 10 * RATE), size)).subarray(heard - size);
+    } finally {
+      closeSync(fd);
+    }
+    heard = size;
+    stream.acceptWaveform({ samples, sampleRate: RATE });
+    while (recognizer.isReady(stream)) recognizer.decode(stream);
+    const r = recognizer.getResult(stream);
+    const now = joinPieces(r.tokens, r.timestamps).map((w) => w.text);
+    const words = [...said, ...now].slice(-SHOWN);
+    if (recognizer.isEndpoint(stream)) {
+      said.push(...now);
+      said.splice(0, said.length - SHOWN);
+      recognizer.reset(stream);
+    }
+    if (words.join(" ") === shown) return;
+    shown = words.join(" ");
+    await send({ words });
+  };
+}
+
 /** Writes down the words of every `step`-th block, starting at `first`. */
 async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step: number, live: boolean) {
   const recognizer = new sherpa.OnlineRecognizer({
@@ -256,7 +306,8 @@ async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step
     rule2MinTrailingSilence: 1,
     rule3MinUtteranceLength: 60,
   });
-  for await (const block of blocks(file, first, step, live)) {
+  const tick = live ? captions(recognizer, file) : undefined;
+  for await (const block of blocks(file, first, step, live, tick)) {
     const words: Word[] = [];
     const stream = recognizer.createStream();
     const take = () => {
@@ -279,6 +330,7 @@ async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step
       stream.acceptWaveform({ samples, sampleRate: RATE });
       drain();
       await send({ heard: samples.length / RATE });
+      await tick?.();
     }
     // The model looks ahead, so the last words only come out once more sound follows.
     stream.acceptWaveform({ samples: new Float32Array(RATE * 1.5), sampleRate: RATE });
@@ -378,7 +430,7 @@ async function listen(sherpa: Sherpa, m: Models, file: string, first: number, st
 
 /* Helpers: the models use one core each, so the blocks are shared out over a few processes. */
 
-type Note<T> = { heard: number } | { block: number; found: T[] };
+type Note<T> = { heard: number } | { words: string[] } | { block: number; found: T[] };
 const send = <T>(note: Note<T>) => new Promise((sent) => process.send?.(note, sent));
 
 const JOBS = { words: hear, voices: listen };
@@ -453,6 +505,7 @@ async function main([file, dir, people, threadCount]: string[], live: boolean) {
   // A failure is dealt with where it is awaited, not while the words are still being written.
   found.catch(() => {});
   const words = await shared<Word>("words", file, dir, threads, live, (note) => {
+    if ("words" in note) report({ words: note.words });
     if (!("heard" in note)) return;
     heard += note.heard;
     report({ stage: "words", share: Math.min(1, heard / seconds()) });

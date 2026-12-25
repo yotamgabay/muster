@@ -61,6 +61,8 @@ export function toTranscript(segments: Spoken[], seconds: number): Transcript {
 /** Every running worker. Global, because pages can get their own copy of this module. */
 interface Job {
   live: boolean;
+  /** The last words it has made out. Kept in memory only. */
+  words: string[];
   stop(): void;
   /** Takes up the result of a job that has followed the recording. */
   finish(people: number): Promise<void>;
@@ -104,7 +106,8 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
   createInterface({ input: child.stdout as NodeJS.ReadableStream }).on("line", (line) => {
     try {
       const r = JSON.parse(line) as Report;
-      if (stopped || !finishing) return;
+      if ("words" in r) job.words = r.words;
+      if (stopped || !finishing || "words" in r) return;
       if ("error" in r) problem = r.error;
       else if ("stage" in r) setRecording(mode, id, { stage: r.stage, share: r.share });
       else {
@@ -131,6 +134,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
   });
   const job = {
     live,
+    words: [] as string[],
     ended,
     stop() {
       stopped = true;
@@ -162,6 +166,12 @@ export function follow(id: number, people: number): void {
   if (running.size) return; // the models of two meetings at once are too much for a laptop
   mkdirSync(join(DIR, "sound"), { recursive: true, mode: 0o700 });
   launch(getMode(), id, people, true);
+}
+
+/** The last words said in a meeting being recorded, or nothing when nobody is listening along. */
+export function lastWords(id: number): string[] | undefined {
+  const job = running.get(`${getMode()}-${id}`);
+  return job?.live ? job.words : undefined;
 }
 
 /** Runs beside other work: half of the processor, and behind everything the lead is doing. */

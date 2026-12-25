@@ -1,20 +1,72 @@
 "use client";
-import { type FormEvent, type ReactNode, useState, useTransition } from "react";
+import { type FormEvent, Fragment, type ReactNode, useState, useTransition } from "react";
 import { Button, Panel } from "@/components/ui";
 import type { Recording } from "@/lib/types";
 import { type Result, startTranscript, stopTranscript } from "../actions";
 import { Bar, Check } from "../bar";
 import { PeopleSelect } from "../people-select";
 import { pause, stop, useRecorder } from "../recorder";
-import { length, stamp, timeLeft } from "../shared";
+import { dirOf, length, stamp, timeLeft } from "../shared";
 import { useProgress } from "../use-progress";
 
 /** The last quarter of a minute, a bar for every piece of sound. */
 const BARS = 60;
 const height = (level: number) => Math.max(4, Math.min(100, Math.sqrt(level) * 100));
 
+/** How many words left the front of the line. The last word may still have been growing. */
+function movedBy(before: string[], after: string[]): number {
+  const at = before.findIndex((_, i) => before.slice(i, -1).every((w, j) => w === after[j]));
+  return at < 0 ? before.length : at;
+}
+
+/** The last words said, so that the lead sees at a glance whether the microphone picks the room up. */
+function Heard({ words, on }: { words: string[]; on: boolean }) {
+  const [hidden, setHidden] = useState(false);
+  // Words are numbered as they come, so that only a new one fades in while the older ones move along.
+  const [seen, setSeen] = useState({ words, first: 0 });
+  if (seen.words.join(" ") !== words.join(" ")) {
+    setSeen({ words, first: seen.first + movedBy(seen.words, words) });
+  }
+  return (
+    <section aria-label="Words heard" className="w-full max-w-xl rounded-xl bg-sunk px-4 py-3">
+      <div className="mb-1 flex items-center justify-between gap-2 text-sm text-dim">
+        <h3>What Muster hears</h3>
+        <button type="button" className="rounded underline underline-offset-2" onClick={() => setHidden(!hidden)}>
+          {hidden ? "Show words" : "Hide words"}
+        </button>
+      </div>
+      {!hidden && (
+        // Two lines, whether full or empty, so that nothing below jumps.
+        <p
+          dir={words.length ? dirOf(words.join(" ")) : "ltr"}
+          className="flex h-16 flex-col justify-end overflow-hidden text-xl leading-8"
+        >
+          {words.length ? (
+            <span>
+              {words.map((w, i) => {
+                const age = words.length - 1 - i;
+                const shade = !on || age > 8 ? "text-dim" : age > 0 ? "text-ink" : "font-medium text-brand";
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: counted from the first word ever shown
+                  <Fragment key={seen.first + i}>
+                    <span className={`heard ${shade}`}>{w}</span>{" "}
+                  </Fragment>
+                );
+              })}
+            </span>
+          ) : (
+            <span className="self-center text-base text-dim">
+              Words show up here a few seconds after someone talks.
+            </span>
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function Live() {
-  const { status, seconds, saved, level, problem } = useRecorder();
+  const { status, seconds, saved, level, words, problem } = useRecorder();
   const [heard, setHeard] = useState<number[]>([]);
   // One reading per piece: `seconds` grows with each of them, also when the level stays the same.
   const [last, setLast] = useState(seconds);
@@ -51,6 +103,7 @@ function Live() {
       <p className="hidden motion-reduce:block">
         {status !== "on" ? "Not listening" : heard.slice(-12).some((l) => l >= 0.01) ? "Sound is coming in" : "Quiet"}
       </p>
+      {words && <Heard words={words} on={status === "on"} />}
       <div className="flex flex-wrap justify-center gap-3">
         <Button kind="primary" className="min-w-32" disabled={status === "saving"} onClick={() => stop()}>
           {status === "saving" ? "Saving…" : "Finish"}

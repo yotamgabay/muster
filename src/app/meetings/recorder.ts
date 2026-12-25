@@ -18,9 +18,11 @@ export interface RecorderState {
   saved: number;
   /** 0 to 1. */
   level: number;
+  /** The last words Muster made out. null when it is not listening along. */
+  words: string[] | null;
   problem: string;
 }
-const IDLE: RecorderState = { id: 0, status: "idle", seconds: 0, saved: 0, level: 0, problem: "" };
+const IDLE: RecorderState = { id: 0, status: "idle", seconds: 0, saved: 0, level: 0, words: null, problem: "" };
 let state = IDLE;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<RecorderState>) => {
@@ -41,9 +43,10 @@ export function useRecorder(): RecorderState {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The meeting was deleted, or is as long as it may be. Sending again would not help. */
 class Refused extends Error {}
-async function send(id: number, at: number, bytes: Blob | Int16Array<ArrayBuffer>) {
+/** Resolves with the last words said, when Muster writes them down as the meeting goes. */
+async function send(id: number, at: number, bytes: Blob | Int16Array<ArrayBuffer>): Promise<string[] | null> {
   const res = await fetch(`/api/sound/${id}?at=${at}`, { method: "POST", body: bytes });
-  if (res.ok) return;
+  if (res.ok) return res.status === 204 ? null : ((await res.json()) as { words: string[] }).words;
   if (res.status === 404 || res.status === 413) throw new Refused();
   throw new Error(`Muster answered ${res.status}`);
 }
@@ -68,10 +71,10 @@ function flush(s: Session): Promise<void> {
       while (s.waiting.length) {
         const count = Math.min(s.waiting.length, 400);
         const body = new Blob(s.waiting.slice(0, count));
-        await send(s.id, s.sent, body);
+        const words = await send(s.id, s.sent, body);
         s.waiting.splice(0, count);
         s.sent += body.size;
-        set({ saved: s.sent / 2 / RATE });
+        set({ saved: s.sent / 2 / RATE, words });
       }
       if (state.problem) set({ problem: "" });
     } catch (e) {
@@ -137,7 +140,8 @@ export async function record(about: About, people: number): Promise<number | str
       waiting: [],
       sent: 0,
       sending: null,
-      timer: setInterval(() => flush(s), 3000),
+      // Every second, so that the words on screen keep up with the talk.
+      timer: setInterval(() => flush(s), 1000),
       lock: null,
     };
     session = s;
