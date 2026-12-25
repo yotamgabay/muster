@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { normalizeLlmUrl } from "@/lib/sync/validate";
-import { joinPieces, level, quietest, weave } from "@/worker/transcribe";
+import { blocks, doneFile, joinPieces, level, quietest, weave } from "@/worker/transcribe";
 import { cluster, group, type Local, toTurns, windows } from "@/worker/voices";
 
 const local = (print: number[], seconds: number, start = 0): Local => ({
@@ -69,6 +72,26 @@ describe("sound", () => {
     sound.fill(0, 20_800, 27_200);
     expect(quietest(sound)).toBeGreaterThanOrEqual(20_800);
     expect(quietest(sound) + 16_000 / 3).toBeLessThanOrEqual(27_200);
+  });
+});
+
+describe("following a recording", () => {
+  const read = async (file: string, live: boolean) => {
+    const out: [number, number][] = [];
+    for await (const b of blocks(file, 0, 1, live)) out.push([b.at, b.samples.length]);
+    return out;
+  };
+  it("gives the same blocks as reading it afterwards, also when it ends exactly on a block", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "muster-"));
+    for (const seconds of [20, 300, 601]) {
+      const file = join(dir, `${seconds}.pcm`);
+      writeFileSync(file, new Uint8Array(seconds * 32_000));
+      const after = await read(file, false);
+      writeFileSync(doneFile(file), "0");
+      expect(await read(file, true)).toEqual(after);
+      expect(after.reduce((sum, [, n]) => sum + n, 0)).toBe(seconds * 16_000);
+    }
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
 import { listModels } from "@/lib/meetings/models";
-import { deleteSound, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
+import { deleteSound, follow, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
 import { CORRECTED, summarise } from "@/lib/meetings/summary";
 import {
@@ -83,6 +83,7 @@ export async function startRecording(about: unknown, people: unknown): Promise<A
   if (!isCount(people)) return fail("Choose how many people spoke.");
   const id = store.addRecording(a, people);
   deleteSound(id); // left over from a deleted meeting with the same number
+  if (!store.transcribing()) follow(id, people);
   return { ...done(), id };
 }
 /** Also used to finish a recording whose browser went away, and to try again. */

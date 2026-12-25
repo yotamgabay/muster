@@ -12,9 +12,9 @@ import {
   closeSync,
   createReadStream,
   existsSync,
-  fstatSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readSync,
   renameSync,
   statSync,
@@ -22,6 +22,7 @@ import {
 import { open, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { cluster, type Local, type Turn, toTurns, windows } from "./voices.ts";
 
 const RATE = 16_000;
@@ -169,26 +170,56 @@ function read(fd: number, from: number, to: number): Float32Array {
   return samples;
 }
 
-const blockCount = (file: string) => Math.max(1, Math.ceil(statSync(file).size / 2 / RATE / BLOCK));
+/** How long a recording may stand still before nobody is waiting for it any more. */
+const IDLE = 30 * 60_000;
+/** Written next to a recording once it is complete. Holds how many people talked. */
+export const doneFile = (file: string) => `${file}.done`;
 
-/** Every `step`-th block of the recording, starting with `first`. `at` is its place in seconds. */
-function* blocks(file: string, first: number, step: number) {
-  const fd = openSync(file, "r");
-  try {
-    const size = fstatSync(fd).size >> 1;
+const samplesIn = (file: string) => (statSync(file, { throwIfNoEntry: false })?.size ?? 0) >> 1;
+const blockCount = (file: string) => Math.max(1, Math.ceil(samplesIn(file) / RATE / BLOCK));
+/** A recording that is still going on is complete once it says so. */
+const complete = (file: string, live: boolean) => !live || existsSync(doneFile(file));
+
+/** Waits until `enough`, or until the recording is complete. */
+async function arrival(file: string, live: boolean, enough: number) {
+  let size = samplesIn(file);
+  let grown = Date.now();
+  while (!complete(file, live) && size <= enough) {
+    await setTimeout(2000);
+    const now = samplesIn(file);
+    if (now !== size) grown = Date.now();
+    else if (Date.now() - grown > IDLE) throw new Told("The recording stood still for too long.");
+    size = now;
+  }
+}
+
+/**
+ * Every `step`-th block of the recording, starting with `first`. `at` is its place in seconds. With `live`, blocks
+ * are given as the meeting fills them, and end the same way as if the whole recording had been there.
+ */
+export async function* blocks(file: string, first: number, step: number, live = false) {
+  for (let i = first; ; i += step) {
+    // More than the block, so that it is known not to be the last one.
+    await arrival(file, live, (i + 1) * BLOCK * RATE);
+    const size = samplesIn(file);
     const count = blockCount(file);
-    const edge = (i: number) => {
-      if (i <= 0) return 0;
-      if (i >= count) return size;
-      const from = (i * BLOCK - LOOK) * RATE;
-      return from + quietest(read(fd, from, i * BLOCK * RATE));
-    };
-    for (let i = first; i < count; i += step) {
-      const from = edge(i);
-      yield { index: i, samples: read(fd, from, edge(i + 1)), at: from / RATE };
+    if (i >= count || !size) return;
+    const fd = openSync(file, "r");
+    let samples: Float32Array;
+    let from: number;
+    try {
+      const edge = (n: number) => {
+        if (n <= 0) return 0;
+        if (n >= count) return size;
+        const look = (n * BLOCK - LOOK) * RATE;
+        return look + quietest(read(fd, look, n * BLOCK * RATE));
+      };
+      from = edge(i);
+      samples = read(fd, from, edge(i + 1));
+    } finally {
+      closeSync(fd);
     }
-  } finally {
-    closeSync(fd);
+    yield { index: i, samples, at: from / RATE };
   }
 }
 
@@ -208,7 +239,7 @@ export function joinPieces(tokens: string[], times: number[]): Word[] {
 type Sherpa = typeof import("sherpa-onnx-node");
 
 /** Writes down the words of every `step`-th block, starting at `first`. */
-async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step: number) {
+async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step: number, live: boolean) {
   const recognizer = new sherpa.OnlineRecognizer({
     featConfig: { sampleRate: RATE, featureDim: 80 },
     modelConfig: {
@@ -225,7 +256,7 @@ async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step
     rule2MinTrailingSilence: 1,
     rule3MinUtteranceLength: 60,
   });
-  for (const block of blocks(file, first, step)) {
+  for await (const block of blocks(file, first, step, live)) {
     const words: Word[] = [];
     const stream = recognizer.createStream();
     const take = () => {
@@ -330,10 +361,10 @@ function speechFinder(sherpa: Sherpa, m: Models) {
 }
 
 /** Tells apart the voices of every `step`-th block, starting at `first`. */
-async function listen(sherpa: Sherpa, m: Models, file: string, first: number, step: number) {
+async function listen(sherpa: Sherpa, m: Models, file: string, first: number, step: number, live: boolean) {
   const extractor = new sherpa.SpeakerEmbeddingExtractor({ model: m.voices, numThreads: 1 });
   const speechIn = speechFinder(sherpa, m);
-  for (const block of blocks(file, first, step)) {
+  for await (const block of blocks(file, first, step, live)) {
     const prints = windows(speechIn(block.samples)).flatMap((w) => {
       const stream = extractor.createStream();
       stream.acceptWaveform({ samples: block.samples.subarray(w.start * RATE, w.end * RATE), sampleRate: RATE });
@@ -359,12 +390,16 @@ async function shared<T>(
   file: string,
   dir: string,
   threads: number,
+  live: boolean,
   onNote: (note: Note<T>) => void,
 ): Promise<T[]> {
-  const step = Math.min(threads, HELPERS[job], blockCount(file));
+  // One each while the meeting goes on: there is time, and the laptop is busy recording.
+  const step = live ? 1 : Math.min(threads, HELPERS[job], blockCount(file));
   const found: T[][] = [];
   const helpers = Array.from({ length: step }, (_, first) =>
-    fork(import.meta.filename, [`--${job}`, file, dir, String(first), String(step)], { stdio: "ignore" }),
+    fork(import.meta.filename, [`--${job}`, file, dir, String(first), String(step), live ? "live" : ""], {
+      stdio: "ignore",
+    }),
   );
   const finished = helpers.map(
     (h) =>
@@ -393,44 +428,54 @@ function loadSherpa(): Sherpa {
     throw new Told("The speech engine is missing. Run npm install in the Muster folder, then try again.");
   }
 }
-async function main([file, dir, people, threadCount]: string[]) {
+async function main([file, dir, people, threadCount]: string[], live: boolean) {
   if (!file || !dir) throw new Told("Nothing to transcribe.");
   const threads = Number(threadCount) || 2;
   await getModels(dir);
   // Loaded here only to say clearly when it is missing.
   loadSherpa();
   report({ stage: "words", share: 0 });
-  const seconds = statSync(file).size / 2 / RATE;
+  const seconds = () => samplesIn(file) / RATE;
   // Both go on at once. Only the words are reported until they are done.
   let wordsDone = false;
   let voiced = 0;
   let heard = 0;
   const share = () => voiced / blockCount(file);
   const found =
-    Number(people) === 1
+    // While the meeting goes on, how many talk may still be changed.
+    Number(people) === 1 && !live
       ? Promise.resolve([])
-      : shared<Local>("voices", file, dir, threads, (note) => {
+      : shared<Local>("voices", file, dir, threads, live, (note) => {
           if (!("found" in note)) return;
           voiced++;
           if (wordsDone) report({ stage: "voices", share: share() });
         });
   // A failure is dealt with where it is awaited, not while the words are still being written.
   found.catch(() => {});
-  const words = await shared<Word>("words", file, dir, threads, (note) => {
+  const words = await shared<Word>("words", file, dir, threads, live, (note) => {
     if (!("heard" in note)) return;
     heard += note.heard;
-    report({ stage: "words", share: Math.min(1, heard / seconds) });
+    report({ stage: "words", share: Math.min(1, heard / seconds()) });
   });
   if (!words.length) throw new Told("No speech was heard in this recording. Check that the right microphone was used.");
   wordsDone = true;
   report({ stage: "voices", share: share() });
-  report({ segments: weave(words, toTurns(await found, Number(people) || 0)), seconds });
+  const locals = await found;
+  const talked = Number(live ? readFileSync(doneFile(file), "utf8") : people) || 0;
+  report({ segments: weave(words, talked === 1 ? [] : toTurns(locals, talked)), seconds: seconds() });
 }
 /** A helper process; see shared(). */
-async function help(job: keyof typeof JOBS, [file, dir, first, step]: string[]) {
+async function help(job: keyof typeof JOBS, [file, dir, first, step, live]: string[]) {
   process.on("disconnect", () => process.exit(1));
-  await JOBS[job](loadSherpa(), await getModels(dir ?? ""), file ?? "", Number(first), Number(step));
+  const models = await getModels(dir ?? "");
+  await JOBS[job](loadSherpa(), models, file ?? "", Number(first), Number(step), live === "live");
   process.exit(0);
+}
+
+function fail(e: unknown) {
+  report({ error: e instanceof Told ? e.message : "The speech engine stopped unexpectedly." });
+  if (!(e instanceof Told)) console.error(e);
+  process.exit(1);
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
@@ -438,9 +483,8 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
   process.stdout.on("error", () => process.exit(1));
   const args = process.argv.slice(2);
   const job = args[0] === "--words" ? "words" : args[0] === "--voices" ? "voices" : null;
-  (job ? help(job, args.slice(1)) : main(args)).catch((e) => {
-    report({ error: e instanceof Told ? e.message : "The speech engine stopped unexpectedly." });
-    if (!(e instanceof Told)) console.error(e);
-    process.exit(1);
-  });
+  const live = args[0] === "--live";
+  // While recording, this waits for hours. It must not outlive Muster.
+  if (live) process.stdin.on("end", () => process.exit(1)).resume();
+  (job ? help(job, args.slice(1)) : main(live ? args.slice(1) : args, live)).then(() => live && process.exit(0), fail);
 }

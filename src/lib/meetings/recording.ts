@@ -1,13 +1,23 @@
 /** Recordings: the sound file, and the process that turns it into a transcript. */
 import { spawn } from "node:child_process";
-import { closeSync, constants, ftruncateSync, mkdirSync, openSync, rmSync, statSync, writeSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  ftruncateSync,
+  mkdirSync,
+  openSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { availableParallelism, constants as os, setPriority } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Report, Spoken } from "../../worker/transcribe";
 import { DIR, getMode, type Mode } from "../db";
 import type { Transcript } from "../types";
-import { getMeeting, saveTranscript, setRecording } from "./store";
+import { getMeeting, getRecording, saveTranscript, setRecording } from "./store";
 
 /** 16 kHz mono, 16 bit: what the speech model listens to, and about 115 MB an hour. */
 export const RATE = 16_000;
@@ -33,7 +43,10 @@ export function writeSound(id: number, offset: number, bytes: Uint8Array): boole
 export function soundBytes(id: number, mode?: Mode): number {
   return statSync(soundFile(id, mode), { throwIfNoEntry: false })?.size ?? 0;
 }
-export const deleteSound = (id: number) => rmSync(soundFile(id), { force: true });
+export function deleteSound(id: number) {
+  rmSync(soundFile(id), { force: true });
+  rmSync(doneFile(soundFile(id)), { force: true });
+}
 
 /** Speakers are numbered from 1, in the order they are first heard. */
 export function toTranscript(segments: Spoken[], seconds: number): Transcript {
@@ -45,18 +58,28 @@ export function toTranscript(segments: Spoken[], seconds: number): Transcript {
   };
 }
 
-/** How to stop each job. Global, because pages can get their own copy of this module. */
-const shared = globalThis as { musterJobs?: Map<string, () => void> };
+/** Every running worker. Global, because pages can get their own copy of this module. */
+interface Job {
+  live: boolean;
+  stop(): void;
+  /** Takes up the result of a job that has followed the recording. */
+  finish(people: number): Promise<void>;
+}
+const shared = globalThis as { musterJobs?: Map<string, Job> };
 shared.musterJobs ??= new Map();
 const running = shared.musterJobs;
 
-/** Runs beside other work: half of the processor, and behind everything the lead is doing. */
-export function transcribe(id: number, people: number): Promise<void> {
-  const mode = getMode();
-  setRecording(mode, id, { state: "working", people, stage: "models", share: 0, message: "" });
+const doneFile = (file: string) => `${file}.done`;
+
+/**
+ * Starts the worker behind everything the lead is doing. With `live` it follows a recording that is still going on,
+ * on one core for each part, and says nothing to the database until it is asked to finish.
+ */
+function launch(mode: Mode, id: number, people: number, live: boolean): Job & { ended: Promise<void> } {
   const root = /*turbopackIgnore: true*/ process.cwd();
-  const threads = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
+  const threads = live ? 1 : Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
   const args = ["--no-warnings", "--use-system-ca", join(root, "src", "worker", "transcribe.ts")];
+  if (live) args.push("--live");
   const child = spawn(
     process.execPath,
     [...args, soundFile(id, mode), join(DIR, "models"), String(people), String(threads)],
@@ -64,7 +87,8 @@ export function transcribe(id: number, people: number): Promise<void> {
     {
       cwd: root,
       env: { ...process.env, NODE_OPTIONS: "", NODE_USE_ENV_PROXY: "1" },
-      stdio: ["ignore", "pipe", "ignore"],
+      // The open input tells a worker that waits for a recording that Muster is still there.
+      stdio: [live ? "pipe" : "ignore", "pipe", "ignore"],
     },
   );
   try {
@@ -73,17 +97,14 @@ export function transcribe(id: number, people: number): Promise<void> {
     // Not allowed here; it just runs at normal priority.
   }
   const name = `${mode}-${id}`;
+  let finishing = !live;
   let stopped = false;
-  running.set(name, () => {
-    stopped = true;
-    child.kill();
-  });
   let problem = "The speech engine stopped unexpectedly.";
   let ready = false;
-  createInterface({ input: child.stdout }).on("line", (line) => {
+  createInterface({ input: child.stdout as NodeJS.ReadableStream }).on("line", (line) => {
     try {
       const r = JSON.parse(line) as Report;
-      if (stopped) return;
+      if (stopped || !finishing) return;
       if ("error" in r) problem = r.error;
       else if ("stage" in r) setRecording(mode, id, { stage: r.stage, share: r.share });
       else {
@@ -94,18 +115,65 @@ export function transcribe(id: number, people: number): Promise<void> {
       problem = "The transcript could not be saved.";
     }
   });
-  return new Promise((ok) => {
+  let over = false;
+  const ended = new Promise<void>((ok) => {
     const end = () => {
-      running.delete(name);
-      if (!ready) setRecording(mode, id, { state: "failed", message: stopped ? "Stopped." : problem });
+      if (over) return;
+      over = true;
+      if (running.get(name) === job) running.delete(name);
+      // A job that followed the recording gets a second chance from the start; see finish().
+      if (finishing && !live && !ready)
+        setRecording(mode, id, { state: "failed", message: stopped ? "Stopped." : problem });
       ok();
     };
     child.on("close", end);
     child.on("error", end);
   });
+  const job = {
+    live,
+    ended,
+    stop() {
+      stopped = true;
+      child.kill();
+      if (live && finishing) setRecording(mode, id, { state: "failed", message: "Stopped." });
+    },
+    async finish(count: number) {
+      finishing = true;
+      setRecording(mode, id, { state: "working", people: count, stage: "words", share: 0, message: "" });
+      writeFileSync(doneFile(soundFile(id, mode)), String(count), { mode: 0o600 });
+      await ended;
+      if (ready || stopped) return;
+      if (getMode() === mode && getRecording(id)) await transcribe(id, count);
+      else setRecording(mode, id, { state: "failed", message: problem });
+    },
+  };
+  running.set(name, job);
+  return job;
+}
+
+/** Writes down a meeting while it is recorded, so that little is left to do at the end. */
+export function follow(id: number, people: number): void {
+  // Only one meeting is recorded at a time, so an earlier follower has nobody waiting for it.
+  for (const [name, job] of running)
+    if (job.live) {
+      job.stop();
+      running.delete(name);
+    }
+  if (running.size) return; // the models of two meetings at once are too much for a laptop
+  mkdirSync(join(DIR, "sound"), { recursive: true, mode: 0o700 });
+  launch(getMode(), id, people, true);
+}
+
+/** Runs beside other work: half of the processor, and behind everything the lead is doing. */
+export function transcribe(id: number, people: number): Promise<void> {
+  const mode = getMode();
+  const follower = running.get(`${mode}-${id}`);
+  if (follower?.live) return follower.finish(people);
+  setRecording(mode, id, { state: "working", people, stage: "models", share: 0, message: "" });
+  return launch(mode, id, people, false).ended;
 }
 export function stopTranscribing(id: number) {
-  running.get(`${getMode()}-${id}`)?.();
+  running.get(`${getMode()}-${id}`)?.stop();
 }
 
 /** A meeting that can still take in sound. */
