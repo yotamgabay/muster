@@ -1,0 +1,167 @@
+import { DatabaseSync } from "node:sqlite";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type {
+  DirectoryUser, Holiday, Issue, Member, PresenceEntry, PresenceStatus, PullRequest,
+  SecretName, Settings, Snapshot, Sprint, SyncRun, Transition,
+} from "./types";
+import { seedDemo } from "./demo";
+
+const DIR = process.env.MUSTER_DATA_DIR ?? join(process.cwd(), "data");
+
+/** Sample data lives in its own file, so it can never mix with real data. */
+export type Mode = "demo" | "live";
+export function getMode(): Mode {
+  const f = join(DIR, "mode");
+  return existsSync(f) && readFileSync(f, "utf8").trim() === "live" ? "live" : "demo";
+}
+export function setMode(mode: Mode) {
+  mkdirSync(DIR, { recursive: true, mode: 0o700 });
+  writeFileSync(join(DIR, "mode"), mode);
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS member (id INTEGER PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', focus INTEGER NOT NULL DEFAULT 100, jiraAccountId TEXT UNIQUE, githubLogin TEXT UNIQUE COLLATE NOCASE, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS presence (memberId INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, day TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY (memberId, day));
+CREATE TABLE IF NOT EXISTS holiday (day TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT);
+CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
+CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, issueKey TEXT, url TEXT);
+CREATE TABLE IF NOT EXISTS sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT);
+CREATE TABLE IF NOT EXISTS directory (source TEXT, id TEXT, name TEXT, PRIMARY KEY (source, id));
+CREATE TABLE IF NOT EXISTS sync_run (id INTEGER PRIMARY KEY, source TEXT, finishedAt TEXT, ok INTEGER, message TEXT);
+CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS secret (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+`;
+
+const open = new Map<string, DatabaseSync>();
+export function db(mode: Mode = getMode()): DatabaseSync {
+  const file = join(DIR, mode === "demo" ? "demo.db" : "muster.db");
+  let d = open.get(file);
+  if (!d) {
+    mkdirSync(DIR, { recursive: true, mode: 0o700 });
+    d = new DatabaseSync(file);
+    chmodSync(file, 0o600); // holds API tokens and personal absence data
+    d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
+    d.exec(SCHEMA);
+    open.set(file, d);
+    if (mode === "demo") tx(d, () => { if (!d!.prepare("SELECT 1 FROM member LIMIT 1").get()) seedDemo(d!); });
+  }
+  return d;
+}
+
+export function tx<T>(d: DatabaseSync, fn: () => T): T {
+  d.exec("BEGIN IMMEDIATE");
+  try { const r = fn(); d.exec("COMMIT"); return r; }
+  catch (e) { d.exec("ROLLBACK"); throw e; }
+}
+
+type Val = string | number | null;
+/** Insert-or-replace rows by primary key, keeping foreign-key children. */
+export function upsert(d: DatabaseSync, table: string, pk: string[], rows: object[]) {
+  if (!rows.length) return;
+  const cols = Object.keys(rows[0]!);
+  const q = (c: string) => `"${c}"`;
+  const rest = cols.filter((c) => !pk.includes(c));
+  const stmt = d.prepare(
+    `INSERT INTO "${table}" (${cols.map(q)}) VALUES (${cols.map(() => "?")}) ON CONFLICT (${pk.map(q)}) ` +
+    (rest.length ? `DO UPDATE SET ${rest.map((c) => `${q(c)}=excluded.${q(c)}`)}` : "DO NOTHING"));
+  for (const r of rows) stmt.run(...cols.map((c) => {
+    const v = (r as Record<string, unknown>)[c];
+    return (typeof v === "boolean" ? Number(v) : v ?? null) as Val;
+  }));
+}
+// Spread: node:sqlite rows have a null prototype, which React refuses to pass to client components.
+const all = <T>(sql: string, ...p: Val[]) => db().prepare(sql).all(...p).map((r) => ({ ...r })) as T[];
+
+/* members */
+export function listMembers(): Member[] {
+  return all<Member>("SELECT * FROM member ORDER BY name").map((m) => ({ ...m, active: !!m.active }));
+}
+export function saveMember(m: Omit<Member, "id"> & { id?: number }): number {
+  const v = [m.name, m.role, m.focus, m.jiraAccountId || null, m.githubLogin || null, Number(m.active)];
+  if (m.id) {
+    db().prepare("UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=? WHERE id=?").run(...v, m.id);
+    return m.id;
+  }
+  return Number(db().prepare("INSERT INTO member (name, role, focus, jiraAccountId, githubLogin, active) VALUES (?,?,?,?,?,?)").run(...v).lastInsertRowid);
+}
+export function deleteMember(id: number) { db().prepare("DELETE FROM member WHERE id=?").run(id); }
+
+/* presence */
+export function listPresence(from: string, to: string): PresenceEntry[] {
+  return all("SELECT * FROM presence WHERE day BETWEEN ? AND ?", from, to);
+}
+/** status null clears the days. */
+export function setPresence(cells: { memberId: number; day: string }[], status: PresenceStatus | null) {
+  const d = db();
+  tx(d, () => {
+    if (status) upsert(d, "presence", ["memberId", "day"], cells.map((c) => ({ memberId: c.memberId, day: c.day, status })));
+    else { const s = d.prepare("DELETE FROM presence WHERE memberId=? AND day=?"); for (const c of cells) s.run(c.memberId, c.day); }
+  });
+}
+export function listHolidays(): Holiday[] { return all("SELECT * FROM holiday ORDER BY day"); }
+export function setHoliday(day: string, name: string | null) {
+  if (name) upsert(db(), "holiday", ["day"], [{ day, name }]);
+  else db().prepare("DELETE FROM holiday WHERE day=?").run(day);
+}
+
+/* settings */
+export const DEFAULT_SETTINGS: Settings = {
+  workWeek: [1, 2, 3, 4, 5],
+  devStatuses: ["In Progress", "In Development"],
+  reviewStatuses: ["In Review", "Code Review"],
+  doneStatuses: ["Done", "Closed"],
+  historyDays: 90,
+  jiraSite: "", jiraEmail: "", jiraProjects: [], jiraBoardId: null, githubRepos: [],
+};
+export function getSettings(): Settings {
+  const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+  for (const r of all<{ key: string; value: string }>("SELECT * FROM setting")) s[r.key] = JSON.parse(r.value);
+  return s as unknown as Settings;
+}
+export function saveSettings(patch: Partial<Settings>) {
+  upsert(db(), "setting", ["key"], Object.entries(patch).map(([key, v]) => ({ key, value: JSON.stringify(v) })));
+}
+/** Server-only. Never pass the value to a client component; use hasSecret for UI. */
+export function getSecret(name: SecretName): string | null {
+  return all<{ value: string }>("SELECT value FROM secret WHERE name=?", name)[0]?.value ?? null;
+}
+export function hasSecret(name: SecretName): boolean { return getSecret(name) !== null; }
+export function setSecret(name: SecretName, value: string | null) {
+  if (value) upsert(db(), "secret", ["name"], [{ name, value }]);
+  else db().prepare("DELETE FROM secret WHERE name=?").run(name);
+}
+
+/* synced data */
+export const listSprints = () => all<Sprint>("SELECT * FROM sprint ORDER BY startAt");
+export const listDirectory = () => all<DirectoryUser>("SELECT * FROM directory ORDER BY name");
+export function lastSyncs(): SyncRun[] {
+  return all<SyncRun>("SELECT * FROM sync_run WHERE id IN (SELECT MAX(id) FROM sync_run GROUP BY source)").map((r) => ({ ...r, ok: !!r.ok }));
+}
+export function recordSync(source: SyncRun["source"], ok: boolean, message: string) {
+  db().prepare("INSERT INTO sync_run (source, finishedAt, ok, message) VALUES (?,?,?,?)").run(source, new Date().toISOString(), Number(ok), message);
+}
+/** Replaces each given issue's transitions with the given ones. */
+export function saveJira(data: { issues: Issue[]; transitions: Transition[]; sprints: Sprint[]; users: DirectoryUser[] }) {
+  const d = db();
+  tx(d, () => {
+    upsert(d, "issue", ["key"], data.issues);
+    const del = d.prepare("DELETE FROM transition WHERE issueKey=?");
+    for (const i of data.issues) del.run(i.key);
+    upsert(d, "transition", ["issueKey", "at", "from", "to"], data.transitions);
+    upsert(d, "sprint", ["id"], data.sprints);
+    upsert(d, "directory", ["source", "id"], data.users);
+  });
+}
+export function saveGithub(data: { pulls: PullRequest[]; users: DirectoryUser[] }) {
+  const d = db();
+  tx(d, () => { upsert(d, "pull", ["id"], data.pulls); upsert(d, "directory", ["source", "id"], data.users); });
+}
+export function loadSnapshot(): Snapshot {
+  return {
+    members: listMembers(), presence: all("SELECT * FROM presence"), holidays: listHolidays(),
+    issues: all("SELECT * FROM issue"), transitions: all('SELECT * FROM transition ORDER BY at'),
+    pulls: all("SELECT * FROM pull"), sprints: listSprints(), settings: getSettings(),
+  };
+}

@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --c-ground: light-dark(#e9eaec, #141517);
+  --c-panel: light-dark(#ffffff, #1d1f22);
+  --c-sunk: light-dark(#dcdee1, #0d0e0f);
+  --c-line: light-dark(#cfd2d6, #34373c);
+  --c-ink: light-dark(#121315, #f1f2f3);
+  --c-dim: light-dark(#555a61, #a3a8b0);
+  --c-accent: light-dark(#d94400, #ff6a2b);
+  --c-office: light-dark(#1f7a4d, #3fae78);
+  --c-remote: light-dark(#2b62c9, #6c9bf5);
+  --c-vacation: light-dark(#e0a100, #f0bb35);
+  --c-sick: light-dark(#c2255c, #f06595);
+  --c-other: light-dark(#7a4fb5, #a988dd);
+}
+@theme inline {
+  --color-*: initial;
+  --color-ground: var(--c-ground);
+  --color-panel: var(--c-panel);
+  --color-sunk: var(--c-sunk);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-dim: var(--c-dim);
+  --color-accent: var(--c-accent);
+  --color-office: var(--c-office);
+  --color-remote: var(--c-remote);
+  --color-vacation: var(--c-vacation);
+  --color-sick: var(--c-sick);
+  --color-other: var(--c-other);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+@layer base {
+  body { background: var(--c-ground); color: var(--c-ink); font-family: var(--font-geist-sans), system-ui, sans-serif; font-size: 15px; line-height: 1.5; }
+  button, select, summary, label[for] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+}

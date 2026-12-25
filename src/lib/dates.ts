@@ -1,0 +1,35 @@
+/** Local-day helpers. Never use toISOString() to get a day: it shifts across time zones. */
+export function toDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export function fromDay(day: string): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y!, m! - 1, d!);
+}
+export function addDays(day: string, n: number): string {
+  const d = fromDay(day);
+  d.setDate(d.getDate() + n);
+  return toDay(d);
+}
+export function today(): string { return toDay(new Date()); }
+/** Inclusive on both ends. */
+export function dayRange(start: string, end: string): string[] {
+  const out: string[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+export function weekday(day: string): number { return fromDay(day).getDay(); }
+export function isDay(v: unknown): v is string {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && toDay(fromDay(v)) === v;
+}
+/** First day of the week containing `day`, given the first working weekday (0 = Sunday). */
+export function weekStart(day: string, first: number): string {
+  return addDays(day, -((weekday(day) - first + 7) % 7));
+}
+export function formatDay(day: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }): string {
+  return fromDay(day).toLocaleDateString("en-GB", opts);
+}
+/** "0.4 d", "3.2 d", "–" */
+export function formatDays(n: number | null): string {
+  return n === null ? "–" : `${n < 10 ? n.toFixed(1) : Math.round(n)} d`;
+}
