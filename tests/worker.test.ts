@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeLlmUrl } from "@/lib/sync/validate";
-import { joinPieces, weave } from "@/worker/transcribe";
+import { joinPieces, level, quietest, weave } from "@/worker/transcribe";
 import { cluster, group, type Local, toTurns, windows } from "@/worker/voices";
 
 const local = (print: number[], seconds: number, start = 0): Local => ({
@@ -54,6 +54,21 @@ describe("voices within a block", () => {
     ]);
     expect(found.map((l) => l.seconds)).toEqual([3, 1]);
     expect(cluster([])).toEqual([]);
+  });
+});
+
+describe("sound", () => {
+  it("turns quiet speech up and leaves loud speech alone", () => {
+    const wave = (size: number) => Float32Array.from({ length: 16_000 }, (_, i) => Math.sin(i / 7) * size);
+    expect(Math.max(...level(wave(0.01)))).toBeCloseTo(0.2, 2);
+    expect(Math.max(...level(wave(0.8)))).toBeCloseTo(0.8, 2);
+    expect(level(new Float32Array(100))).toEqual(new Float32Array(100));
+  });
+  it("finds a pause to cut at", () => {
+    const sound = new Float32Array(48_000).fill(0.5);
+    sound.fill(0, 20_800, 27_200);
+    expect(quietest(sound)).toBeGreaterThanOrEqual(20_800);
+    expect(quietest(sound) + 16_000 / 3).toBeLessThanOrEqual(27_200);
   });
 });
 
