@@ -76,17 +76,17 @@ function Tiles({
   className: string;
 }) {
   return (
-    <ul aria-label={label} className={`${className} grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6`.trim()}>
+    <ul aria-label={label} className={`${className} grid grid-cols-3 gap-2 xl:grid-cols-6`.trim()}>
       {members.map((m) => {
         const st = marked.get(m.id);
         return (
           <li key={m.id} className="min-w-0">
             <Link
               href={`/people/${m.id}`}
-              className={`flex h-24 flex-col justify-between rounded-lg p-3 sm:h-28 sm:p-4 ${st ? ON[st] : "border-2 border-dashed border-dim"}`}
+              className={`flex h-20 flex-col justify-between rounded-lg p-2 sm:h-28 sm:p-4 ${st ? ON[st] : "border-2 border-dashed border-dim"}`}
             >
-              <span className="line-clamp-2 text-lg font-medium leading-tight sm:text-xl">{m.name}</span>
-              <span>{st ? PRESENCE_META[st].label : "Not marked"}</span>
+              <span className="line-clamp-2 break-words text-base font-medium leading-tight sm:text-xl">{m.name}</span>
+              <span className="whitespace-nowrap max-sm:text-sm">{st ? PRESENCE_META[st].label : "Not marked"}</span>
             </Link>
           </li>
         );
@@ -204,7 +204,7 @@ export default function TodayPage() {
           </Panel>
         )}
 
-        <Panel title={items.length ? "Needs you" : "Nothing needs you right now"}>
+        <Panel title={items.length ? "Needs you" : "Nothing needs you right now"} className="max-lg:order-first">
           {items.length > 0 && (
             <ul className="-my-3 divide-y divide-line">
               {items.slice(0, 3).map((x) => (
