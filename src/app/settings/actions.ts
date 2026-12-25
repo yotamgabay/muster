@@ -93,22 +93,26 @@ function githubAccess(form: unknown) {
   return { host, auth, token } as const;
 }
 
+/** The repositories typed in. A string means the input was refused. */
+function repoList(form: unknown, host: string): string[] | string {
+  const lines = list(text(form, "repos"), /[\n,]+/);
+  if (lines.length > 50) return "Add at most 50 repositories.";
+  const repos = lines.map((l) => normalizeRepo(l, host));
+  const bad = lines.find((_, i) => !repos[i])?.slice(0, 60);
+  if (bad?.includes("/")) return `"${bad}" is not in owner/repo form or is not on ${host}.`;
+  if (bad) return `"${bad}" needs its owner too, such as your-org/${bad}. You can also paste its address.`;
+  // GitHub ignores case in names, so the same repository typed twice is kept once.
+  return [...new Map(repos.flatMap((r) => (r ? [[r.toLowerCase(), r] as const] : []))).values()];
+}
+
 export async function saveGithubConnection(form: FormData): Promise<Result> {
   if (getMode() === "demo") return fail(DEMO);
   const access = githubAccess(form);
   if (typeof access === "string") return fail(access);
   const { host, auth, token } = access;
-  const lines = list(text(form, "repos"), /[\n,]+/);
-  const repos = lines.map((l) => normalizeRepo(l, host));
-  const bad = lines.find((_, i) => !repos[i]);
-  if (bad) return fail(`"${bad.slice(0, 60)}" is not in owner/repo form or is not on ${host}.`);
-  if (lines.length > 50) return fail("Add at most 50 repositories.");
-  saveSettings({
-    githubHost: host,
-    githubAuth: auth,
-    // GitHub ignores case in names, so the same repository typed twice is kept once.
-    githubRepos: [...new Map(repos.flatMap((r) => (r ? [[r.toLowerCase(), r] as const] : []))).values()],
-  });
+  const repos = repoList(form, host);
+  if (typeof repos === "string") return fail(repos);
+  saveSettings({ githubHost: host, githubAuth: auth, githubRepos: repos });
   // With the CLI no token is kept.
   if (auth === "cli") setSecret("githubToken", null);
   else if (token) setSecret("githubToken", token);
@@ -123,9 +127,14 @@ export async function checkGithubConnection(form: FormData): Promise<Result> {
   const access = githubAccess(form);
   if (typeof access === "string") return fail(access);
   const token = access.auth === "token" ? access.token || getSecret("githubToken") || "" : "";
+  const repos = repoList(form, access.host);
+  if (typeof repos === "string") return fail(repos);
   try {
-    const login = await checkGithub({ ...access, token }, githubNet(access.host, access.auth));
-    return { ok: true, message: `Connected to ${access.host} as ${login}.` };
+    const login = await checkGithub({ ...access, token }, githubNet(access.host, access.auth), repos);
+    const read = repos.length
+      ? ` ${repos.length === 1 ? "The repository" : `All ${repos.length} repositories`} can be read.`
+      : "";
+    return { ok: true, message: `Connected to ${access.host} as ${login}.${read}` };
   } catch (e) {
     return fail(e instanceof SyncError ? e.message : "The check failed unexpectedly.");
   }

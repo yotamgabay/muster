@@ -174,9 +174,16 @@ function client(cfg: GithubAccess, net: Net): Graphql {
   };
 }
 
-/** Confirms the sign-in works and returns the account's login. */
-export async function checkGithub(cfg: GithubAccess, net: Net): Promise<string> {
-  const data = await client(cfg, net)<{ viewer: { login: string } }>("query { viewer { login } }", {}, "your account");
+const CAN_READ = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { pullRequests(first: 1) { totalCount } } }`;
+
+/** Confirms that the sign-in works and can read each repository, and returns the account's login. */
+export async function checkGithub(cfg: GithubAccess, net: Net, repos: string[] = []): Promise<string> {
+  const graphql = client(cfg, net);
+  const data = await graphql<{ viewer: { login: string } }>("query { viewer { login } }", {}, "your account");
+  for (const repo of repos) {
+    const [owner, name] = repo.split("/");
+    await graphql(CAN_READ, { owner, name }, `repository ${repo}`);
+  }
   return data.viewer.login;
 }
 

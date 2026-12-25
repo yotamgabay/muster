@@ -251,11 +251,12 @@ export function GithubForm(p: {
           className={inputClass}
         />
       </Field>
-      <Field label="Repositories" htmlFor="github-repos" hint="One per line, as owner/repo.">
+      <Field label="Repositories" htmlFor="github-repos" hint="One per line, as owner/repo, or paste its address.">
         <textarea
           id="github-repos"
           name="repos"
           rows={3}
+          placeholder="your-org/your-repo"
           defaultValue={p.repos.join("\n")}
           autoCapitalize="none"
           spellCheck={false}

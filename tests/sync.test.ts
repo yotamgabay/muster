@@ -505,3 +505,21 @@ describe("sync runs", () => {
     expect((await sync.syncGithub()).message).toMatch(/nothing was saved/);
   });
 });
+
+describe("checking the repositories", () => {
+  const gh = { host: "github.com", auth: "token" as const, token: "x".repeat(20) };
+  it("fails on one that cannot be read, and names it", async () => {
+    const asked: unknown[] = [];
+    const net = {
+      fetch: (async (_: unknown, init: RequestInit) => {
+        const { variables } = JSON.parse(String(init.body));
+        asked.push(variables);
+        if (variables.name === "gone") return Response.json({ errors: [{ type: "NOT_FOUND" }] });
+        return Response.json({ data: { viewer: { login: "ann" } } });
+      }) as typeof fetch,
+    };
+    expect(await checkGithub(gh, net, ["acme/app"])).toBe("ann");
+    expect(asked).toContainEqual({ owner: "acme", name: "app" });
+    await expect(checkGithub(gh, net, ["acme/gone"])).rejects.toThrow("No access to repository acme/gone");
+  });
+});
