@@ -68,9 +68,9 @@ export type Hit = Pick<MeetingLine, "n" | "at" | "text"> & {
 export function searchLines(words: string, limit = 50): Hit[] {
   const like = `%${words.replace(/[\\%_]/g, "\\$&")}%`;
   return all<Hit>(
-    `SELECT l.meetingId, l.n, l.at, l.text, m.title, m.day, COALESCE(mb.name, NULLIF(v.name, ''), v.label) AS who
+    `SELECT l.meetingId, l.n, l.at, l.text, m.title, m.day, COALESCE(mb.name, NULLIF(v.name, ''), v.label, '') AS who
      FROM meeting_line l JOIN meeting m ON m.id = l.meetingId
-     JOIN voice v ON v.id = l.voiceId LEFT JOIN member mb ON mb.id = v.memberId
+     LEFT JOIN voice v ON v.id = l.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      WHERE l.text LIKE ? ESCAPE '\\' ORDER BY m.day DESC, m.id DESC, l.n LIMIT ?`,
     like,
     limit,

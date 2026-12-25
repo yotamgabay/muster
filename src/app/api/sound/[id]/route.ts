@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { Readable } from "node:stream";
+import { ReadableStream as WebStream } from "node:stream/web";
 import { MAX_BYTES, RATE, soundBytes, soundFile, takesSound, writeSound } from "@/lib/meetings/recording";
 import { getMeeting, getRecording } from "@/lib/meetings/store";
 
@@ -60,7 +60,7 @@ export async function GET(req: Request, c: Context) {
   const from = m ? Number(m[1]) : 0;
   const to = m?.[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
   if (from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${total}` } });
-  return new Response(Readable.toWeb(Readable.from(wav(soundFile(id), size, from, to))) as ReadableStream, {
+  return new Response(WebStream.from(wav(soundFile(id), size, from, to)) as ReadableStream, {
     status: m ? 206 : 200,
     headers: {
       "content-type": "audio/wav",
