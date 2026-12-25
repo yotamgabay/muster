@@ -1,0 +1,17 @@
+{
+  "name": "peer-review",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Review the current changes and record what must be fixed.",
+  "files": [
+    "**/*.rein"
+  ],
+  "engines": {
+    "rein": "^0.1.0"
+  },
+  "muster": {
+    "title": "Peer review",
+    "changesCode": false,
+    "hidden": true
+  }
+}

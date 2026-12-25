@@ -1,0 +1,41 @@
+import { make_green } from "./make_green";
+
+@timeout("2h")
+/**
+ * Fix what the reviews found, then have the strong model confirm it.
+ */
+export default async function fix_findings(
+  /** What was the change meant to do? */
+  goal: string,
+) {
+  /** Did you fix every point that must be fixed? */
+  const fixed: boolean = await request(
+    delegate(
+      model=`light writer`,
+      task=`Fix every point under must fix in .factory/review.md and
+      .factory/security.md, and the secrets that .factory/checks.log names, if
+      any. Follow the exact fix that is given. Leave the optional ideas. The
+      change was meant to do this: ${goal}`,
+    ),
+  );
+
+  /** Is every point now really fixed? */
+  const confirmed: boolean = await request(
+    delegate(
+      model=`strong writer`,
+      task=`Another agent fixed the points in .factory/review.md and
+      .factory/security.md. Read .factory/diff.patch and confirm each one in
+      the code. Fix what is still wrong yourself, with the smallest change.
+      Answer no only when a point remains that you cannot fix.`,
+    ),
+  );
+
+  if (!confirmed) {
+    return `failed`;
+  }
+
+  /** Do the checks still pass? */
+  const green: "passed" | "failed" = await make_green(goal=goal);
+
+  return `${green}`;
+}

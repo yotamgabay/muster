@@ -1,0 +1,20 @@
+{
+  "name": "feature",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plan, build, test, review and secure one feature.",
+  "files": [
+    "**/*.rein"
+  ],
+  "engines": {
+    "rein": "^0.1.0"
+  },
+  "dependencies": {
+    "plan": "^0.1.0",
+    "quality-gate": "^0.1.0"
+  },
+  "muster": {
+    "title": "Build a feature",
+    "changesCode": true
+  }
+}

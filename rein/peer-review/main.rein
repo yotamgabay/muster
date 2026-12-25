@@ -1,0 +1,26 @@
+@timeout(0)
+/**
+ * Review the current changes and record what must be fixed.
+ */
+export default async function main(
+  /** What was the change meant to do? */
+  goal: string,
+) {
+  /** What is the result of the review? */
+  const verdict: "clean" | "must fix" = await request(
+    delegate(
+      model=`strong writer`,
+      task=`Review .factory/diff.patch as a demanding senior engineer. The goal
+      was: ${goal}
+
+      Check it against .factory/plan.md when that exists. Look for wrong
+      behaviour, missed acceptance criteria and edge cases, tests that prove
+      little, duplicated or dead code, unclear names, and conventions of this
+      repository that were broken. Open the changed files to confirm each
+      point. Write .factory/review.md and change nothing else: first what must
+      be fixed, each with file, line and the exact fix; then optional ideas.
+      Only a real defect or a missed criterion belongs under must fix.`,
+    ),
+  );
+  return `${verdict}`;
+}

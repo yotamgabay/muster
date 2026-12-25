@@ -1,0 +1,32 @@
+@timeout(0)
+/**
+ * Check the current changes for security problems.
+ */
+export default async function main(
+  /** What was the change meant to do? */
+  goal: string,
+) {
+  /** Is the change free of secrets? */
+  const no_secrets: boolean = await request(`Run the check "secrets".`);
+
+  if (!no_secrets) {
+    return `must fix`;
+  }
+
+  /** Did the security review find something that must be fixed? */
+  const verdict: "clean" | "must fix" = await request(
+    delegate(
+      model=`strong writer`,
+      task=`Review .factory/diff.patch for security only. The goal was: ${goal}
+
+      Follow every input from outside to where it is used. Look for injection,
+      unsafe HTML, missing validation or permission checks, path tricks,
+      secrets or personal data in logs or responses, unsafe child processes,
+      weak file permissions and risky new dependencies. Write
+      .factory/security.md and change nothing else: each problem with file,
+      line, how it could be abused and the exact fix, or one line on what you
+      checked. Report only what an attacker could really use here.`,
+    ),
+  );
+  return `${verdict}`;
+}

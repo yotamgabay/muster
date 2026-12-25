@@ -1,0 +1,28 @@
+import { main as peer_review } from "peer-review";
+import { main as security_check } from "security-check";
+
+@timeout(0)
+/**
+ * Peer review and security check for one branch.
+ */
+export default async function main(
+  /** Which branch should be reviewed? */
+  branch: string,
+) {
+  /** What did the peer review find? */
+  const review: "clean" | "must fix" = await peer_review(
+    goal=`the work on the branch ${branch}`,
+  );
+
+  /** What did the security check find? */
+  const security: "clean" | "must fix" = await security_check(
+    goal=`the work on the branch ${branch}`,
+  );
+
+  if (review === "clean" && security === "clean") {
+    return `Nothing must be fixed on ${branch}.`;
+  }
+
+  return `Something must be fixed on ${branch}. Read review.md and
+  security.md.`;
+}

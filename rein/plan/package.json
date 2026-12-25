@@ -1,0 +1,16 @@
+{
+  "name": "plan",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turn an idea into a short plan with clear acceptance criteria.",
+  "files": [
+    "**/*.rein"
+  ],
+  "engines": {
+    "rein": "^0.1.0"
+  },
+  "muster": {
+    "title": "Plan a feature",
+    "changesCode": false
+  }
+}

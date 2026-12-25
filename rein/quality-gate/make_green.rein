@@ -1,0 +1,35 @@
+import { fix_once } from "./make_green/fix_once";
+
+@timeout("2h")
+/**
+ * Run the checks. Fix what fails, first with the light model, then the strong.
+ */
+export default async function make_green(
+  /** What was the change meant to do? */
+  goal: string,
+) {
+  /** Did the checks pass? */
+  const first: boolean = await request(`Run the check "tests".`);
+
+  if (first) {
+    return `passed`;
+  }
+
+  /** Did the light model fix the checks? */
+  const light: "passed" | "failed" = await fix_once(
+    model=`light writer`,
+    goal=goal,
+  );
+
+  if (light === "passed") {
+    return `passed`;
+  }
+
+  /** Did the strong model fix the checks? */
+  const strong: "passed" | "failed" = await fix_once(
+    model=`strong writer`,
+    goal=goal,
+  );
+
+  return `${strong}`;
+}

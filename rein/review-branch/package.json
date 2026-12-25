@@ -1,0 +1,20 @@
+{
+  "name": "review-branch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Peer review and security check for one branch.",
+  "files": [
+    "**/*.rein"
+  ],
+  "engines": {
+    "rein": "^0.1.0"
+  },
+  "dependencies": {
+    "peer-review": "^0.1.0",
+    "security-check": "^0.1.0"
+  },
+  "muster": {
+    "title": "Review a branch",
+    "changesCode": false
+  }
+}

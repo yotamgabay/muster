@@ -1,0 +1,21 @@
+import { main as plan } from "plan";
+import { build } from "./build";
+
+@timeout(0)
+/**
+ * Plan, build, test, review and secure one feature.
+ */
+export default async function main(
+  /** What should exist when this is done, and for whom? */
+  idea: string,
+) {
+  /** Is the plan ready to build? */
+  const planned: "ready" | "blocked" = await plan(idea=idea);
+
+  if (planned === "blocked") {
+    return `Stop: the plan could not be finished. Read plan.md, then start
+    again with a clearer idea.`;
+  }
+
+  return build(idea=idea);
+}

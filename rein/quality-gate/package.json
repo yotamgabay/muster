@@ -1,0 +1,21 @@
+{
+  "name": "quality-gate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Get the current changes through tests, review and security.",
+  "files": [
+    "**/*.rein"
+  ],
+  "engines": {
+    "rein": "^0.1.0"
+  },
+  "dependencies": {
+    "peer-review": "^0.1.0",
+    "security-check": "^0.1.0"
+  },
+  "muster": {
+    "title": "Quality gate",
+    "changesCode": false,
+    "hidden": true
+  }
+}
