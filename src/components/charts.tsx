@@ -62,12 +62,14 @@ function Columns({
   what: string;
 }) {
   const max = Math.max(0, ...points.map((p) => value(p) ?? 0));
-  const every = Math.ceil(points.length / 5);
+  const every = Math.ceil(points.length / 6);
   return (
     <ol className="flex items-stretch gap-0.5 sm:gap-1">
       {points.map((p, i) => {
         const v = value(p);
         const text = `Week of ${formatDay(p.weekStart)}: ${v === null ? `no finished work` : `${format(v)} ${what}`}, ${p.issues} finished`;
+        // Centred when every column is labelled; otherwise right-aligned, except the first, which stays inside the left edge.
+        const dateAlign = every === 1 ? "left-1/2 -translate-x-1/2" : i === 0 ? "left-0" : "right-0";
         return (
           <li key={p.weekStart} title={text} className="flex min-w-0 flex-1 flex-col">
             <span className="sr-only">{text}</span>
@@ -81,7 +83,7 @@ function Columns({
             </span>
             <span aria-hidden className="relative h-5 border-t border-line">
               {(points.length - 1 - i) % every === 0 && (
-                <span className="absolute right-0 top-0.5 whitespace-nowrap text-xs text-dim">
+                <span className={`absolute top-0.5 whitespace-nowrap text-xs text-dim ${dateAlign}`}>
                   {formatDay(p.weekStart)}
                 </span>
               )}
