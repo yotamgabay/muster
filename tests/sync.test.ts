@@ -9,9 +9,14 @@ import { githubGraphqlUrl, normalizeGithubHost, normalizeJiraSite, normalizeRepo
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers });
 /** A fetch that answers from a handler and records what was asked. */
-function fake(handler: (url: URL, body: any) => Response) {
-  const calls: { url: URL; body: any; init: RequestInit }[] = [];
-  const fetch = (async (input: any, init: RequestInit = {}) => {
+interface SentBody {
+  nextPageToken?: string;
+  query: string;
+  variables: { cursor: string | null };
+}
+function fake(handler: (url: URL, body: SentBody) => Response) {
+  const calls: { url: URL; body: SentBody; init: RequestInit }[] = [];
+  const fetch = (async (input: string, init: RequestInit = {}) => {
     const url = new URL(String(input)),
       body = init.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ url, body, init });
@@ -171,7 +176,7 @@ describe("jira", () => {
     let n = 0;
     const waits: number[] = [];
     const net = {
-      fetch: (async (i: any, o: any) =>
+      fetch: (async (i: string, o: RequestInit) =>
         n++ === 0
           ? json({}, 429, { "retry-after": "2" })
           : n === 2

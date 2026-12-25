@@ -3,8 +3,9 @@ export function toDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 export function fromDay(day: string): Date {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(y!, m! - 1, d!);
+  // A missing part becomes NaN, so bad input gives an invalid date rather than a plausible one.
+  const [y = Number.NaN, m = Number.NaN, d = Number.NaN] = day.split("-").map(Number);
+  return new Date(y, m - 1, d);
 }
 export function addDays(day: string, n: number): string {
   const d = fromDay(day);

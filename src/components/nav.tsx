@@ -23,7 +23,7 @@ export function Nav() {
             key={href}
             href={href}
             aria-current={on ? "page" : undefined}
-            className={`flex min-h-10 shrink-0 items-center rounded-md px-3 font-medium ${on ? "bg-ink text-ground" : "text-dim hover:bg-sunk hover:text-ink"}`}
+            className={`flex min-h-10 shrink-0 items-center rounded-md px-3 font-medium ${on ? "bg-side-ink text-side" : "text-side-dim hover:bg-side-raised hover:text-side-ink"}`}
           >
             {label}
           </Link>

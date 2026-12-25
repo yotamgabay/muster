@@ -1,9 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { addDays, toDay } from "@/lib/dates";
+import { toDay } from "@/lib/dates";
 import type { Snapshot } from "@/lib/types";
 
 const dir = mkdtempSync(join(tmpdir(), "muster-"));
@@ -37,8 +36,7 @@ it("keeps sample data out of the live database", async () => {
   expect(listMembers()).toEqual([]);
   setMode("demo");
   expect(listMembers()).toHaveLength(6);
-  expect(db("live")).toBeInstanceOf(DatabaseSync);
-  expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  expect(db("live")).not.toBe(db("demo"));
 });
 
 it("replaces synced Jira data, so nothing survives a change of project", async () => {

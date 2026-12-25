@@ -1,12 +1,24 @@
 /** What a lead should notice today. Pure: Snapshot in, short sentences out. */
 import { addDays, dayRange, formatDay, toDay } from "./dates";
-import { dist, issueFlows, isWorkingDay, memberStats, overdue, workingDaysBetween } from "./metrics";
+import {
+  dist,
+  isAuthor,
+  issueFlows,
+  isUnderWay,
+  isWorkingDay,
+  loginKey,
+  memberStats,
+  overdue,
+  statusOn,
+  workingDaysBetween,
+} from "./metrics";
 import type { IssueFlow, Member, PresenceStatus, PullRequest, Snapshot, SprintPlan } from "./types";
+import { WORKING_STATUSES } from "./types";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Durations in words: "3 hours" would mislead for working time, so under a day is just that. */
 export const inDays = (n: number) => (n < 0.75 ? "less than a day" : plural(Math.round(n), "day"));
-const first = (m: Member) => m.name.split(" ")[0]!;
+const firstName = (m: Member) => m.name.split(" ", 1).join("");
 
 export interface Attention {
   title: string;
@@ -15,20 +27,15 @@ export interface Attention {
   external?: boolean;
 }
 
-const statusOn = (s: Snapshot, memberId: number, day: string): PresenceStatus | null =>
-  s.presence.find((p) => p.memberId === memberId && p.day === day)?.status ?? null;
-
-function byLogin(s: Snapshot) {
-  return new Map(s.members.filter((m) => m.active && m.githubLogin).map((m) => [m.githubLogin!.toLowerCase(), m]));
-}
-
 /** Open pull requests nobody has reviewed after a full working day. */
 export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; member: Member; days: number }[] {
-  const people = byLogin(s);
+  const people = new Map(
+    s.members.flatMap((m) => (m.active && m.githubLogin ? [[loginKey(m.githubLogin), m] as const] : [])),
+  );
   return s.pulls
     .filter((p) => !p.closedAt && !p.mergedAt && !p.firstReviewAt && !p.draft)
     .flatMap((pull) => {
-      const member = people.get(pull.author.toLowerCase());
+      const member = people.get(loginKey(pull.author));
       // Reviewers are the rest of the team, so the author's own days off do not stop the clock.
       const days = workingDaysBetween(s, null, pull.createdAt, now.toISOString());
       return member && days >= 1 ? [{ pull, member, days }] : [];
@@ -36,77 +43,100 @@ export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; m
     .sort((a, b) => b.days - a.days);
 }
 
-/** Most urgent first. `next` is the plan for the coming sprint, if there is one. */
-export function needsYou(
-  s: Snapshot,
-  next: { name: string; plan: SprintPlan } | null,
-  now: Date = new Date(),
-): Attention[] {
-  const out: Attention[] = [];
-  const day = toDay(now);
-  const members = s.members.filter((m) => m.active);
-  const byId = new Map(members.map((m) => [m.id, m]));
+type NextSprint = { name: string; plan: SprintPlan } | null;
 
-  const waiting = waitingForReview(s, now);
-  for (const w of waiting) {
-    out.push({
-      title: `${first(w.member)}’s pull request needs a reviewer`,
-      detail: `${w.pull.title}. Waiting ${inDays(w.days)}.`,
-      href: w.pull.url,
-      external: true,
-    });
-  }
-  const covered = new Set(waiting.map((w) => w.pull.issueKey));
+function reviewItems(waiting: ReturnType<typeof waitingForReview>): Attention[] {
+  return waiting.map((w) => ({
+    title: `${firstName(w.member)}’s pull request needs a reviewer`,
+    detail: `${w.pull.title}. Waiting ${inDays(w.days)}.`,
+    href: w.pull.url,
+    external: true,
+  }));
+}
+
+/** One line per person with overdue work, leaving out what is already shown as waiting for review. */
+function stuckItems(s: Snapshot, members: Map<number, Member>, covered: Set<string | null>, now: Date): Attention[] {
   const slow = new Map<number, ReturnType<typeof overdue>>();
-  for (const x of overdue(s, issueFlows(s, now), day)) {
-    if (!covered.has(x.flow.issue.key)) slow.set(x.flow.memberId!, [...(slow.get(x.flow.memberId!) ?? []), x]);
+  for (const x of overdue(s, issueFlows(s, now), toDay(now))) {
+    if (!covered.has(x.flow.issue.key)) slow.set(x.flow.memberId, [...(slow.get(x.flow.memberId) ?? []), x]);
   }
-  for (const [id, list] of slow) {
-    const m = byId.get(id)!,
-      { flow, usual } = list[0]!;
-    if (list.length > 1)
-      out.push({
-        title: `${first(m)} may be stuck on ${list.length} tasks`,
+  return [...slow].flatMap(([id, list]) => {
+    const m = members.get(id);
+    const [worst] = list;
+    if (!m || !worst) return [];
+    if (list.length > 1) {
+      return {
+        title: `${firstName(m)} may be stuck on ${list.length} tasks`,
         detail: `${list.map((x) => x.flow.issue.key).join(", ")} are taking longer than usual.`,
         href: `/people/${id}`,
-      });
-    else
-      out.push({
-        title: `${first(m)} may be stuck`,
-        detail: `${flow.issue.key} ${flow.issue.summary}. ${plural(Math.round(flow.ageDays!), "day")} so far, similar work takes up to ${usual.toFixed(1)}.`,
-        href: flow.issue.url,
-        external: true,
-      });
-  }
-  for (const m of next?.plan.members ?? []) {
-    if (m.basis !== "none" && m.assigned > m.high) {
-      out.push({
-        title: `${first(byId.get(m.memberId)!)} has too much in ${next!.name}`,
-        detail: `${plural(m.assigned, "point")} assigned, about ${m.likely} fits.`,
-        href: "/planner",
-      });
+      };
     }
-  }
+    const { flow, usual } = worst;
+    return {
+      title: `${firstName(m)} may be stuck`,
+      detail: `${flow.issue.key} ${flow.issue.summary}. ${plural(Math.round(flow.ageDays), "day")} so far, similar work takes up to ${usual.toFixed(1)}.`,
+      href: flow.issue.url,
+      external: true,
+    };
+  });
+}
+
+function overloadItems(members: Map<number, Member>, next: NextSprint): Attention[] {
+  if (!next) return [];
+  return next.plan.members.flatMap((m) => {
+    const member = members.get(m.memberId);
+    if (!member || m.basis === "none" || m.assigned <= m.high) return [];
+    return {
+      title: `${firstName(member)} has too much in ${next.name}`,
+      detail: `${plural(m.assigned, "point")} assigned, about ${m.likely} fits.`,
+      href: "/planner",
+    };
+  });
+}
+
+function thinDayItems(s: Snapshot, teamSize: number, day: string): Attention[] {
   const thin = thinDays(s, day, addDays(day, 14));
-  if (thin.length) {
-    const f = thin[0]!;
-    out.push({
-      title: `Only ${f.present} of ${members.length} in on ${formatDay(f.day, { weekday: "short", day: "numeric", month: "short" })}`,
+  const [soonest] = thin;
+  if (!soonest) return [];
+  const date = formatDay(soonest.day, { weekday: "short", day: "numeric", month: "short" });
+  return [
+    {
+      title: `Only ${soonest.present} of ${teamSize} in on ${date}`,
       detail:
         thin.length > 1
           ? `${plural(thin.length, "thin day")} in the next two weeks.`
           : "The only thin day in the next two weeks.",
-      href: `/presence?month=${f.day.slice(0, 7)}`,
-    });
-  }
-  const unmarked = isWorkingDay(s, null, day) ? members.filter((m) => !statusOn(s, m.id, day)) : [];
-  if (unmarked.length)
-    out.push({
+      href: `/presence?month=${soonest.day.slice(0, 7)}`,
+    },
+  ];
+}
+
+function unmarkedItems(s: Snapshot, members: Member[], day: string): Attention[] {
+  if (!isWorkingDay(s, null, day)) return [];
+  const unmarked = members.filter((m) => !statusOn(s, m.id, day));
+  if (!unmarked.length) return [];
+  return [
+    {
       title: `${plural(unmarked.length, "person", "people")} not marked today`,
-      detail: unmarked.map(first).join(", "),
+      detail: unmarked.map(firstName).join(", "),
       href: "/presence",
-    });
-  return out;
+    },
+  ];
+}
+
+/** Most urgent first. `next` is the plan for the coming sprint, if there is one. */
+export function needsYou(s: Snapshot, next: NextSprint, now: Date = new Date()): Attention[] {
+  const day = toDay(now);
+  const members = s.members.filter((m) => m.active);
+  const byId = new Map(members.map((m) => [m.id, m]));
+  const waiting = waitingForReview(s, now);
+  return [
+    ...reviewItems(waiting),
+    ...stuckItems(s, byId, new Set(waiting.map((w) => w.pull.issueKey)), now),
+    ...overloadItems(byId, next),
+    ...thinDayItems(s, members.length, day),
+    ...unmarkedItems(s, members, day),
+  ];
 }
 
 /** Working days when at most half the team is available, today excluded. */
@@ -149,7 +179,7 @@ export function standup(s: Snapshot, now: Date = new Date()): Standup {
   const out: Standup = { since, rows: [], away: [] };
   for (const member of s.members.filter((m) => m.active)) {
     const status = statusOn(s, member.id, day);
-    if (status && !["office", "remote"].includes(status)) {
+    if (status && !WORKING_STATUSES.includes(status)) {
       out.away.push({ member, status });
       continue;
     }
@@ -160,15 +190,11 @@ export function standup(s: Snapshot, now: Date = new Date()): Standup {
       member,
       finished,
       opened: s.pulls.filter(
-        (p) =>
-          member.githubLogin &&
-          p.author.toLowerCase() === member.githubLogin.toLowerCase() &&
-          toDay(new Date(p.createdAt)) >= since &&
-          !(p.issueKey && done.has(p.issueKey)),
+        (p) => isAuthor(member, p) && toDay(new Date(p.createdAt)) >= since && !(p.issueKey && done.has(p.issueKey)),
       ),
       now: mine
-        .filter((f) => f.ageDays !== null)
-        .sort((a, b) => b.ageDays! - a.ageDays!)
+        .filter(isUnderWay)
+        .sort((a, b) => b.ageDays - a.ageDays)
         .map((f) => ({ ...f, late: late.has(f.issue.key) })),
     });
   }
@@ -209,15 +235,11 @@ export function talkingPoints(s: Snapshot, memberId: number, now: Date = new Dat
   const stats = memberStats(s, from, day, now);
   const mine = stats.find((x) => x.memberId === memberId);
   const team = dist(stats.map((x) => x.review.median));
-  if (
-    mine &&
-    mine.review.n >= 3 &&
-    team.n >= 3 &&
-    mine.review.median! > team.median! * 1.5 &&
-    mine.review.median! - team.median! >= 0.5
-  ) {
+  const theirs = mine && mine.review.n >= 3 ? mine.review.median : null;
+  const usual = team.n >= 3 ? team.median : null;
+  if (theirs !== null && usual !== null && theirs > usual * 1.5 && theirs - usual >= 0.5) {
     out.push(
-      `Their pull requests wait ${mine.review.median!.toFixed(1)} days to merge, the team’s usual is ${team.median!.toFixed(1)}. Are reviewers hard to find?`,
+      `Their pull requests wait ${theirs.toFixed(1)} days to merge, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
     );
   }
   if (mine && mine.inProgress.length >= 4)

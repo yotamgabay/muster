@@ -71,27 +71,26 @@ export function findIssueKey(texts: (string | null | undefined)[], projects: str
     : /(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]+)-(\d+)(?![A-Za-z0-9])/; // upper case only, or "utf-8" would match
   for (const t of texts) {
     const m = t ? re.exec(t) : null;
-    if (m) return `${m[1]!.toUpperCase()}-${m[2]}`;
+    const [, key, number] = m ?? [];
+    if (key) return `${key.toUpperCase()}-${number}`;
   }
   return null;
 }
 
+const toIso = (v: string) => new Date(v).toISOString();
+const toIsoOrNull = (v: string | null) => (v ? toIso(v) : null);
+
 /** Earliest submitted review by a person other than the author. */
 export function firstReviewAt(author: string, reviews: RawReview[]): string | null {
   const times = reviews
-    .filter(
-      (r) =>
-        r.state !== "PENDING" &&
-        r.submittedAt &&
-        !isBot(r.author) &&
-        r.author?.login.toLowerCase() !== author.toLowerCase(),
-    )
-    .map((r) => new Date(r.submittedAt!).toISOString())
+    .flatMap((r) => {
+      const counts =
+        r.state !== "PENDING" && !isBot(r.author) && r.author?.login.toLowerCase() !== author.toLowerCase();
+      return counts && r.submittedAt ? [toIso(r.submittedAt)] : [];
+    })
     .sort();
   return times[0] ?? null;
 }
-
-const iso = (v: string | null) => (v ? new Date(v).toISOString() : null);
 
 /** null for pull requests by bots or deleted accounts. */
 export function toPull(repo: string, p: RawPull, reviews: RawReview[], projects: string[]): PullRequest | null {
@@ -102,10 +101,10 @@ export function toPull(repo: string, p: RawPull, reviews: RawReview[], projects:
     number: p.number,
     title: p.title,
     author: p.author.login,
-    createdAt: iso(p.createdAt)!,
+    createdAt: toIso(p.createdAt),
     firstReviewAt: firstReviewAt(p.author.login, reviews),
-    mergedAt: iso(p.mergedAt),
-    closedAt: iso(p.closedAt),
+    mergedAt: toIsoOrNull(p.mergedAt),
+    closedAt: toIsoOrNull(p.closedAt),
     additions: p.additions,
     deletions: p.deletions,
     draft: p.isDraft === true,
@@ -181,6 +180,46 @@ export async function checkGithub(cfg: GithubAccess, net: Net): Promise<string> 
   return data.viewer.login;
 }
 
+/** Follows extra review pages only until a review by someone else turns up. Rarely needed. */
+async function allReviews(graphql: Graphql, pull: RawPull, author: string, what: string): Promise<RawReview[]> {
+  let reviews = pull.reviews.nodes;
+  for (let info = pull.reviews.pageInfo; info.hasNextPage && !firstReviewAt(author, reviews); ) {
+    const more: { node: { reviews: Page<RawReview> } } = await graphql(
+      MORE_REVIEWS,
+      { id: pull.id, cursor: info.endCursor },
+      what,
+    );
+    reviews = reviews.concat(more.node.reviews.nodes);
+    info = more.node.reviews.pageInfo;
+  }
+  return reviews;
+}
+
+/** Pull requests of one repository updated since the cutoff, newest first. */
+async function fetchRepo(graphql: Graphql, repo: string, cutoff: number, projects: string[]): Promise<PullRequest[]> {
+  const [owner, name] = repo.split("/");
+  const what = `repository ${repo}`;
+  const out: PullRequest[] = [];
+  for (let cursor: string | null = null; ; ) {
+    const data: { repository: { pullRequests: Page<RawPull> } | null } = await graphql(
+      PULLS,
+      { owner, name, cursor },
+      what,
+    );
+    if (!data.repository)
+      throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 404);
+    const page: Page<RawPull> = data.repository.pullRequests;
+    for (const p of page.nodes) {
+      if (Date.parse(p.updatedAt) < cutoff) return out;
+      if (!p.author || isBot(p.author)) continue;
+      const pull = toPull(repo, p, await allReviews(graphql, p, p.author.login, what), projects);
+      if (pull) out.push(pull);
+    }
+    if (!page.pageInfo.hasNextPage) return out;
+    cursor = page.pageInfo.endCursor;
+  }
+}
+
 export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date()): Promise<GithubData> {
   const graphql = client(cfg, net);
   if (!cfg.repos.length) throw new SyncError("Add at least one repository in Settings.");
@@ -190,41 +229,7 @@ export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date())
   for (const entry of cfg.repos) {
     const repo = normalizeRepo(entry, cfg.host);
     if (!repo) throw new SyncError("A repository is not in owner/repo form. Check the list in Settings.");
-    const [owner, name] = repo.split("/") as [string, string];
-    const what = `repository ${repo}`;
-    for (let cursor: string | null = null; ; ) {
-      const data: { repository: { pullRequests: Page<RawPull> } | null } = await graphql(
-        PULLS,
-        { owner, name, cursor },
-        what,
-      );
-      if (!data.repository)
-        throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 404);
-      const page: Page<RawPull> = data.repository.pullRequests;
-      let older = false;
-      for (const p of page.nodes) {
-        if (Date.parse(p.updatedAt) < cutoff) {
-          older = true;
-          break;
-        }
-        if (!p.author || isBot(p.author)) continue;
-        let reviews = p.reviews.nodes;
-        // Rare: the first page holds only the author's or bots' reviews.
-        for (let info = p.reviews.pageInfo; info.hasNextPage && !firstReviewAt(p.author.login, reviews); ) {
-          const more: { node: { reviews: Page<RawReview> } } = await graphql(
-            MORE_REVIEWS,
-            { id: p.id, cursor: info.endCursor },
-            what,
-          );
-          reviews = reviews.concat(more.node.reviews.nodes);
-          info = more.node.reviews.pageInfo;
-        }
-        const pull = toPull(repo, p, reviews, cfg.jiraProjects);
-        if (pull) pulls.set(pull.id, pull);
-      }
-      if (older || !page.pageInfo.hasNextPage) break;
-      cursor = page.pageInfo.endCursor;
-    }
+    for (const pull of await fetchRepo(graphql, repo, cutoff, cfg.jiraProjects)) pulls.set(pull.id, pull);
   }
   const authors = [...new Set([...pulls.values()].map((p) => p.author))];
   return { pulls: [...pulls.values()], users: authors.map((a) => ({ source: "github" as const, id: a, name: a })) };

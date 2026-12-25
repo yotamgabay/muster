@@ -20,10 +20,14 @@ function once(source: SyncRun["source"], job: () => Promise<string>): Promise<Re
 }
 
 async function run(source: SyncRun["source"], job: () => Promise<string>): Promise<Result> {
+  // Nothing was attempted, so there is no run to record.
+  if (getMode() === "demo")
+    return {
+      ok: false,
+      message: "Sync is off while you are looking at the sample team. Switch to your own data first.",
+    };
   let result: Result;
   try {
-    if (getMode() === "demo")
-      throw new SyncError("Sync is off while you are looking at the sample team. Switch to your own data first.");
     result = { ok: true, message: await job() };
   } catch (e) {
     // Only our own messages are shown: other errors could quote request headers.
@@ -41,7 +45,7 @@ function assertStillLive() {
   if (getMode() !== "live") throw new SyncError("Switched to the sample team during the sync, so nothing was saved.");
 }
 
-/** Runs one source, stores the result, records a sync_run. Never throws: failures come back as { ok: false, message }. */
+/** Runs one source, stores the result, records a sync_run. A failed sync does not throw: failures come back as { ok: false, message }. */
 export async function syncJira(): Promise<Result> {
   return once("jira", async () => {
     const s = getSettings();
@@ -81,4 +85,3 @@ export async function syncGithub(): Promise<Result> {
     return `Synced ${count(data.pulls.length, "pull request")} from ${count(s.githubRepos.length, "repository", "repositories")}.`;
   });
 }
-export type { SyncRun };

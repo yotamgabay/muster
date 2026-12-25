@@ -10,11 +10,13 @@ import {
   TextLink,
   WeeklyTrend,
 } from "@/components/charts";
+import { Trends } from "@/components/trends";
 import { Empty, Fold, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
 import { talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
+import { trend } from "@/lib/trends";
 import { type Dist, PRESENCE } from "@/lib/types";
 import { finishedIn, lastDays, median, nText, parseDays, type Search } from "../../flow/shared";
 import { Notes } from "./notes";
@@ -36,11 +38,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const s = { ...loaded, members: loaded.members.map((m) => (m === member ? { ...m, active: true } : m)) };
   const { start, end } = lastDays(days);
   const all = memberStats(s, start, end);
-  const me = all.find((x) => x.memberId === member.id)!;
+  const me = all.find((x) => x.memberId === member.id);
   const teamIds = new Set(all.map((x) => x.memberId));
-  const teamDone = finishedIn(issueFlows(s), start, end).filter((f) => f.memberId !== null && teamIds.has(f.memberId));
+  const flows = issueFlows(s);
+  const teamDone = finishedIn(flows, start, end).filter((f) => f.memberId !== null && teamIds.has(f.memberId));
   const mine = teamDone.filter((f) => f.memberId === member.id);
-  const presence = presenceCounts(s, start, end).find((p) => p.memberId === member.id)!;
+  const presence = presenceCounts(s, start, end).find((p) => p.memberId === member.id);
+  if (!me || !presence) notFound();
   const sizes = sizeTable(s, start, end, member.id);
   const status = s.presence.find((p) => p.memberId === member.id && p.day === today())?.status ?? null;
   const directory = listDirectory();
@@ -145,7 +149,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
               note={
                 me.cycle.median === null
                   ? undefined
-                  : `${formatDays(me.review.median)} of that in review. Team: ${formatDays(durations[2]!.team)}. Last ${days} days, ${nText(me.cycle.n)}.`
+                  : `${formatDays(me.review.median)} of that in review. Team: ${formatDays(median(teamDone.map((f) => f.cycleDays)))}. Last ${days} days, ${nText(me.cycle.n)}.`
               }
             >
               <Bar
@@ -153,15 +157,15 @@ export default async function PersonPage({ params, searchParams }: Props) {
                 max={(me.dev.median ?? 0) + (me.review.median ?? 0)}
                 label={`Development ${formatDays(me.dev.median)}, review ${formatDays(me.review.median)}`}
                 segments={[
-                  { value: me.dev.median ?? 0, color: "bg-ink", title: `Development ${formatDays(me.dev.median)}` },
-                  { value: me.review.median ?? 0, color: "bg-accent", title: `Review ${formatDays(me.review.median)}` },
+                  { value: me.dev.median ?? 0, color: "bg-brand", title: `Development ${formatDays(me.dev.median)}` },
+                  { value: me.review.median ?? 0, color: "bg-review", title: `Review ${formatDays(me.review.median)}` },
                 ]}
               />
               <div className="mt-3">
                 <Legend
                   items={[
-                    ["size-3 rounded-sm bg-ink", "Development"],
-                    ["size-3 rounded-sm bg-accent", "Review"],
+                    ["size-3 rounded-sm bg-brand", "Development"],
+                    ["size-3 rounded-sm bg-review", "Review"],
                   ]}
                 />
               </div>
@@ -203,6 +207,15 @@ export default async function PersonPage({ params, searchParams }: Props) {
           <Notes memberId={member.id} notes={listNotes(member.id)} />
         </Panel>
       </div>
+      {hasWork && (
+        <section aria-label="Trends" className="mt-4">
+          <Trends
+            name={member.name}
+            points={trend(s, flows, new Date(), member.id)}
+            team={trend(loaded, flows, new Date())}
+          />
+        </section>
+      )}
       <Fold title="All statistics" note={`Last ${days} days`} className="mt-4">
         <div className="mb-4 flex">
           <RangeSwitch base={`/people/${member.id}`} days={days} />

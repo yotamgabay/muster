@@ -15,7 +15,7 @@ export function finishedIn(flows: IssueFlow[], start: string, end: string): Done
   return flows
     .flatMap((f) => (f.doneAt ? [{ ...f, doneDay: toDay(new Date(f.doneAt)) }] : []))
     .filter((f) => f.doneDay >= start && f.doneDay <= end)
-    .sort((a, b) => b.doneAt!.localeCompare(a.doneAt!));
+    .sort((a, b) => b.doneDay.localeCompare(a.doneDay) || (b.doneAt ?? "").localeCompare(a.doneAt ?? ""));
 }
 
 export const median = (values: (number | null)[]) => dist(values).median;

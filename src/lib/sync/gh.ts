@@ -89,7 +89,8 @@ function parse(text: string): Response | null {
   const headers = new Headers();
   for (const line of text.slice(0, gap.index).split(/\r?\n/).slice(1)) {
     const m = /^([!#$%&'*+.^_`|~0-9A-Za-z-]+):[ \t]*([\t\x20-\x7e]*)/.exec(line);
-    if (m) headers.append(m[1]!, m[2]!);
+    const [, name, value = ""] = m ?? [];
+    if (name) headers.append(name, value);
   }
   const body = status === 204 || status === 205 || status === 304 ? null : text.slice(gap.index + gap[0].length);
   return new Response(body, { status, headers });

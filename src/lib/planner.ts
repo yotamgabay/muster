@@ -10,7 +10,7 @@ import {
   quantile,
   sizeTable,
 } from "./metrics";
-import type { Advice, IssueFlow, Member, MemberPlan, MemberStats, Snapshot, SprintPlan } from "./types";
+import type { Advice, Issue, IssueFlow, Member, MemberPlan, MemberStats, Snapshot, SprintPlan } from "./types";
 
 const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 const days = (n: number) => `${n.toFixed(1)} working days`;
@@ -46,6 +46,46 @@ function pointsSpread(
   return [quantile(rates, 0.25), quantile(rates, 0.75)];
 }
 
+interface Team {
+  snapshot: Snapshot;
+  flows: IssueFlow[];
+  stats: Map<number, MemberStats>;
+  /** Points per available day across everyone with enough history; null when nobody has it. */
+  rate: number | null;
+  /** Open issues of the sprint being planned. */
+  open: Issue[];
+  /** Team working days of the sprint. */
+  teamDays: string[];
+  from: string;
+  todayDay: string;
+}
+
+const sumPoints = (issues: Issue[]) => issues.reduce((n, i) => n + (i.points ?? 0), 0);
+
+function planMember(team: Team, m: Member): MemberPlan {
+  const { snapshot: s, teamDays } = team;
+  const availableDays = teamDays.filter((d) => isWorkingDay(s, m.id, d)).length;
+  const own = team.stats.get(m.id)?.pointsPerDay ?? null;
+  let basis: MemberPlan["basis"] = "none";
+  if (own !== null) basis = "own";
+  else if (team.rate !== null) basis = "team";
+  // Own history already reflects time spent away from sprint work; focus only adjusts the team average.
+  const likely = own !== null ? own * availableDays : (team.rate ?? 0) * availableDays * (m.focus / 100);
+  const spread = basis === "own" ? pointsSpread(s, m.id, team.flows, team.from, team.todayDay) : null;
+  const low = spread ? spread[0] * availableDays : likely * 0.75;
+  const high = spread ? spread[1] * availableDays : likely * 1.25;
+  return {
+    memberId: m.id,
+    workingDays: teamDays.length,
+    availableDays,
+    low: Math.round(Math.min(low, likely)),
+    likely: Math.round(likely),
+    high: Math.round(Math.max(high, likely)),
+    assigned: sumPoints(team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId)),
+    basis,
+  };
+}
+
 /** Plan for an inclusive day range. sprintId selects which issues count as already assigned. */
 export function planSprint(
   s: Snapshot,
@@ -57,45 +97,24 @@ export function planSprint(
   const todayDay = toDay(now);
   const from = addDays(todayDay, -(Math.max(1, s.settings.historyDays) - 1));
   const active = s.members.filter((m) => m.active);
-  const stats = new Map<number, MemberStats>(memberStats(s, from, todayDay, now).map((x) => [x.memberId, x]));
-  const flows = issueFlows(s, now);
-
-  const rated = [...stats.values()].filter((x) => x.pointsPerDay !== null);
+  const stats = memberStats(s, from, todayDay, now);
+  const rated = stats.filter((x) => x.pointsPerDay !== null);
   const ratedDays = rated.reduce((n, x) => n + x.availableDays, 0);
-  const teamRate = ratedDays ? rated.reduce((n, x) => n + x.donePoints, 0) / ratedDays : null;
+  const team: Team = {
+    snapshot: s,
+    flows: issueFlows(s, now),
+    stats: new Map(stats.map((x) => [x.memberId, x])),
+    rate: ratedDays ? rated.reduce((n, x) => n + x.donePoints, 0) / ratedDays : null,
+    open: sprintId === null ? [] : s.issues.filter((i) => i.sprintId === sprintId && !isDoneIssue(s, i)),
+    teamDays: dayRange(start, end).filter((d) => isWorkingDay(s, null, d)),
+    from,
+    todayDay,
+  };
 
-  const open = sprintId === null ? [] : s.issues.filter((i) => i.sprintId === sprintId && !isDoneIssue(s, i));
-  const teamDays = dayRange(start, end).filter((d) => isWorkingDay(s, null, d));
-
-  const members: MemberPlan[] = active.map((m) => {
-    const availableDays = teamDays.filter((d) => isWorkingDay(s, m.id, d)).length;
-    const own = stats.get(m.id)!.pointsPerDay;
-    const basis: MemberPlan["basis"] = own !== null ? "own" : teamRate !== null ? "team" : "none";
-    // Own history already reflects time spent away from sprint work; focus only adjusts the team average.
-    const likely = own !== null ? own * availableDays : (teamRate ?? 0) * availableDays * (m.focus / 100);
-    const spread = basis === "own" ? pointsSpread(s, m.id, flows, from, todayDay) : null;
-    const low = spread ? spread[0] * availableDays : likely * 0.75;
-    const high = spread ? spread[1] * availableDays : likely * 1.25;
-    return {
-      memberId: m.id,
-      workingDays: teamDays.length,
-      availableDays,
-      low: Math.round(Math.min(low, likely)),
-      likely: Math.round(likely),
-      high: Math.round(Math.max(high, likely)),
-      assigned: open
-        .filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId)
-        .reduce((n, i) => n + (i.points ?? 0), 0),
-      basis,
-    };
-  });
-
+  const members = active.map((m) => planMember(team, m));
   const accounts = new Set(active.map((m) => m.jiraAccountId).filter(Boolean));
-  const unassigned = open
-    .filter((i) => !i.assigneeId || !accounts.has(i.assigneeId))
-    .reduce((n, i) => n + (i.points ?? 0), 0);
   const total = (k: "low" | "likely" | "high" | "assigned") => members.reduce((n, m) => n + m[k], 0);
-  const plan = {
+  const plan: Plan = {
     start,
     end,
     members,
@@ -103,152 +122,168 @@ export function planSprint(
     likely: total("likely"),
     high: total("high"),
     assigned: total("assigned"),
-    unassigned,
+    unassigned: sumPoints(team.open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId))),
   };
 
-  return {
-    ...plan,
-    advice: advise(s, plan, {
-      active,
-      flows,
-      open,
-      from,
-      todayDay,
-      teamDays: teamDays.length,
-      hasSprint: sprintId !== null,
-    }),
-  };
+  return { ...plan, advice: advise(team, active, plan, sprintId !== null) };
 }
 
-interface Context {
-  active: Member[];
-  flows: IssueFlow[];
-  open: Snapshot["issues"];
-  from: string;
-  todayDay: string;
-  teamDays: number;
-  hasSprint: boolean;
+type Plan = Omit<SprintPlan, "advice">;
+type Name = (memberId: number) => string;
+/** Points that would still fit, with the person's name. */
+const spare = (name: Name, m: MemberPlan) => `${name(m.memberId)} (about ${pts(m.likely - m.assigned)})`;
+/** Links the advice to a person when it is about exactly one. */
+const about = (members: MemberPlan[]) => {
+  const [only, ...others] = members;
+  return only && !others.length ? { memberId: only.memberId } : {};
+};
+
+function overloadAdvice(over: MemberPlan[], room: MemberPlan[], name: Name): Advice[] {
+  const takers = room.length
+    ? `Room to take some: ${list(room.slice(0, 2).map((m) => spare(name, m)))}.`
+    : "Nobody else has clear room, so consider moving work out of the sprint.";
+  return over.slice(0, 3).map((m) => ({
+    tone: "warn",
+    memberId: m.memberId,
+    title: `${name(m.memberId)} has about ${pts(m.assigned - m.likely)} too many`,
+    detail: `${pts(m.assigned)} assigned, about ${m.likely} fits. ${takers}`,
+  }));
 }
 
-/** Most important first, at most six. Describes load and process; never ranks people. */
-function advise(s: Snapshot, plan: Omit<SprintPlan, "advice">, c: Context): Advice[] {
-  const out: Advice[] = [];
-  const names = new Map(c.active.map((m) => [m.id, m.name]));
-  const name = (id: number) => names.get(id)!;
-  const known = plan.members.filter((m) => m.basis !== "none");
-  const room = c.hasSprint
-    ? known.filter((m) => m.assigned < m.low).sort((a, b) => b.likely - b.assigned - (a.likely - a.assigned))
-    : [];
-  const over = c.hasSprint
-    ? known.filter((m) => m.assigned > m.high).sort((a, b) => b.assigned - b.high - (a.assigned - a.high))
-    : [];
-  const spare = (m: MemberPlan) => `${name(m.memberId)} (about ${pts(m.likely - m.assigned)})`;
-
-  for (const m of over.slice(0, 3)) {
-    out.push({
-      tone: "warn",
-      memberId: m.memberId,
-      title: `${name(m.memberId)} has about ${pts(m.assigned - m.likely)} too many`,
-      detail:
-        `${pts(m.assigned)} assigned, about ${m.likely} fits. ` +
-        (room.length
-          ? `Room to take some: ${list(room.slice(0, 2).map(spare))}.`
-          : "Nobody else has clear room, so consider moving work out of the sprint."),
-    });
-  }
-
+/** The sprint as a whole. `someoneOver` suppresses the all-clear. */
+function loadAdvice(plan: Plan, someoneOver: boolean): Advice[] {
   const load = plan.assigned + plan.unassigned;
-  if (c.hasSprint && known.length) {
-    const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
-    const figures = `${pts(load)} open in the sprint${loose}. The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
-    if (load > plan.high)
-      out.push({ tone: "warn", title: `Sprint is over capacity by ${pts(load - plan.high)}`, detail: figures });
-    else if (load < plan.low)
-      out.push({ tone: "info", title: `Sprint has room for about ${pts(plan.likely - load)}`, detail: figures });
-    else if (!over.length) out.push({ tone: "good", title: "Sprint load fits the estimate", detail: figures });
-  }
+  const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
+  const detail = `${pts(load)} open in the sprint${loose}. The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
+  if (load > plan.high) return [{ tone: "warn", title: `Sprint is over capacity by ${pts(load - plan.high)}`, detail }];
+  if (load < plan.low) return [{ tone: "info", title: `Sprint has room for about ${pts(plan.likely - load)}`, detail }];
+  return someoneOver ? [] : [{ tone: "good", title: "Sprint load fits the estimate", detail }];
+}
 
+function awayAdvice(plan: Plan, name: Name): Advice[] {
   const away = plan.members.filter(
     (m) => m.workingDays > 0 && (m.workingDays - m.availableDays) / m.workingDays >= 0.4,
   );
-  if (away.length) {
-    out.push({
+  const [first, ...others] = away;
+  if (!first) return [];
+  const spells = away.map(
+    (m) => `${name(m.memberId)} is out ${m.workingDays - m.availableDays} of ${m.workingDays} working days`,
+  );
+  return [
+    {
       tone: "warn",
-      ...(away.length === 1 ? { memberId: away[0]!.memberId } : {}),
-      title:
-        away.length === 1
-          ? `${name(away[0]!.memberId)} is away for much of the sprint`
-          : "Several people are away for much of the sprint",
-      detail: `${list(away.map((m) => `${name(m.memberId)} is out ${m.workingDays - m.availableDays} of ${m.workingDays} working days`))}. Plan handovers early.`,
-    });
-  }
+      ...about(away),
+      title: others.length
+        ? "Several people are away for much of the sprint"
+        : `${name(first.memberId)} is away for much of the sprint`,
+      detail: `${list(spells)}. Plan handovers early.`,
+    },
+  ];
+}
 
-  if (room.length && !over.length) {
-    out.push({
-      tone: "info",
-      ...(room.length === 1 ? { memberId: room[0]!.memberId } : {}),
-      title: "Room for more work",
-      detail: `Below their low estimate: ${list(room.slice(0, 3).map(spare))}.`,
-    });
-  }
+function roomAdvice(room: MemberPlan[], name: Name): Advice[] {
+  if (!room.length) return [];
+  const detail = `Below their low estimate: ${list(room.slice(0, 3).map((m) => spare(name, m)))}.`;
+  return [{ tone: "info", ...about(room), title: "Room for more work", detail }];
+}
 
-  const sizes = sizeTable(s, c.from, c.todayDay);
-  const stuck = overdue(s, c.flows, c.todayDay);
-  if (stuck.length) {
-    const { flow: f, usual } = stuck[0]!;
-    out.push({
+function overdueAdvice(team: Team, name: Name): Advice[] {
+  const [worst, ...rest] = overdue(team.snapshot, team.flows, team.todayDay);
+  if (!worst) return [];
+  const { flow: f, usual } = worst;
+  const more = rest.length
+    ? ` ${rest.length} more in progress ${rest.length === 1 ? "is" : "are"} also past the usual time.`
+    : "";
+  return [
+    {
       tone: "warn",
-      memberId: f.memberId!,
+      memberId: f.memberId,
       title: `${f.issue.key} is taking longer than usual`,
-      detail:
-        `${name(f.memberId!)} has had it in progress for ${days(f.ageDays!)}; 85% of similar work finished within ${usual.toFixed(1)}. Ask what is blocking it.` +
-        (stuck.length > 1
-          ? ` ${stuck.length - 1} more in progress ${stuck.length === 2 ? "is" : "are"} also past the usual time.`
-          : ""),
-    });
-  }
+      detail: `${name(f.memberId)} has had it in progress for ${days(f.ageDays)}; 85% of similar work finished within ${usual.toFixed(1)}. Ask what is blocking it.${more}`,
+    },
+  ];
+}
 
-  const missing = c.open.filter((i) => i.points === null);
-  if (missing.length) {
-    out.push({
+function estimateAdvice(open: Issue[]): Advice[] {
+  const missing = open.filter((i) => i.points === null);
+  if (!missing.length) return [];
+  const one = missing.length === 1;
+  const keys = `${list(missing.slice(0, 4).map((i) => i.key))}${missing.length > 4 ? " and others" : ""}`;
+  return [
+    {
       tone: "warn",
-      title: `${missing.length} sprint ${missing.length === 1 ? "issue has" : "issues have"} no estimate`,
-      detail: `${list(missing.slice(0, 4).map((i) => i.key))}${missing.length > 4 ? " and others" : ""} ${missing.length === 1 ? "is" : "are"} not counted in the load above.`,
-    });
-  }
+      title: `${missing.length} sprint ${one ? "issue has" : "issues have"} no estimate`,
+      detail: `${keys} ${one ? "is" : "are"} not counted in the load above.`,
+    },
+  ];
+}
 
-  const big = sizes.find((r) => r.cycle.n >= 3 && c.teamDays > 0 && r.cycle.p85! > c.teamDays);
-  if (big) {
-    out.push({
-      tone: "info",
-      title: `Split work estimated at ${pts(big.points)} or more`,
-      detail: `85% of ${big.points} point issues finished within ${days(big.cycle.p85!)} (${big.cycle.n} finished), longer than the sprint's ${c.teamDays}.`,
-    });
+/** Points to the smallest size that tends not to fit in a sprint. */
+function sizeAdvice(team: Team): Advice[] {
+  const sprintDays = team.teamDays.length;
+  if (!sprintDays) return [];
+  for (const { points, cycle } of sizeTable(team.snapshot, team.from, team.todayDay)) {
+    if (cycle.n >= 3 && cycle.p85 !== null && cycle.p85 > sprintDays) {
+      return [
+        {
+          tone: "info",
+          title: `Split work estimated at ${pts(points)} or more`,
+          detail: `85% of ${points} point issues finished within ${days(cycle.p85)} (${cycle.n} finished), longer than the sprint's ${sprintDays}.`,
+        },
+      ];
+    }
   }
+  return [];
+}
 
-  const recent = c.flows.filter((f) => f.doneAt && toDay(new Date(f.doneAt)) >= c.from);
-  const review = dist(recent.map((f) => f.reviewDays)),
-    cycle = dist(recent.map((f) => f.cycleDays));
-  if (review.n >= 5 && cycle.n >= 5 && cycle.median! > 0 && review.median! / cycle.median! > 0.4) {
-    out.push({
+function reviewAdvice(team: Team): Advice[] {
+  const recent = team.flows.filter((f) => f.doneAt && toDay(new Date(f.doneAt)) >= team.from);
+  const review = dist(recent.map((f) => f.reviewDays));
+  const cycle = dist(recent.map((f) => f.cycleDays));
+  if (review.n < 5 || cycle.n < 5 || review.median === null || !cycle.median) return [];
+  if (review.median / cycle.median <= 0.4) return [];
+  return [
+    {
       tone: "info",
       title: "Review is a large share of delivery time",
-      detail: `Median review takes ${days(review.median!)} of a ${cycle.median!.toFixed(1)} day cycle (${review.n} finished). A daily review slot could shorten it.`,
-    });
-  }
+      detail: `Median review takes ${days(review.median)} of a ${cycle.median.toFixed(1)} day cycle (${review.n} finished). A daily review slot could shorten it.`,
+    },
+  ];
+}
 
+function historyAdvice(plan: Plan, name: Name): Advice[] {
   const thin = plan.members.filter((m) => m.basis !== "own");
-  if (thin.length) {
-    out.push({
+  if (!thin.length) return [];
+  const nobody = plan.members.every((m) => m.basis === "none");
+  return [
+    {
       tone: "info",
-      ...(thin.length === 1 ? { memberId: thin[0]!.memberId } : {}),
+      ...about(thin),
       title: "Not enough history for some estimates",
-      detail:
-        thin.length === plan.members.length && !known.length
-          ? "Nobody has enough finished, estimated work yet, so no capacity is suggested."
-          : `${list(thin.map((m) => name(m.memberId)))}: the team average is used instead.`,
-    });
-  }
+      detail: nobody
+        ? "Nobody has enough finished, estimated work yet, so no capacity is suggested."
+        : `${list(thin.map((m) => name(m.memberId)))}: the team average is used instead.`,
+    },
+  ];
+}
 
-  return out.slice(0, 6);
+/** Most important first, at most six. Describes load and process; never ranks people. */
+function advise(team: Team, active: Member[], plan: Plan, hasSprint: boolean): Advice[] {
+  const names = new Map(active.map((m) => [m.id, m.name]));
+  const name: Name = (id) => names.get(id) ?? "Someone";
+  const known = hasSprint ? plan.members.filter((m) => m.basis !== "none") : [];
+  const room = known.filter((m) => m.assigned < m.low).sort((a, b) => b.likely - b.assigned - (a.likely - a.assigned));
+  const over = known.filter((m) => m.assigned > m.high).sort((a, b) => b.assigned - b.high - (a.assigned - a.high));
+
+  return [
+    ...overloadAdvice(over, room, name),
+    ...(known.length ? loadAdvice(plan, over.length > 0) : []),
+    ...awayAdvice(plan, name),
+    ...(over.length ? [] : roomAdvice(room, name)),
+    ...overdueAdvice(team, name),
+    ...estimateAdvice(team.open),
+    ...sizeAdvice(team),
+    ...reviewAdvice(team),
+    ...historyAdvice(plan, name),
+  ].slice(0, 6);
 }

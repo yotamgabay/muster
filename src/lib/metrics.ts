@@ -13,7 +13,7 @@ import type {
   Transition,
   WeekPoint,
 } from "./types";
-import { PRESENCE, WORKING_STATUSES } from "./types";
+import { WORKING_STATUSES } from "./types";
 
 /* ---------- calendar ---------- */
 
@@ -25,6 +25,8 @@ interface DayInfo {
 interface Calendar {
   workWeek: Set<number>;
   holidays: Set<string>;
+  marks: Map<number, Map<string, PresenceStatus>>;
+  /** Days each member is not available: marked with a status that is not a working one. */
   off: Map<number, Set<string>>;
   /** keyed by local midnight in ms */
   days: Map<number, DayInfo>;
@@ -33,18 +35,37 @@ const calendars = new WeakMap<Snapshot, Calendar>();
 
 /** Indexed once per snapshot; a snapshot is treated as immutable. */
 function calendar(s: Snapshot): Calendar {
-  let c = calendars.get(s);
-  if (c) return c;
-  const off = new Map<number, Set<string>>();
-  for (const p of s.presence) {
-    if (WORKING_STATUSES.includes(p.status)) continue;
-    let days = off.get(p.memberId);
-    if (!days) off.set(p.memberId, (days = new Set()));
-    days.add(p.day);
+  const cached = calendars.get(s);
+  if (cached) return cached;
+  const c: Calendar = {
+    workWeek: new Set(s.settings.workWeek),
+    holidays: new Set(s.holidays.map((h) => h.day)),
+    marks: new Map(),
+    off: new Map(),
+    days: new Map(),
+  };
+  for (const { memberId, day, status } of s.presence) {
+    let marks = c.marks.get(memberId);
+    if (!marks) {
+      marks = new Map();
+      c.marks.set(memberId, marks);
+    }
+    marks.set(day, status);
+    if (WORKING_STATUSES.includes(status)) continue;
+    let off = c.off.get(memberId);
+    if (!off) {
+      off = new Set();
+      c.off.set(memberId, off);
+    }
+    off.add(day);
   }
-  c = { workWeek: new Set(s.settings.workWeek), holidays: new Set(s.holidays.map((h) => h.day)), off, days: new Map() };
   calendars.set(s, c);
   return c;
+}
+
+/** What the member is marked as on that day, or null. */
+export function statusOn(s: Snapshot, memberId: number, day: string): PresenceStatus | null {
+  return calendar(s).marks.get(memberId)?.get(day) ?? null;
 }
 
 /** A team working day (work week, not a holiday) that the member, if given, has not taken off. */
@@ -87,10 +108,11 @@ export function workingDaysBetween(s: Snapshot, memberId: number | null, from: s
 
 /** Linear interpolation between closest ranks; `sorted` must be non-empty and ascending. */
 export function quantile(sorted: number[], q: number): number {
-  const i = (sorted.length - 1) * q,
-    lo = Math.floor(i),
-    hi = Math.ceil(i);
-  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (i - lo);
+  const i = (sorted.length - 1) * q;
+  const below = sorted[Math.floor(i)];
+  const above = sorted[Math.ceil(i)];
+  if (below === undefined || above === undefined) throw new RangeError("quantile of an empty list");
+  return below + (above - below) * (i - Math.floor(i));
 }
 
 export function dist(values: (number | null)[]): Dist {
@@ -99,6 +121,13 @@ export function dist(values: (number | null)[]): Dist {
     ? { n: v.length, median: quantile(v, 0.5), p85: quantile(v, 0.85) }
     : { n: 0, median: null, p85: null };
 }
+
+/* ---------- people and pull requests ---------- */
+
+/** GitHub logins are compared without regard to case. */
+export const loginKey = (login: string) => login.toLowerCase();
+export const isAuthor = (m: Member, p: PullRequest) =>
+  !!m.githubLogin && loginKey(p.author) === loginKey(m.githubLogin);
 
 /* ---------- flows ---------- */
 
@@ -123,99 +152,140 @@ function groupBy<T>(items: T[], key: (item: T) => string | null): Map<string, T[
 
 const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
 
-/** One entry per issue that ever entered a dev status, or finished. */
-export function issueFlows(s: Snapshot, now: Date = new Date()): IssueFlow[] {
-  const dev = statusSet(s.settings.devStatuses),
-    review = statusSet(s.settings.reviewStatuses),
-    done = statusSet(s.settings.doneStatuses);
-  const history = groupBy<Transition>(s.transitions, (t) => t.issueKey);
-  const linked = groupBy<PullRequest>(
-    s.pulls.filter((p) => p.mergedAt || !p.closedAt), // closed without merging is ignored
-    (p) => p.issueKey?.toUpperCase() ?? null,
-  );
-  const members = new Map(s.members.filter((m) => m.jiraAccountId).map((m) => [m.jiraAccountId!, m.id]));
-  const nowIso = now.toISOString();
-  const out: IssueFlow[] = [];
+type MergedPull = PullRequest & { mergedAt: string };
+const isMerged = (p: PullRequest): p is MergedPull => !!p.mergedAt;
 
-  for (const issue of s.issues) {
-    const moves = [...(history.get(issue.key) ?? [])].sort((a, b) => byTime(a.at, b.at));
-    const isDone = isDoneIssue(s, issue);
-    const devStartedAt = moves.find((t) => dev.has(norm(t.to)))?.at ?? null;
-    let doneAt: string | null = null;
-    if (isDone) {
-      // "Done -> Closed" is not finishing again, so only moves from outside the done statuses count.
-      doneAt =
-        moves.findLast((t) => done.has(norm(t.to)) && !done.has(norm(t.from)))?.at ??
-        moves.findLast((t) => done.has(norm(t.to)))?.at ??
-        issue.resolvedAt;
-    }
-    if (!devStartedAt && !doneAt) continue;
+interface FlowIndex {
+  dev: Set<string>;
+  review: Set<string>;
+  done: Set<string>;
+  history: Map<string, Transition[]>;
+  /** Pull requests per upper-cased issue key. Ones closed without merging are ignored. */
+  pulls: Map<string, PullRequest[]>;
+  /** Jira account id -> member id */
+  members: Map<string, number>;
+}
 
-    const memberId = (issue.assigneeId && members.get(issue.assigneeId)) || null;
-    const days = (from: string, to: string) =>
-      byTime(from, to) > 0 ? null : workingDaysBetween(s, memberId, from, to);
+function indexFlows(s: Snapshot): FlowIndex {
+  return {
+    dev: statusSet(s.settings.devStatuses),
+    review: statusSet(s.settings.reviewStatuses),
+    done: statusSet(s.settings.doneStatuses),
+    history: groupBy(s.transitions, (t) => t.issueKey),
+    pulls: groupBy(
+      s.pulls.filter((p) => p.mergedAt || !p.closedAt),
+      (p) => p.issueKey?.toUpperCase() ?? null,
+    ),
+    members: new Map(s.members.flatMap((m) => (m.jiraAccountId ? [[m.jiraAccountId, m.id] as const] : []))),
+  };
+}
 
-    const pulls = [...(linked.get(issue.key.toUpperCase()) ?? [])].sort((a, b) => byTime(a.createdAt, b.createdAt));
-    const merged = pulls.filter((p) => p.mergedAt);
-    const lastMerged = [...merged].sort((a, b) => byTime(a.mergedAt!, b.mergedAt!)).at(-1) ?? null;
-    const reviewAt =
-      moves.find((t) => review.has(norm(t.to)) && (!devStartedAt || byTime(t.at, devStartedAt) >= 0))?.at ?? null;
+/** When a finished issue was last finished. "Done -> Closed" is not finishing again. */
+function finishedAt(moves: Transition[], done: Set<string>, resolvedAt: string | null): string | null {
+  const finishing = moves.findLast((t) => done.has(norm(t.to)) && !done.has(norm(t.from)));
+  return finishing?.at ?? moves.findLast((t) => done.has(norm(t.to)))?.at ?? resolvedAt;
+}
 
-    let devDays: number | null = null,
-      reviewDays: number | null = null;
-    const opened = pulls[0]?.createdAt ?? reviewAt;
-    if (devStartedAt && opened) devDays = days(devStartedAt, opened);
-    if (pulls.length) {
-      if (lastMerged) reviewDays = days(merged[0]!.createdAt, lastMerged.mergedAt!);
-    } else if (reviewAt && doneAt) reviewDays = days(reviewAt, doneAt);
+/** The part of a flow that does not change with time. */
+interface Settled {
+  flow: Omit<IssueFlow, "ageDays">;
+  /** Set while the work is under way: started, not done, and in a dev or review status. */
+  underWaySince: string | null;
+}
 
-    const status = norm(issue.status);
-    const active = !isDone && devStartedAt !== null && (dev.has(status) || review.has(status));
-    out.push({
+/** null for issues that never entered a dev status and are not finished. */
+function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
+  const moves = [...(ix.history.get(issue.key) ?? [])].sort((a, b) => byTime(a.at, b.at));
+  const isDone = isDoneIssue(s, issue);
+  const devStartedAt = moves.find((t) => ix.dev.has(norm(t.to)))?.at ?? null;
+  const doneAt = isDone ? finishedAt(moves, ix.done, issue.resolvedAt) : null;
+  if (!devStartedAt && !doneAt) return null;
+
+  const memberId = (issue.assigneeId ? ix.members.get(issue.assigneeId) : null) ?? null;
+  const days = (from: string, to: string) => (byTime(from, to) > 0 ? null : workingDaysBetween(s, memberId, from, to));
+
+  const pulls = [...(ix.pulls.get(issue.key.toUpperCase()) ?? [])].sort((a, b) => byTime(a.createdAt, b.createdAt));
+  const merged = pulls.filter(isMerged);
+  const lastMerged = [...merged].sort((a, b) => byTime(a.mergedAt, b.mergedAt)).at(-1) ?? null;
+  const reviewAt =
+    moves.find((t) => ix.review.has(norm(t.to)) && (!devStartedAt || byTime(t.at, devStartedAt) >= 0))?.at ?? null;
+
+  const opened = pulls[0]?.createdAt ?? reviewAt;
+  // With pull requests linked they alone time the review; the Jira statuses are the fallback.
+  const [reviewFrom, reviewTo] = pulls.length ? [merged[0]?.createdAt, lastMerged?.mergedAt] : [reviewAt, doneAt];
+
+  const status = norm(issue.status);
+  const underWay = !isDone && (ix.dev.has(status) || ix.review.has(status));
+  return {
+    flow: {
       issue,
       memberId,
       pull: lastMerged ?? pulls.at(-1) ?? null,
       devStartedAt,
       doneAt,
-      devDays,
-      reviewDays,
+      devDays: devStartedAt && opened ? days(devStartedAt, opened) : null,
+      reviewDays: reviewFrom && reviewTo ? days(reviewFrom, reviewTo) : null,
       cycleDays: devStartedAt && doneAt ? days(devStartedAt, doneAt) : null,
-      ageDays: active ? workingDaysBetween(s, memberId, devStartedAt, nowIso) : null,
-    });
-  }
-  return out;
+    },
+    underWaySince: underWay ? devStartedAt : null,
+  };
 }
+
+const settledFlows = new WeakMap<Snapshot, Settled[]>();
+
+/** One entry per issue that ever entered a dev status, or finished. */
+export function issueFlows(s: Snapshot, now: Date = new Date()): IssueFlow[] {
+  let settled = settledFlows.get(s);
+  if (!settled) {
+    const ix = indexFlows(s);
+    settled = s.issues.flatMap((issue) => settle(s, ix, issue) ?? []);
+    settledFlows.set(s, settled);
+  }
+  const nowIso = now.toISOString();
+  return settled.map(({ flow, underWaySince }) => ({
+    ...flow,
+    ageDays: underWaySince ? workingDaysBetween(s, flow.memberId, underWaySince, nowIso) : null,
+  }));
+}
+
+/** A flow that is under way. */
+export type ActiveFlow = IssueFlow & { ageDays: number };
+export const isUnderWay = (f: IssueFlow): f is ActiveFlow => f.ageDays !== null;
 
 /**
  * Work that has been in progress longer than 85% of similar finished work: the same estimate when
  * at least 3 of those are finished, else everything finished. Furthest past the limit first.
  */
-export function overdue(s: Snapshot, flows: IssueFlow[], today: string): { flow: IssueFlow; usual: number }[] {
+export function overdue(
+  s: Snapshot,
+  flows: IssueFlow[],
+  today: string,
+): { flow: ActiveFlow & { memberId: number }; usual: number }[] {
   const from = addDays(today, -(Math.max(1, s.settings.historyDays) - 1));
   const finished = finishedIn(flows, from, today);
-  const any = dist(finished.map((f) => f.cycleDays));
+  const everything = dist(finished.map((f) => f.cycleDays));
   const limits = new Map<number | null, number | null>();
   const limit = (points: number | null) => {
-    if (!limits.has(points)) {
-      const same =
-        points === null ? null : dist(finished.filter((f) => f.issue.points === points).map((f) => f.cycleDays));
-      limits.set(points, same && same.n >= 3 ? same.p85 : any.n >= 5 ? any.p85 : null);
-    }
-    return limits.get(points)!;
+    const known = limits.get(points);
+    if (known !== undefined) return known;
+    const same =
+      points === null ? null : dist(finished.filter((f) => f.issue.points === points).map((f) => f.cycleDays));
+    let usual = everything.n >= 5 ? everything.p85 : null;
+    if (same && same.n >= 3) usual = same.p85;
+    limits.set(points, usual);
+    return usual;
   };
-  const active = new Set(s.members.filter((m) => m.active).map((m) => m.id));
+  const active = new Set(activeMembers(s).map((m) => m.id));
   return flows
+    .filter(isUnderWay)
     .flatMap((flow) => {
+      const { memberId } = flow;
       const usual = limit(flow.issue.points);
-      return flow.ageDays !== null &&
-        flow.memberId !== null &&
-        active.has(flow.memberId) &&
-        usual !== null &&
-        flow.ageDays > usual
-        ? [{ flow, usual }]
+      return memberId !== null && active.has(memberId) && usual !== null && flow.ageDays > usual
+        ? [{ flow: { ...flow, memberId }, usual }]
         : [];
     })
-    .sort((a, b) => b.flow.ageDays! - b.usual - (a.flow.ageDays! - a.usual));
+    .sort((a, b) => b.flow.ageDays - b.usual - (a.flow.ageDays - a.usual));
 }
 
 /** Flows finished on a local day inside the inclusive range. */
@@ -239,14 +309,17 @@ const activeMembers = (s: Snapshot): Member[] => s.members.filter((m) => m.activ
 
 /** Earliest day with any trace of the person: presence, Jira work or a pull request. */
 export function firstSeen(s: Snapshot, memberId: number, flows: IssueFlow[]): string | null {
-  const login = s.members.find((m) => m.id === memberId)?.githubLogin?.toLowerCase();
   let first: string | null = null;
   const see = (day: string) => {
     if (!first || day < first) first = day;
   };
-  for (const p of s.presence) if (p.memberId === memberId) see(p.day);
-  for (const f of flows) if (f.memberId === memberId) see(toDay(new Date((f.devStartedAt ?? f.doneAt)!)));
-  if (login) for (const p of s.pulls) if (p.author.toLowerCase() === login) see(toDay(new Date(p.createdAt)));
+  for (const day of calendar(s).marks.get(memberId)?.keys() ?? []) see(day);
+  for (const f of flows) {
+    const at = f.devStartedAt ?? f.doneAt;
+    if (f.memberId === memberId && at) see(toDay(new Date(at)));
+  }
+  const member = s.members.find((m) => m.id === memberId);
+  if (member) for (const p of s.pulls) if (isAuthor(member, p)) see(toDay(new Date(p.createdAt)));
   return first;
 }
 
@@ -259,14 +332,11 @@ export function memberStats(s: Snapshot, start: string, end: string, now: Date =
 
   return activeMembers(s).map((m) => {
     const mine = finished.filter((f) => f.memberId === m.id);
-    const login = m.githubLogin?.toLowerCase();
-    const pulls = login
-      ? s.pulls.filter((p) => {
-          if (!p.mergedAt || p.author.toLowerCase() !== login) return false;
-          const day = toDay(new Date(p.mergedAt));
-          return day >= start && day <= end;
-        })
-      : [];
+    const pulls = s.pulls.filter((p) => {
+      if (!isMerged(p) || !isAuthor(m, p)) return false;
+      const day = toDay(new Date(p.mergedAt));
+      return day >= start && day <= end;
+    });
     // Days before someone joined must not dilute their rate.
     const seen = firstSeen(s, m.id, flows);
     const availableDays = elapsed.filter((d) => (!seen || d >= seen) && isWorkingDay(s, m.id, d)).length;
@@ -287,26 +357,40 @@ export function memberStats(s: Snapshot, start: string, end: string, now: Date =
       availableDays,
       pointsPerDay: estimated >= 3 && availableDays >= 5 ? donePoints / availableDays : null,
       inProgress: flows
-        .filter((f) => f.memberId === m.id && f.ageDays !== null)
-        .sort((a, b) => b.ageDays! - a.ageDays!),
+        .filter(isUnderWay)
+        .filter((f) => f.memberId === m.id)
+        .sort((a, b) => b.ageDays - a.ageDays),
     };
   });
+}
+
+/**
+ * Days per status over the given team working days. A day without a mark counts as unmarked once
+ * it has arrived.
+ */
+export function countStatuses(
+  workingDays: string[],
+  statusFor: (day: string) => PresenceStatus | null | undefined,
+  today: string,
+): { counts: Record<PresenceStatus, number>; unmarked: number } {
+  const counts: Record<PresenceStatus, number> = { office: 0, remote: 0, vacation: 0, sick: 0, other: 0 };
+  let unmarked = 0;
+  for (const day of workingDays) {
+    const status = statusFor(day);
+    if (status) counts[status]++;
+    else if (day <= today) unmarked++;
+  }
+  return { counts, unmarked };
 }
 
 export function presenceCounts(s: Snapshot, start: string, end: string): PresenceCount[] {
   const working = dayRange(start, end).filter((d) => isWorkingDay(s, null, d));
   const todayDay = toDay(new Date());
-  const marks = new Map<string, PresenceStatus>(s.presence.map((p) => [`${p.memberId}:${p.day}`, p.status]));
-  return activeMembers(s).map((m) => {
-    const counts = Object.fromEntries(PRESENCE.map((p) => [p, 0])) as Record<PresenceStatus, number>;
-    let unmarked = 0;
-    for (const day of working) {
-      const status = marks.get(`${m.id}:${day}`);
-      if (status) counts[status]++;
-      else if (day <= todayDay) unmarked++;
-    }
-    return { memberId: m.id, counts, unmarked, workingDays: working.length };
-  });
+  return activeMembers(s).map((m) => ({
+    memberId: m.id,
+    ...countStatuses(working, (day) => statusOn(s, m.id, day), todayDay),
+    workingDays: working.length,
+  }));
 }
 
 /** First day of the working week: the one that follows the longest break. */

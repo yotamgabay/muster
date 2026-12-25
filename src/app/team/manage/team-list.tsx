@@ -3,7 +3,15 @@ import Link from "next/link";
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, Empty, Field, Initials, inputClass, PageHead, Panel } from "@/components/ui";
 import type { DirectoryUser, Member } from "@/lib/types";
-import { addFromJira, linkAccount, type Result, removeMember, setActive, submitMember } from "../actions";
+import {
+  addFromJira,
+  linkAccount,
+  type MemberInput,
+  type Result,
+  removeMember,
+  setActive,
+  submitMember,
+} from "../actions";
 import { suggestLinks } from "../match";
 
 /** What the picker shows for an account. Jira ids are opaque, so show the name and add the id only when names clash. */
@@ -47,6 +55,12 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
   );
   const newcomers = directory.filter((u) => u.source === "jira" && !linked.has(u.id) && !suggested.has(u.id));
 
+  const stopEditing = () => {
+    setEditing(null);
+    setError(null);
+  };
+  const save = (input: MemberInput) => run(() => submitMember(input), stopEditing);
+
   const row = (m: Member) => (
     <li key={m.id} className="py-4 first:pt-0 last:pb-0">
       {editing === m.id ? (
@@ -54,67 +68,30 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
           member={m}
           directory={directory}
           pending={pending}
-          onCancel={() => {
-            setEditing(null);
-            setError(null);
-          }}
-          onSave={(input) =>
-            run(
-              () => submitMember(input),
-              () => setEditing(null),
-            )
-          }
+          onCancel={stopEditing}
+          onSave={save}
           error={error}
         />
       ) : (
-        <div className="grid items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_auto]">
-          <div className="flex min-w-0 items-center gap-3">
-            <Initials name={m.name} />
-            <div className="min-w-0">
-              <Link
-                href={`/people/${m.id}`}
-                className="flex min-h-6 items-center break-words font-medium underline underline-offset-2"
-              >
-                {m.name}
-              </Link>
-              <p className="text-sm text-dim">{m.role || "No role set"}</p>
-            </div>
-          </div>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-sm">
-            <dt className="text-dim">Jira</dt>
-            <dd className="break-words">{shown("jira", m.jiraAccountId, directory) || "Not linked"}</dd>
-            <dt className="text-dim">GitHub</dt>
-            <dd className="break-words">{m.githubLogin || "Not linked"}</dd>
-            <dt className="text-dim">Focus</dt>
-            <dd className="tabular-nums">{m.focus}%</dd>
-          </dl>
-          <div className="flex flex-wrap gap-2 md:justify-end">
-            <Button
-              onClick={() => {
-                setEditing(m.id);
-                setDeleting(null);
-                setError(null);
-              }}
-            >
-              Edit
-            </Button>
-            <Button disabled={pending} onClick={() => run(() => setActive(m.id, !m.active))}>
-              {m.active ? "Deactivate" : "Reactivate"}
-            </Button>
-            <Button
-              onClick={() => {
-                setDeleting(m.id);
-                setError(null);
-              }}
-            >
-              Delete
-            </Button>
-          </div>
-        </div>
+        <MemberSummary
+          member={m}
+          directory={directory}
+          pending={pending}
+          onEdit={() => {
+            setEditing(m.id);
+            setDeleting(null);
+            setError(null);
+          }}
+          onToggleActive={() => run(() => setActive(m.id, !m.active))}
+          onDelete={() => {
+            setDeleting(m.id);
+            setError(null);
+          }}
+        />
       )}
       {editing !== m.id && !!suggestions.get(m.id)?.length && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {suggestions.get(m.id)!.map((s) => (
+          {suggestions.get(m.id)?.map((s) => (
             <Button key={s.source} disabled={pending} onClick={() => run(() => linkAccount(m.id, s.source, s.id))}>
               Link {s.source === "jira" ? "Jira" : "GitHub"} account {s.name}
             </Button>
@@ -122,27 +99,17 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
         </div>
       )}
       {deleting === m.id && (
-        <div role="alertdialog" aria-label={`Delete ${m.name}`} className="mt-3 rounded-md border-2 border-accent p-3">
-          <p className="font-medium">Delete {m.name}? Their presence history is deleted too. This cannot be undone.</p>
-          <p className="text-sm text-dim">To keep the history, deactivate them instead.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              kind="primary"
-              disabled={pending}
-              onClick={() =>
-                run(
-                  () => removeMember(m.id),
-                  () => setDeleting(null),
-                )
-              }
-            >
-              Delete {m.name}
-            </Button>
-            <Button autoFocus onClick={() => setDeleting(null)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+        <ConfirmDelete
+          name={m.name}
+          pending={pending}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() =>
+            run(
+              () => removeMember(m.id),
+              () => setDeleting(null),
+            )
+          }
+        />
       )}
     </li>
   );
@@ -172,21 +139,7 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
         )}
         {editing === "new" && (
           <Panel title="New member">
-            <MemberForm
-              directory={directory}
-              pending={pending}
-              onCancel={() => {
-                setEditing(null);
-                setError(null);
-              }}
-              onSave={(input) =>
-                run(
-                  () => submitMember(input),
-                  () => setEditing(null),
-                )
-              }
-              error={error}
-            />
+            <MemberForm directory={directory} pending={pending} onCancel={stopEditing} onSave={save} error={error} />
           </Panel>
         )}
         <Panel>
@@ -219,6 +172,82 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
   );
 }
 
+function MemberSummary({
+  member: m,
+  directory,
+  pending,
+  onEdit,
+  onToggleActive,
+  onDelete,
+}: {
+  member: Member;
+  directory: DirectoryUser[];
+  pending: boolean;
+  onEdit: () => void;
+  onToggleActive: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="grid items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_auto]">
+      <div className="flex min-w-0 items-center gap-3">
+        <Initials name={m.name} />
+        <div className="min-w-0">
+          <Link
+            href={`/people/${m.id}`}
+            className="flex min-h-6 items-center break-words font-medium underline underline-offset-2"
+          >
+            {m.name}
+          </Link>
+          <p className="text-sm text-dim">{m.role || "No role set"}</p>
+        </div>
+      </div>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-sm">
+        <dt className="text-dim">Jira</dt>
+        <dd className="break-words">{shown("jira", m.jiraAccountId, directory) || "Not linked"}</dd>
+        <dt className="text-dim">GitHub</dt>
+        <dd className="break-words">{m.githubLogin || "Not linked"}</dd>
+        <dt className="text-dim">Focus</dt>
+        <dd className="tabular-nums">{m.focus}%</dd>
+      </dl>
+      <div className="flex flex-wrap gap-2 md:justify-end">
+        <Button onClick={onEdit}>Edit</Button>
+        <Button disabled={pending} onClick={onToggleActive}>
+          {m.active ? "Deactivate" : "Reactivate"}
+        </Button>
+        <Button onClick={onDelete}>Delete</Button>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmDelete({
+  name,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  name: string;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div role="alertdialog" aria-label={`Delete ${name}`} className="mt-3 rounded-md border-2 border-accent p-3">
+      <p className="font-medium">Delete {name}? Their presence history is deleted too. This cannot be undone.</p>
+      <p className="text-sm text-dim">To keep the history, deactivate them instead.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button kind="primary" disabled={pending} onClick={onConfirm}>
+          Delete {name}
+        </Button>
+        {/* Focus starts on the safe choice. */}
+        <Button autoFocus onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function MemberForm({
   member,
   directory,
@@ -231,7 +260,7 @@ function MemberForm({
   directory: DirectoryUser[];
   pending: boolean;
   error: string | null;
-  onSave: (input: Parameters<typeof submitMember>[0]) => void;
+  onSave: (input: MemberInput) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(member?.name ?? "");
@@ -256,6 +285,7 @@ function MemberForm({
           id={`${id}-name`}
           required
           maxLength={80}
+          // biome-ignore lint/a11y/noAutofocus: the form only appears on a click, and typing starts here
           autoFocus
           className={inputClass}
           value={name}

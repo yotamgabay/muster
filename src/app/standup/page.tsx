@@ -80,7 +80,7 @@ export default function StandupPage() {
                       strong={f.late}
                       name={f.issue.summary}
                       href={f.issue.url}
-                      note={`${f.issue.key}, ${inDays(f.ageDays!)}${f.late ? " so far" : ""}`}
+                      note={`${f.issue.key}${f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`}${f.late ? " so far" : ""}`}
                     />
                   ))}
                   {!r.finished.length && !r.opened.length && !r.now.length && (

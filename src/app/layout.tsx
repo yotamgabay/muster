@@ -1,9 +1,12 @@
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Nav } from "@/components/nav";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { getMode } from "@/lib/db";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,12 +16,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en" className={GeistSans.variable}>
+    <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
       <body>
         <div className="lg:grid lg:min-h-screen lg:grid-cols-[208px_minmax(0,1fr)]">
-          <aside className="border-b border-line p-4 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
+          <aside className="bg-side p-4 text-side-ink lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen">
             <Link href="/" className="mb-3 flex items-center gap-2 px-3 text-xl font-medium tracking-tight lg:mb-6">
               <svg aria-hidden viewBox="0 0 64 64" className="size-7">
                 <path
@@ -27,13 +31,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   strokeWidth="9"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="stroke-ink"
+                  className="stroke-side-ink"
                 />
-                <circle cx="32" cy="14" r="7.5" className="fill-accent" />
+                <circle cx="32" cy="14" r="7.5" className="fill-[#ff7a3c]" />
               </svg>
               Muster
             </Link>
             <Nav />
+            <div className="mt-3 lg:mt-auto">
+              <ThemeSwitch initial={theme} />
+            </div>
           </aside>
           <main className="mx-auto w-full max-w-[1320px] min-w-0 px-4 py-6 sm:px-8 sm:py-8">
             {getMode() === "demo" && (

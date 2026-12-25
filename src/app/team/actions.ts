@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { deleteMember, listDirectory, listMembers, saveMember } from "@/lib/db";
+import { loginKey } from "@/lib/metrics";
 import type { Member } from "@/lib/types";
 
 export type Result = { ok: true } | { ok: false; error: string };
@@ -28,7 +29,7 @@ function clash(m: { id?: number; jiraAccountId: string | null; githubLogin: stri
     if (o.id === m.id) continue;
     if (m.jiraAccountId && o.jiraAccountId === m.jiraAccountId)
       return `That Jira account is already linked to ${o.name}.`;
-    if (m.githubLogin && o.githubLogin?.toLowerCase() === m.githubLogin.toLowerCase())
+    if (m.githubLogin && o.githubLogin && loginKey(o.githubLogin) === loginKey(m.githubLogin))
       return `That GitHub login is already linked to ${o.name}.`;
   }
   return null;
@@ -95,12 +96,13 @@ export async function removeMember(id: number): Promise<Result> {
 export async function addFromJira(ids: string[]): Promise<Result> {
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100) return fail("Tick between 1 and 100 people.");
   const users = listDirectory().filter((u) => u.source === "jira");
-  const picked = [...new Set(ids)].map((id) => users.find((u) => u.id === id));
-  if (picked.some((u) => !u)) return fail("Someone on that list is not in Jira any more. Reload the page.");
+  const wanted = new Set(ids);
+  const picked = users.filter((u) => wanted.has(u.id));
+  if (picked.length !== wanted.size) return fail("Someone on that list is not in Jira any more. Reload the page.");
   const taken = new Set(listMembers().map((m) => m.jiraAccountId));
   for (const u of picked) {
-    if (taken.has(u!.id)) continue;
-    saveMember({ name: u!.name, role: "", focus: 100, jiraAccountId: u!.id, githubLogin: null, active: true });
+    if (taken.has(u.id)) continue;
+    saveMember({ name: u.name, role: "", focus: 100, jiraAccountId: u.id, githubLogin: null, active: true });
   }
   return done();
 }

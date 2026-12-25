@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { dayRange, isDay, today, weekday } from "@/lib/dates";
-import { getSettings, listHolidays, listMembers, listPresence, setPresence } from "@/lib/db";
+import { dayRange, isDay, today } from "@/lib/dates";
+import { listMembers, listPresence, loadSnapshot, setPresence } from "@/lib/db";
+import { isWorkingDay } from "@/lib/metrics";
 import { PRESENCE, type PresenceStatus } from "@/lib/types";
 
 export type Result = { ok: true; count: number } | { ok: false; error: string };
@@ -12,11 +13,6 @@ const fail = (error: string): Result => ({ ok: false, error });
 const isStatus = (v: unknown): v is PresenceStatus | null => v === null || (PRESENCE as readonly unknown[]).includes(v);
 const memberIds = () => new Set(listMembers().map((m) => m.id));
 
-function workingDay() {
-  const week = new Set(getSettings().workWeek);
-  const off = new Set(listHolidays().map((h) => h.day));
-  return (day: string) => week.has(weekday(day)) && !off.has(day);
-}
 function save(cells: Cell[], status: PresenceStatus | null): Result {
   if (cells.length) {
     setPresence(cells, status);
@@ -39,7 +35,7 @@ export async function paint(cells: Cell[], status: PresenceStatus | null): Promi
 
 export async function markOfficeToday(): Promise<Result> {
   const day = today();
-  if (!workingDay()(day)) return fail("Today is not a working day.");
+  if (!isWorkingDay(loadSnapshot(), null, day)) return fail("Today is not a working day.");
   const marked = new Set(listPresence(day, day).map((p) => p.memberId));
   return save(
     listMembers()
@@ -61,8 +57,8 @@ export async function bookRange(
   if (to < from) return fail("The last day is before the first day.");
   // Check the span before building the list, so a typo in the year cannot create a huge range.
   if ((Date.parse(to) - Date.parse(from)) / 864e5 >= MAX) return fail(`Pick a range of at most ${MAX} days.`);
-  const working = workingDay();
-  const days = dayRange(from, to).filter(working);
+  const snapshot = loadSnapshot();
+  const days = dayRange(from, to).filter((day) => isWorkingDay(snapshot, null, day));
   if (!days.length) return fail("There are no working days in that range.");
   return save(
     days.map((day) => ({ memberId, day })),

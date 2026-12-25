@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TextLink } from "@/components/charts";
+import { Trends } from "@/components/trends";
 import { buttonClass, PageHead, PresenceTag } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { listNotes, loadSnapshot } from "@/lib/db";
-import { memberStats } from "@/lib/metrics";
+import { issueFlows, memberStats } from "@/lib/metrics";
+import { trend } from "@/lib/trends";
 import { lastDays } from "../flow/shared";
 
 export const metadata: Metadata = { title: "Team" };
@@ -41,16 +43,21 @@ export default function TeamPage() {
           </Link>
         }
       />
+      {s.issues.length > 0 && (
+        <section aria-label="How the team is doing" className="mb-4">
+          <Trends name="Team" points={trend(s, issueFlows(s), new Date())} />
+        </section>
+      )}
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {members.map((m) => {
-          const x = stats.get(m.id)!;
-          const doing = x.inProgress[0];
+          const x = stats.get(m.id);
+          const doing = x?.inProgress[0];
           const notes = open.get(m.id);
           return (
             <li key={m.id} className="min-w-0">
               <Link
                 href={`/people/${m.id}`}
-                className="flex h-full flex-col gap-4 rounded-lg border-2 border-transparent bg-panel p-4 hover:border-ink sm:p-5"
+                className="flex h-full flex-col gap-4 rounded-lg border-2 border-transparent bg-panel p-4 hover:border-brand sm:p-5"
               >
                 <span className="flex items-start justify-between gap-3">
                   <span className="min-w-0">
@@ -59,7 +66,7 @@ export default function TeamPage() {
                   </span>
                   <PresenceTag status={status.get(m.id) ?? null} />
                 </span>
-                {s.issues.length > 0 && (
+                {x && s.issues.length > 0 && (
                   <span className="mt-auto block">
                     <span className="block truncate">
                       {doing ? `Doing: ${doing.issue.summary}` : "Nothing in progress"}

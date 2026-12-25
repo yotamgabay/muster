@@ -35,10 +35,20 @@ export interface RawSprint {
   startDate?: string;
   endDate?: string;
 }
+export interface RawFields {
+  summary?: string;
+  issuetype?: { name?: string; hierarchyLevel?: number } | null;
+  status?: { name?: string; statusCategory?: { key?: string } } | null;
+  assignee?: RawUser | null;
+  created?: string;
+  resolutiondate?: string | null;
+  /** Custom fields such as story points and sprints, by id. */
+  [field: string]: unknown;
+}
 export interface RawIssue {
   id: string;
   key: string;
-  fields: Record<string, any>;
+  fields: RawFields;
 }
 export interface RawHistory {
   created?: string | number;
@@ -81,7 +91,7 @@ export function currentSprint(all: Sprint[]): Sprint | null {
 
 export function sprintsOf(raw: RawIssue, fields: Fields): Sprint[] {
   const v = fields.sprint ? raw.fields[fields.sprint] : null;
-  return Array.isArray(v) ? v.map(toSprint).filter((s) => s !== null) : [];
+  return Array.isArray(v) ? v.map((x: RawSprint) => toSprint(x)).filter((s) => s !== null) : [];
 }
 
 export const isEpic = (raw: RawIssue) =>
@@ -90,7 +100,7 @@ export const isEpic = (raw: RawIssue) =>
 export function toIssue(raw: RawIssue, fields: Fields, site: string): Issue {
   const f = raw.fields;
   const category = f.status?.statusCategory?.key;
-  const points = fields.points.map((id) => f[id]).find((v) => typeof v === "number");
+  const points = fields.points.map((id) => f[id]).find((v): v is number => typeof v === "number");
   return {
     key: raw.key,
     summary: f.summary ?? "",
@@ -141,12 +151,12 @@ export function buildJql(projects: string[], historyDays: number, hasSprintField
   return `project in (${projects.map((p) => `"${p.toUpperCase()}"`).join(", ")}) AND (updated >= -${days}d${sprint}) ORDER BY updated DESC`;
 }
 
-export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
-  const site = normalizeJiraSite(cfg.site);
-  if (!site) throw new SyncError("The Jira site must look like yourteam.atlassian.net.");
-  if (!cfg.email || !isToken(cfg.token)) throw new SyncError("Add your Jira email and API token in Settings.");
-  const auth = `Basic ${Buffer.from(`${cfg.email}:${cfg.token}`).toString("base64")}`;
-  const call = <T>(path: string, what: string, body?: unknown) =>
+type Call = <T>(path: string, what: string, body?: unknown) => Promise<T>;
+
+/** Authenticated JSON calls to one site. */
+function client(site: string, email: string, token: string, net: Net): Call {
+  const auth = `Basic ${Buffer.from(`${email}:${token}`).toString("base64")}`;
+  return <T>(path: string, what: string, body?: unknown) =>
     request<T>(
       net,
       `https://${site}${path}`,
@@ -162,6 +172,70 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
       "Jira",
       what,
     );
+}
+
+/** Every issue the query matches, epics left out, once each. */
+async function searchIssues(call: Call, jql: string, fields: string[], what: string): Promise<RawIssue[]> {
+  const out = new Map<string, RawIssue>();
+  const seen = new Set<string>();
+  for (let token: string | undefined; ; ) {
+    const page: { issues?: RawIssue[]; nextPageToken?: string; isLast?: boolean } = await call(
+      "/rest/api/3/search/jql",
+      what,
+      { jql, fields, maxResults: 100, nextPageToken: token },
+    );
+    for (const i of page.issues ?? []) if (!isEpic(i)) out.set(i.id, i);
+    token = page.nextPageToken;
+    // isLast has been unreliable for some sites, so a repeated token also ends the loop.
+    if (page.isLast || !token || seen.has(token)) return [...out.values()];
+    seen.add(token);
+  }
+}
+
+/** The board's sprints, or without a board the ones the issues mention. */
+async function fetchSprints(call: Call, boardId: number | null, issues: RawIssue[], fields: Fields): Promise<Sprint[]> {
+  const out = new Map<number, Sprint>();
+  if (boardId === null) {
+    for (const r of issues) for (const s of sprintsOf(r, fields)) out.set(s.id, s);
+    return [...out.values()];
+  }
+  for (let startAt = 0; ; ) {
+    const page: { values?: RawSprint[]; isLast?: boolean } = await call(
+      `/rest/agile/1.0/board/${Math.trunc(boardId)}/sprint?startAt=${startAt}&maxResults=50`,
+      `board ${boardId}`,
+    );
+    const values = page.values ?? [];
+    for (const s of values.map(toSprint)) if (s) out.set(s.id, s);
+    startAt += values.length;
+    if (page.isLast !== false || !values.length) return [...out.values()];
+  }
+}
+
+/** People who can be assigned in the projects. Empty without the "Browse users" permission. */
+async function fetchAssignable(call: Call, projects: string[], what: string): Promise<RawUser[]> {
+  const keys = encodeURIComponent(projects.map((p) => p.toUpperCase()).join(","));
+  const out: RawUser[] = [];
+  try {
+    // Results are filtered after paging, so short or single empty pages do not mean the end.
+    for (let startAt = 0, empty = 0; startAt < 1000 && empty < 2; startAt += 100) {
+      const page = await call<RawUser[]>(
+        `/rest/api/3/user/assignable/multiProjectSearch?projectKeys=${keys}&startAt=${startAt}&maxResults=100`,
+        what,
+      );
+      out.push(...page);
+      empty = page.length ? 0 : empty + 1;
+    }
+  } catch (e) {
+    if (!(e instanceof SyncError) || e.status === 401) throw e;
+  }
+  return out;
+}
+
+export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
+  const site = normalizeJiraSite(cfg.site);
+  if (!site) throw new SyncError("The Jira site must look like yourteam.atlassian.net.");
+  if (!cfg.email || !isToken(cfg.token)) throw new SyncError("Add your Jira email and API token in Settings.");
+  const call = client(site, cfg.email, cfg.token, net);
   const projectsLabel = `project ${cfg.projects.join(", ")}`;
   buildJql(cfg.projects, cfg.historyDays, false); // fail on bad keys before any request
 
@@ -180,92 +254,48 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
     ...(fields.sprint ? [fields.sprint] : []),
   ];
 
-  const raw = new Map<string, RawIssue>();
-  const seen = new Set<string>();
-  for (let token: string | undefined; ; ) {
-    const page: { issues?: RawIssue[]; nextPageToken?: string; isLast?: boolean } = await call(
-      "/rest/api/3/search/jql",
-      projectsLabel,
-      { jql, fields: want, maxResults: 100, nextPageToken: token },
-    );
-    for (const i of page.issues ?? []) if (!isEpic(i)) raw.set(i.id, i);
-    token = page.nextPageToken;
-    // isLast has been unreliable for some sites, so a repeated token also ends the loop.
-    if (page.isLast || !token || seen.has(token)) break;
-    seen.add(token);
-  }
+  const raw = await searchIssues(call, jql, want, projectsLabel);
+  const histories = await fetchHistories(call, raw);
+  const sprints = await fetchSprints(call, cfg.boardId, raw, fields);
+  const assignable = await fetchAssignable(call, cfg.projects, projectsLabel);
 
-  const histories = await fetchHistories(call, [...raw.values()]);
-  const issues = [...raw.values()].map((r) => toIssue(r, fields, site));
-  const transitions = [...raw.values()].flatMap((r) => toTransitions(r.key, histories.get(r.id) ?? []));
-
-  const sprints = new Map<number, Sprint>();
-  if (cfg.boardId !== null) {
-    for (let startAt = 0; ; ) {
-      const page: { values?: RawSprint[]; isLast?: boolean } = await call(
-        `/rest/agile/1.0/board/${Math.trunc(cfg.boardId)}/sprint?startAt=${startAt}&maxResults=50`,
-        `board ${cfg.boardId}`,
-      );
-      const values = page.values ?? [];
-      for (const s of values.map(toSprint)) if (s) sprints.set(s.id, s);
-      startAt += values.length;
-      if (page.isLast !== false || !values.length) break;
-    }
-  } else {
-    for (const r of raw.values()) for (const s of sprintsOf(r, fields)) sprints.set(s.id, s);
-  }
-
-  // Assignable users is filtered after paging, so short or single empty pages do not mean the end.
-  const people: RawUser[] = [...raw.values()].map((r) => r.fields.assignee);
-  const keys = encodeURIComponent(cfg.projects.map((p) => p.toUpperCase()).join(","));
-  try {
-    for (let startAt = 0, empty = 0; startAt < 1000 && empty < 2; startAt += 100) {
-      const page = await call<RawUser[]>(
-        `/rest/api/3/user/assignable/multiProjectSearch?projectKeys=${keys}&startAt=${startAt}&maxResults=100`,
-        projectsLabel,
-      );
-      people.push(...page);
-      empty = page.length ? 0 : empty + 1;
-    }
-  } catch (e) {
-    // Needs the "Browse users" permission; assignees still fill the directory without it.
-    if (!(e instanceof SyncError) || e.status === 401) throw e;
-  }
-
-  return { issues, transitions, sprints: [...sprints.values()], users: toUsers(people) };
+  return {
+    issues: raw.map((r) => toIssue(r, fields, site)),
+    transitions: raw.flatMap((r) => toTransitions(r.key, histories.get(r.id) ?? [])),
+    sprints,
+    users: toUsers([...raw.map((r) => r.fields.assignee), ...assignable]),
+  };
 }
 
-type Call = <T>(path: string, what: string, body?: unknown) => Promise<T>;
+type Histories = Map<string, RawHistory[]>;
+const addHistory = (out: Histories, id: string, h: RawHistory[]) => out.set(id, [...(out.get(id) ?? []), ...h]);
 
-/** Full status history per issue id: bulk endpoint, or issue by issue where the site does not offer it. */
-async function fetchHistories(call: Call, issues: RawIssue[]): Promise<Map<string, RawHistory[]>> {
-  const out = new Map<string, RawHistory[]>();
-  const add = (id: string, h: RawHistory[]) => out.set(id, [...(out.get(id) ?? []), ...h]);
-  try {
-    for (let n = 0; n < issues.length; n += 1000) {
-      const ids = issues.slice(n, n + 1000).map((i) => i.id);
-      const seen = new Set<string>();
-      for (let token: string | undefined; ; ) {
-        const page: {
-          issueChangeLogs?: { issueId: string; changeHistories?: RawHistory[] }[];
-          nextPageToken?: string;
-        } = await call("/rest/api/3/changelog/bulkfetch", "issue history", {
-          issueIdsOrKeys: ids,
-          fieldIds: ["status"],
-          maxResults: 1000,
-          nextPageToken: token,
-        });
-        for (const c of page.issueChangeLogs ?? []) add(String(c.issueId), c.changeHistories ?? []);
-        token = page.nextPageToken;
-        if (!token || seen.has(token)) break;
-        seen.add(token);
-      }
+async function bulkHistories(call: Call, issues: RawIssue[]): Promise<Histories> {
+  const out: Histories = new Map();
+  for (let n = 0; n < issues.length; n += 1000) {
+    const ids = issues.slice(n, n + 1000).map((i) => i.id);
+    const seen = new Set<string>();
+    for (let token: string | undefined; ; ) {
+      const page: {
+        issueChangeLogs?: { issueId: string; changeHistories?: RawHistory[] }[];
+        nextPageToken?: string;
+      } = await call("/rest/api/3/changelog/bulkfetch", "issue history", {
+        issueIdsOrKeys: ids,
+        fieldIds: ["status"],
+        maxResults: 1000,
+        nextPageToken: token,
+      });
+      for (const c of page.issueChangeLogs ?? []) addHistory(out, String(c.issueId), c.changeHistories ?? []);
+      token = page.nextPageToken;
+      if (!token || seen.has(token)) break;
+      seen.add(token);
     }
-    return out;
-  } catch (e) {
-    if (!(e instanceof SyncError) || e.status !== 404) throw e;
   }
-  out.clear();
+  return out;
+}
+
+async function historiesOneByOne(call: Call, issues: RawIssue[]): Promise<Histories> {
+  const out: Histories = new Map();
   for (const issue of issues) {
     for (let startAt = 0; ; ) {
       const page: { values?: RawHistory[]; isLast?: boolean } = await call(
@@ -273,10 +303,20 @@ async function fetchHistories(call: Call, issues: RawIssue[]): Promise<Map<strin
         `history of ${issue.key}`,
       );
       const values = page.values ?? [];
-      add(issue.id, values);
+      addHistory(out, issue.id, values);
       startAt += values.length;
       if (page.isLast !== false || !values.length) break;
     }
   }
   return out;
+}
+
+/** Full status history per issue id: bulk endpoint, or issue by issue where the site does not offer it. */
+async function fetchHistories(call: Call, issues: RawIssue[]): Promise<Histories> {
+  try {
+    return await bulkHistories(call, issues);
+  } catch (e) {
+    if (!(e instanceof SyncError) || e.status !== 404) throw e;
+    return historiesOneByOne(call, issues);
+  }
 }

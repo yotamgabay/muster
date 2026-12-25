@@ -1,58 +1,112 @@
-# Muster
+<h1><img src="src/app/icon.svg" width="36" alt="" align="top"> Muster</h1>
 
-A control plane for a software team lead: who is here, how long work takes, and how much the team can take on next sprint.
+A local control plane for software team leads. Open it, glance at it, and know who is in, whether the sprint is on track and what needs you.
 
-- **Today**: who is in, whether the sprint is on track, and the few things that need you.
-- **Standup**: what each person finished and is doing since the last working day, ready to paste into chat.
-- **Presence**: paint office, remote, vacation, sick and other leave onto a monthly board.
-- **Sprint**: who has room and who has too much, based on each person's own history and the days they are in.
-- **Team**: a page per person with current work, delivery times and private 1:1 notes.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/today-dark.png">
+  <img src="docs/today-light.png" alt="The Today page: who is in, whether the sprint is on track, and what needs the lead">
+</picture>
 
-## Run it
+Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitHub Enterprise), keeps everything in local files, and never writes to either service.
 
-Needs Node 22.13 or newer.
+## What it does
+
+| Page | Answers |
+| --- | --- |
+| **Today** | Who is in? Is the sprint on track? What needs me? |
+| **Standup** | What did each person finish, and what are they on now? Copies as text for chat. |
+| **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
+| **Sprint** | Who has room, who has too much, and what should change? |
+| **Team** | Is the team getting faster or slower? Trends for points, task time and review time. |
+| **A person's page** | How are they doing against their own past, and what should we talk about in our 1:1? |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/team-dark.png">
+  <img src="docs/team-light.png" alt="The Team page: trend charts for points per week, time per task and time in review, above a card for each person">
+</picture>
+
+The people and tasks in these pictures are invented.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 22.13 or newer.
 
 ```bash
+git clone https://github.com/yotamgabay/muster.git
+cd muster
 npm install
-npm run dev        # http://localhost:3000
+npm run build
+npm start
 ```
 
-For everyday use: `npm run build && npm start`.
+Open <http://localhost:3000>. Muster starts with an invented sample team, so you can look around before connecting anything.
 
-It opens with an invented sample team. To use your own data, go to **Settings**, switch to your own data, then connect Jira Cloud and GitHub.
+## Connect your own data
 
-### GitHub Enterprise
+Open **Settings** and choose **My own data**. Your data and the sample team are stored separately.
 
-Muster can use the [GitHub CLI](https://cli.github.com) already signed in on your computer, so it needs no token of its own. Sign in once, then choose the same host in Settings:
+### Jira Cloud
 
-```bash
-gh auth login --hostname github.yourcompany.com
-```
+1. Create an [API token](https://id.atlassian.com/manage-profile/security/api-tokens).
+2. In **Settings**, enter your Jira address, the email you sign in with, and the token.
+3. List the project keys you want to follow, then choose **Check connection**.
 
-It works with github.com, `*.ghe.com` and self-hosted servers. If your company uses a VPN, connect to it before you sync.
+### GitHub and GitHub Enterprise
+
+Muster can use the [GitHub CLI](https://cli.github.com) you are already signed in to, so it doesn't need a token of its own.
+
+1. Sign in once:
+
+   ```bash
+   gh auth login --hostname github.yourcompany.com
+   ```
+
+2. In **Settings**, enter the same host and the repositories to follow, then choose **Check connection**.
+
+This is built for github.com, `*.ghe.com` and self-hosted servers. You can also paste a read-only token instead. If your company uses a VPN, connect to it before you sync.
+
+When both are connected, choose **Sync now** to bring in the work.
+
+### Link your team
+
+In **Team**, choose **Manage team** to add people and link each one to their Jira and GitHub accounts. Muster suggests matches by name.
+
+Work is matched when a pull request's branch, title or description contains the Jira key, such as `ORB-412`.
 
 ## Your data
 
-Everything is stored in `data/`, which git ignores. That includes your API tokens and people's sick days, unencrypted, in files only your user account can read. Muster has **no login**, so it listens on `127.0.0.1` only. Don't expose it to a network without putting authentication in front of it. Set `MUSTER_DATA_DIR` to store the data elsewhere.
-
-1:1 notes and GitHub logins live in the same files.
-
-Muster only reads from Jira and GitHub. It never writes to them.
+- Everything is stored in `data/`, which git ignores. Set `MUSTER_DATA_DIR` to keep it elsewhere.
+- The files hold your tokens, 1:1 notes and people's sick days. They are **not encrypted**, but only your user account can read them.
+- Muster has **no login**, so it only listens on your own computer. Don't put it on a network without adding authentication in front of it.
 
 ## How the numbers work
 
-- Durations are in working days: weekends, team holidays and the person's own days off don't count.
-- **Dev**: first move into a development status until the pull request opens.
-- **Review**: pull request opened until merged.
-- **Cycle**: first move into a development status until done.
-- Pull requests are matched to Jira issues by key (such as `ORB-412`) in the branch, title or description. Without a match, Jira's review status is used instead.
-- **Capacity**: finished points per available day over the history window, times available days in the sprint. The low and high ends come from two-week swings in that person's own history.
+| Number | Meaning |
+| --- | --- |
+| Development time | From the first move into a development status until the pull request opens |
+| Review time | From the pull request opening until it merges. Without a linked pull request, Jira's review status is used |
+| Task time | From the first move into a development status until done |
+| Capacity | Points finished per available day, times the days that person is in during the sprint |
+| Trends | One reading a week, each covering the previous four weeks |
 
-The numbers describe how work flows. They can't see harder tasks, mentoring or code review for others, so there is no overall score or ranking of people.
+Durations are in working days. Weekends, team holidays and the person's own days off don't count.
 
-## Develop
+These numbers describe how work flows, not how good someone is. They can't see harder tasks, mentoring or reviews done for others, so Muster shows how much data is behind them and has no overall score or ranking.
+
+## Development
 
 ```bash
-npm run typecheck
-npm test
+npm run dev      # start with live reload
+npm run check    # Biome, TypeScript and tests
+npm run fix      # format and apply safe lint fixes
 ```
+
+Built with Next.js, React, TypeScript, Tailwind CSS and Node's built-in SQLite. There is no separate database or chart library.
+
+| Folder | Contents |
+| --- | --- |
+| `src/app` | Pages, with their server actions beside them |
+| `src/components` | Shared interface parts and charts |
+| `src/lib` | Metrics, sprint planning, trends and storage |
+| `src/lib/sync` | Jira and GitHub clients |
+| `tests` | Unit tests |

@@ -52,7 +52,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           : `${sel.name} has room for about ${plan.likely - load} points`;
   const running = openSprints(s).some((x) => x.active && x.sprintId === sel.sprintId);
   /** One short answer per person. */
-  const fit = (m: MemberPlan) =>
+  const loadVerdict = (m: MemberPlan) =>
     m.basis === "none"
       ? { text: "No history yet", strong: false }
       : m.availableDays === 0
@@ -91,7 +91,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           <Panel title="Who can take what">
             <ul className="-my-3 divide-y divide-line">
               {rows.map((m) => {
-                const f = fit(m);
+                const f = loadVerdict(m);
                 return (
                   <li
                     key={m.memberId}
@@ -137,7 +137,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             start={sel.start}
             end={sel.end}
             sprints={openSprints(s).map((x) => ({
-              id: x.sprintId!,
+              id: x.sprintId,
               label: `${x.name} (${x.active ? "running now" : `from ${x.estimated ? "about " : ""}${formatDay(x.start)}`})`,
             }))}
           />

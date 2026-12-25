@@ -31,7 +31,10 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
     );
   }
   const stats = new Map(memberStats(s, start, end).map((x) => [x.memberId, x]));
-  const rows = members.map((m) => ({ m, st: stats.get(m.id)! })).filter((r) => r.st);
+  const rows = members.flatMap((m) => {
+    const st = stats.get(m.id);
+    return st ? [{ m, st }] : [];
+  });
   const max = Math.max(0, ...rows.map((r) => (r.st.dev.median ?? 0) + (r.st.review.median ?? 0)));
   const names = new Map(s.members.map((m) => [m.id, m.name]));
   const finished = finishedIn(issueFlows(s), start, end);
@@ -52,8 +55,8 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         >
           <Legend
             items={[
-              ["size-3 rounded-sm bg-ink", "Dev"],
-              ["size-3 rounded-sm bg-accent", "Review"],
+              ["size-3 rounded-sm bg-brand", "Dev"],
+              ["size-3 rounded-sm bg-review", "Review"],
             ]}
           />
           <ul className="grid gap-4">
@@ -74,12 +77,12 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                     segments={[
                       {
                         value: st.dev.median ?? 0,
-                        color: "bg-ink",
+                        color: "bg-brand",
                         title: `${m.name} dev: ${formatDays(st.dev.median)} (${st.dev.n} finished)`,
                       },
                       {
                         value: st.review.median ?? 0,
-                        color: "bg-accent",
+                        color: "bg-review",
                         title: `${m.name} review: ${formatDays(st.review.median)} (${st.review.n} finished)`,
                       },
                     ]}

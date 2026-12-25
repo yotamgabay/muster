@@ -8,10 +8,12 @@ export interface Selection {
   end: string;
   sprintId: number | null;
   name: string;
-  capped: boolean /** Jira has no dates for this sprint, so these are guessed. */;
+  capped: boolean;
+  /** Jira has no dates for this sprint, so these are guessed. */
   estimated?: boolean;
 }
 export interface OpenSprint extends Selection {
+  sprintId: number;
   active: boolean;
 }
 
@@ -20,7 +22,7 @@ const cap = (start: string, end: string) => {
   const last = addDays(start, MAX_DAYS - 1);
   return { start, end: end > last ? last : end, capped: end > last };
 };
-export function fromSprint(x: Sprint): Selection | null {
+export function fromSprint(x: Sprint): (Selection & { sprintId: number }) | null {
   if (!x.startAt || !x.endAt) return null;
   const start = day(x.startAt),
     end = day(x.endAt);

@@ -81,13 +81,15 @@ export async function saveGithubConnection(form: FormData): Promise<Result> {
   if (typeof access === "string") return fail(access);
   const { host, auth, token } = access;
   const lines = list(text(form, "repos"), /[\n,]+/);
-  const bad = lines.find((l) => !normalizeRepo(l, host));
+  const repos = lines.map((l) => normalizeRepo(l, host));
+  const bad = lines.find((_, i) => !repos[i]);
   if (bad) return fail(`"${bad.slice(0, 60)}" is not in owner/repo form or is not on ${host}.`);
   if (lines.length > 50) return fail("Add at most 50 repositories.");
   saveSettings({
     githubHost: host,
     githubAuth: auth,
-    githubRepos: [...new Set(lines.map((l) => normalizeRepo(l, host)!))],
+    // GitHub ignores case in names, so the same repository typed twice is kept once.
+    githubRepos: [...new Map(repos.flatMap((r) => (r ? [[r.toLowerCase(), r] as const] : []))).values()],
   });
   // With the CLI no token is kept.
   if (auth === "cli") setSecret("githubToken", null);

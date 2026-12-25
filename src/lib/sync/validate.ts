@@ -26,7 +26,7 @@ export function normalizeGithubHost(input: string): string | null {
   if (host.length > 253 || labels.length < 2 || !labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)))
     return null;
   // A real top-level name starts with a letter, which rules out every way of writing an IP address.
-  const top = labels.at(-1)!;
+  const top = labels.at(-1) ?? "";
   if (!/^[a-z]/.test(top) || top === "localhost") return null;
   if (host === "www.github.com" || host === "api.github.com") return "github.com";
   return host.endsWith(".ghe.com") ? host.replace(/^api\./, "") : host;

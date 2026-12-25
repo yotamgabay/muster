@@ -1,0 +1,110 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const dir = mkdtempSync(join(tmpdir(), "muster-actions-"));
+let db: typeof import("@/lib/db");
+let presence: typeof import("@/app/presence/actions");
+let settings: typeof import("@/app/settings/actions");
+let team: typeof import("@/app/team/actions");
+let notes: typeof import("@/app/people/[id]/actions");
+let ana: number;
+
+beforeAll(async () => {
+  process.env.MUSTER_DATA_DIR = dir;
+  db = await import("@/lib/db");
+  presence = await import("@/app/presence/actions");
+  settings = await import("@/app/settings/actions");
+  team = await import("@/app/team/actions");
+  notes = await import("@/app/people/[id]/actions");
+  db.setMode("live");
+  ana = db.saveMember({ name: "Ana", role: "", focus: 100, jiraAccountId: null, githubLogin: "ana", active: true });
+});
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const form = (fields: Record<string, string>) => {
+  const out = new FormData();
+  for (const [k, v] of Object.entries(fields)) out.set(k, v);
+  return out;
+};
+const marked = () =>
+  db
+    .loadSnapshot()
+    .presence.map((p) => p.day)
+    .sort();
+
+describe("presence", () => {
+  it("refuses unknown statuses, people, days and oversized requests without writing", async () => {
+    const cell = { memberId: ana, day: "2026-01-05" };
+    for (const result of [
+      await presence.paint([cell], "asleep" as never),
+      await presence.paint([{ ...cell, memberId: ana + 1 }], "office"),
+      await presence.paint([{ ...cell, day: "2026-02-30" }], "office"),
+      await presence.paint([], "office"),
+      await presence.paint(Array(401).fill(cell), "office"),
+      await presence.bookRange(ana, "2026-01-09", "2026-01-05", "sick"),
+      await presence.bookRange(ana, "2026-01-05", "9999-01-05", "sick"),
+    ])
+      expect(result.ok).toBe(false);
+    expect(marked()).toEqual([]);
+  });
+
+  it("books working days only and clears them again", async () => {
+    db.setHoliday("2026-01-06", "Holiday");
+    expect(await presence.bookRange(ana, "2026-01-05", "2026-01-11", "vacation")).toEqual({ ok: true, count: 4 });
+    expect(marked()).toEqual(["2026-01-05", "2026-01-07", "2026-01-08", "2026-01-09"]);
+    await presence.bookRange(ana, "2026-01-05", "2026-01-09", null);
+    expect(marked()).toEqual([]);
+  });
+});
+
+describe("settings", () => {
+  it("keeps one copy of a repository typed twice and drops nothing else", async () => {
+    const result = await settings.saveGithubConnection(
+      form({ host: "github.com", auth: "cli", repos: "Acme/Web\nacme/web\nacme/api" }),
+    );
+    expect(result.ok).toBe(true);
+    expect(db.getSettings().githubRepos).toEqual(["acme/web", "acme/api"]);
+  });
+
+  it("never carries a saved token over to another host", async () => {
+    await settings.saveGithubConnection(form({ host: "github.com", auth: "token", token: "ghp_12345678", repos: "" }));
+    const moved = await settings.saveGithubConnection(form({ host: "github.acme.com", auth: "token", repos: "" }));
+    expect(moved).toMatchObject({ ok: false, message: expect.stringMatching(/token again/) });
+    expect(db.getSettings().githubHost).toBe("github.com");
+  });
+
+  it("refuses a status in two stages", async () => {
+    const stages = { devStatuses: "Doing", reviewStatuses: "doing", doneStatuses: "Done" };
+    expect((await settings.saveStages(form(stages))).ok).toBe(false);
+  });
+
+  it("does not record a sync that the sample team never started", async () => {
+    const { syncJira } = await import("@/lib/sync");
+    db.setMode("demo");
+    expect((await syncJira()).ok).toBe(false);
+    expect(db.lastSyncs()).toEqual([]);
+    db.setMode("live");
+  });
+});
+
+describe("team and notes", () => {
+  it("validates a member and refuses a login already taken, whatever its case", async () => {
+    const input = { name: "Bo", role: "", focus: 100, jiraAccountId: "", githubLogin: "ANA" };
+    expect((await team.submitMember(input)).ok).toBe(false);
+    expect((await team.submitMember({ ...input, githubLogin: "", focus: 101 })).ok).toBe(false);
+    expect((await team.submitMember({ ...input, githubLogin: "", name: " " })).ok).toBe(false);
+    expect((await team.addFromJira(["nobody"])).ok).toBe(false);
+    expect(db.listMembers()).toHaveLength(1);
+  });
+
+  it("saves notes for people on the team only", async () => {
+    expect((await notes.createNote(ana + 1, "hi")).ok).toBe(false);
+    expect((await notes.createNote(ana, "  ")).ok).toBe(false);
+    expect((await notes.createNote(ana, " hi ")).ok).toBe(true);
+    expect(db.listNotes(ana).map((n) => n.text)).toEqual(["hi"]);
+  });
+});

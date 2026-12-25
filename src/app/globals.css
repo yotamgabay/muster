@@ -1,19 +1,47 @@
 @import "tailwindcss";
 
+/* Follows the computer unless the viewer picked a theme (see theme-switch.tsx). */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   color-scheme: light dark;
-  --c-ground: light-dark(#e9eaec, #141517);
-  --c-panel: light-dark(#ffffff, #1d1f22);
-  --c-sunk: light-dark(#dcdee1, #0d0e0f);
-  --c-line: light-dark(#cfd2d6, #34373c);
-  --c-ink: light-dark(#121315, #f1f2f3);
-  --c-dim: light-dark(#555a61, #a3a8b0);
-  --c-accent: light-dark(#d94400, #ff6a2b);
+  --c-ground: light-dark(#e8f0ee, #0f191b);
+  --c-panel: light-dark(#ffffff, #18272a);
+  --c-sunk: light-dark(#d5e2df, #0b1315);
+  --c-line: light-dark(#c3d3d0, #2e4346);
+  --c-ink: light-dark(#0f2022, #edf5f4);
+  --c-dim: light-dark(#4a5f60, #a0b6b4);
+  --c-brand: light-dark(#008573, #2aa59d);
+  --c-on-brand: light-dark(#ffffff, #0b1315);
+  --c-accent: light-dark(#cf4a0c, #f0793f);
+  --c-review: light-dark(#e0591b, #e8713a);
+  --c-good-soft: light-dark(#d3efe3, #16382f);
+  --c-warn-soft: light-dark(#fbe9b7, #3d3312);
+  --c-bad-soft: light-dark(#fddccb, #472413);
+  --c-side: light-dark(#0c3b40, #0a2023);
+  --c-side-raised: light-dark(#145058, #133136);
+  --c-side-ink: #eaf5f3;
+  --c-side-dim: #a9c9c6;
   --c-office: light-dark(#1f7a4d, #3fae78);
   --c-remote: light-dark(#2b62c9, #6c9bf5);
   --c-vacation: light-dark(#e0a100, #f0bb35);
   --c-sick: light-dark(#c2255c, #f06595);
   --c-other: light-dark(#7a4fb5, #a988dd);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 @theme inline {
   --color-*: initial;
@@ -24,6 +52,16 @@
   --color-ink: var(--c-ink);
   --color-dim: var(--c-dim);
   --color-accent: var(--c-accent);
+  --color-brand: var(--c-brand);
+  --color-on-brand: var(--c-on-brand);
+  --color-review: var(--c-review);
+  --color-good-soft: var(--c-good-soft);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-bad-soft: var(--c-bad-soft);
+  --color-side: var(--c-side);
+  --color-side-raised: var(--c-side-raised);
+  --color-side-ink: var(--c-side-ink);
+  --color-side-dim: var(--c-side-dim);
   --color-office: var(--c-office);
   --color-remote: var(--c-remote);
   --color-vacation: var(--c-vacation);
@@ -59,11 +97,5 @@
   h2,
   h3 {
     text-wrap: balance;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    * {
-      transition: none !important;
-      animation: none !important;
-    }
   }
 }

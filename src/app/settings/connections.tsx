@@ -61,10 +61,13 @@ function Connection({
     const field = formRef.current?.elements.namedItem("token") as HTMLInputElement | null;
     if (field) field.value = "";
   };
-  const data = () => new FormData(formRef.current!);
+  /** For the buttons beside Save: what is on screen right now. */
+  const withForm = (use: (data: FormData) => void) => {
+    if (formRef.current) use(new FormData(formRef.current));
+  };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = data();
+    const form = new FormData(e.currentTarget);
     run(
       "save",
       () => save(form),
@@ -74,15 +77,15 @@ function Connection({
     );
   };
   /** Sync saves what is on screen first, so it never runs against stale settings. */
-  const sync = () => {
-    const form = data();
-    run("sync", async () => {
-      const stored = await save(form);
-      if (!stored.ok) return stored;
-      clearToken();
-      return syncNow(source);
-    });
-  };
+  const sync = () =>
+    withForm((form) =>
+      run("sync", async () => {
+        const stored = await save(form);
+        if (!stored.ok) return stored;
+        clearToken();
+        return syncNow(source);
+      }),
+    );
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="space-y-4">
       {children}
@@ -104,13 +107,7 @@ function Connection({
           {busy("sync") ? "Syncing…" : "Sync now"}
         </Button>
         {check && (
-          <Button
-            disabled={pending}
-            onClick={() => {
-              const form = data();
-              run("check", () => check(form));
-            }}
-          >
+          <Button disabled={pending} onClick={() => withForm((form) => run("check", () => check(form)))}>
             {busy("check") ? "Checking…" : "Check connection"}
           </Button>
         )}

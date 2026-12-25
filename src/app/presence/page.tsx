@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
-import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today, weekday } from "@/lib/dates";
+import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today } from "@/lib/dates";
 import { listPresence, loadSnapshot } from "@/lib/db";
-import { presenceCounts } from "@/lib/metrics";
+import { isWorkingDay, presenceCounts } from "@/lib/metrics";
 import { Board, type Day } from "./board";
 
 export const metadata: Metadata = { title: "Presence" };
@@ -25,7 +25,7 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
     num: Number(day.slice(8)),
     initial: formatDay(day, { weekday: "narrow" }),
     long: formatDay(day, { weekday: "long", day: "numeric", month: "long" }),
-    working: snapshot.settings.workWeek.includes(weekday(day)) && !holidays.has(day),
+    working: isWorkingDay(snapshot, null, day),
     holiday: holidays.get(day) ?? null,
     today: day === now,
   }));

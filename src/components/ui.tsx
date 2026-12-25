@@ -18,16 +18,19 @@ export function Panel({
   note,
   actions,
   children,
+  tone = "bg-panel",
   className = "",
 }: {
   title?: string;
   note?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
+  /** Background class, for a panel whose colour carries its answer. */
+  tone?: string;
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-lg bg-panel p-4 sm:p-5 ${className}`}>
+    <section className={`min-w-0 rounded-lg ${tone} p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -59,7 +62,7 @@ export function Fold({
         <svg
           aria-hidden
           viewBox="0 0 12 12"
-          className="size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform group-open:rotate-90"
+          className="size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform group-open:rotate-90 motion-reduce:transition-none"
         >
           <path d="M4 1.5 8.500 6 4 10.500" />
         </svg>
@@ -74,7 +77,7 @@ export function Fold({
 }
 const BTN = "inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 font-medium transition-colors";
 export const buttonClass = {
-  primary: `${BTN} bg-ink text-ground hover:bg-accent hover:text-panel`,
+  primary: `${BTN} bg-brand text-on-brand hover:brightness-110`,
   plain: `${BTN} border border-line bg-panel hover:border-ink`,
 };
 export function Button({

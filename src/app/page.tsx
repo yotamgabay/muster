@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Today" };
 const ON: Record<PresenceStatus, string> = {
   office: "bg-office text-panel",
   remote: "bg-remote text-panel",
-  vacation: "bg-vacation text-ink dark:text-ground",
+  vacation: "bg-vacation text-[#0f2022]",
   sick: "bg-sick text-panel",
   other: "bg-other text-panel",
 };
@@ -24,6 +24,12 @@ const SAYS: Record<Health, string> = {
   tight: "is tight",
   over: "has too much in it",
   unknown: "",
+};
+const TONE: Record<Health, string> = {
+  good: "bg-good-soft",
+  tight: "bg-warn-soft",
+  over: "bg-bad-soft",
+  unknown: "bg-panel",
 };
 
 function Item({ item }: { item: Attention }) {
@@ -80,9 +86,12 @@ export default function TodayPage() {
 
   const hasWork = s.issues.length > 0;
   const active = s.sprints.find((x) => x.state === "active" && x.endAt);
-  const end = active && [toDay(new Date(active.endAt!)), now].sort()[1]!;
-  const plan = active && hasWork ? planSprint(s, { start: now, end: end!, sprintId: active.id }) : null;
-  const left = plan ? dayRange(now, end!).filter((d) => isWorkingDay(s, null, d)).length : 0;
+  const due = active?.endAt ? toDay(new Date(active.endAt)) : now;
+  // An overrunning sprint is planned for today only.
+  const overrunning = due < now;
+  const end = overrunning ? now : due;
+  const plan = active && hasWork ? planSprint(s, { start: now, end, sprintId: active.id }) : null;
+  const left = plan ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
   const load = plan ? plan.assigned + plan.unassigned : 0;
   const health = plan ? sprintHealth(plan) : "unknown";
 
@@ -108,7 +117,8 @@ export default function TodayPage() {
         )
         .map((p) => p.day)
         .sort();
-      return days.length ? [{ m, from: days[0]!, n: days.length }] : [];
+      const from = days[0];
+      return from ? [{ m, from, n: days.length }] : [];
     })
     .sort((a, b) => a.from.localeCompare(b.from));
 
@@ -143,9 +153,10 @@ export default function TodayPage() {
       </ul>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {plan ? (
+        {plan && active ? (
           <Panel
-            title={health === "unknown" ? `${active!.name} is running` : `${active!.name} ${SAYS[health]}`}
+            tone={TONE[health]}
+            title={health === "unknown" ? `${active.name} is running` : `${active.name} ${SAYS[health]}`}
             actions={<TextLink href="/planner">Plan next</TextLink>}
           >
             <LoadBar load={load} likely={plan.likely} high={plan.high} over={health === "over"} />

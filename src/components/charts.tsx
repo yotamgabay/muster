@@ -32,9 +32,14 @@ export function Bar({
   return (
     <div role="img" aria-label={label} className={`flex overflow-hidden rounded-sm bg-sunk ${className}`}>
       {segments.map(
-        (s, i) =>
+        (s) =>
           s.value > 0 && (
-            <span key={i} title={s.title} className={s.color} style={{ width: `${(s.value / (max || 1)) * 100}%` }} />
+            <span
+              key={s.title}
+              title={s.title}
+              className={s.color}
+              style={{ width: `${(s.value / (max || 1)) * 100}%` }}
+            />
           ),
       )}
     </div>
@@ -99,7 +104,7 @@ export function WeeklyTrend({ points }: { points: WeekPoint[] }) {
           points={points}
           value={(p) => p.points}
           format={(n) => String(n)}
-          color="bg-ink"
+          color="bg-brand"
           height="h-32"
           what="points"
         />
@@ -126,7 +131,7 @@ export function SizeChart({ rows }: { rows: SizeRow[] }) {
     <>
       <Legend
         items={[
-          ["size-3 rounded-sm bg-ink", "Median"],
+          ["size-3 rounded-sm bg-brand", "Median"],
           ["size-3 rounded-sm bg-dim", "85th percentile"],
         ]}
       />
@@ -144,7 +149,7 @@ export function SizeChart({ rows }: { rows: SizeRow[] }) {
                   className="h-3"
                   max={max}
                   label={text}
-                  segments={[{ value: r.cycle.median ?? 0, color: "bg-ink", title: text }]}
+                  segments={[{ value: r.cycle.median ?? 0, color: "bg-brand", title: text }]}
                 />
                 <Bar
                   className="mt-0.5 h-1.5"
@@ -245,7 +250,7 @@ export function RangeSwitch({ base, days }: { base: string; days: number }) {
           key={d}
           href={`${base}?days=${d}`}
           aria-current={d === days ? "true" : undefined}
-          className={`flex min-h-9 items-center rounded px-3 font-medium ${d === days ? "bg-ink text-ground" : "text-dim hover:text-ink"}`}
+          className={`flex min-h-9 items-center rounded px-3 font-medium ${d === days ? "bg-brand text-on-brand" : "text-dim hover:text-ink"}`}
         >
           {d} days
         </Link>
@@ -282,7 +287,7 @@ export function LoadBar({
     <div role="img" aria-label={text} title={text} className="relative h-6">
       <span className="absolute inset-x-0 top-1 h-4 rounded-sm bg-sunk" />
       <span
-        className={`absolute left-0 top-1 h-4 rounded-sm ${over ? "bg-accent" : "bg-ink"}`}
+        className={`absolute left-0 top-1 h-4 rounded-sm ${over ? "bg-accent" : "bg-brand"}`}
         style={{ width: `${(load / max) * 100}%` }}
       />
       {likely > 0 && (

@@ -58,12 +58,15 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
     d.exec(SCHEMA);
     open.set(file, d);
-    if (mode === "demo")
-      tx(d, () => {
-        if (!d!.prepare("SELECT 1 FROM member LIMIT 1").get()) seedDemo(d!);
-      });
+    if (mode === "demo") seedIfEmpty(d);
   }
   return d;
+}
+
+function seedIfEmpty(d: DatabaseSync) {
+  tx(d, () => {
+    if (!d.prepare("SELECT 1 FROM member LIMIT 1").get()) seedDemo(d);
+  });
 }
 
 export function tx<T>(d: DatabaseSync, fn: () => T): T {
@@ -81,8 +84,9 @@ export function tx<T>(d: DatabaseSync, fn: () => T): T {
 type Val = string | number | null;
 /** Insert-or-replace rows by primary key, keeping foreign-key children. */
 export function upsert(d: DatabaseSync, table: string, pk: string[], rows: object[]) {
-  if (!rows.length) return;
-  const cols = Object.keys(rows[0]!);
+  const [head] = rows;
+  if (!head) return;
+  const cols = Object.keys(head);
   const q = (c: string) => `"${c}"`;
   const rest = cols.filter((c) => !pk.includes(c));
   const stmt = d.prepare(
@@ -128,9 +132,10 @@ export function deleteMember(id: number) {
 
 /* notes */
 export function listNotes(memberId?: number): Note[] {
-  const rows = memberId
-    ? all<Note>("SELECT * FROM note WHERE memberId=? ORDER BY done, id DESC", memberId)
-    : all<Note>("SELECT * FROM note ORDER BY done, id DESC");
+  const rows =
+    memberId !== undefined
+      ? all<Note>("SELECT * FROM note WHERE memberId=? ORDER BY done, id DESC", memberId)
+      : all<Note>("SELECT * FROM note ORDER BY done, id DESC");
   return rows.map((n) => ({ ...n, done: !!n.done }));
 }
 export function addNote(memberId: number, day: string, text: string) {
@@ -221,8 +226,9 @@ export function lastSyncs(): SyncRun[] {
     ok: !!r.ok,
   }));
 }
+/** Syncing only concerns real data, so runs are recorded there even if the mode has changed meanwhile. */
 export function recordSync(source: SyncRun["source"], ok: boolean, message: string) {
-  db()
+  db("live")
     .prepare("INSERT INTO sync_run (source, finishedAt, ok, message) VALUES (?,?,?,?)")
     .run(source, new Date().toISOString(), Number(ok), message);
 }

@@ -1,0 +1,75 @@
+import { Panel } from "@/components/ui";
+import { type Change, change, type TrendKey, type TrendPoint } from "@/lib/trends";
+import { type Series, TrendChart } from "./trend-chart";
+
+const MEASURES: { key: TrendKey; title: string; unit: string; note: string; up: string; down: string }[] = [
+  {
+    key: "pace",
+    title: "Points per week",
+    unit: "points",
+    note: "Per person, days off left out",
+    up: "Up from",
+    down: "Down from",
+  },
+  {
+    key: "task",
+    title: "Time per task",
+    unit: "days",
+    note: "From start to done",
+    up: "Slower than",
+    down: "Faster than",
+  },
+  {
+    key: "review",
+    title: "Time in review",
+    unit: "days",
+    note: "From pull request to merge",
+    up: "Slower than",
+    down: "Faster than",
+  },
+];
+
+function inWords(c: Change, up: string, down: string): string {
+  if (c.before === null || c.direction === "unknown") return "Too little history to compare";
+  if (c.direction === "steady") return "About the same as a month ago";
+  return `${c.direction === "up" ? up : down} ${c.before.toFixed(1)} a month ago`;
+}
+
+/** Three small charts. With `team`, the person is drawn against the team as grey context. */
+export function Trends({ points, name, team }: { points: TrendPoint[]; name: string; team?: TrendPoint[] }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-3">
+      {MEASURES.map((m) => {
+        const c = change(points, m.key);
+        const series: Series[] = [{ name, tone: "main", values: points.map((p) => p[m.key]) }];
+        if (team) series.unshift({ name: "Team", tone: "context", values: team.map((p) => p[m.key]) });
+        return (
+          <Panel key={m.key} title={m.title} note={m.note}>
+            {c ? (
+              <>
+                <p className="text-3xl font-medium tabular-nums">
+                  {c.now.toFixed(1)}
+                  <span className="ml-2 text-base font-normal text-dim">{m.unit}</span>
+                </p>
+                <p className="mb-4 text-sm">{inWords(c, m.up, m.down)}</p>
+                <TrendChart days={points.map((p) => p.day)} series={series} unit={m.unit} label={m.title} />
+              </>
+            ) : (
+              <p className="text-dim">Not enough finished work in the last four weeks.</p>
+            )}
+            {c && team && (
+              <ul className="mt-2 flex gap-4 text-sm text-dim">
+                {[...series].reverse().map((s) => (
+                  <li key={s.name} className="flex items-center gap-2">
+                    <span aria-hidden className={`h-0.5 w-4 ${s.tone === "main" ? "bg-brand" : "bg-dim"}`} />
+                    {s.name}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        );
+      })}
+    </div>
+  );
+}
