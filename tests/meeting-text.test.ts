@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dirOf, places, timeLeft } from "@/app/meetings/shared";
+import { dirOf, listsOpen, places, timeLeft } from "@/app/meetings/shared";
 
 describe("reading direction", () => {
   it("follows the language of the sentence, not its first word", () => {
@@ -20,6 +20,28 @@ describe("finding words", () => {
     expect(places("ה-staging נפל", "נפל")).toEqual([[10, 13]]);
     expect(places("aaaa", "aa")).toHaveLength(2);
     expect(places("text", "")).toEqual([]);
+  });
+});
+
+describe("listsOpen", () => {
+  const base = { summary: "", points: 0, models: 0, running: false };
+  it("opens the lists with no summary, no points and no model", () => {
+    expect(listsOpen(base)).toBe(true);
+  });
+  it("keeps them open with no model as points come in", () => {
+    expect(listsOpen({ ...base, points: 1 })).toBe(true);
+    expect(listsOpen({ ...base, points: 2 })).toBe(true);
+  });
+  it("keeps them closed when a model exists and there are no points", () => {
+    expect(listsOpen({ ...base, models: 1 })).toBe(false);
+  });
+  it("keeps them closed while a summary is running", () => {
+    expect(listsOpen({ ...base, running: true })).toBe(false);
+  });
+  it("keeps them open once there is a summary or a point, whatever the rest", () => {
+    expect(listsOpen({ ...base, summary: "Done", models: 1, running: true })).toBe(true);
+    expect(listsOpen({ ...base, points: 3, models: 2 })).toBe(true);
+    expect(listsOpen({ ...base, points: 1, running: true })).toBe(true);
   });
 });
 
