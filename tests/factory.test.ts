@@ -224,7 +224,7 @@ let task = ""; process.stdin.on("data", (d) => (task += d)).on("end", () => {
     expect(store.getRun(id)?.outcome).toContain("limit");
     const before = store.listSteps(id).length;
     store.saveFactorySettings({ budgetUsd: 3 });
-    runner.retryRun(id);
+    await runner.retryRun(id);
     await until(id, "ready");
     expect(store.listSteps(id).length).toBeGreaterThan(before);
     expect(store.listSteps(id).filter((s) => s.instruction.startsWith("Plan this"))).toHaveLength(1);
@@ -235,6 +235,23 @@ let task = ""; process.stdin.on("data", (d) => (task += d)).on("end", () => {
     const branch = store.getRun(id)?.branch ?? "";
     await runner.setAside(id);
     expect(git("branch", "--list", branch)).toContain(branch);
-    expect(() => runner.retryRun(id)).toThrow("set aside");
+    await expect(runner.retryRun(id)).rejects.toThrow("set aside");
+  }, 30_000);
+
+  it("gives the last agent another go after the program gave up", async () => {
+    store.saveFactorySettings({ checkCommand: "test -f allowed.txt" });
+    const id = start("Never good enough");
+    await until(id, "waiting");
+    const paused = store.getRun(id);
+    if (!paused?.pending) throw new Error("no question");
+    store.settlePending(paused, paused.pending, { decision: "Hello" });
+    runner.wake();
+    await until(id, "failed");
+    expect(store.getRun(id)?.outcome).toContain("quality gate");
+    const before = store.listSteps(id).length;
+    store.saveFactorySettings({ fixCommand: "touch allowed.txt" });
+    await runner.retryRun(id);
+    await until(id, "ready");
+    expect(store.listSteps(id)[before]).toMatchObject({ actor: "strong", answer: true });
   }, 30_000);
 });

@@ -11,6 +11,7 @@ import {
   getFactorySettings,
   getRun,
   listArtifacts,
+  listSteps,
   moveRun,
   nextQueued,
   requeueInterrupted,
@@ -30,6 +31,8 @@ holder.musterFactory ??= { busy: false, current: null };
 const live = holder.musterFactory;
 
 const MAX_STEPS = 80;
+/** Programs start their last words with this when the goal was not reached. */
+const GAVE_UP = "Stop:";
 
 type Placed = Run & { workspace: string; branch: string; baseBranch: string; baseCommit: string };
 const isPlaced = (r: Run): r is Placed => !!(r.workspace && r.branch && r.baseBranch && r.baseCommit);
@@ -175,8 +178,7 @@ async function finish(run: Placed, text: string) {
   const patch = await diff(run.workspace, run.baseCommit);
   writeNote(run.workspace, "diff.patch", patch);
   await keepNotes(run.id);
-  // Programs start their last words with "Stop:" when the goal was not reached.
-  if (text.startsWith("Stop:")) throw new Error(text.slice(5).trim());
+  if (gaveUp(text)) throw new Error(text.slice(GAVE_UP.length).trim());
   if (app?.changesCode && patch.trim()) {
     await commitAll(run.workspace, run.title);
     moveRun(run.id, ["running"], "ready", text);
@@ -207,12 +209,25 @@ export function stopRun(id: number) {
   if (live.current?.id === id) live.current.stop.abort();
 }
 
-/** Goes on from the step that failed. Finished steps are not paid for again. */
-export function retryRun(id: number) {
+const gaveUp = (text: string) => text.startsWith(GAVE_UP);
+
+/**
+ * Goes on from the step that failed. Finished steps are not paid for again. When the program itself gave up,
+ * the last agent gets another go, because the same answers would only lead to the same ending.
+ */
+export async function retryRun(id: number) {
   if (live.current?.id === id) throw new Error("The last step is still closing. Try again in a moment.");
   const run = need(id);
   if (!run.workspace && Object.keys(run.answers).length) {
     throw new Error("This run was set aside, so it cannot go on. Start a new one.");
+  }
+  const next = await nextStep(run);
+  if (next.kind === "done" && gaveUp(next.text)) {
+    const last = listSteps(id).findLast((s) => s.actor === "light" || s.actor === "strong");
+    const keys = Object.keys(run.answers);
+    const kept = last ? keys.slice(0, keys.indexOf(last.key)) : [];
+    // The clock belongs to the old attempt. A new one starts with the next step.
+    updateRun(id, { answers: Object.fromEntries(kept.map((k) => [k, run.answers[k] ?? ""])), clock: null });
   }
   if (moveRun(id, ["failed", "stopped"], "queued", "")) wake();
 }
