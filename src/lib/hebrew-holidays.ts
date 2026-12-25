@@ -63,8 +63,7 @@ function yearOf(y: number): HebrewDay[] {
   const pesach = find(`${y}-03-20`, "Nisan", 15);
   const hanukkah = find(`${y}-11-20`, "Kislev", 25);
   const out: HebrewDay[] = [];
-  const at = (start: string, n: number, name: string, off: boolean) =>
-    out.push({ day: addDays(start, n), name, off });
+  const at = (start: string, n: number, name: string, off: boolean) => out.push({ day: addDays(start, n), name, off });
 
   at(rosh, 0, "Rosh Hashana", true);
   at(rosh, 1, "Rosh Hashana", true);

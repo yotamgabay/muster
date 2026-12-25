@@ -149,7 +149,6 @@ function Holidays({ holidays, hebrew }: { holidays: Holiday[]; hebrew: boolean }
           <input
             type="checkbox"
             name="hebrewHolidays"
-            role="switch"
             defaultChecked={hebrew}
             className="size-4 accent-ink"
           />
