@@ -18,7 +18,6 @@ Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitH
 | **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
 | **Sprint** | Who has room, who has too much, and what should change? |
 | **Team** | Is the team getting faster or slower? Trends for points, task time and review time. |
-| **Factory** | What can agents build, fix or review for me, and what do they need me to decide? |
 | **A person's page** | How are they doing against their own past, and what should we talk about in our 1:1? |
 
 <picture>
@@ -74,49 +73,6 @@ In **Team**, choose **Manage team** to add people and link each one to their Jir
 
 Work is matched when a pull request's branch, title or description contains the Jira key, such as `ORB-412`.
 
-## The factory
-
-The Factory page turns ideas into reviewed code. Each app is a small program written in [Rein](https://rein-lang.com), which fixes the order of the steps so that no agent can skip one.
-
-| App | What you get |
-| --- | --- |
-| Plan a feature | A short plan with acceptance criteria |
-| Build a feature | A plan, the code and its tests, reviewed and checked for security |
-| Fix a bug | A failing test that proves the bug, and the fix |
-| Tidy the code, Add missing tests, Write the docs | One focused improvement, through the same review |
-| Review a branch | A peer review and a security check |
-| Security audit | The worst problems in the whole repository, with fixes |
-| Write release notes | What changed since the last tag, and the next version number |
-| Make a logo | Four ideas to pick from, then the final files |
-
-How it stays cheap and safe:
-
-- **Light agents do most of the work.** By default Haiku builds and fixes. A strong model plans, reviews and checks security. Every run has a cost limit.
-- **You make the product decisions.** A run pauses when it needs one, for as long as you like. What you write under **Direction** reaches every agent.
-- **Agents have no shell.** They read and edit files in a separate copy of the repository. Muster itself runs the tests, so an agent can't claim that they passed.
-- **Nothing lands without you.** You merge a run or open a pull request for it. Muster never pushes your main branch and never deletes a branch.
-
-Tests run on your computer, including code that an agent just wrote. Use the factory on repositories you trust. The code it reads is sent to Claude through your own Claude Code sign-in, so check that your company allows that.
-
-### Set it up
-
-```bash
-cargo install rein --locked     # needs Rust, see https://rustup.rs
-claude                          # sign in to Claude Code once
-```
-
-Then open **Factory settings** and choose the repository and its commands.
-
-### Add your own app
-
-Create a folder in `rein/` with a `main.rein` and a `package.json`, and it shows up on the Factory page. Copy `rein/tidy` to start, and check it with `rein check rein/your-app`. Steps say who does them:
-
-| In the program | Who does it |
-| --- | --- |
-| ``delegate(model=`light writer`, ...)`` | An agent: `light` or `strong`, `writer` or `reader` |
-| `` `Run the check "tests".` `` | Muster. Also `audit`, `secrets`, `changed` and `history` |
-| `askUser(...)` | You |
-
 ## Your data
 
 - Everything is stored in `data/`, which git ignores. Set `MUSTER_DATA_DIR` to keep it elsewhere.
@@ -153,6 +109,4 @@ Built with Next.js, React, TypeScript, Tailwind CSS and Node's built-in SQLite. 
 | `src/components` | Shared interface parts and charts |
 | `src/lib` | Metrics, sprint planning, trends and storage |
 | `src/lib/sync` | Jira and GitHub clients |
-| `src/lib/factory` | Runs, agents, checks and working copies |
-| `rein` | The factory's apps |
 | `tests` | Unit tests |
