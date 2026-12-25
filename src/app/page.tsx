@@ -179,7 +179,7 @@ export default function TodayPage() {
           {items.length > 0 && (
             <ul className="-my-3 divide-y divide-line">
               {items.slice(0, 3).map((x) => (
-                <Item key={x.title + x.detail} item={x} />
+                <Item key={x.href} item={x} />
               ))}
             </ul>
           )}
@@ -188,7 +188,7 @@ export default function TodayPage() {
               <summary className="text-sm font-medium">{items.length - 3} more</summary>
               <ul className="mt-1 divide-y divide-line">
                 {items.slice(3).map((x) => (
-                  <Item key={x.title + x.detail} item={x} />
+                  <Item key={x.href} item={x} />
                 ))}
               </ul>
             </details>

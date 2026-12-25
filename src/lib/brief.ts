@@ -3,6 +3,7 @@ import { addDays, dayRange, formatDay, toDay } from "./dates";
 import {
   dist,
   isAuthor,
+  isDoneIssue,
   issueFlows,
   isUnderWay,
   isWorkingDay,
@@ -12,7 +13,7 @@ import {
   statusOn,
   workingDaysBetween,
 } from "./metrics";
-import type { IssueFlow, Member, PresenceStatus, PullRequest, Snapshot, SprintPlan } from "./types";
+import type { Issue, IssueFlow, Member, PresenceStatus, PullRequest, Snapshot, SprintPlan } from "./types";
 import { WORKING_STATUSES } from "./types";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -28,70 +29,99 @@ export interface Attention {
 }
 
 /** Open pull requests nobody has reviewed after a full working day. */
-export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; member: Member; days: number }[] {
-  const people = new Map(
-    s.members.flatMap((m) => (m.active && m.githubLogin ? [[loginKey(m.githubLogin), m] as const] : [])),
-  );
+/** Open pull requests nobody has reviewed after a full working day. */
+export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; days: number }[] {
+  const people = new Set(s.members.flatMap((m) => (m.active && m.githubLogin ? [loginKey(m.githubLogin)] : [])));
   return s.pulls
     .filter((p) => !p.closedAt && !p.mergedAt && !p.firstReviewAt && !p.draft)
     .flatMap((pull) => {
-      const member = people.get(loginKey(pull.author));
       // Reviewers are the rest of the team, so the author's own days off do not stop the clock.
       const days = workingDaysBetween(s, null, pull.createdAt, now.toISOString());
-      return member && days >= 1 ? [{ pull, member, days }] : [];
+      return people.has(loginKey(pull.author)) && days >= 1 ? [{ pull, days }] : [];
     })
     .sort((a, b) => b.days - a.days);
 }
 
 type NextSprint = { name: string; plan: SprintPlan } | null;
 
+const taskKey = (key: string) => key.toUpperCase();
+
+/** Unfinished tasks in an active sprint whose status is Blocked, longest blocked first. */
+function blockedTasks(s: Snapshot, now: Date): { issue: Issue; days: number }[] {
+  const active = new Set(s.sprints.filter((x) => x.state === "active").map((x) => x.id));
+  // Latest transition per task: the move into its current status, whatever that status is called now.
+  const moved = new Map<string, string>();
+  for (const t of s.transitions) {
+    const prev = moved.get(t.issueKey);
+    if (!prev || Date.parse(t.at) > Date.parse(prev)) moved.set(t.issueKey, t.at);
+  }
+  return s.issues
+    .filter(
+      (issue) =>
+        issue.sprintId !== null &&
+        active.has(issue.sprintId) &&
+        issue.status.trim().toLowerCase() === "blocked" &&
+        !isDoneIssue(s, issue),
+    )
+    .map((issue) => ({
+      issue,
+      days: workingDaysBetween(s, null, moved.get(issue.key) ?? issue.createdAt, now.toISOString()),
+    }))
+    .sort((a, b) => b.days - a.days);
+}
+
+/** Keeps the first item for each task. Items without a task are always kept. */
+function firstPerTask<T>(items: T[], task: (x: T) => string | null, shown: Set<string>): T[] {
+  return items.filter((x) => {
+    const key = task(x);
+    if (key === null) return true;
+    if (shown.has(taskKey(key))) return false;
+    shown.add(taskKey(key));
+    return true;
+  });
+}
+
+function blockedItems(tasks: ReturnType<typeof blockedTasks>): Attention[] {
+  return tasks.map(({ issue, days }) => ({
+    title: `${issue.key} ${issue.summary}`,
+    detail: `Blocked for ${inDays(days)}.`,
+    href: issue.url,
+    external: true,
+  }));
+}
+
 function reviewItems(waiting: ReturnType<typeof waitingForReview>): Attention[] {
   return waiting.map((w) => ({
-    title: `${firstName(w.member)}’s pull request needs a reviewer`,
-    detail: `${w.pull.title}. Waiting ${inDays(w.days)}.`,
+    title: w.pull.title,
+    detail: `Waiting ${inDays(w.days)} for a reviewer.`,
     href: w.pull.url,
     external: true,
   }));
 }
 
-/** One line per person with overdue work, leaving out what is already shown as waiting for review. */
-function stuckItems(s: Snapshot, members: Map<number, Member>, covered: Set<string | null>, now: Date): Attention[] {
-  const slow = new Map<number, ReturnType<typeof overdue>>();
-  for (const x of overdue(s, issueFlows(s, now), toDay(now))) {
-    if (!covered.has(x.flow.issue.key)) slow.set(x.flow.memberId, [...(slow.get(x.flow.memberId) ?? []), x]);
-  }
-  return [...slow].flatMap(([id, list]) => {
-    const m = members.get(id);
-    const [worst] = list;
-    if (!m || !worst) return [];
-    if (list.length > 1) {
-      return {
-        title: `${firstName(m)} may be stuck on ${list.length} tasks`,
-        detail: `${list.map((x) => x.flow.issue.key).join(", ")} are taking longer than usual.`,
-        href: `/people/${id}`,
-      };
-    }
-    const { flow, usual } = worst;
-    return {
-      title: `${firstName(m)} may be stuck`,
-      detail: `${flow.issue.key} ${flow.issue.summary}. ${plural(Math.round(flow.ageDays), "day")} so far, similar work takes up to ${usual.toFixed(1)}.`,
-      href: flow.issue.url,
-      external: true,
-    };
-  });
+function slowItems(slow: ReturnType<typeof overdue>): Attention[] {
+  return slow.map(({ flow, usual }) => ({
+    title: `${flow.issue.key} ${flow.issue.summary}`,
+    detail: `Under way for ${inDays(flow.ageDays)}. Similar work takes up to ${usual.toFixed(1)} days.`,
+    href: flow.issue.url,
+    external: true,
+  }));
 }
 
+/** One line, however many people: the next sprint's work is unevenly spread. */
 function overloadItems(members: Map<number, Member>, next: NextSprint): Attention[] {
   if (!next) return [];
-  return next.plan.members.flatMap((m) => {
-    const member = members.get(m.memberId);
-    if (!member || m.basis === "none" || m.assigned <= m.high) return [];
-    return {
-      title: `${firstName(member)} has too much in ${next.name}`,
-      detail: `${plural(m.assigned, "point")} assigned, about ${m.likely} fits.`,
+  const n = next.plan.members.filter(
+    (m) => members.has(m.memberId) && m.basis !== "none" && m.assigned > m.high,
+  ).length;
+  if (n < 1) return [];
+  return [
+    {
+      title: `${next.name} work is unevenly spread`,
+      detail: `More is assigned than usually fits for ${plural(n, "person", "people")}.`,
       href: "/planner",
-    };
-  });
+    },
+  ];
 }
 
 function thinDayItems(s: Snapshot, teamSize: number, day: string): Attention[] {
@@ -129,10 +159,15 @@ export function needsYou(s: Snapshot, next: NextSprint, now: Date = new Date()):
   const day = toDay(now);
   const members = s.members.filter((m) => m.active);
   const byId = new Map(members.map((m) => [m.id, m]));
-  const waiting = waitingForReview(s, now);
+  // Each task appears once: blocked beats waiting for review, which beats slow.
+  const shown = new Set<string>();
+  const blocked = firstPerTask(blockedTasks(s, now), (x) => x.issue.key, shown);
+  const review = firstPerTask(waitingForReview(s, now), (w) => w.pull.issueKey, shown);
+  const slow = firstPerTask(overdue(s, issueFlows(s, now), day), (x) => x.flow.issue.key, shown);
   return [
-    ...reviewItems(waiting),
-    ...stuckItems(s, byId, new Set(waiting.map((w) => w.pull.issueKey)), now),
+    ...blockedItems(blocked),
+    ...reviewItems(review),
+    ...slowItems(slow),
     ...overloadItems(byId, next),
     ...thinDayItems(s, members.length, day),
     ...unmarkedItems(s, members, day),

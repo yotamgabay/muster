@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { needsYou, standup, standupText, talkingPoints, thinDays } from "@/lib/brief";
-import type { Issue, Member, PullRequest, Snapshot, SprintPlan } from "@/lib/types";
+import type { Issue, Member, PullRequest, Snapshot, SprintPlan, Transition } from "@/lib/types";
 
 /** January 2026: the 5th is a Monday. */
 const at = (d: number, h = 9) => new Date(2026, 0, d, h).toISOString();
@@ -88,8 +88,8 @@ it("flags unreviewed pull requests after a working day, not drafts, reviewed or 
     null,
     now,
   );
-  expect(items.map((i) => i.title)).toEqual(["Ana’s pull request needs a reviewer"]);
-  expect(items[0]!.detail).toBe("PR 1. Waiting 2 days.");
+  expect(items.map((i) => i.title)).toEqual(["PR 1"]);
+  expect(items[0]!.detail).toBe("Waiting 2 days for a reviewer.");
 });
 
 it("flags unmarked people, thin days and overload", () => {
@@ -101,12 +101,125 @@ it("flags unmarked people, thin days and overload", () => {
     ],
   });
   expect(thinDays(s, day(7), day(14))).toEqual([{ day: day(9), present: 1 }]);
-  const plan = { members: [{ memberId: 1, assigned: 9, likely: 4, high: 5, basis: "own" }] } as unknown as SprintPlan;
-  expect(needsYou(s, { name: "S2", plan }, now).map((i) => i.title)).toEqual([
-    "Ana has too much in S2",
+  const plan = {
+    members: [
+      { memberId: 1, assigned: 9, likely: 4, high: 5, basis: "own" },
+      { memberId: 2, assigned: 9, likely: 4, high: 5, basis: "own" },
+    ],
+  } as unknown as SprintPlan;
+  const items = needsYou(s, { name: "S2", plan }, now);
+  expect(items.map((i) => i.title)).toEqual([
+    "S2 work is unevenly spread",
     "Only 1 of 3 in on Fri 9 Jan",
     "2 people not marked today",
   ]);
+  expect(items[0]!.href).toBe("/planner");
+});
+
+it("lists blocked work in the running sprint first, by task, however it is assigned", () => {
+  const s = base({
+    sprints: [
+      { id: 1, name: "S1", state: "active", startAt: null, endAt: null },
+      { id: 2, name: "S2", state: "closed", startAt: null, endAt: null },
+    ],
+    issues: [
+      issue("A-1", { status: "BLOCKED", assigneeId: null, sprintId: 1 }),
+      issue("A-2", { status: "Blocked", statusCategory: "done", sprintId: 1 }),
+      issue("A-3", { status: "Blocked", sprintId: 2 }),
+      issue("A-4", { status: "Blocked", sprintId: null }),
+      issue("A-5", { status: "Blocked", sprintId: 1, createdAt: at(6) }),
+    ],
+    transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "BLOCKED" }],
+    pulls: [pull(1)],
+  });
+  const items = needsYou(s, null, now);
+  expect(items.map((i) => i.title)).toEqual(["A-1 Thing", "A-5 Thing", "PR 1"]);
+  expect(items[0]!.detail).toBe("Blocked for 2 days.");
+  expect(items[1]!.detail).toBe("Blocked for 1 day.");
+});
+
+/** Three quick finished tasks set the usual time, so a task under way for days is slow. */
+const usual = (): Issue[] =>
+  ["S-1", "S-2", "S-3"].map((key) =>
+    issue(key, {
+      status: "Done",
+      statusCategory: "done",
+      assigneeId: "j2",
+      resolvedAt: at(5, 17),
+    }),
+  );
+const usualMoves: Transition[] = ["S-1", "S-2", "S-3"].flatMap((issueKey) => [
+  { issueKey, at: at(5, 9), from: "To Do", to: "In Progress" },
+  { issueKey, at: at(5, 17), from: "In Progress", to: "Done" },
+]);
+
+it("lists each slow task on its own, longest first", () => {
+  const s = base({
+    issues: [
+      ...usual(),
+      issue("A-1", { url: "u/A-1" }),
+      issue("A-2", { assigneeId: "j1", url: "u/A-2" }),
+    ],
+    transitions: [
+      ...usualMoves,
+      { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-2", at: at(2), from: "To Do", to: "In Progress" },
+    ],
+  });
+  const items = needsYou(s, null, now);
+  expect(items.map((i) => i.title)).toEqual(["A-1 Thing", "A-2 Thing"]);
+  expect(items[0]!.href).toBe("u/A-1");
+});
+
+it("shows a task once, as blocked, even when it is also slow and waiting for review", () => {
+  const s = base({
+    settings: { ...base().settings, devStatuses: ["In Progress", "Blocked"] },
+    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
+    issues: [...usual(), issue("A-1", { status: "Blocked", sprintId: 1 })],
+    transitions: [
+      ...usualMoves,
+      { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
+    ],
+    pulls: [pull(1, { issueKey: "A-1" })],
+  });
+  const items = needsYou(s, null, now);
+  expect(items.map((i) => i.title)).toEqual(["A-1 Thing"]);
+});
+
+it("keeps the longest waiting pull request for each task", () => {
+  const s = base({
+    pulls: [pull(1, { issueKey: "A-2" }), pull(2, { issueKey: "A-2", createdAt: at(1) }), pull(3)],
+  });
+  const items = needsYou(s, null, now);
+  expect(items.map((i) => i.title)).toEqual(["PR 2", "PR 3"]);
+  expect(items[0]!.detail).toBe("Waiting 4 days for a reviewer.");
+});
+
+it("never names a person in work items or the sprint-load line", () => {
+  const s = base({
+    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
+    issues: [
+      ...usual(),
+      issue("A-1", { status: "Blocked", assigneeId: null, sprintId: 1 }),
+      issue("A-2", { assigneeId: "j2" }),
+    ],
+    transitions: [
+      ...usualMoves,
+      { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
+      { issueKey: "A-2", at: at(2), from: "To Do", to: "In Progress" },
+    ],
+    pulls: [pull(1)],
+  });
+  const plan = {
+    members: [
+      { memberId: 1, assigned: 9, likely: 4, high: 5, basis: "own" },
+      { memberId: 2, assigned: 9, likely: 4, high: 5, basis: "own" },
+    ],
+  } as unknown as SprintPlan;
+  const items = needsYou(s, { name: "S2", plan }, now);
+  expect(items.length).toBeGreaterThan(3);
+  for (const i of items) expect(`${i.title} ${i.detail}`).not.toMatch(/\b(Ana|Lee|Bo|Ek|Cy|Fox)\b/);
 });
 
 it("builds standup from the previous working day and lists who is away", () => {
