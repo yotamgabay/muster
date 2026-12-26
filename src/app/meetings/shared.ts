@@ -43,7 +43,12 @@ export const shown = (text: string) =>
           /(?:(?<!\.)\.+|[!?])(?=\s+["'“‘«״׳]?[A-Za-z0-9])(?:(?<=(?<![א-ת])[ובהלכמש]{1,3}[-־]?[A-Za-z](?:[\w+#./-]*[\w+#])?(?: +[A-Za-z0-9](?:[\w+#./-]*[\w+#])?)*(?:\.+|[!?]))|(?<=[א-ת](?:[^.!?"'‘“”«»״׳]|(?<=[A-Za-zא-ת])['׳]|[.!?](?!\s))*(?:(?<!\.)\.+|[!?]))(?=\s(?:\s*["“«״][^.!?"“”«»״]*["”»״])?(?:[^.!?"“”«»״]|[.!?](?![\s"'”»״׳]))*[א-ת]))/g,
           "$&\u200f",
         )
-        .replace(/(\u200f\s+)(?=(?:["'“‘«״׳]|\d)[^A-Za-zא-ת]*[A-Za-z])/g, "$1\u200e")
+        // Left to right from a number that opens an all-English sentence, or a quote with more English after it.
+        // Anywhere else the mark would move the number, or split the pair of quotes.
+        .replace(
+          /(\u200f\s+)(?=\d[^A-Za-zא-ת]*[A-Za-z](?:[^א-ת.!?]|[.!?](?!\s))*(?:[.!?]\s|$)|["'“‘«״׳][^א-ת]*?["'”’»״׳](?![A-Za-z])[^A-Za-zא-ת]*[A-Za-z])/g,
+          "$1\u200e",
+        )
     : text
   ).replace(/(?<=[א-ת][-־])(?=[A-Za-z0-9])/g, "\u2060");
 /** The text without the marks shown() adds, also for words copied from the page. */
