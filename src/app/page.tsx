@@ -1,99 +1,35 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LoadBar, TextLink } from "@/components/charts";
-import { buttonClass, Empty, Fold, PageHead, Panel, PRESENCE_META } from "@/components/ui";
+import { Burndown, LoadBar, TextLink } from "@/components/charts";
+import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
 import {
-  type Attention,
-  type Health,
+  burndown,
   headcount,
   inDays,
+  isCount,
   needsYou,
+  plural,
+  reviewStat,
   sprintHealth,
   sprintWords,
+  stuckCount,
   teamGroups,
+  teamRows,
   todayText,
   workItems,
 } from "@/lib/brief";
 import { addDays, dayRange, formatDay, toDay, today } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
-import { isWorkingDay } from "@/lib/metrics";
+import { isWorkingDay, issueFlows } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
-import { type Member, type PresenceStatus, WORKING_STATUSES } from "@/lib/types";
+import { WORKING_STATUSES } from "@/lib/types";
 import { select } from "./planner/select";
 import { CopyButton } from "./standup/copy";
 import { SyncLine } from "./sync-line";
+import { AttentionList, type StatCard, StatCards, TeamTable } from "./today";
 
 export const metadata: Metadata = { title: "Today" };
-
-const ON: Record<PresenceStatus, string> = {
-  office: "bg-office text-panel",
-  remote: "bg-remote text-panel",
-  vacation: "bg-vacation text-[#0f2022]",
-  sick: "bg-sick text-panel",
-  other: "bg-other text-panel",
-};
-const TONE: Record<Health, string> = {
-  good: "bg-good-soft",
-  tight: "bg-warn-soft",
-  over: "bg-bad-soft",
-  unknown: "bg-panel",
-};
-
-function Item({ item }: { item: Attention }) {
-  const body = (
-    <>
-      <span className="block font-medium">{item.title}</span>
-      <span className="block text-sm text-dim">{item.detail}</span>
-    </>
-  );
-  const cls = "block py-3 hover:underline underline-offset-2";
-  return (
-    <li>
-      {item.external ? (
-        <a href={item.href} target="_blank" rel="noreferrer" className={cls}>
-          {body}
-        </a>
-      ) : (
-        <Link href={item.href} className={cls}>
-          {body}
-        </Link>
-      )}
-    </li>
-  );
-}
-
-/** A row of person tiles: the status colour when marked, dashed when not. */
-function Tiles({
-  members,
-  marked,
-  label,
-  className,
-}: {
-  members: Member[];
-  marked: Map<number, PresenceStatus>;
-  label: string;
-  className: string;
-}) {
-  return (
-    <ul aria-label={label} className={`${className} grid grid-cols-3 gap-2 xl:grid-cols-6`.trim()}>
-      {members.map((m) => {
-        const st = marked.get(m.id);
-        return (
-          <li key={m.id} className="min-w-0">
-            <Link
-              href={`/people/${m.id}`}
-              className={`flex h-20 flex-col justify-between rounded-lg p-2 sm:h-28 sm:p-4 ${st ? ON[st] : "border-2 border-dashed border-dim"}`}
-            >
-              <span className="line-clamp-2 break-words text-base font-medium leading-tight sm:text-xl">{m.name}</span>
-              <span className="whitespace-nowrap max-sm:text-sm">{st ? PRESENCE_META[st].label : "Not marked"}</span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 export default function TodayPage() {
   const s = loadSnapshot();
@@ -111,9 +47,11 @@ export default function TodayPage() {
   }
   const fresh = freshness(connectedSources(), lastSyncs(), lastGoodSyncs());
   const now = today();
+  const clock = new Date();
   const count = headcount(s, now);
   const groups = teamGroups(s, now);
   const marked = new Map(s.presence.filter((p) => p.day === now).map((p) => [p.memberId, p.status]));
+  const remote = members.filter((m) => marked.get(m.id) === "remote").length;
 
   const hasWork = s.issues.length > 0;
   const active = s.sprints.find((x) => x.state === "active" && x.endAt);
@@ -126,6 +64,7 @@ export default function TodayPage() {
   const load = plan ? plan.assigned + plan.unassigned : 0;
   const health = plan ? sprintHealth(plan) : "unknown";
   const sprint = plan && active ? sprintWords(active.name, plan, left) : null;
+  const over = Math.max(0, load - (plan?.likely ?? 0));
 
   const next = select(s);
   const items = needsYou(
@@ -134,6 +73,47 @@ export default function TodayPage() {
       ? { name: next.name, plan: planSprint(s, next) }
       : null,
   );
+
+  const flows = issueFlows(s, clock);
+  const review = reviewStat(s, flows, clock);
+  const reviewSince =
+    review?.direction === "up" && review.before !== null
+      ? `, up from ${review.before.toFixed(1)} a month ago`
+      : review?.direction === "down" && review.before !== null
+        ? `, down from ${review.before.toFixed(1)} a month ago`
+        : review?.direction === "steady"
+          ? ", same as a month ago"
+          : "";
+  const stuck = hasWork ? stuckCount(s, clock) : 0;
+  const cards: (StatCard | null)[] = [
+    isCount(count)
+      ? {
+          tone: "brand",
+          value: String(count.here),
+          label: `in today of ${count.total}${remote ? `, ${remote} remote` : ""}`,
+        }
+      : null,
+    hasWork
+      ? {
+          tone: stuck ? "accent" : "office",
+          value: String(stuck),
+          label: stuck === 1 ? "task stuck" : "tasks stuck",
+        }
+      : null,
+    plan && health !== "unknown"
+      ? { tone: over ? "review" : "office", value: String(over), label: `points over in ${active?.name}` }
+      : null,
+    review
+      ? {
+          tone: "remote",
+          value: review.now.toFixed(1),
+          label: `days in review, median of ${review.n}${reviewSince}`,
+        }
+      : null,
+  ];
+  const sprintBurn = active && hasWork ? burndown(s, active, clock) : null;
+  // No projection when the health is unknown or the sprint is overrunning.
+  const projecting = plan !== null && health !== "unknown" && !overrunning;
 
   const until = addDays(now, 14);
   const away = members
@@ -157,11 +137,14 @@ export default function TodayPage() {
   return (
     <>
       <PageHead
-        title={count.title}
-        sub={formatDay(now, { weekday: "long", day: "numeric", month: "long" })}
+        title="Today"
+        sub={`${formatDay(now, { weekday: "long", day: "numeric", month: "long" })} · ${count.title}`}
         actions={
           <>
             <CopyButton text={todayText(now, count, sprint, workItems(s), groups)} />
+            <Link href="/meetings?new=1" className={buttonClass.plain}>
+              Record meeting
+            </Link>
             {hasWork && (
               <Link href="/standup" className={buttonClass.primary}>
                 Start standup
@@ -171,74 +154,70 @@ export default function TodayPage() {
         }
       />
       {fresh && <SyncLine updated={fresh.updated} failed={fresh.failed} />}
-      {groups.length === 0 ? (
-        <Tiles members={members} marked={marked} label="Roll call" className="mb-4" />
-      ) : (
-        <ul aria-label="Roll call by group" className="mb-4 space-y-2">
-          {groups.map((g) => (
-            <li key={g.name}>
-              <Fold title={g.title}>
-                <Tiles members={g.members} marked={marked} label={g.name} className="" />
-              </Fold>
-            </li>
-          ))}
-        </ul>
-      )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        {plan && sprint ? (
-          <Panel tone={TONE[health]} title={sprint.title} actions={<TextLink href="/planner">Plan next</TextLink>}>
-            <LoadBar load={load} likely={plan.likely} high={plan.high} over={health === "over"} />
-            <p className="mt-3">
-              {sprint.left}
-              {health !== "unknown" && ` The team usually finishes about ${plan.likely} in that time.`}
-            </p>
-          </Panel>
-        ) : hasWork ? (
-          <Panel title="No sprint is running">
-            <TextLink href="/planner">Plan the next one</TextLink>
-          </Panel>
-        ) : (
-          <Panel title="Connect Jira to see your sprint" note="Presence works without it.">
-            <TextLink href="/settings">Open Settings</TextLink>
-          </Panel>
-        )}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-4">
+          <StatCards cards={cards} />
+          <AttentionList items={items} />
+          <TeamTable rows={teamRows(s, clock)} groups={groups} work={hasWork} />
+        </div>
 
-        <Panel title={items.length ? "Needs you" : "Nothing needs you right now"} className="max-lg:order-first">
-          {items.length > 0 && (
-            <ul className="-my-3 divide-y divide-line">
-              {items.slice(0, 3).map((x) => (
-                <Item key={x.href} item={x} />
-              ))}
-            </ul>
+        <div className="min-w-0 space-y-4">
+          {plan && sprint ? (
+            <Panel title={sprint.title} actions={<TextLink href="/planner">Plan next</TextLink>}>
+              <p>
+                <span className="text-3xl font-semibold tabular-nums">{load}</span>{" "}
+                {load === 1 ? "point" : "points"} left
+              </p>
+              <p className="text-sm text-dim">
+                {left ? plural(left, "working day") : "no working days"} to go
+              </p>
+              <div className="mt-3">
+                <LoadBar load={load} likely={plan.likely} high={plan.high} over={health === "over"} />
+              </div>
+              {health !== "unknown" && (
+                <p className="mt-3 text-sm">The team usually finishes about {plan.likely} in that time.</p>
+              )}
+            </Panel>
+          ) : hasWork ? (
+            <Panel title="No sprint is running">
+              <TextLink href="/planner">Plan the next one</TextLink>
+            </Panel>
+          ) : (
+            <Panel title="Connect Jira to see your sprint" note="Presence works without it.">
+              <TextLink href="/settings">Open Settings</TextLink>
+            </Panel>
           )}
-          {items.length > 3 && (
-            <details className="mt-3 border-t border-line pt-3">
-              <summary className="text-sm font-medium">{items.length - 3} more</summary>
-              <ul className="mt-1 divide-y divide-line">
-                {items.slice(3).map((x) => (
-                  <Item key={x.href} item={x} />
+
+          {sprintBurn && (
+            <Panel title="Burndown">
+              <Burndown
+                total={sprintBurn.total}
+                ideal={sprintBurn.ideal}
+                actual={sprintBurn.actual}
+                carry={projecting ? over : null}
+              />
+            </Panel>
+          )}
+
+          {away.length > 0 && (
+            <Panel title="Away soon">
+              <ul className="divide-y divide-line">
+                {away.map(({ m, from, n }) => (
+                  <li key={m.id} className="py-2">
+                    <Link href={`/presence?month=${from.slice(0, 7)}`} className="font-medium hover:underline">
+                      <bdi>{m.name}</bdi>
+                    </Link>{" "}
+                    <span className="text-sm text-dim">
+                      from {formatDay(from)} for {inDays(n)}
+                    </span>
+                  </li>
                 ))}
               </ul>
-            </details>
+            </Panel>
           )}
-        </Panel>
+        </div>
       </div>
-      {away.length > 0 && (
-        <p className="mt-4 px-1 text-dim">
-          Away soon:{" "}
-          {away.map(({ m, from, n }, i) => (
-            <span key={m.id}>
-              {i > 0 && ", "}
-              <Link href={`/presence?month=${from.slice(0, 7)}`} className="text-ink hover:underline">
-                {m.name}
-              </Link>{" "}
-              from {formatDay(from)} for {inDays(n)}
-            </span>
-          ))}
-          .
-        </p>
-      )}
     </>
   );
 }

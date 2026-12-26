@@ -14,10 +14,21 @@ describe("phone layout", () => {
     expect(nav).toContain("max-lg:flex-auto");
   });
 
-  it("shows tiles three across and puts Needs you first below lg", () => {
+  it("puts the right column beside the main one from xl, and the cards two across below sm", () => {
     const page = read("../src/app/page.tsx");
-    expect(page).toContain("grid-cols-3");
-    expect(page).toContain("max-lg:order-first");
-    expect(page).not.toContain("grid-cols-2 gap-2");
+    expect(page).toContain("xl:grid-cols-[");
+    expect(read("../src/app/today.tsx")).toContain("grid-cols-2");
+  });
+
+  it("lets the team table scroll inside its own box, and orders attention, team, then the right column", () => {
+    const page = read("../src/app/page.tsx");
+    const today = read("../src/app/today.tsx");
+    expect(today).toContain("overflow-x-auto");
+    const attention = page.indexOf("<AttentionList");
+    const team = page.indexOf("<TeamTable");
+    const right = page.indexOf("Plan next");
+    expect(attention).toBeGreaterThan(-1);
+    expect(attention).toBeLessThan(team);
+    expect(team).toBeLessThan(right);
   });
 });
