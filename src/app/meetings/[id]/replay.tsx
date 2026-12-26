@@ -85,7 +85,7 @@ export function Replay({
   markers: (Marker & { who: string })[];
   sound: boolean;
   dir: "rtl" | "ltr";
-  prompt: boolean;
+  prompt: string | null;
 }) {
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -148,7 +148,7 @@ export function Replay({
     <div className="grid gap-4">
       {prompt && (
         <Link href="?tab=summary" className="justify-self-start text-sm underline underline-offset-2 hover:text-ink">
-          Name the voices and get the summary
+          {prompt}
         </Link>
       )}
       <Panel>

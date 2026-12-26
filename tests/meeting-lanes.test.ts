@@ -146,7 +146,7 @@ describe("around", () => {
 describe("replay", () => {
   const hebrew = "לבדוק את הפריסה לפני יום חמישי";
   const data = [line(1, 1, 0, hebrew), line(2, 2, 9, "Ship it")];
-  const render = (sound: boolean) => {
+  const render = (sound: boolean, prompt: string | null = null) => {
     const out = lanes(data, names, 20);
     return renderToStaticMarkup(
       createElement(Replay, {
@@ -155,10 +155,18 @@ describe("replay", () => {
         markers: markers([point(1, "todo", 1, "Check it")], data, out.end).map((m) => ({ ...m, who: "Dana" })),
         sound,
         dir: "ltr",
-        prompt: false,
+        prompt,
       }),
     );
   };
+
+  it("shows the prompt it is given, and no summary link when there is none", () => {
+    const html = render(false, "Get the summary");
+    expect(html).toContain('href="?tab=summary"');
+    expect(html).toContain("Get the summary");
+    expect(html).not.toContain("Name the voices");
+    expect(render(false, null)).not.toContain("?tab=summary");
+  });
 
   it("renders no play button without sound, and still shows the timeline", () => {
     const html = render(false);

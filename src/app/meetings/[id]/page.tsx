@@ -378,7 +378,12 @@ export default async function MeetingPage({ params }: Props) {
                 markers={marks}
                 sound={sound}
                 dir={dir}
-                prompt={!m.summary}
+                prompt={
+                  m.summary ? null
+                  : running ? "Writing the summary"
+                  : unnamed > 0 ? "Name the voices and get the summary"
+                  : "Get the summary"
+                }
               />
             ),
           },
