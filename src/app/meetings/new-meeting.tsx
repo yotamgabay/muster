@@ -18,18 +18,37 @@ const MAX_SOUND = 1_900_000_000;
 /**
  * Record now, or bring a recording or a finished transcript. All three end up on the meeting's page.
  * A new `focusKey` (from ?new= in the URL) puts focus on Record, but never starts it.
+ * `onError` runs whenever an error is shown, so a dialog that was closed can open again.
  */
-export function NewMeeting({ today, focusKey = "" }: { today: string; focusKey?: string }) {
+export function NewMeeting({
+  today,
+  focusKey = "",
+  onError,
+}: {
+  today: string;
+  focusKey?: string;
+  onError?: () => void;
+}) {
   const router = useRouter();
   const recorder = useRecorder();
   const form = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const recordButton = useRef<HTMLButtonElement>(null);
+  const recordButton = useRef<HTMLButtonElement | null>(null);
+  // Set before the dialog opens, so the browser focuses Record when showModal() runs.
+  const onRecord = (el: HTMLButtonElement | null) => {
+    recordButton.current = el;
+    if (focusKey) el?.setAttribute("autofocus", "");
+    else el?.removeAttribute("autofocus");
+  };
   useEffect(() => {
     if (focusKey) recordButton.current?.focus();
   }, [focusKey]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const fail = (message: string) => {
+    setError(message);
+    onError?.();
+  };
 
   const about = (file?: File) => {
     const f = new FormData(form.current ?? undefined);
@@ -48,9 +67,9 @@ export function NewMeeting({ today, focusKey = "" }: { today: string; focusKey?:
     try {
       const r = await job();
       if (typeof r === "number") router.push(`/meetings/${r}`);
-      else setError(r);
+      else fail(r);
     } catch {
-      setError("Not saved. Is Muster still running?");
+      fail("Not saved. Is Muster still running?");
     } finally {
       setBusy("");
     }
@@ -64,7 +83,7 @@ export function NewMeeting({ today, focusKey = "" }: { today: string; focusKey?:
     if (!file) return;
     const { people, ...a } = about(file);
     if (picker.current) picker.current.value = "";
-    if (file.size > (TEXT.test(file.name) ? MAX_TEXT : MAX_SOUND)) return setError("That file is too big.");
+    if (file.size > (TEXT.test(file.name) ? MAX_TEXT : MAX_SOUND)) return fail("That file is too big.");
     if (!TEXT.test(file.name))
       return void run("Opening the recording…", () =>
         sendFile(file, a, people, (share) => setBusy(`Saving ${Math.round(share * 100)}%`)),
@@ -88,18 +107,20 @@ export function NewMeeting({ today, focusKey = "" }: { today: string; focusKey?:
   const off = busy !== "" || recorder.status !== "idle";
   return (
     <form ref={form} onSubmit={start} className="grid gap-4">
-      <div className="grid items-end gap-x-3 gap-y-4 sm:grid-cols-[minmax(0,1fr)_11rem_9rem] xl:grid-cols-[minmax(0,1fr)_11rem_9rem_auto]">
-        <Field label="Name" htmlFor="title">
-          <input
-            id="title"
-            name="title"
-            dir="auto"
-            maxLength={120}
-            autoComplete="off"
-            placeholder="You can add this later"
-            className={inputClass}
-          />
-        </Field>
+      <div className="grid items-end gap-x-3 gap-y-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Field label="Name" htmlFor="title">
+            <input
+              id="title"
+              name="title"
+              dir="auto"
+              maxLength={120}
+              autoComplete="off"
+              placeholder="You can add this later"
+              className={inputClass}
+            />
+          </Field>
+        </div>
         <Field label="Kind" htmlFor="kind">
           <select id="kind" name="kind" className={inputClass}>
             {MEETING_KINDS.map((k) => (
@@ -112,8 +133,8 @@ export function NewMeeting({ today, focusKey = "" }: { today: string; focusKey?:
         <Field label="People talking" htmlFor="people">
           <PeopleSelect id="people" />
         </Field>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button ref={recordButton} type="submit" kind="primary" disabled={off}>
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+          <Button ref={onRecord} type="submit" kind="primary" disabled={off}>
             <span aria-hidden className="size-2.5 rounded-full bg-current" />
             Record
           </Button>
