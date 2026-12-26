@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
 import { Tabs } from "@/components/tabs";
+import { UpdatePanel } from "@/components/update";
 import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
@@ -324,6 +325,7 @@ export default function Page() {
           { id: "data", label: "Data", content: <DataPanel mode={mode} /> },
         ]}
       />
+      <UpdatePanel />
     </Fragment>
   );
 }

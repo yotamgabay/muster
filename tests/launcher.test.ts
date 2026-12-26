@@ -1,0 +1,131 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { folderOf, readState, run, writeState } from "../release/launcher.mjs";
+
+const scratch = mkdtempSync(join(tmpdir(), "muster-launcher-"));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+type Mode = "ok" | "crash" | "hang" | "wrong" | "switch";
+
+/**
+ * A stand-in for a version's server.js. "ok" answers as its build and stops after `life` ms; "crash" exits at once;
+ * "hang" never listens; "wrong" answers as another build; "switch" asks the launcher for version `next` by exit 75.
+ */
+function fakeServer(build: number, mode: Mode, life = 4000, next = build + 1): string {
+  return `
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const mode = ${JSON.stringify(mode)};
+const build = ${build};
+fs.appendFileSync(path.join(process.env.MUSTER_ROOT, "started.txt"), build + "\\n");
+if (mode === "crash") process.exit(1);
+if (mode === "hang") setInterval(() => {}, 1000);
+else if (mode === "switch") {
+  fs.writeFileSync(path.join(process.env.MUSTER_ROOT, "current.json"), JSON.stringify({ version: ${next}, previous: build, pending: true }));
+  process.exit(75);
+} else {
+  http
+    .createServer((req, res) => {
+      if (req.url === "/api/version") res.end(JSON.stringify({ build: mode === "wrong" ? build + 1 : build, failed: null }));
+      else res.end("<html>Muster</html>");
+    })
+    .listen(Number(process.env.PORT), process.env.HOSTNAME);
+  setTimeout(() => process.exit(0), ${life});
+}
+`;
+}
+
+/** A Muster folder with the given versions and the state that names the first one. */
+function rootWith(versions: Array<[number, string]>, state: object): string {
+  const root = mkdtempSync(join(scratch, "root-"));
+  for (const [build, source] of versions) {
+    const dir = join(root, "versions", folderOf(build));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "version.json"), JSON.stringify({ build }));
+    writeFileSync(join(dir, "server.js"), source);
+  }
+  writeFileSync(join(root, "current.json"), JSON.stringify(state));
+  return root;
+}
+
+async function freePort(): Promise<number> {
+  return new Promise((ok) => {
+    const probe = createServer();
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address() as { port: number };
+      probe.close(() => ok(port));
+    });
+  });
+}
+
+const launch = async (root: string, timeoutMs: number) =>
+  run({ root, port: await freePort(), nodeFor: () => process.execPath, timeoutMs });
+
+describe("launcher", () => {
+  it(
+    "starts a new version when the running one exits with 75, and clears pending once it answers",
+    async () => {
+      const root = rootWith(
+        [
+          [1, fakeServer(1, "switch", 0, 2)],
+          [2, fakeServer(2, "ok", 4000)],
+        ],
+        { version: 1 },
+      );
+      const data = join(root, "data", "muster.db");
+      mkdirSync(join(root, "data"));
+      writeFileSync(data, Buffer.from([0, 1, 2, 250, 251]));
+
+      expect(await launch(root, 10_000)).toBe(0);
+      expect(readState(root)).toEqual({ version: 2, previous: 1 });
+      expect(readFileSync(join(root, "started.txt"), "utf8")).toBe("1\n2\n");
+      // Data is never part of a version, so a switch cannot change it.
+      expect(readFileSync(data)).toEqual(Buffer.from([0, 1, 2, 250, 251]));
+    },
+    30_000,
+  );
+
+  for (const [mode, timeoutMs] of [
+    ["crash", 10_000],
+    ["hang", 2000],
+    ["wrong", 2000],
+  ] as const) {
+    it(
+      `goes back to the previous version when a new one ${mode === "crash" ? "crashes" : mode === "hang" ? "hangs" : "reports another build"}`,
+      async () => {
+        const root = rootWith(
+          [
+            [1, fakeServer(1, "ok", 1500)],
+            [2, fakeServer(2, mode)],
+          ],
+          { version: 2, previous: 1, pending: true },
+        );
+        const data = join(root, "data", "muster.db");
+        mkdirSync(join(root, "data"));
+        writeFileSync(data, "keep me");
+
+        expect(await launch(root, timeoutMs)).toBe(0);
+        expect(readState(root)).toEqual({ version: 1, failed: 2 });
+        expect(readFileSync(join(root, "started.txt"), "utf8")).toContain("1\n");
+        expect(readFileSync(data, "utf8")).toBe("keep me");
+      },
+      30_000,
+    );
+  }
+
+  it("keeps the state and stops when a pending version has no previous one to go back to", async () => {
+    const root = rootWith([[2, fakeServer(2, "crash")]], { version: 2, pending: true });
+    expect(await launch(root, 10_000)).toBe(1);
+    expect(readState(root)).toEqual({ version: 2, pending: true });
+  });
+
+  it("writes current.json without a leftover pending mark", () => {
+    const root = rootWith([], {});
+    writeState(root, { version: 5, previous: 4 });
+    expect(readFileSync(join(root, "current.json"), "utf8")).not.toContain("pending");
+  });
+});

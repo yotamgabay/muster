@@ -16,6 +16,8 @@ Self-hosted Next.js (App Router) app for one team lead. SQLite through `node:sql
 
 Checks: `npm run check` (Biome, TypeScript, tests) and `npm run build`. `npm run fix` formats.
 
+- Every push to main publishes a release (`.github/workflows/release.yml`). The worker's files must be copied by `release/pack.mjs`, or installed copies break.
+
 Every change, also one made by an assistant working for the owner, goes through the factory or a reviewed pull request. Nothing is pushed straight to main.
 
 <!-- BEGIN:nextjs-agent-rules -->

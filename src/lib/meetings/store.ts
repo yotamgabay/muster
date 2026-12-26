@@ -239,6 +239,15 @@ export function setRecording(mode: Mode, meetingId: number, patch: Partial<Omit<
 export const transcribing = () =>
   !!db().prepare("SELECT 1 FROM recording WHERE state='working' AND runner=?").get(RUNNER);
 
+/** Meetings whose recording has not been finished, in both data sets. */
+export const openRecordings = (): { mode: Mode; id: number }[] =>
+  (["demo", "live"] as const).flatMap((mode) =>
+    db(mode)
+      .prepare("SELECT meetingId FROM recording WHERE state='recording'")
+      .all()
+      .map((r) => ({ mode, id: Number(r.meetingId) })),
+  );
+
 /** Unlike the first import, this can run again. What was written about the old transcript no longer fits the new one. */
 export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
   const d = db(mode);

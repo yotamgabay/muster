@@ -656,7 +656,9 @@ function loadSherpa(): Sherpa {
   try {
     return createRequire(import.meta.url)("sherpa-onnx-node");
   } catch {
-    throw new Told("The speech engine is missing. Run npm install in the Muster folder, then try again.");
+    throw new Told(
+      "The speech engine is missing. Install Muster again, or run npm install if you run it from source.",
+    );
   }
 }
 async function main([file, dir, people, threadCount, model]: string[], live: boolean) {
