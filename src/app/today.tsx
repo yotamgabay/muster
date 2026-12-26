@@ -24,8 +24,8 @@ export function StatCards({ cards }: { cards: (StatCard | null)[] }) {
   if (!shown.length) return null;
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
-      {shown.map((c, i) => (
-        <li key={i} className={`rounded-none border border-line border-t-[3px] bg-panel p-3 ${CARD[c.tone].edge}`}>
+      {shown.map((c) => (
+        <li key={c.label} className={`rounded-none border border-line border-t-[3px] bg-panel p-3 ${CARD[c.tone].edge}`}>
           <p className={`text-3xl font-semibold tabular-nums ${CARD[c.tone].text}`}>{c.value}</p>
           <p className="text-xs text-dim">{c.label}</p>
         </li>
@@ -50,6 +50,9 @@ const ACTION: Record<Attention["kind"], string> = {
   thin: "Open presence",
   unmarked: "Mark today",
 };
+
+/** Built from what the item says, so the key stays with the item when the list reorders. */
+const attentionKey = (x: Attention) => `${x.kind}|${x.href}|${x.title}`;
 
 function AttentionRow({ item }: { item: Attention }) {
   return (
@@ -82,16 +85,16 @@ export function AttentionList({ items }: { items: Attention[] }) {
       ) : (
         <>
           <ul className="divide-y divide-line">
-            {items.slice(0, 5).map((x, i) => (
-              <AttentionRow key={i} item={x} />
+            {items.slice(0, 5).map((x) => (
+              <AttentionRow key={attentionKey(x)} item={x} />
             ))}
           </ul>
           {items.length > 5 && (
             <details className="mt-2">
               <summary className="cursor-pointer text-sm font-medium">{items.length - 5} more</summary>
               <ul className="divide-y divide-line">
-                {items.slice(5).map((x, i) => (
-                  <AttentionRow key={i} item={x} />
+                {items.slice(5).map((x) => (
+                  <AttentionRow key={attentionKey(x)} item={x} />
                 ))}
               </ul>
             </details>
