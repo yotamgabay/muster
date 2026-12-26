@@ -244,13 +244,15 @@ const gh = {
 const NOW = new Date("2026-12-25T00:00:00Z");
 
 /** A connection as GitHub answers it; `more` says whether a next page exists. */
-const conn = <T,>(nodes: T[], more = false) => ({
+const conn = <T>(nodes: T[], more = false) => ({
   pageInfo: { hasNextPage: more, endCursor: more ? "next" : null },
   nodes,
 });
 const user = (login: string) => ({ __typename: "User", login });
 const comment = (login: string, at: string) => ({ author: user(login), createdAt: at });
-const commitNode = (at: string, rollup: unknown = null) => ({ commit: { committedDate: at, statusCheckRollup: rollup } });
+const commitNode = (at: string, rollup: unknown = null) => ({
+  commit: { committedDate: at, statusCheckRollup: rollup },
+});
 /** One pull request's details as the activity query answers them; empty unless given. */
 const detail = (id: string, over: Record<string, unknown> = {}) => ({
   id,

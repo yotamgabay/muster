@@ -176,7 +176,11 @@ describe("review figures", () => {
     const req = { reviewer: "Ana", at: t(5, 10), removedAt: null };
     const rows = reviewFigures(
       snap({ pulls: [open, done, draft] }),
-      [activity("o/r#5", { requests: [req] }), activity("o/r#6", { requests: [req] }), activity("o/r#7", { readyAt: null })],
+      [
+        activity("o/r#5", { requests: [req] }),
+        activity("o/r#6", { requests: [req] }),
+        activity("o/r#7", { readyAt: null }),
+      ],
       START,
       END,
     );

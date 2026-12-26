@@ -204,7 +204,9 @@ function commitChecks(c: RawCommit["commit"]): Pick<PullActivity["commits"][numb
       return t ? [toIso(t)] : [];
     });
   const failing = rollup.contexts.nodes.filter((x) =>
-    x.__typename === "CheckRun" ? FAILING_CONCLUSIONS.includes(x.conclusion ?? "") : FAILING_STATES.includes(x.state ?? ""),
+    x.__typename === "CheckRun"
+      ? FAILING_CONCLUSIONS.includes(x.conclusion ?? "")
+      : FAILING_STATES.includes(x.state ?? ""),
   );
   const at = toIso(c.committedDate);
   if (rollup.state === "SUCCESS") {
@@ -376,22 +378,67 @@ interface Read {
 }
 
 /** Reads every connection of one batch of pull requests in full. Null when GitHub refused. */
-async function readBatch(graphql: Graphql, what: string, batch: Read[], checks: boolean): Promise<PullActivity[] | null> {
+async function readBatch(
+  graphql: Graphql,
+  what: string,
+  batch: Read[],
+  checks: boolean,
+): Promise<PullActivity[] | null> {
   const byId = new Map(batch.map((b) => [b.gid, b]));
   try {
-    const res: { nodes: (RawDetail | null)[] | null } = await graphql(detailQuery(checks), { ids: batch.map((b) => b.gid) }, what);
+    const res: { nodes: (RawDetail | null)[] | null } = await graphql(
+      detailQuery(checks),
+      { ids: batch.map((b) => b.gid) },
+      what,
+    );
     if (!res.nodes) throw new SyncError(`GitHub could not answer the query for ${what}.`);
     const out: PullActivity[] = [];
     for (const raw of res.nodes) {
       const read = raw && byId.get(raw.id);
       if (!raw || !read) continue;
       const id = raw.id;
-      raw.timelineItems.nodes = await morePages(graphql, id, "PullRequest", "timelineItems", `itemTypes: ${TIMELINE_TYPES}`, TIMELINE_SEL, raw.timelineItems, what);
+      raw.timelineItems.nodes = await morePages(
+        graphql,
+        id,
+        "PullRequest",
+        "timelineItems",
+        `itemTypes: ${TIMELINE_TYPES}`,
+        TIMELINE_SEL,
+        raw.timelineItems,
+        what,
+      );
       raw.comments.nodes = await morePages(graphql, id, "PullRequest", "comments", "", COMMENT_SEL, raw.comments, what);
-      raw.commits.nodes = await morePages(graphql, id, "PullRequest", "commits", "", commitSel(checks), raw.commits, what);
-      raw.reviewThreads.nodes = await morePages(graphql, id, "PullRequest", "reviewThreads", "", THREAD_SEL, raw.reviewThreads, what);
+      raw.commits.nodes = await morePages(
+        graphql,
+        id,
+        "PullRequest",
+        "commits",
+        "",
+        commitSel(checks),
+        raw.commits,
+        what,
+      );
+      raw.reviewThreads.nodes = await morePages(
+        graphql,
+        id,
+        "PullRequest",
+        "reviewThreads",
+        "",
+        THREAD_SEL,
+        raw.reviewThreads,
+        what,
+      );
       for (const t of raw.reviewThreads.nodes)
-        t.comments.nodes = await morePages(graphql, t.id, "PullRequestReviewThread", "comments", "", THREAD_COMMENT_SEL, t.comments, what);
+        t.comments.nodes = await morePages(
+          graphql,
+          t.id,
+          "PullRequestReviewThread",
+          "comments",
+          "",
+          THREAD_COMMENT_SEL,
+          t.comments,
+          what,
+        );
       out.push(toActivity(read.pullId, raw, read.reviews));
     }
     return out;
@@ -402,7 +449,11 @@ async function readBatch(graphql: Graphql, what: string, batch: Read[], checks: 
 }
 
 /** Activity for one repository's pull requests, in batches of ten. After a failure the rest stay unread. */
-async function readActivity(graphql: Graphql, repo: string, reads: Read[]): Promise<{ activity: PullActivity[]; unread: number }> {
+async function readActivity(
+  graphql: Graphql,
+  repo: string,
+  reads: Read[],
+): Promise<{ activity: PullActivity[]; unread: number }> {
   const what = `repository ${repo}`;
   const activity: PullActivity[] = [];
   let checks = true;
@@ -421,7 +472,12 @@ async function readActivity(graphql: Graphql, repo: string, reads: Read[]): Prom
 }
 
 /** Pull requests of one repository updated since the cutoff, newest first, with their review activity. */
-async function fetchRepo(graphql: Graphql, repo: string, cutoff: number, projects: string[]): Promise<{ pulls: PullRequest[]; activity: PullActivity[]; unread: number }> {
+async function fetchRepo(
+  graphql: Graphql,
+  repo: string,
+  cutoff: number,
+  projects: string[],
+): Promise<{ pulls: PullRequest[]; activity: PullActivity[]; unread: number }> {
   const [owner, name] = repo.split("/");
   const what = `repository ${repo}`;
   const pulls: PullRequest[] = [];

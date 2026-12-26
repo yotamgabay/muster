@@ -111,8 +111,7 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
         if (r.removed !== null && !times.some((t) => t >= r.at && t < (r.removed ?? 0))) continue;
         // Asked again while an earlier request is still pending: the same request.
         const pending = counted.some(
-          (q) =>
-            (q.req.removed === null || q.req.removed > r.at) && !times.some((t) => t >= q.req.at && t <= r.at),
+          (q) => (q.req.removed === null || q.req.removed > r.at) && !times.some((t) => t >= q.req.at && t <= r.at),
         );
         if (pending) continue;
         counted.push({ req: r, answer: times.find((t) => t >= r.at) ?? null });
@@ -183,13 +182,9 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
 
     const events: Event[] = [
       ...a.requests.map((r) => ({ at: ms(r.at), type: "request" as const })),
-      ...a.reviews
-        .filter((r) => loginKey(r.author) !== key)
-        .map((r) => ({ at: ms(r.at), type: r.state })),
+      ...a.reviews.filter((r) => loginKey(r.author) !== key).map((r) => ({ at: ms(r.at), type: r.state })),
       ...a.commits.map((c) => ({ at: ms(c.at), type: "commit" as const })),
-      ...a.comments
-        .filter((c) => loginKey(c.author) === key)
-        .map((c) => ({ at: ms(c.at), type: "comment" as const })),
+      ...a.comments.filter((c) => loginKey(c.author) === key).map((c) => ({ at: ms(c.at), type: "comment" as const })),
     ].sort((x, y) => x.at - y.at);
 
     // Failing checks: from the failed commit's check time until the next commit.
@@ -202,9 +197,7 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
     });
 
     const inside = (t: number) => t >= from && t <= to;
-    const points = [from, to, ...events.map((e) => e.at), ...failing.flat()]
-      .filter(inside)
-      .sort((x, y) => x - y);
+    const points = [from, to, ...events.map((e) => e.at), ...failing.flat()].filter(inside).sort((x, y) => x - y);
     const cuts = [...new Set(points)];
 
     let state: "reviewer" | "author" = "reviewer";

@@ -82,7 +82,8 @@ export async function syncGithub(): Promise<Result> {
     );
     assertStillLive();
     saveGithub(data);
-    const unread = data.unread > 0 ? ` Review activity could not be read for ${count(data.unread, "pull request")}.` : "";
+    const unread =
+      data.unread > 0 ? ` Review activity could not be read for ${count(data.unread, "pull request")}.` : "";
     return `Synced ${count(data.pulls.length, "pull request")} from ${count(s.githubRepos.length, "repository", "repositories")}.${unread}`;
   });
 }
