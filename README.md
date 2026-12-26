@@ -81,7 +81,7 @@ Work is matched when a pull request's branch, title or description contains the 
 Muster records a retro or planning, writes down who said what, and turns it into a summary, a to-do list and suggested changes. It is made for Hebrew meetings with English terms and one microphone in the room.
 
 1. In **Meetings**, say how many people will talk and choose **Record**. Tell them that you are recording. What earlier meetings left open is listed below the recording, so you can go through it together. You can keep using Muster meanwhile, in the same tab.
-2. Choose **Finish**. Muster writes the words while you talk and shows the latest ones, so the transcript is ready shortly after. The first time it downloads its speech models, about 100 MB from huggingface.co.
+2. Choose **Finish**. Muster shows the latest words while you talk. The first time, it downloads its speech models from huggingface.co, one time only, about 1 GB. Writing the transcript needs about 2 GB of free memory. It is slower but more accurate than before: on 4 cores about 2 times faster than real time after Finish, and 1.5 times while following, so after Finish it can take a few minutes, and longer for an uploaded file. Live words still appear at once.
 3. Give each voice a name. **Listen** plays what they said.
 4. Choose **Write the summary**. Connect your LiteLLM server under **Settings** first. Any model that writes text will do; it does not need to understand speech.
 
@@ -98,7 +98,7 @@ Before the next meeting, **For your next meeting** lists the open tasks and what
 
 To keep the text on your computer too, install [Ollama](https://ollama.com/download) and run `ollama pull gemma3:4b`. Its models then show up in the same list.
 
-The speech models are [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) by ivrit.ai (CC BY 4.0), Silero VAD and 3D-Speaker CAM++, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+The speech models are [ivrit-ai Whisper large v3 turbo](https://huggingface.co/Ibrerhim/sherpa-ivrit-whisper) for the transcript, [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) by ivrit.ai (CC BY 4.0) for the live words only, Silero VAD and 3D-Speaker CAM++, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
 ## Your data
 

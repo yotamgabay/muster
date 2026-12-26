@@ -22,6 +22,15 @@ declare module "sherpa-onnx-node" {
     front(externalBuffer: boolean): { start: number; samples: Float32Array };
     pop(): void;
   }
+  interface OfflineStream {
+    acceptWaveform(o: { samples: Float32Array; sampleRate: number }): void;
+    setOption(key: string, value: string): void;
+  }
+  export class OfflineRecognizer {
+    constructor(config: object);
+    createStream(): OfflineStream;
+    decodeAsync(s: OfflineStream): Promise<{ text: string }>;
+  }
   export class SpeakerEmbeddingExtractor {
     constructor(config: object);
     createStream(): Stream;
