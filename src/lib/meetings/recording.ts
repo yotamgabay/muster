@@ -15,7 +15,7 @@ import { availableParallelism, constants as os, setPriority } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Report, Spoken } from "../../worker/transcribe";
-import { DIR, getMode, type Mode } from "../db";
+import { DIR, getMode, getSettings, type Mode } from "../db";
 import type { Transcript } from "../types";
 import { getMeeting, getRecording, saveTranscript, setRecording } from "./store";
 
@@ -84,7 +84,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
   if (live) args.push("--live");
   const child = spawn(
     process.execPath,
-    [...args, soundFile(id, mode), join(DIR, "models"), String(people), String(threads)],
+    [...args, soundFile(id, mode), join(DIR, "models"), String(people), String(threads), getSettings().wordsModel],
     // Companies often reach the internet through a proxy; Node only looks at it when told to.
     {
       cwd: root,

@@ -239,6 +239,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hebrewHolidays: false,
   llmUrl: "",
   summaryModel: "",
+  wordsModel: "fast",
 };
 export function getSettings(): Settings {
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };

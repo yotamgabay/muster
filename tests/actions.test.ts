@@ -90,6 +90,17 @@ describe("settings", () => {
     expect((await settings.saveStages(form(stages))).ok).toBe(false);
   });
 
+  it("starts on the fast words model, saves either choice, and keeps the old one when refused", async () => {
+    expect(db.DEFAULT_SETTINGS.wordsModel).toBe("fast");
+    expect(await settings.saveWordsModel("accurate")).toEqual({ ok: true, message: "Saved." });
+    expect(db.getSettings().wordsModel).toBe("accurate");
+    expect((await settings.saveWordsModel("turbo")).ok).toBe(false);
+    expect((await settings.saveWordsModel(undefined)).ok).toBe(false);
+    expect(db.getSettings().wordsModel).toBe("accurate");
+    await settings.saveWordsModel("fast");
+    expect(db.getSettings().wordsModel).toBe("fast");
+  });
+
   it("keeps Hebrew holidays off by default, switches them on and off, and refuses a bad value", async () => {
     expect(db.getSettings().hebrewHolidays).toBe(false);
     expect((await settings.saveHebrewHolidays(form({ hebrewHolidays: "yes" }))).ok).toBe(false);

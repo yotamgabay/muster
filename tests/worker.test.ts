@@ -1,16 +1,19 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeLlmUrl } from "@/lib/sync/validate";
 import {
   blocks,
   clearParts,
+  decodeFast,
   decodeWords,
   doneFile,
   during,
   FILES,
+  getModels,
   joinPieces,
   level,
   quietest,
@@ -176,16 +179,109 @@ describe("transcript words", () => {
       816_730,
     ]);
   });
+  it("fetches the fast files at a fixed version, with their sizes", () => {
+    const base = "https://github.com/yotamgabay/muster/releases/download/models-he-1/";
+    expect(FILES.fastEncoder).toEqual([
+      `${base}encoder.onnx`,
+      "bd57c17cc97c80a281a842b8e805379e81bfcfa4019cb8fd9f5d5380ecaa978e",
+      655_515_393,
+    ]);
+    expect(FILES.fastDecoder).toEqual([
+      `${base}decoder.onnx`,
+      "8f1b19e225299ccb557182e8f2bfd7e28b6522ea00bfdfe8ba694d0dd9efbad3",
+      7_257_753,
+    ]);
+    expect(FILES.fastJoiner).toEqual([
+      `${base}joiner.onnx`,
+      "5f6e2556b3d57aecc6ec17bd428b0b0464cd3db19af2ea912f63a9a422d50f6b",
+      1_739_080,
+    ]);
+    expect(FILES.fastTokens).toEqual([
+      `${base}tokens.txt`,
+      "1329afd679db2a4da56fbc69aa370c1530c94a53ebe7e3b9d3c879185d0afd34",
+      11_924,
+    ]);
+  });
   it("asks Whisper for Hebrew, with 4 threads, and 2 while following", () => {
     const m = { wordsEncoder: "e", wordsDecoder: "d", wordsTokens: "t" };
-    expect(wordsConfig(m, false)).toMatchObject({
+    expect(wordsConfig(m, false, "accurate")).toMatchObject({
       modelConfig: {
         whisper: { encoder: "e", decoder: "d", language: "he", task: "transcribe" },
         tokens: "t",
         numThreads: 4,
       },
     });
-    expect(wordsConfig(m, true).modelConfig.numThreads).toBe(2);
+    expect(wordsConfig(m, true, "accurate").modelConfig.numThreads).toBe(2);
+  });
+  it("asks the fast model for its transducer, 128 features, with 4 threads and 2 while following", () => {
+    const m = { fastEncoder: "e", fastDecoder: "d", fastJoiner: "j", fastTokens: "t" };
+    expect(wordsConfig(m, false, "fast")).toEqual({
+      featConfig: { sampleRate: 16_000, featureDim: 128 },
+      modelConfig: {
+        transducer: { encoder: "e", decoder: "d", joiner: "j" },
+        tokens: "t",
+        modelType: "nemo_transducer",
+        numThreads: 4,
+        provider: "cpu",
+      },
+    });
+    expect(wordsConfig(m, true, "fast").modelConfig.numThreads).toBe(2);
+  });
+  it("gives the fast model's words their own times, counted from where the piece starts", async () => {
+    const setOption = vi.fn();
+    const recognizer = (tokens: string[], timestamps: number[]) => ({
+      createStream: () => ({ acceptWaveform: () => {}, setOption }),
+      decodeAsync: async () => ({ text: "", tokens, timestamps }),
+    });
+    const samples = new Float32Array(16_000);
+    expect(await decodeFast(recognizer([" ש", "לום", " לכם"], [0, 0.1, 0.5]) as never, samples, 10)).toEqual([
+      { at: 10, text: "שלום" },
+      { at: 10.5, text: "לכם" },
+    ]);
+    expect(setOption).not.toHaveBeenCalled();
+    expect(await decodeFast(recognizer([], []) as never, samples, 10)).toEqual([]);
+  });
+  describe("the fast model's download", () => {
+    // The real files are too big for a test: a small stand-in takes the place of the encoder for each test.
+    const files = FILES as Record<string, readonly [string, string, number]>;
+    const real = files.fastEncoder as readonly [string, string, number];
+    const fake = Buffer.from("a small stand-in for the encoder");
+    const fix = Buffer.from("72130a0375726c120c706172616b6565742d746474", "hex");
+    const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+    afterEach(() => {
+      files.fastEncoder = real;
+      vi.restoreAllMocks();
+    });
+
+    it("adds the missing metadata after the check, and fetches a file only once", async () => {
+      files.fastEncoder = [real[0], hash(fake), fake.length];
+      const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(fake));
+      vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+      const dir = mkdtempSync(join(tmpdir(), "muster-models-"));
+      try {
+        const models = await getModels(dir, ["fastEncoder"]);
+        expect(fetched).toHaveBeenCalledTimes(1);
+        expect(fetched.mock.calls[0]?.[0]).toBe(real[0]);
+        expect(readFileSync(models.fastEncoder)).toEqual(Buffer.concat([fake, fix]));
+        await getModels(dir, ["fastEncoder"]);
+        expect(fetched).toHaveBeenCalledTimes(1);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it("leaves no file under its final name when the check fails", async () => {
+      files.fastEncoder = [real[0], hash(Buffer.from("something else")), fake.length];
+      vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(fake));
+      vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+      const dir = mkdtempSync(join(tmpdir(), "muster-models-"));
+      try {
+        await expect(getModels(dir, ["fastEncoder"])).rejects.toThrow("damaged");
+        expect(readdirSync(dir)).toEqual([]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   });
   it("sets the token rate on every stream before decoding", async () => {
     const calls: string[] = [];

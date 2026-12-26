@@ -81,7 +81,7 @@ Work is matched when a pull request's branch, title or description contains the 
 Muster records a retro or planning, writes down who said what, and turns it into a summary, a to-do list and suggested changes. It is made for Hebrew meetings with English terms and one microphone in the room.
 
 1. In **Meetings**, say how many people will talk and choose **Record**. Tell them that you are recording. What earlier meetings left open is listed below the recording, so you can go through it together. You can keep using Muster meanwhile, in the same tab.
-2. Choose **Finish**. Muster writes the transcript while you talk and shows the latest words at once, so after Finish it usually needs only a few more minutes. An uploaded file takes longer: about 30 minutes for an hour on 4 cores. This is slower but more accurate than before, and needs about 2 GB of free memory. The first time, Muster downloads its speech models from huggingface.co, about 1 GB, one time only. The first transcript has to wait for that.
+2. Choose **Finish**. Muster writes the transcript while you talk and shows the latest words at once, so after Finish it usually needs only a few more minutes. An uploaded file takes longer. By default Muster uses the fast words model, which is about 10 times faster than **Most accurate** (Whisper, about 30 minutes for an hour of recording on 4 cores, and about 2 GB of free memory). The fast one is **less accurate than Whisper**; to switch, choose **Settings > Meetings > Words in transcripts**. Only the chosen words model is downloaded: Fast is 0.65 GB from github.com, Most accurate about 1 GB from huggingface.co. The smaller models for the live words and the voices, about 0.1 GB, always come from huggingface.co. The first transcript has to wait for these downloads, one time only.
 3. Give each voice a name. **Listen** plays what they said.
 4. Choose **Write the summary**. Connect your LiteLLM server under **Settings** first. Any model that writes text will do; it does not need to understand speech.
 
@@ -98,7 +98,7 @@ Before the next meeting, **For your next meeting** lists the open tasks and what
 
 To keep the text on your computer too, install [Ollama](https://ollama.com/download) and run `ollama pull gemma3:4b`. Its models then show up in the same list.
 
-The speech models are [ivrit-ai Whisper large v3 turbo](https://huggingface.co/Ibrerhim/sherpa-ivrit-whisper) for the transcript, [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) by ivrit.ai (CC BY 4.0) for the live words only, Silero VAD and 3D-Speaker CAM++, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/parakeet-tdt-0.6b-hebrew) by dm15 (CC BY 4.0), converted to ONNX, for the fast transcript (download 0.65 GB), or [ivrit-ai Whisper large v3 turbo](https://huggingface.co/Ibrerhim/sherpa-ivrit-whisper) for the most accurate one, [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) by ivrit.ai (CC BY 4.0) for the live words only, Silero VAD and 3D-Speaker CAM++, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
 ## Your data
 

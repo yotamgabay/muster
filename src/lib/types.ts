@@ -97,6 +97,9 @@ export interface SyncRun {
   message: string;
 }
 
+/** "fast" = Parakeet (about 10 times faster, less accurate); "accurate" = Whisper. */
+export type WordsModel = "fast" | "accurate";
+
 export interface Settings {
   /** 0 = Sunday ... 6 = Saturday */
   workWeek: number[];
@@ -121,6 +124,8 @@ export interface Settings {
   llmUrl: string;
   /** Model that writes summaries, as named by listModels(). "" = the first one offered. */
   summaryModel: string;
+  /** Which model writes the words of a meeting transcript. */
+  wordsModel: WordsModel;
 }
 export type SecretName = "jiraToken" | "githubToken" | "llmKey";
 

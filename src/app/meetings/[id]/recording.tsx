@@ -149,7 +149,7 @@ function Working({ rec, onStop, busy }: { rec: Recording; onStop: () => void; bu
   const at = steps.findIndex((s) => s.stage === stage);
   // Only the first time is there something to download, and then the share moves.
   const loading = stage === "models" && share > 0;
-  const label = loading ? "Getting the speech models, about 1 GB. This happens once." : (steps[at]?.now ?? "Starting…");
+  const label = loading ? "Getting the speech models. This happens once." : (steps[at]?.now ?? "Starting…");
   return (
     <div>
       <h2 className="mb-4 text-lg font-medium">Writing the transcript</h2>
