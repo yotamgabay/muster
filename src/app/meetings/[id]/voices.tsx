@@ -98,11 +98,11 @@ export function Voices({
   sound: boolean;
 }) {
   return (
-    <ul className="divide-y divide-line">
+    <ul className="@container divide-y divide-line">
       {voices.map((v) => (
         <li
           key={v.id}
-          className="grid items-start gap-x-8 gap-y-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[15rem_minmax(0,1fr)]"
+          className="grid items-start gap-x-8 gap-y-3 py-4 first:pt-0 last:pb-0 @xl:grid-cols-[15rem_minmax(0,1fr)]"
         >
           <div>
             <p className="mb-1 font-medium">
