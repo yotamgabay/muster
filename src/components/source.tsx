@@ -15,7 +15,7 @@ function Mark({ name, d, evenodd = false }: { name: "Jira" | "GitHub"; d: string
       role="img"
       aria-label={label}
       viewBox="0 0 16 16"
-      className="ml-1 inline-block size-3 shrink-0 fill-current align-[-1px] text-dim"
+      className="ms-1 inline-block size-3 shrink-0 fill-current align-[-1px] text-dim"
     >
       <title>{label}</title>
       <path fillRule={evenodd ? "evenodd" : undefined} d={d} />

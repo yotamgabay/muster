@@ -279,7 +279,7 @@ async function bulkHistories(call: Call, issues: RawIssue[]): Promise<Histories>
       const page: {
         issueChangeLogs?: { issueId: string; changeHistories?: RawHistory[] }[];
         nextPageToken?: string;
-      } = await call("/rest/api/3/changelog/bulkfetch", "issue history", {
+      } = await call("/rest/api/3/changelog/bulkfetch", "ticket history", {
         issueIdsOrKeys: ids,
         fieldIds: ["status"],
         maxResults: 1000,

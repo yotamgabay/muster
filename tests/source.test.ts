@@ -201,3 +201,54 @@ it("marks the sprint's estimate advice from Jira", () => {
   const advice = plan.advice.find((a) => a.title === "1 sprint ticket has no estimate");
   expect(advice?.from).toBe("jira");
 });
+
+it("words the slow-review starter from Jira without pull requests, and from GitHub with them", () => {
+  const decAt = (d: number, h = 9) => new Date(2025, 11, d, h).toISOString();
+  // Ana's three tickets sat in review from December; Bo's and Cy's cleared within a day.
+  const plan = [
+    { key: "A-1", assignee: "j1", started: decAt(12), review: decAt(15) },
+    { key: "A-2", assignee: "j1", started: decAt(12), review: decAt(15) },
+    { key: "A-3", assignee: "j1", started: decAt(12), review: decAt(15) },
+    { key: "B-1", assignee: "j2", started: at(5, 8), review: at(5, 10) },
+    { key: "C-1", assignee: "j3", started: at(5, 8), review: at(5, 10) },
+  ];
+  const openPull = {
+    id: "o/r#1",
+    repo: "o/r",
+    number: 1,
+    title: "Open work",
+    author: "x",
+    createdAt: at(6),
+    firstReviewAt: null,
+    mergedAt: null,
+    closedAt: null,
+    additions: 1,
+    deletions: 1,
+    draft: false,
+    issueKey: null,
+    url: "",
+  } as PullRequest;
+  const snapshot = (pulls: PullRequest[]) =>
+    base({
+      issues: plan.map((p) =>
+        issue(p.key, { status: "Done", statusCategory: "done", assigneeId: p.assignee, resolvedAt: at(6, 9) }),
+      ),
+      transitions: plan.flatMap((p) => [
+        { issueKey: p.key, at: p.started, from: "To Do", to: "In Progress" },
+        { issueKey: p.key, at: p.review, from: "In Progress", to: "In Review" },
+        { issueKey: p.key, at: at(6, 9), from: "In Review", to: "Done" },
+      ]) as Transition[],
+      pulls,
+      settings: { ...base().settings, reviewStatuses: ["In Review"] },
+    });
+  const starter = (pulls: PullRequest[]) =>
+    talkingPoints(snapshot(pulls), 1, now).find((p) => p.text.includes("Are reviewers hard to find?"));
+
+  const jira = starter([]);
+  expect(jira?.text).toMatch(/^Their tickets wait in review \d+\.\d days, the team’s usual is \d+\.\d\./);
+  expect(jira?.from).toBe("jira");
+
+  const both = starter([openPull]);
+  expect(both?.text).toMatch(/^Their pull requests wait \d+\.\d days to merge, the team’s usual is \d+\.\d\./);
+  expect(both?.from).toBe("both");
+});

@@ -1,5 +1,5 @@
 /** What a lead should notice today. Pure: Snapshot in, short sentences out. */
-import type { From } from "@/components/source";
+import { type From, reviewFrom } from "@/components/source";
 import { addDays, dayRange, formatDay, toDay } from "./dates";
 import {
   type ActiveFlow,
@@ -496,9 +496,10 @@ export function talkingPoints(
   const theirs = mine && mine.review.n >= 3 ? mine.review.median : null;
   const usual = team.n >= 3 ? team.median : null;
   if (theirs !== null && usual !== null && theirs > usual * 1.5 && theirs - usual >= 0.5) {
+    const source = reviewFrom(s.pulls);
     out.push({
-      text: `Their pull requests wait ${theirs.toFixed(1)} days to merge, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
-      from: "both",
+      text: `${source === "both" ? "Their pull requests wait" : "Their tickets wait in review"} ${theirs.toFixed(1)} days${source === "both" ? " to merge" : ""}, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
+      from: source,
     });
   }
   if (mine && mine.inProgress.length >= 4)
