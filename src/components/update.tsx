@@ -117,12 +117,12 @@ export function UpdatePanel() {
   const { build, latest, failed, error } = info;
   if (build === null)
     return (
-      <Panel title="Updates">
+      <Panel title="Updates" className="mt-6">
         <p className="text-dim">Running from source. Updates are for an installed Muster.</p>
       </Panel>
     );
   return (
-    <Panel title="Updates">
+    <Panel title="Updates" className="mt-6">
       <p className="mb-4">Version {build}</p>
       <Button onClick={check} disabled={checking}>
         {checking ? "Checking…" : "Check for updates"}
