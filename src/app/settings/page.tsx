@@ -3,15 +3,7 @@ import type { ReactNode } from "react";
 import { Tabs } from "@/components/tabs";
 import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
-import {
-  connectedSources,
-  getMode,
-  hasSecret,
-  lastSyncs,
-  listHolidays,
-  loadSnapshot,
-  type Mode,
-} from "@/lib/db";
+import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
 import type { Holiday, Settings, SyncRun, WordsModel } from "@/lib/types";
 import {
   addHoliday,

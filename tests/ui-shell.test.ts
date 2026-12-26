@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ConnectionCard } from "@/app/settings/card";
 import { Dialog } from "@/components/dialog";
 import { Nav } from "@/components/nav";
 import { nextTab, pickTab, Tabs } from "@/components/tabs";
-import { ConnectionCard } from "@/app/settings/card";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -77,11 +77,7 @@ describe("Tabs", () => {
 describe("Dialog", () => {
   const render = (open: boolean) =>
     renderToStaticMarkup(
-      createElement(
-        Dialog,
-        { open, onClose: () => {}, title: "GitHub" },
-        createElement("p", null, "FORM-CONTENT"),
-      ),
+      createElement(Dialog, { open, onClose: () => {}, title: "GitHub" }, createElement("p", null, "FORM-CONTENT")),
     );
 
   it("is a native dialog whose title labels a Close button", () => {
@@ -120,11 +116,7 @@ describe("Dialog", () => {
 describe("ConnectionCard", () => {
   const render = (props: { connected: boolean; last?: { ok: boolean; at: string; message: string } | null }) =>
     renderToStaticMarkup(
-      createElement(
-        ConnectionCard,
-        { name: "Jira", ...props },
-        createElement("p", null, "FORM-INSIDE"),
-      ),
+      createElement(ConnectionCard, { name: "Jira", ...props }, createElement("p", null, "FORM-INSIDE")),
     );
 
   it("shows Not connected and a set-up button", () => {
@@ -211,6 +203,6 @@ describe("settings and shell source", () => {
     for (const cls of ["lg:sticky", "lg:top-0", "lg:h-screen", "lg:overflow-y-auto", "lg:flex-nowrap"]) {
       expect(layout).toContain(cls);
     }
-    expect(layout).toContain("bg-side text-side-ink\">");
+    expect(layout).toContain('bg-side text-side-ink">');
   });
 });

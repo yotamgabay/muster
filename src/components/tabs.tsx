@@ -1,6 +1,6 @@
 "use client";
-import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { useSearchParams } from "next/navigation";
+import { type KeyboardEvent, type ReactNode, useRef } from "react";
 
 /** The tab named in the URL, or the first tab when the name is missing or unknown. */
 export function pickTab(ids: string[], param: string | null): string {
