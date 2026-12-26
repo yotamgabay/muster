@@ -38,6 +38,13 @@ function useMarks(entries: PresenceEntry[], month: string) {
   const [, startTransition] = useTransition();
   const [error, setError] = useState<Note | null>(null);
   const [notice, setNotice] = useState<Note | null>(null);
+  // Going to another month clears the messages, as a fresh page did before; coming back must not show them again.
+  const [shownMonth, setShownMonth] = useState(month);
+  if (shownMonth !== month) {
+    setShownMonth(month);
+    setError(null);
+    setNotice(null);
+  }
 
   function run(patch: Patch | null, action: () => Promise<Result>, done?: (count: number) => string) {
     setError(null);
