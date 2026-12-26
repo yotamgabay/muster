@@ -84,9 +84,42 @@ describe("TeamTable", () => {
     expect(out).not.toContain(">Usual ticket time<");
     expect(out).not.toContain("Fix login");
   });
+
+  it("keeps every table row on one line", () => {
+    const out = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: true }));
+    expect(out).toContain("w-full whitespace-nowrap text-left");
+  });
+
+  it("cuts names and roles with an ellipsis and keeps the full text in a hover title", () => {
+    const out = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: true }));
+    expect(out).toContain('<bdi class="block max-w-[12rem] truncate" title="Dana Cohen">');
+    expect(out).toContain('<span class="block max-w-[11rem] truncate" title="Backend">');
+  });
+
+  it("sizes the table and the Doing column for the data shown", () => {
+    const withWork = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: true }));
+    expect(withWork).toContain("min-w-[56rem]");
+    expect(withWork).toContain('<td class="w-full max-w-0 px-4 py-3">');
+    const without = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: false }));
+    expect(without).toContain("min-w-[36rem]");
+    expect(without).not.toContain("min-w-[56rem]");
+  });
+
+  it("drops the words 'A ticket usually takes' from the usual time in the table", () => {
+    const row = { ...dana, usual: "A ticket usually takes 2.3 days (only 3 finished)" };
+    const out = renderToStaticMarkup(createElement(TeamTable, { rows: [row], hasWork: true }));
+    expect(out).toContain("2.3 days (only 3 finished)");
+    expect(out).not.toContain("A ticket usually takes");
+  });
 });
 
 describe("PersonSummary", () => {
+  it("still shows the full usual-time sentence in the drawer", () => {
+    const row = { ...dana, usual: "A ticket usually takes 2.3 days (only 3 finished)" };
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row, hasWork: true }));
+    expect(out).toContain("A ticket usually takes 2.3 days (only 3 finished)");
+  });
+
   it("links to the person's page and lists every item in progress", () => {
     const out = renderToStaticMarkup(createElement(PersonSummary, { row: dana, hasWork: true }));
     expect(out).toContain('href="/people/1"');
