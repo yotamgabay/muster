@@ -252,6 +252,11 @@ export const openRecordings = (): { mode: Mode; id: number }[] =>
 export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
   const d = db(mode);
   tx(d, () => {
+    // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first.
+    d.prepare(
+      `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
+       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND meeting_point.auto = 0 AND v.name <> ''`,
+    ).run(meetingId);
     writeTranscript(d, meetingId, t);
     d.prepare("DELETE FROM meeting_point WHERE meetingId=? AND auto=1").run(meetingId);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);

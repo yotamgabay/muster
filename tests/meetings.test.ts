@@ -235,6 +235,39 @@ describe("following up", () => {
     expect(store.openTodos().find((p) => p.text === "To the unnamed")?.who).toBe("Unknown voice");
     await actions.removeMeeting(id);
   });
+  it("keeps the owner of a hand-written task when the meeting is transcribed again", async () => {
+    const id = (await actions.importMeeting(about, long(2))).id!;
+    const noor = db.saveMember({
+      name: "Noor",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const [first, second] = store.listVoices(id);
+    await actions.setVoice(first!.id, noor, "");
+    await actions.setVoice(second!.id, null, "Dana");
+    await actions.createPoint(id, "todo", "For Noor", first!.id);
+    await actions.createPoint(id, "todo", "For Dana", second!.id);
+    store.saveTranscript("live", id, long(2));
+    expect(store.listPoints(id).map((p) => [p.text, p.voiceId, p.memberId, p.owner])).toEqual([
+      ["For Noor", null, noor, "Noor"],
+      ["For Dana", null, null, "Dana"],
+    ]);
+    expect(
+      store
+        .openTodos()
+        .filter((p) => p.meetingId === id)
+        .map((p) => [p.text, p.who]),
+    ).toEqual([
+      ["For Noor", "Noor"],
+      ["For Dana", "Dana"],
+    ]);
+    await actions.removeMeeting(id);
+    db.deleteMember(noor);
+  });
   it("renames a meeting, and finds who said something and when", async () => {
     const id = await add();
     for (const [target, title] of [
