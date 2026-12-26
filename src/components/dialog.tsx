@@ -47,6 +47,13 @@ export function Dialog({
         opener.current?.focus();
         onClose();
       }}
+      onKeyDown={(e) => {
+        // Escape closes through the keyboard handler too; the native cancel is then suppressed.
+        if (e.key === "Escape") {
+          e.preventDefault();
+          ref.current?.close();
+        }
+      }}
       onPointerDown={(e) => {
         pressedInside.current = e.target === e.currentTarget;
       }}
