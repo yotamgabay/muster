@@ -8,6 +8,7 @@ describe("reading direction", () => {
     expect(dirOf("Ask נועה about the staging alert before Thursday")).toBe("ltr");
     expect(dirOf("12:30")).toBe("ltr");
     expect(dirOf("")).toBe("ltr");
+    expect(dirOf("ה-pull request (ORB-412). Staging נפל")).toBe("rtl");
   });
 });
 
@@ -37,9 +38,23 @@ describe("full stop in Hebrew", () => {
     expect(shown(long)).toContain("end.\u200f Next");
     expect(Date.now() - start).toBeLessThan(1000);
   });
+  it("ends a Hebrew sentence after an English term without a prefix", () => {
+    expect(shown("עשינו deploy. Staging נפל")).toBe("עשינו deploy.\u200f Staging נפל");
+  });
+  it("ends a Hebrew sentence after an English term in brackets", () => {
+    expect(shown("ה-pull request (ORB-412). Staging נפל")).toBe("ה-\u2060pull request (ORB-412).\u200f Staging נפל");
+  });
   it("leaves an English sentence quoted in Hebrew in its order", () => {
     const quoted = 'הוא אמר "Ship it. Then test." ואז הלכנו';
     expect(shown(quoted)).toBe(quoted);
+  });
+  it("leaves an English pair in quotes without a closing quote in its order", () => {
+    const quoted = 'הוא אמר "Ship it. Then test" ואז הלכנו';
+    expect(shown(quoted)).toBe(quoted);
+  });
+  it("leaves an unquoted English pair inside Hebrew in its order", () => {
+    const pair = "הוא אמר Ship it. Then test. ואז הלכנו";
+    expect(shown(pair)).toBe(pair);
   });
   it("leaves a dot inside a word alone", () => {
     expect(shown("עברנו ל-node.js אתמול")).toBe("עברנו ל-\u2060node.js אתמול");
