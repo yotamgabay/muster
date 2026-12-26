@@ -25,7 +25,10 @@ export function StatCards({ cards }: { cards: (StatCard | null)[] }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
       {shown.map((c) => (
-        <li key={c.label} className={`rounded-none border border-line border-t-[3px] bg-panel p-3 ${CARD[c.tone].edge}`}>
+        <li
+          key={c.label}
+          className={`rounded-none border border-line border-t-[3px] bg-panel p-3 ${CARD[c.tone].edge}`}
+        >
           <p className={`text-3xl font-semibold tabular-nums ${CARD[c.tone].text}`}>{c.value}</p>
           <p className="text-xs text-dim">{c.label}</p>
         </li>
