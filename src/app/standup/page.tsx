@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TextLink } from "@/components/charts";
-import { Empty, PageHead, Panel, PRESENCE_META } from "@/components/ui";
+import { Empty, Initials, PageHead, Panel, PRESENCE_META } from "@/components/ui";
 import { inDays, standup, standupText } from "@/lib/brief";
 import { formatDay, today } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
@@ -51,45 +51,54 @@ export default function StandupPage() {
         </Empty>
       ) : (
         <Panel>
-          <ul className="divide-y divide-line">
-            {st.rows.map((r) => (
-              <li
-                key={r.member.id}
-                className="grid gap-x-6 gap-y-1 py-4 first:pt-0 last:pb-0 md:grid-cols-[12rem_minmax(0,1fr)]"
-              >
-                <Link href={`/people/${r.member.id}`} className="text-lg font-medium hover:underline">
-                  {r.member.name}
-                </Link>
-                <ul>
-                  {r.finished.map((f) => (
-                    <Line
-                      key={f.issue.key}
-                      tag="Finished"
-                      name={f.issue.summary}
-                      href={f.issue.url}
-                      note={f.issue.key}
-                    />
-                  ))}
-                  {r.opened.map((p) => (
-                    <Line key={p.id} tag="Opened" name={p.title} href={p.url} note="pull request" />
-                  ))}
-                  {r.now.map((f) => (
-                    <Line
-                      key={f.issue.key}
-                      tag={f.late ? "Slow" : f.inReview ? "In review" : "Doing"}
-                      strong={f.late}
-                      name={f.issue.summary}
-                      href={f.issue.url}
-                      note={`${f.issue.key}${f.late && f.inReview ? ", in review" : ""}${f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`}${f.late ? " so far" : ""}`}
-                    />
-                  ))}
-                  {!r.finished.length && !r.opened.length && !r.now.length && (
-                    <li className="py-1 text-dim">No tracked work. Worth asking what they are on.</li>
-                  )}
-                </ul>
-              </li>
-            ))}
-          </ul>
+          {st.rows.length ? (
+            <ul className="divide-y divide-line">
+              {st.rows.map((r) => (
+                <li
+                  key={r.member.id}
+                  className="grid gap-x-6 gap-y-1 py-4 first:pt-0 last:pb-0 md:grid-cols-[12rem_minmax(0,1fr)]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Initials name={r.member.name} />
+                    <Link href={`/people/${r.member.id}`} className="min-w-0 text-lg font-medium hover:underline">
+                      {r.member.name}
+                    </Link>
+                  </div>
+                  <ul>
+                    {r.finished.map((f) => (
+                      <Line
+                        key={f.issue.key}
+                        tag="Finished"
+                        name={f.issue.summary}
+                        href={f.issue.url}
+                        note={f.issue.key}
+                      />
+                    ))}
+                    {r.opened.map((p) => (
+                      <Line key={p.id} tag="Opened" name={p.title} href={p.url} note="pull request" />
+                    ))}
+                    {r.now.map((f) => (
+                      <Line
+                        key={f.issue.key}
+                        tag={f.late ? "Slow" : f.inReview ? "In review" : "Doing"}
+                        strong={f.late}
+                        name={f.issue.summary}
+                        href={f.issue.url}
+                        note={`${f.issue.key}${f.late && f.inReview ? ", in review" : ""}${f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`}${f.late ? " so far" : ""}`}
+                      />
+                    ))}
+                    {!r.finished.length && !r.opened.length && !r.now.length && (
+                      <li className="py-1 text-dim">No tracked work. Worth asking what they are on.</li>
+                    )}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty title="No one on the team yet">
+              <TextLink href="/team/manage">Add your people</TextLink> to see their standup.
+            </Empty>
+          )}
           {st.away.length > 0 && (
             <p className="mt-4 border-t border-line pt-4 text-dim">
               Away: {st.away.map((a) => `${a.member.name} (${PRESENCE_META[a.status].label.toLowerCase()})`).join(", ")}

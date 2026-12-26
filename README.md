@@ -23,7 +23,7 @@ Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitH
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/team-dark.png">
-  <img src="docs/team-light.png" alt="The Team page: trend charts for points per week, time per task and time in review, above a card for each person">
+  <img src="docs/team-light.png" alt="The Team page: trend charts for points per week, time per task and time in review, above a table of the people">
 </picture>
 
 The people and tasks in these pictures are invented.

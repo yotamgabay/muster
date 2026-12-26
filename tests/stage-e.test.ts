@@ -1,0 +1,200 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { TeamList } from "@/app/team/manage/team-list";
+import { PersonSummary, type TeamRowView, TeamTable } from "@/app/team/team-table";
+import { DialogButton } from "@/components/dialog-button";
+import type { DirectoryUser, Member } from "@/lib/types";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {} }),
+  usePathname: () => "/team",
+}));
+vi.mock("@/app/team/actions", () => ({
+  addFromJira: vi.fn(),
+  linkAccount: vi.fn(),
+  removeMember: vi.fn(),
+  setActive: vi.fn(),
+  submitMember: vi.fn(),
+}));
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const count = (html: string, s: string) => html.split(s).length - 1;
+
+const dana: TeamRowView = {
+  id: 1,
+  name: "Dana Cohen",
+  role: "Backend",
+  status: "office",
+  doing: [
+    { key: "ENG-1", summary: "Fix login" },
+    { key: "ENG-2", summary: "Write docs" },
+  ],
+  usual: "A task usually takes 2 days",
+  notes: 2,
+};
+const twins: TeamRowView = {
+  id: 3,
+  name: "Noa Biton",
+  role: "QA",
+  status: null,
+  doing: [
+    { key: "ENG-5", summary: "Fix tests" },
+    { key: "ENG-6", summary: "Fix tests" },
+  ],
+  usual: "",
+  notes: 0,
+};
+const omer: TeamRowView = {
+  id: 2,
+  name: "Omer Levi",
+  role: "",
+  status: null,
+  doing: [],
+  usual: "No finished tasks in 30 days",
+  notes: 0,
+};
+const rows: TeamRowView[] = [dana, omer];
+
+describe("TeamTable", () => {
+  it("renders one row per person with role, presence, doing, usual time and notes", () => {
+    const out = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: true }));
+    expect(count(out, "<tbody")).toBe(1);
+    for (const h of ["Person", "Role", "Today", "Doing", "Usual task time", "1:1 notes"]) {
+      expect(out).toContain(`>${h}</th>`);
+    }
+    expect(out).toContain("Dana Cohen");
+    expect(out).toContain("Backend");
+    expect(out).toContain("Office");
+    expect(out).toContain("Fix login");
+    expect(out).toContain("Nothing in progress");
+    expect(out).toContain("A task usually takes 2 days");
+    expect(out).toContain("2 notes");
+    expect(count(out, "<tr")).toBe(3);
+  });
+
+  it("drops the Doing and Usual columns when there is no work data", () => {
+    const out = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: false }));
+    expect(out).toContain("Dana Cohen");
+    expect(out).not.toContain(">Doing</th>");
+    expect(out).not.toContain(">Usual task time</th>");
+    expect(out).not.toContain("Fix login");
+  });
+});
+
+describe("PersonSummary", () => {
+  it("links to the person's page and lists every item in progress", () => {
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: dana, hasWork: true }));
+    expect(out).toContain('href="/people/1"');
+    expect(out).toContain("Open their page");
+    expect(out).toContain("Fix login");
+    expect(out).toContain("Write docs");
+  });
+
+  it("lists both tasks when two share a title", () => {
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: twins, hasWork: true }));
+    expect(count(out, "Fix tests")).toBe(2);
+  });
+
+  it("wraps the name in bdi", () => {
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: dana, hasWork: true }));
+    expect(out).toContain("<bdi>Dana Cohen</bdi>");
+  });
+
+  it("says No role set when the role is missing", () => {
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: false }));
+    expect(out).toContain("No role set");
+    expect(out).toContain("No notes for 1:1");
+  });
+});
+
+describe("TeamList embedded", () => {
+  const members: Member[] = [
+    {
+      id: 1,
+      name: "Dana Cohen",
+      role: "Backend",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    },
+    {
+      id: 2,
+      name: "Omer Levi",
+      role: "QA",
+      groupName: "",
+      focus: 80,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: false,
+    },
+  ];
+  const directory: DirectoryUser[] = [{ source: "jira", id: "acc-9", name: "Priya Shah" }];
+
+  it("renders without a page header, with Add member, members, Inactive and Add from Jira", () => {
+    const out = renderToStaticMarkup(createElement(TeamList, { members, directory, embedded: true }));
+    expect(out).not.toContain("<header");
+    expect(out).toContain("Add member");
+    expect(out).toContain("Dana Cohen");
+    expect(out).toContain("Omer Levi");
+    expect(out).toContain("Inactive");
+    expect(out).toContain("Add from Jira");
+    expect(out).toContain("Priya Shah");
+  });
+});
+
+describe("DialogButton", () => {
+  it("shows its label and leaves the children out while closed", () => {
+    const out = renderToStaticMarkup(
+      createElement(DialogButton, { label: "Open me", title: "Hidden" }, createElement("p", null, "Secret body")),
+    );
+    expect(out).toContain("Open me");
+    expect(out).not.toContain("Secret body");
+  });
+});
+
+describe("stage E source", () => {
+  it("moves the planner's secondary content into header dialogs", () => {
+    const page = read("../src/app/planner/page.tsx");
+    expect(page).not.toContain("<Fold");
+    expect(page).toContain('label="Change dates"');
+    expect(page).toContain('label="Point sizes"');
+    expect(page).toContain('label="The numbers"');
+    expect(page).toContain("Initials");
+  });
+
+  it("closes the planner dialog after choosing a sprint or comparing dates", () => {
+    expect(read("../src/app/planner/range-form.tsx")).toContain('closest("dialog")?.close()');
+  });
+
+  it("opens Manage team in a dialog on the Team page, not a link", () => {
+    const page = read("../src/app/team/page.tsx");
+    expect(page).toContain('label="Manage team"');
+    expect(page).toContain('variant="wide"');
+    expect(page).not.toContain('href="/team/manage"');
+  });
+
+  it("has no folds on the person and delivery pages", () => {
+    expect(read("../src/app/people/[id]/page.tsx")).not.toContain("<Fold");
+    expect(read("../src/app/flow/page.tsx")).not.toContain("<Fold");
+  });
+
+  it("shows initials beside each person in standup, planner and delivery times", () => {
+    for (const path of ["../src/app/standup/page.tsx", "../src/app/planner/page.tsx", "../src/app/flow/page.tsx"]) {
+      expect(read(path)).toContain("<Initials");
+    }
+  });
+
+  it("leaves dialogs out of the main column width rule", () => {
+    expect(read("../src/app/globals.css")).toContain("main > :not(header, dialog)");
+  });
+
+  it("describes the team image as a table", () => {
+    const readme = read("../README.md");
+    expect(readme).toContain("a table of the people");
+    expect(readme).not.toContain("a card for each person");
+  });
+});

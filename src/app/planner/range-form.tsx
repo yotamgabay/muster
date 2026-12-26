@@ -25,7 +25,12 @@ export function RangeForm({
             id="sprint"
             className={inputClass}
             value={selected ?? ""}
-            onChange={(e) => e.target.value && go(`sprint=${e.target.value}`)}
+            onChange={(e) => {
+              const el = e.currentTarget;
+              if (!e.target.value) return;
+              go(`sprint=${e.target.value}`);
+              el.closest("dialog")?.close();
+            }}
           >
             {selected === null && <option value="">{sprints.length ? "Custom dates" : "No upcoming sprints"}</option>}
             {sprints.map((x) => (
@@ -40,8 +45,10 @@ export function RangeForm({
         className="grid w-full grid-cols-2 items-end gap-2 sm:flex sm:w-auto"
         onSubmit={(e) => {
           e.preventDefault();
-          const f = new FormData(e.currentTarget);
+          const el = e.currentTarget;
+          const f = new FormData(el);
           go(new URLSearchParams({ from: String(f.get("from")), to: String(f.get("to")) }).toString());
+          el.closest("dialog")?.close();
         }}
       >
         <Field label="From" htmlFor="from">
