@@ -38,6 +38,13 @@ describe("full stop in Hebrew", () => {
     expect(shown(long)).toContain("end.\u200f Next");
     expect(Date.now() - start).toBeLessThan(1000);
   });
+  it("handles long runs of spaces or dots without a Hebrew letter after them quickly", () => {
+    for (const text of ["אא. " + " ".repeat(100_000) + "a", "a" + ".".repeat(100_000) + " b אאאא"]) {
+      const start = Date.now();
+      shown(text);
+      expect(Date.now() - start).toBeLessThan(1000);
+    }
+  });
   it("ends a Hebrew sentence after an English term without a prefix", () => {
     expect(shown("עשינו deploy. Staging נפל")).toBe("עשינו deploy.\u200f Staging נפל");
   });
@@ -55,6 +62,19 @@ describe("full stop in Hebrew", () => {
   it("leaves an English pair in single quotes in its order", () => {
     const quoted = "הוא אמר 'Ship it. Then test' ואז הלכנו";
     expect(shown(quoted)).toBe(quoted);
+  });
+  it("leaves an English pair in Hebrew quote marks in its order", () => {
+    const quotes = [
+      "הוא אמר ״Ship it. Then test.״ ואז הלכנו",
+      "הוא אמר ״Ship it. Then test״ ואז הלכנו",
+      "הוא אמר ׳Ship it. Then test׳ ואז הלכנו",
+    ];
+    for (const quoted of quotes) {
+      expect(shown(quoted)).toBe(quoted);
+    }
+  });
+  it("still ends a Hebrew sentence after a Hebrew word with a Hebrew quote mark", () => {
+    expect(shown("הדו״ח על deploy. Staging נפל")).toBe("הדו״ח על deploy.\u200f Staging נפל");
   });
   it("leaves an unquoted English pair inside Hebrew in its order", () => {
     const pair = "הוא אמר Ship it. Then test. ואז הלכנו";
