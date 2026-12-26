@@ -26,7 +26,15 @@ export function toneFor(name: string, team: readonly string[]): string {
 }
 
 /** Twelve tones for the voices in a replay: the six avatar tones, then six more that are clearly apart. */
-const VOICE_TONES: readonly string[] = [...AVATAR_TONES, "#c0392b", "#0891b2", "#c026a3", "#ca8a04", "#6b7280", "#1e3a8a"];
+const VOICE_TONES: readonly string[] = [
+  ...AVATAR_TONES,
+  "#c0392b",
+  "#0891b2",
+  "#c026a3",
+  "#ca8a04",
+  "#6b7280",
+  "#1e3a8a",
+];
 
 /**
  * One colour per voice, in the same order as the names. A first-six team member gets their own tone,
