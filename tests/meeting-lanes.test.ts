@@ -129,7 +129,7 @@ describe("markers", () => {
 });
 
 describe("around", () => {
-  const lines = Array.from({ length: 11 }, (_, i) => ({ at: i * 5 as number | null }));
+  const lines = Array.from({ length: 11 }, (_, i) => ({ at: (i * 5) as number | null }));
   it("picks the current line and at most nine lines", () => {
     const a = around(lines, 22);
     expect(a.current).toBe(4);

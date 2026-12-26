@@ -203,9 +203,7 @@ export function Replay({
             style={{ left: `calc(var(--label) + (100% - var(--label)) * ${ratio})` }}
           />
         </div>
-        <p className="mt-3 text-sm text-dim">
-          Share of {length(talk)} of talk, estimated from when each line starts.
-        </p>
+        <p className="mt-3 text-sm text-dim">Share of {length(talk)} of talk, estimated from when each line starts.</p>
       </Panel>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
