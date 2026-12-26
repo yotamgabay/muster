@@ -282,9 +282,9 @@ describe("review periods", () => {
     for (const sprints of [[], [old]]) {
       expect(reviewPeriods(snap({ sprints }), NOW)).toEqual({
         sprint: null,
-        start: "2025-12-23",
+        start: "2025-12-22",
         end: "2026-01-20",
-        before: { start: "2025-11-23", end: "2025-12-22", sprint: null },
+        before: { start: "2025-11-22", end: "2025-12-21", sprint: null },
         comparable: true,
       });
     }

@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { formatHours, ReviewPanel } from "@/components/reviews";
 import { dist } from "@/lib/metrics";
 import type { ReviewPeriods } from "@/lib/reviews";

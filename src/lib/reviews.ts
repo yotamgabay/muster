@@ -271,7 +271,9 @@ export function reviewPeriods(s: Snapshot, now: Date): ReviewPeriods {
     if (prev) {
       // Capped so the two periods never share a day.
       const cap = addDays(start, -1);
-      before = { start: prev.start, end: prev.end < cap ? prev.end : cap, sprint: prev.name };
+      let prevEnd = prev.end;
+      if (cap < prevEnd) prevEnd = cap;
+      before = { start: prev.start, end: prevEnd, sprint: prev.name };
     } else {
       const length = Math.max(1, dayRange(start, end).length);
       const beforeEnd = addDays(start, -1);
