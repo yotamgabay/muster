@@ -167,26 +167,28 @@ export function Replay({
 
         <div dir="ltr" className="relative [--label:6rem] sm:[--label:10rem]">
           <div className="relative">
-            <div className="flex">
-              <p className="w-(--label) shrink-0 pe-3 text-sm text-dim">Decisions and tasks</p>
-              <div
-                className="relative min-w-0 flex-1"
-                style={{ height: `${Math.max(0, ...markers.map((m) => m.row)) * 1.75 + 1.5}rem` }}
-              >
-                {markers.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    aria-label={`${KIND[m.kind]} ${m.n} at ${stamp(m.at)}`}
-                    onClick={() => seek(m.at)}
-                    className="absolute grid size-6 -translate-x-1/2 place-items-center rounded-full border border-line bg-panel text-xs font-medium tabular-nums hover:border-ink"
-                    style={{ left: `${(m.at / span) * 100}%`, top: `${m.row * 1.75}rem` }}
-                  >
-                    {m.n}
-                  </button>
-                ))}
+            {markers.length > 0 && (
+              <div className="flex">
+                <p className="w-(--label) shrink-0 pe-3 text-sm text-dim">Decisions and tasks</p>
+                <div
+                  className="relative min-w-0 flex-1"
+                  style={{ height: `${Math.max(0, ...markers.map((m) => m.row)) * 1.75 + 1.5}rem` }}
+                >
+                  {markers.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-label={`${KIND[m.kind]} ${m.n} at ${stamp(m.at)}`}
+                      onClick={() => seek(m.at)}
+                      className="absolute grid size-6 -translate-x-1/2 place-items-center rounded-full border border-line bg-panel text-xs font-medium tabular-nums hover:border-ink"
+                      style={{ left: `${(m.at / span) * 100}%`, top: `${m.row * 1.75}rem` }}
+                    >
+                      {m.n}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {lanes.lanes.map((lane, i) => (
               <div key={lane.name} className="mt-2 flex items-center">
