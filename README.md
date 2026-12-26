@@ -81,7 +81,7 @@ Work is matched when a pull request's branch, title or description contains the 
 Muster records a retro or planning, writes down who said what, and turns it into a summary, a to-do list and suggested changes. It is made for Hebrew meetings with English terms and one microphone in the room.
 
 1. In **Meetings**, say how many people will talk and choose **Record**. Tell them that you are recording. What earlier meetings left open is listed below the recording, so you can go through it together. You can keep using Muster meanwhile, in the same tab.
-2. Choose **Finish**. Muster shows the latest words while you talk. The first time, it downloads its speech models from huggingface.co, one time only, about 1 GB. Writing the transcript needs about 2 GB of free memory. It is slower but more accurate than before: on 4 cores about 2 times faster than real time after Finish, and 1.5 times while following, so after Finish it can take a few minutes, and longer for an uploaded file. Live words still appear at once.
+2. Choose **Finish**. Muster shows the latest words while you talk. The first time, it downloads its speech models from huggingface.co, one time only, about 1 GB. Writing the transcript needs about 2 GB of free memory. It is slower but more accurate than before: on 4 cores it runs about 2 times faster than real time after Finish, so an hour-long meeting takes about 30 minutes, and 1.5 times faster while following. Live words still appear at once.
 3. Give each voice a name. **Listen** plays what they said.
 4. Choose **Write the summary**. Connect your LiteLLM server under **Settings** first. Any model that writes text will do; it does not need to understand speech.
 
