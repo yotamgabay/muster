@@ -78,7 +78,9 @@ const FILES = {
     816_730,
   ],
 } as const satisfies Record<string, readonly [path: string, sha256: string, bytes: number]>;
+
 export { FILES };
+
 type Models = Record<keyof typeof FILES, string>;
 /** The words of the meeting transcript (Whisper, about 1 GB), and everything else (the live words, voices). */
 const WORDS: (keyof Models)[] = ["wordsEncoder", "wordsDecoder", "wordsTokens"];
