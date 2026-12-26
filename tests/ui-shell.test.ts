@@ -282,8 +282,8 @@ describe("settings and shell source", () => {
 
   it("wraps recent meeting titles in full", () => {
     const layout = read("../src/app/layout.tsx");
-    expect(layout).toContain(
-      '<bdi dir={dirOf(m.title)} className="block break-words text-left">{shown(m.title)}</bdi>',
+    expect(layout).toMatch(
+      /<bdi dir=\{dirOf\(m\.title\)\} className="block break-words text-left">\s*\{shown\(m\.title\)\}\s*<\/bdi>/,
     );
     expect(layout).not.toMatch(/truncate|line-clamp|text-ellipsis|whitespace-nowrap/);
   });
