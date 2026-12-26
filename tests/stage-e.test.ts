@@ -61,9 +61,12 @@ describe("TeamTable", () => {
   it("renders one row per person with role, presence, doing, usual time and notes", () => {
     const out = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: true }));
     expect(count(out, "<tbody")).toBe(1);
-    for (const h of ["Person", "Role", "Today", "Doing", "Usual task time", "1:1 notes"]) {
+    for (const h of ["Person", "Role", "Today", "1:1 notes"]) {
       expect(out).toContain(`>${h}</th>`);
     }
+    // Headers that carry a source mark: the text is followed by the svg, not the closing tag.
+    expect(out).toContain(">Doing<");
+    expect(out).toContain(">Usual ticket time<");
     expect(out).toContain("Dana Cohen");
     expect(out).toContain("Backend");
     expect(out).toContain("Office");
@@ -77,8 +80,8 @@ describe("TeamTable", () => {
   it("drops the Doing and Usual columns when there is no work data", () => {
     const out = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: false }));
     expect(out).toContain("Dana Cohen");
-    expect(out).not.toContain(">Doing</th>");
-    expect(out).not.toContain(">Usual task time</th>");
+    expect(out).not.toContain(">Doing<");
+    expect(out).not.toContain(">Usual ticket time<");
     expect(out).not.toContain("Fix login");
   });
 });

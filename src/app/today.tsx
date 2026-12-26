@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { type From, SourceMark } from "@/components/source";
 import { buttonClass, Initials, PresenceTag } from "@/components/ui";
 import { type Attention, inDays, type TeamGroup, type TeamRow } from "@/lib/brief";
 
@@ -10,9 +11,18 @@ const DOT: Record<Attention["kind"], string> = {
   thin: "bg-other",
   unmarked: "border border-dim",
 };
+/** Where each kind of item comes from. Presence items come from neither system. */
+const FROM: Record<Attention["kind"], From | null> = {
+  blocked: "jira",
+  review: "github",
+  slow: "jira",
+  load: "jira",
+  thin: null,
+  unmarked: null,
+};
 const ACTION: Record<Attention["kind"], string> = {
-  blocked: "Open task",
-  slow: "Open task",
+  blocked: "Open ticket",
+  slow: "Open ticket",
   review: "Open pull request",
   load: "Open sprint",
   thin: "Open presence",
@@ -23,11 +33,15 @@ const ACTION: Record<Attention["kind"], string> = {
 const attentionKey = (x: Attention) => `${x.kind}|${x.href}|${x.title}`;
 
 function AttentionRow({ item }: { item: Attention }) {
+  const from = FROM[item.kind];
   return (
     <li className="flex items-center gap-3 py-3">
       <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${DOT[item.kind]}`} />
       <div className="min-w-0 flex-1">
-        <bdi className="block break-words font-semibold">{item.title}</bdi>
+        <bdi className="block break-words font-semibold">
+          {item.title}
+          {from && <SourceMark from={from} />}
+        </bdi>
         <p className="text-sm text-dim">{item.detail}</p>
       </div>
       {item.external ? (
@@ -143,7 +157,10 @@ export function TeamTable({
               <th className="py-2 pr-3 font-medium">Where</th>
               {work && (
                 <>
-                  <th className="py-2 pr-3 font-medium">Task</th>
+                  <th className="whitespace-nowrap py-2 pr-3 font-medium">
+                    Ticket
+                    <SourceMark from="jira" />
+                  </th>
                   <th className="py-2 pr-3 font-medium">Title</th>
                   <th className="py-2 font-medium">Time on it</th>
                 </>

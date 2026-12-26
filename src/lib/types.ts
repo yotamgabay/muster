@@ -1,4 +1,5 @@
 /** Shared contracts. Timestamps are ISO-8601 UTC strings; days are local "YYYY-MM-DD" strings. */
+import type { From } from "@/components/source";
 
 export const PRESENCE = ["office", "remote", "vacation", "sick", "other"] as const;
 export type PresenceStatus = (typeof PRESENCE)[number];
@@ -290,6 +291,8 @@ export interface Advice {
   title: string;
   detail: string;
   memberId?: number;
+  /** Where the figures behind the advice come from. */
+  from?: From;
 }
 export interface SprintPlan {
   start: string;

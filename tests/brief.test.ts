@@ -105,7 +105,7 @@ it("flags unreviewed pull requests after a working day, not drafts, reviewed or 
     now,
   );
   expect(items.map((i) => i.title)).toEqual(["PR 1"]);
-  expect(items[0]!.detail).toBe("Waiting 2 days for a reviewer.");
+  expect(items[0]!.detail).toBe("Pull request waiting 2 days for a reviewer.");
 });
 
 it("flags unmarked people, thin days and overload", () => {
@@ -206,7 +206,7 @@ it("keeps the longest waiting pull request for each task", () => {
   });
   const items = needsYou(s, null, now);
   expect(items.map((i) => i.title)).toEqual(["PR 2", "PR 3"]);
-  expect(items[0]!.detail).toBe("Waiting 4 days for a reviewer.");
+  expect(items[0]!.detail).toBe("Pull request waiting 4 days for a reviewer.");
 });
 
 it("never names a person in work items or the sprint-load line", () => {
@@ -354,7 +354,7 @@ it("caps the work lines at five and says how many more there are", () => {
   const s = base({ pulls: [1, 2, 3, 4, 5, 6, 7].map((n) => pull(n)) });
   const text = todayText(day(7), headcount(s, day(7)), null, workItems(s, now));
   expect(text.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(6);
-  expect(text).toContain("- PR 5: Waiting 2 days for a reviewer.\n- And 2 more");
+  expect(text).toContain("- PR 5: Pull request waiting 2 days for a reviewer.\n- And 2 more");
   expect(text).not.toContain("PR 6");
 });
 

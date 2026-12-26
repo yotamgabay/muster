@@ -1,3 +1,4 @@
+import { type From, SourceMark } from "@/components/source";
 import { Panel } from "@/components/ui";
 import { type Change, change, type TrendKey, type TrendPoint } from "@/lib/trends";
 import { type Series, TrendChart } from "./trend-chart";
@@ -13,7 +14,7 @@ const MEASURES: { key: TrendKey; title: string; unit: string; note: string; up: 
   },
   {
     key: "task",
-    title: "Time per task",
+    title: "Time per ticket",
     unit: "days",
     note: "From start to done",
     up: "Slower than",
@@ -35,17 +36,22 @@ function inWords(c: Change, up: string, down: string): string {
   return `${c.direction === "up" ? up : down} ${c.before.toFixed(1)} a month ago`;
 }
 
-/** Three small charts. With `team`, the person is drawn against the team as grey context. `counts` adds a sample size to a note. */
+/**
+ * Three small charts. With `team`, the person is drawn against the team as grey context. `counts` adds a sample size to a note.
+ * `review` says where the review times come from; without pull requests, Jira statuses time them.
+ */
 export function Trends({
   points,
   name,
   team,
   counts,
+  review,
 }: {
   points: TrendPoint[];
   name: string;
   team?: TrendPoint[];
   counts?: Partial<Record<TrendKey, string>>;
+  review: From;
 }) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -53,9 +59,19 @@ export function Trends({
         const c = change(points, m.key);
         const series: Series[] = [{ name, tone: "main", values: points.map((p) => p[m.key]) }];
         if (team) series.unshift({ name: "Team", tone: "context", values: team.map((p) => p[m.key]) });
-        const note = counts?.[m.key] ? `${m.note}. ${counts[m.key]}` : m.note;
+        const base = m.key === "review" && review === "jira" ? "Time in review status" : m.note;
+        const note = counts?.[m.key] ? `${base}. ${counts[m.key]}` : base;
+        const from: From = m.key === "review" ? review : "jira";
         return (
-          <Panel key={m.key} title={m.title} note={note}>
+          <Panel
+            key={m.key}
+            title={
+              <>
+                {m.title} <SourceMark from={from} />
+              </>
+            }
+            note={note}
+          >
             {c ? (
               <>
                 <p className="text-3xl font-medium tabular-nums">

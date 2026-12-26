@@ -10,12 +10,14 @@ import { Button } from "@/components/ui";
 export function DialogButton({
   label,
   title,
+  mark,
   variant = "center",
   keepMounted = false,
   children,
 }: {
   label: string;
   title: string;
+  mark?: ReactNode;
   variant?: "center" | "wide" | "drawer";
   keepMounted?: boolean;
   children?: ReactNode;
@@ -24,7 +26,14 @@ export function DialogButton({
   return (
     <>
       <Button onClick={() => setOpen(true)}>{label}</Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={title} variant={variant} keepMounted={keepMounted}>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        mark={mark}
+        variant={variant}
+        keepMounted={keepMounted}
+      >
         {children}
       </Dialog>
     </>

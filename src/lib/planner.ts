@@ -1,3 +1,4 @@
+import { reviewFrom } from "@/components/source";
 import { addDays, dayRange, toDay } from "./dates";
 import {
   dist,
@@ -187,7 +188,7 @@ function loadAdvice(plan: Plan): Advice[] {
   const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
   const detail = `${pts(load)} open in the sprint${loose}. The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
   const { tone, title } = loadWords("Sprint", load, plan);
-  return [{ tone, title, detail }];
+  return [{ tone, title, detail, from: "jira" }];
 }
 
 function awayAdvice(plan: Plan, name: Name): Advice[] {
@@ -224,6 +225,7 @@ function overdueAdvice(team: Team, name: Name): Advice[] {
       memberId: f.memberId,
       title: `${f.issue.key} is taking longer than usual`,
       detail: `${name(f.memberId)} has had it in progress for ${days(f.ageDays)}; 85% of similar work finished within ${usual.toFixed(1)}. Ask what is blocking it.${more}`,
+      from: "jira",
     },
   ];
 }
@@ -236,8 +238,9 @@ function estimateAdvice(open: Issue[]): Advice[] {
   return [
     {
       tone: "warn",
-      title: `${missing.length} sprint ${one ? "issue has" : "issues have"} no estimate`,
+      title: `${missing.length} sprint ${one ? "ticket has" : "tickets have"} no estimate`,
       detail: `${keys} ${one ? "is" : "are"} not counted in the load above.`,
+      from: "jira",
     },
   ];
 }
@@ -252,7 +255,8 @@ function sizeAdvice(team: Team): Advice[] {
         {
           tone: "info",
           title: `Split work estimated at ${pts(points)} or more`,
-          detail: `85% of ${points} point issues finished within ${days(cycle.p85)} (${cycle.n} finished), longer than the sprint's ${sprintDays}.`,
+          detail: `85% of ${points} point tickets finished within ${days(cycle.p85)} (${cycle.n} finished), longer than the sprint's ${sprintDays}.`,
+          from: "jira",
         },
       ];
     }
@@ -271,6 +275,7 @@ function reviewAdvice(team: Team): Advice[] {
       tone: "info",
       title: "Review is a large share of delivery time",
       detail: `Median review takes ${days(review.median)} of a ${cycle.median.toFixed(1)} day cycle (${review.n} finished). A daily review slot could shorten it.`,
+      from: reviewFrom(team.snapshot.pulls),
     },
   ];
 }
@@ -287,6 +292,7 @@ function historyAdvice(plan: Plan, name: Name): Advice[] {
       detail: nobody
         ? "Nobody has enough finished, estimated work yet, so no capacity is suggested."
         : `${list(thin.map((m) => name(m.memberId)))}: the team average is used instead.`,
+      from: "jira",
     },
   ];
 }

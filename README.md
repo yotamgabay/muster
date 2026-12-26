@@ -18,15 +18,15 @@ Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitH
 | **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
 | **Sprint** | What is assigned, what each person usually finishes, and what should change? |
 | **Meetings** | Who said what, what was agreed, and what should change? |
-| **Team** | Is the team getting faster or slower? Trends for points, task time and review time. |
+| **Team** | Is the team getting faster or slower? Trends for points, ticket time and review time. |
 | **A person's page** | How are they doing against their own past, and what should we talk about in our 1:1? |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/team-dark.png">
-  <img src="docs/team-light.png" alt="The Team page: trend charts for points per week, time per task and time in review, above a table of the people">
+  <img src="docs/team-light.png" alt="The Team page: trend charts for points per week, time per ticket and time in review, above a table of the people">
 </picture>
 
-The people and tasks in these pictures are invented.
+The people and tickets in these pictures are invented.
 
 ## Quick start
 
@@ -127,7 +127,7 @@ The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/par
 | --- | --- |
 | Development time | From the first move into a development status until the pull request opens |
 | Review time | From the pull request opening until it merges. Without a linked pull request, Jira's review status is used |
-| Task time | From the first move into a development status until done |
+| Ticket time | From the first move into a development status until done |
 | Capacity | Points finished per available day, times the days that person is in during the sprint |
 | Trends | One reading a week, each covering the previous four weeks |
 

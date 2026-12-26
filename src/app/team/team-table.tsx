@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Dialog } from "@/components/dialog";
+import { SourceMark } from "@/components/source";
 import { Initials, PresenceTag } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import type { PresenceStatus } from "@/lib/types";
@@ -29,8 +30,18 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
               <th className="px-4 py-3 font-medium sm:px-5">Person</th>
               <th className="px-4 py-3 font-medium">Role</th>
               <th className="px-4 py-3 font-medium">Today</th>
-              {hasWork && <th className="px-4 py-3 font-medium">Doing</th>}
-              {hasWork && <th className="px-4 py-3 font-medium">Usual task time</th>}
+              {hasWork && (
+                <th className="whitespace-nowrap px-4 py-3 font-medium">
+                  Doing
+                  <SourceMark from="jira" />
+                </th>
+              )}
+              {hasWork && (
+                <th className="whitespace-nowrap px-4 py-3 font-medium">
+                  Usual ticket time
+                  <SourceMark from="jira" />
+                </th>
+              )}
               <th className="px-4 py-3 font-medium">1:1 notes</th>
             </tr>
           </thead>
@@ -90,7 +101,10 @@ export function PersonSummary({ row, hasWork }: { row: TeamRowView; hasWork: boo
       </div>
       {hasWork && (
         <section>
-          <h3 className="mb-2 text-xs font-semibold text-dim">In progress</h3>
+          <h3 className="mb-2 text-xs font-semibold text-dim">
+            In progress
+            <SourceMark from="jira" />
+          </h3>
           {row.doing.length ? (
             <ul className="divide-y divide-line">
               {row.doing.map((d) => (
@@ -106,7 +120,10 @@ export function PersonSummary({ row, hasWork }: { row: TeamRowView; hasWork: boo
       )}
       {hasWork && (
         <section>
-          <h3 className="mb-2 text-xs font-semibold text-dim">Usual task time</h3>
+          <h3 className="mb-2 text-xs font-semibold text-dim">
+            Usual ticket time
+            <SourceMark from="jira" />
+          </h3>
           <p>{row.usual}</p>
         </section>
       )}

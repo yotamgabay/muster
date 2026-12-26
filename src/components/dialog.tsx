@@ -16,6 +16,7 @@ export function Dialog({
   open,
   onClose,
   title,
+  mark,
   variant = "center",
   keepMounted = false,
   children,
@@ -23,6 +24,8 @@ export function Dialog({
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Where the dialog's figures come from, shown after the title. */
+  mark?: ReactNode;
   variant?: keyof typeof VARIANT;
   keepMounted?: boolean;
   children?: ReactNode;
@@ -71,6 +74,7 @@ export function Dialog({
         <div className="mb-4 flex items-start justify-between gap-3">
           <h2 id={titleId} className="min-w-0 text-[15px] font-semibold leading-snug break-words">
             {title}
+            {mark}
           </h2>
           <button
             type="button"

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDay, formatDays } from "@/lib/dates";
 import type { IssueFlow, SizeRow, WeekPoint } from "@/lib/types";
+import { type From, SourceMark } from "./source";
 
 export function Legend({ items }: { items: [swatch: string, label: string][] }) {
   return (
@@ -191,9 +192,12 @@ export function IssueLink({ flow }: { flow: IssueFlow }) {
 export function FinishedTable({
   flows,
   names,
+  review,
 }: {
   flows: (IssueFlow & { doneDay: string })[];
   names?: Map<number, string>;
+  /** Where the review figures come from. */
+  review: From;
 }) {
   const num = "whitespace-nowrap py-2 pl-3 text-right tabular-nums";
   return (
@@ -201,12 +205,16 @@ export function FinishedTable({
       <table className="w-full min-w-[560px] text-sm">
         <thead className="text-left text-dim">
           <tr className="border-b border-line">
-            <th className="py-2 pr-3 font-medium">Issue</th>
+            <th className="whitespace-nowrap py-2 pr-3 font-medium">
+              Ticket
+              <SourceMark from="jira" />
+            </th>
             {names && <th className="py-2 pr-3 font-medium">Person</th>}
             <th className="py-2 font-medium">Finished</th>
             {["Points", "Dev", "Review", "Cycle"].map((h) => (
-              <th key={h} className="py-2 pl-3 text-right font-medium">
+              <th key={h} className="whitespace-nowrap py-2 pl-3 text-right font-medium">
                 {h}
+                {review === "both" && (h === "Dev" || h === "Review") && <SourceMark from="github" />}
               </th>
             ))}
           </tr>

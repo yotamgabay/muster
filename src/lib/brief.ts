@@ -1,4 +1,5 @@
 /** What a lead should notice today. Pure: Snapshot in, short sentences out. */
+import { type From, reviewFrom } from "@/components/source";
 import { addDays, dayRange, formatDay, toDay } from "./dates";
 import {
   type ActiveFlow,
@@ -99,7 +100,7 @@ function reviewItems(waiting: ReturnType<typeof waitingForReview>): Attention[] 
   return waiting.map((w) => ({
     kind: "review",
     title: w.pull.title,
-    detail: `Waiting ${inDays(w.days)} for a reviewer.`,
+    detail: `Pull request waiting ${inDays(w.days)} for a reviewer.`,
     href: w.pull.url,
     external: true,
   }));
@@ -436,7 +437,7 @@ export function standupText(st: Standup, day: string): string {
   for (const r of st.rows) {
     lines.push("", r.member.name);
     for (const f of r.finished) lines.push(`- Finished: ${issue(f)}`);
-    for (const p of r.opened) lines.push(`- Opened: ${p.title}`);
+    for (const p of r.opened) lines.push(`- Opened pull request: ${p.title}`);
     for (const f of r.now)
       lines.push(`- ${f.inReview ? "In review" : "In progress"}: ${issue(f)}${f.late ? " (longer than usual)" : ""}`);
     if (!r.finished.length && !r.opened.length && !r.now.length) lines.push("- No tracked work");
@@ -467,8 +468,12 @@ export function todayText(
 }
 
 /** Conversation starters for a 1:1: something to thank them for first, then things to ask about. */
-export function talkingPoints(s: Snapshot, memberId: number, now: Date = new Date()): string[] {
-  const out: string[] = [];
+export function talkingPoints(
+  s: Snapshot,
+  memberId: number,
+  now: Date = new Date(),
+): { text: string; from: From | null }[] {
+  const out: { text: string; from: From | null }[] = [];
   const day = toDay(now),
     from = addDays(day, -29);
   const flows = issueFlows(s, now);
@@ -476,11 +481,14 @@ export function talkingPoints(s: Snapshot, memberId: number, now: Date = new Dat
     (f) => f.memberId === memberId && f.doneAt && toDay(new Date(f.doneAt)) >= addDays(day, -14),
   );
   const best = [...recent].sort((a, b) => (b.issue.points ?? 0) - (a.issue.points ?? 0))[0];
-  if (best) out.push(`Finished ${best.issue.key}, ${best.issue.summary}. Worth a mention.`);
+  if (best) out.push({ text: `Finished ${best.issue.key}, ${best.issue.summary}. Worth a mention.`, from: "jira" });
   for (const { flow } of overdue(s, flows, day)
     .filter((x) => x.flow.memberId === memberId)
     .slice(0, 2)) {
-    out.push(`${flow.issue.key}, ${flow.issue.summary}, is taking longer than usual. What is in the way?`);
+    out.push({
+      text: `${flow.issue.key}, ${flow.issue.summary}, is taking longer than usual. What is in the way?`,
+      from: "jira",
+    });
   }
   const stats = memberStats(s, from, day, now);
   const mine = stats.find((x) => x.memberId === memberId);
@@ -488,15 +496,17 @@ export function talkingPoints(s: Snapshot, memberId: number, now: Date = new Dat
   const theirs = mine && mine.review.n >= 3 ? mine.review.median : null;
   const usual = team.n >= 3 ? team.median : null;
   if (theirs !== null && usual !== null && theirs > usual * 1.5 && theirs - usual >= 0.5) {
-    out.push(
-      `Their pull requests wait ${theirs.toFixed(1)} days to merge, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
-    );
+    const source = reviewFrom(s.pulls);
+    out.push({
+      text: `${source === "both" ? "Their pull requests wait" : "Their tickets wait in review"} ${theirs.toFixed(1)} days${source === "both" ? " to merge" : ""}, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
+      from: source,
+    });
   }
   if (mine && mine.inProgress.length >= 4)
-    out.push(`${mine.inProgress.length} tasks in progress at once. Can some wait?`);
+    out.push({ text: `${mine.inProgress.length} tickets in progress at once. Can some wait?`, from: "jira" });
   const marks = s.presence.filter((p) => p.memberId === memberId).sort((a, b) => a.day.localeCompare(b.day));
   const cutoff = addDays(day, -90);
   if (marks[0] && marks[0].day <= cutoff && !marks.some((p) => p.status === "vacation" && p.day > cutoff))
-    out.push("No vacation in the last 90 days, and none booked. Do they need a break?");
+    out.push({ text: "No vacation in the last 90 days, and none booked. Do they need a break?", from: null });
   return out;
 }

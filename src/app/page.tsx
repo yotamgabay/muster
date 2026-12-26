@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Burndown, LoadBar, TextLink } from "@/components/charts";
+import { SourceMark } from "@/components/source";
 import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
 import {
   burndown,
@@ -123,7 +124,14 @@ export default function TodayPage() {
 
         <div className="min-w-0 space-y-4">
           {plan && sprint ? (
-            <Panel title={sprint.title} actions={<TextLink href="/planner">Plan next</TextLink>}>
+            <Panel
+              title={
+                <>
+                  {sprint.title} <SourceMark from="jira" />
+                </>
+              }
+              actions={<TextLink href="/planner">Plan next</TextLink>}
+            >
               <p>
                 <span className="text-3xl font-semibold tabular-nums">{load}</span> {load === 1 ? "point" : "points"}{" "}
                 left
@@ -147,7 +155,13 @@ export default function TodayPage() {
               )}
             </Panel>
           ) : hasWork ? (
-            <Panel title="No sprint is running">
+            <Panel
+              title={
+                <>
+                  No sprint is running <SourceMark from="jira" />
+                </>
+              }
+            >
               <TextLink href="/planner">Plan the next one</TextLink>
             </Panel>
           ) : (
