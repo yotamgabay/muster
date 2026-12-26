@@ -227,7 +227,7 @@ export function ReviewByPerson({ people }: { people: PersonReviews[] }) {
     "Comments given",
     "Comments received",
     "Never answered",
-    "Reviewer / author / checks (average)",
+    "Reviewer / author / checks (average, days)",
     "Rounds of changes",
   ];
   return (
