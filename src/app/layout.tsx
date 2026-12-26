@@ -13,6 +13,7 @@ import { listMeetings } from "@/lib/meetings/store";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 import { RecorderBadge } from "./meetings/recorder-badge";
+import { dirOf, shown } from "./meetings/shared";
 
 export const metadata: Metadata = {
   title: { default: "Muster", template: "%s · Muster" },
@@ -63,7 +64,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                             href={`/meetings/${m.id}`}
                             className="block rounded-lg px-3 py-1 text-left text-sm text-side-dim hover:bg-side-raised hover:text-side-ink"
                           >
-                            <bdi className="block truncate text-left">{m.title}</bdi>
+                            <bdi dir={dirOf(m.title)} className="block break-words text-left">
+                              {shown(m.title)}
+                            </bdi>
                           </Link>
                         </li>
                       ))}
