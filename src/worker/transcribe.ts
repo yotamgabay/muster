@@ -14,9 +14,11 @@ import {
   existsSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   readSync,
   renameSync,
+  rmSync,
   statSync,
 } from "node:fs";
 import { open, rm } from "node:fs/promises";
@@ -60,8 +62,30 @@ const FILES = {
     "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
     28_281_165,
   ],
+  wordsEncoder: [
+    "Ibrerhim/sherpa-ivrit-whisper/resolve/9fc3559a8040b2a4937132753f0ddeb9469e2e80/ivrit-encoder.int8.onnx",
+    "41b70537363ee9bcbc7d547c3961b30eb4428a91afeda822d0d74773830def76",
+    674_622_347,
+  ],
+  wordsDecoder: [
+    "Ibrerhim/sherpa-ivrit-whisper/resolve/9fc3559a8040b2a4937132753f0ddeb9469e2e80/ivrit-decoder.int8.onnx",
+    "c7c1a36d901a148e2578a4dc53514437c1cf37e94f04544ae383d7629afc5217",
+    361_070_805,
+  ],
+  wordsTokens: [
+    "Ibrerhim/sherpa-ivrit-whisper/resolve/9fc3559a8040b2a4937132753f0ddeb9469e2e80/ivrit-tokens.txt",
+    "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+    816_730,
+  ],
 } as const satisfies Record<string, readonly [path: string, sha256: string, bytes: number]>;
+
+export { FILES };
+
 type Models = Record<keyof typeof FILES, string>;
+/** The words of the meeting transcript (Whisper, about 1 GB), and everything else (the live words, voices). */
+const WORDS: (keyof Models)[] = ["wordsEncoder", "wordsDecoder", "wordsTokens"];
+const ALL = Object.keys(FILES) as (keyof Models)[];
+const LIGHT = ALL.filter((n) => !WORDS.includes(n));
 
 export interface Word {
   at: number;
@@ -85,7 +109,7 @@ class Told extends Error {}
 export const report = (r: Report) =>
   new Promise<void>((sent) => process.stdout.write(`${JSON.stringify(r)}\n`, () => sent()));
 
-/* Models: fetched once, about 100 MB */
+/* Models: fetched once, about 1 GB */
 
 async function sha256(file: string) {
   const hash = createHash("sha256");
@@ -108,9 +132,21 @@ async function download(url: string, file: string, onBytes: (n: number) => void)
     await out.close();
   }
 }
-async function getModels(dir: string): Promise<Models> {
+/** Removes the part files of downloads that were stopped: their process is gone, so nothing will finish them. */
+export function clearParts(dir: string) {
+  for (const file of readdirSync(dir)) {
+    const pid = /\.(\d+)\.part$/.exec(file)?.[1];
+    if (!pid) continue;
+    try {
+      process.kill(Number(pid), 0);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ESRCH") rmSync(join(dir, file), { force: true });
+    }
+  }
+}
+async function getModels(dir: string, names: (keyof Models)[] = ALL): Promise<Models> {
   mkdirSync(dir, { recursive: true });
-  const names = Object.keys(FILES) as (keyof Models)[];
+  clearParts(dir);
   // The fingerprint is part of the name, so a finished file never needs checking again and an update gets its own.
   const path = (n: keyof Models) => join(dir, `${n}-${FILES[n][1].slice(0, 12)}`);
   const missing = names.filter((n) => !existsSync(path(n)));
@@ -133,7 +169,7 @@ async function getModels(dir: string): Promise<Models> {
       await rm(part, { force: true });
     }
   }
-  return Object.fromEntries(names.map((n) => [n, path(n)])) as Models;
+  return Object.fromEntries(ALL.map((n) => [n, path(n)])) as Models;
 }
 
 /* Audio */
@@ -290,55 +326,122 @@ function captions(recognizer: InstanceType<Sherpa["OnlineRecognizer"]>, file: st
   };
 }
 
-/** Writes down the words of every `step`-th block, starting at `first`. */
-async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step: number, live: boolean) {
-  const recognizer = new sherpa.OnlineRecognizer({
+/** Whisper needs no more than this, or it stops in the middle of a sentence. */
+const LONGEST = 10;
+
+/** Cuts speech longer than `longest` seconds at a pause, where one is: the finder's limit is only soft. */
+export function shorten(samples: Float32Array, speech: { start: number; end: number }[], longest = LONGEST) {
+  const out: { start: number; end: number }[] = [];
+  for (const seg of speech) {
+    let { start } = seg;
+    const { end } = seg;
+    while (end - start > longest) {
+      // Cut in the middle of the quietest third of a second, looking between seconds 6 and 10 of the piece.
+      const from = start + longest * 0.6;
+      const window = samples.subarray(Math.round(from * RATE), Math.round((start + longest) * RATE));
+      const cut = from + (quietest(window) + RATE / 6) / RATE;
+      out.push({ start, end: cut });
+      start = cut;
+    }
+    out.push({ start, end });
+  }
+  return out;
+}
+
+/** Whisper gives no timing, so the words of a piece are spread evenly over its time. */
+export function spread(text: string, start: number, end: number): Word[] {
+  const parts = text.split(/\s+/).filter(Boolean);
+  return parts.map((t, i) => ({ at: start + (i * (end - start)) / parts.length, text: t }));
+}
+
+/** One piece of speech to text. Without the token rate Hebrew is cut off after a few words. */
+export async function decodeWords(
+  recognizer: Pick<InstanceType<Sherpa["OfflineRecognizer"]>, "createStream" | "decodeAsync">,
+  samples: Float32Array,
+): Promise<string> {
+  const stream = recognizer.createStream();
+  stream.setOption("max_tokens_per_second", "25");
+  stream.acceptWaveform({ samples, sampleRate: RATE });
+  return (await recognizer.decodeAsync(stream)).text;
+}
+
+/** Waits for `work`, calling `tick` every 700 ms meanwhile, so captions keep moving. */
+export async function during<T>(work: Promise<T>, tick?: Tick): Promise<T> {
+  if (!tick) return work;
+  // Settles whether the work succeeds or fails; the failure itself comes out of `return work` below.
+  const settled = work.catch(() => undefined);
+  let finished = false;
+  void settled.then(() => {
+    finished = true;
+  });
+  while (!finished) {
+    await tick();
+    await Promise.race([settled, setTimeout(700)]);
+  }
+  return work;
+}
+
+export function wordsConfig(m: Pick<Models, "wordsEncoder" | "wordsDecoder" | "wordsTokens">, live: boolean) {
+  return {
     featConfig: { sampleRate: RATE, featureDim: 80 },
     modelConfig: {
-      transducer: { encoder: m.encoder, decoder: m.decoder, joiner: m.joiner },
-      tokens: m.tokens,
-      modelType: "zipformer2",
-      // A second thread adds next to nothing here, while a second process nearly doubles the pace.
-      numThreads: 1,
+      whisper: { encoder: m.wordsEncoder, decoder: m.wordsDecoder, language: "he", task: "transcribe" },
+      tokens: m.wordsTokens,
+      // While the meeting goes on, the laptop is also recording and doing other work.
+      numThreads: live ? 2 : 4,
       provider: "cpu",
     },
-    decodingMethod: "greedy_search",
-    enableEndpoint: true,
-    rule1MinTrailingSilence: 2.4,
-    rule2MinTrailingSilence: 1,
-    rule3MinUtteranceLength: 60,
-  });
-  const tick = live ? captions(recognizer, file) : undefined;
+  };
+}
+
+/** Writes down the words of every `step`-th block, starting at `first`. */
+async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step: number, live: boolean) {
+  // While the meeting goes on, the live words are shown from the start, and the transcript waits for its model.
+  const tick = live
+    ? captions(
+        new sherpa.OnlineRecognizer({
+          featConfig: { sampleRate: RATE, featureDim: 80 },
+          modelConfig: {
+            transducer: { encoder: m.encoder, decoder: m.decoder, joiner: m.joiner },
+            tokens: m.tokens,
+            modelType: "zipformer2",
+            // A second thread adds next to nothing here, while a second process nearly doubles the pace.
+            numThreads: 1,
+            provider: "cpu",
+          },
+          decodingMethod: "greedy_search",
+          enableEndpoint: true,
+          rule1MinTrailingSilence: 2.4,
+          rule2MinTrailingSilence: 1,
+          rule3MinUtteranceLength: 60,
+        }),
+        file,
+      )
+    : undefined;
+  while (WORDS.some((n) => !existsSync(m[n]))) {
+    await tick?.();
+    await setTimeout(700);
+  }
+  const recognizer = new sherpa.OfflineRecognizer(wordsConfig(m, live));
+  // One finder for all blocks, as for the voices.
+  const speechIn = speechFinder(sherpa, m, LONGEST);
   for await (const block of blocks(file, first, step, live, tick)) {
     const words: Word[] = [];
-    const stream = recognizer.createStream();
-    const take = () => {
-      const r = recognizer.getResult(stream);
-      const offset = block.at + (r.start_time ?? 0);
-      words.push(...joinPieces(r.tokens, r.timestamps).map((w) => ({ ...w, at: w.at + offset })));
-    };
-    const drain = () => {
-      while (recognizer.isReady(stream)) {
-        recognizer.decode(stream);
-        if (!recognizer.isEndpoint(stream)) continue;
-        take();
-        recognizer.reset(stream);
-      }
-    };
     // Only for the words: turned up, the voices of one of the test meetings could no longer be told apart.
     const loud = level(block.samples);
-    for (let at = 0; at < loud.length; at += 10 * RATE) {
-      const samples = loud.subarray(at, at + 10 * RATE);
-      stream.acceptWaveform({ samples, sampleRate: RATE });
-      drain();
-      await send({ heard: samples.length / RATE });
+    let done = 0;
+    for (const seg of shorten(loud, speechIn(loud))) {
+      const text = await during(
+        decodeWords(recognizer, loud.subarray(Math.round(seg.start * RATE), Math.round(seg.end * RATE))),
+        tick,
+      );
+      words.push(...spread(text, block.at + seg.start, block.at + seg.end));
+      await send({ heard: seg.end - done });
+      done = seg.end;
       await tick?.();
     }
-    // The model looks ahead, so the last words only come out once more sound follows.
-    stream.acceptWaveform({ samples: new Float32Array(RATE * 1.5), sampleRate: RATE });
-    stream.inputFinished();
-    drain();
-    take();
+    // Silence after the last piece counts as heard too.
+    await send({ heard: loud.length / RATE - done });
     await send({ block: block.index, found: words });
   }
 }
@@ -378,7 +481,7 @@ export function weave(words: Word[], turns: Turn[], pause = 1.5): Spoken[] {
 }
 
 /** One finder of speech for all blocks: a new one each time would keep the old ones in memory. */
-function speechFinder(sherpa: Sherpa, m: Models) {
+function speechFinder(sherpa: Sherpa, m: Models, longest = 20) {
   const vad = new sherpa.Vad(
     {
       sileroVad: {
@@ -386,7 +489,7 @@ function speechFinder(sherpa: Sherpa, m: Models) {
         threshold: 0.4,
         minSilenceDuration: 0.25,
         minSpeechDuration: 0.2,
-        maxSpeechDuration: 20,
+        maxSpeechDuration: longest,
         windowSize: 512,
       },
       sampleRate: RATE,
@@ -436,8 +539,8 @@ type Note<T> = { heard: number } | { words: string[] } | { block: number; found:
 const send = <T>(note: Note<T>) => new Promise((sent) => process.send?.(note, sent));
 
 const JOBS = { words: hear, voices: listen };
-/** Each takes a few hundred MB, on a laptop that has other things to do. */
-const HELPERS = { words: 2, voices: 2 };
+/** Each takes a few hundred MB, on a laptop that has other things to do. The words one needs about 1.9 GB. */
+const HELPERS = { words: 1, voices: 2 };
 
 async function shared<T>(
   job: keyof typeof JOBS,
@@ -485,7 +588,8 @@ function loadSherpa(): Sherpa {
 async function main([file, dir, people, threadCount]: string[], live: boolean) {
   if (!file || !dir) throw new Told("Nothing to transcribe.");
   const threads = Number(threadCount) || 2;
-  await getModels(dir);
+  // While the meeting goes on, only the live words' model is needed to start; the transcript's comes after.
+  await getModels(dir, live ? LIGHT : ALL);
   // Loaded here only to say clearly when it is missing.
   loadSherpa();
   report({ stage: "words", share: 0 });
@@ -506,12 +610,21 @@ async function main([file, dir, people, threadCount]: string[], live: boolean) {
         });
   // A failure is dealt with where it is awaited, not while the words are still being written.
   found.catch(() => {});
-  const words = await shared<Word>("words", file, dir, threads, live, (note) => {
-    if ("words" in note) report({ words: note.words });
-    if (!("heard" in note)) return;
-    heard += note.heard;
-    report({ stage: "words", share: Math.min(1, heard / seconds()) });
-  });
+  // Live, the transcript's model is downloaded beside the words helper, which waits for it.
+  const big = live
+    ? getModels(dir, WORDS).then(() => {
+        if (!heard) report({ stage: "words", share: 0 });
+      })
+    : Promise.resolve();
+  const [words] = await Promise.all([
+    shared<Word>("words", file, dir, threads, live, (note) => {
+      if ("words" in note) report({ words: note.words });
+      if (!("heard" in note)) return;
+      heard += note.heard;
+      report({ stage: "words", share: Math.min(1, heard / seconds()) });
+    }),
+    big,
+  ]);
   if (!words.length) throw new Told("No speech was heard in this recording. Check that the right microphone was used.");
   wordsDone = true;
   report({ stage: "voices", share: share() });
@@ -522,7 +635,7 @@ async function main([file, dir, people, threadCount]: string[], live: boolean) {
 /** A helper process; see shared(). */
 async function help(job: keyof typeof JOBS, [file, dir, first, step, live]: string[]) {
   process.on("disconnect", () => process.exit(1));
-  const models = await getModels(dir ?? "");
+  const models = await getModels(dir ?? "", LIGHT);
   await JOBS[job](loadSherpa(), models, file ?? "", Number(first), Number(step), live === "live");
   process.exit(0);
 }
