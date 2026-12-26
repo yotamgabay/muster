@@ -58,11 +58,15 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
                     className="flex min-w-0 items-center gap-3 text-left font-medium hover:underline"
                   >
                     <Initials name={r.name} />
-                    <bdi className="block max-w-[12rem] truncate" title={r.name}>{r.name}</bdi>
+                    <bdi className="block max-w-[12rem] truncate" title={r.name}>
+                      {r.name}
+                    </bdi>
                   </button>
                 </td>
                 <td className="px-4 py-3 text-dim">
-                  <span className="block max-w-[11rem] truncate" title={r.role}>{r.role}</span>
+                  <span className="block max-w-[11rem] truncate" title={r.role}>
+                    {r.role}
+                  </span>
                 </td>
                 <td className="px-4 py-3">
                   <PresenceTag status={r.status} />
