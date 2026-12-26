@@ -9,8 +9,8 @@ const POLL_MS = 1000;
 /** A new version that has not answered after this long is probably stuck, and the lead is told how to start it. */
 const GIVE_UP_MS = 3 * 60_000;
 
-/** Starts the update, then waits for the new version to answer and reloads the page. */
-function Install({ target }: { target: number }) {
+/** Starts the update, then waits for the new version to answer and reloads the page. `tone` is the text colour of the notes. */
+function Install({ tone }: { tone: string }) {
   const recorder = useRecorder();
   const [phase, setPhase] = useState<"idle" | "working" | "restarting" | "late">("idle");
   const [problem, setProblem] = useState("");
@@ -22,11 +22,13 @@ function Install({ target }: { target: number }) {
     setPhase("working");
     setProblem("");
     const result = await installUpdate();
-    if (!result.ok) {
+    if (!result.ok || result.build === undefined) {
       setPhase("idle");
       setProblem(result.message);
       return;
     }
+    // The build that was installed, which can be newer than the one that was offered when the page loaded.
+    const target = result.build;
     setPhase("restarting");
     const until = Date.now() + GIVE_UP_MS;
     timer.current = setInterval(async () => {
@@ -60,12 +62,10 @@ function Install({ target }: { target: number }) {
       >
         {phase === "working" ? "Updating…" : "Update"}
       </Button>
-      {recorder.status !== "idle" && <p className="mt-1 text-sm text-side-dim">Finish the recording first.</p>}
-      {phase === "restarting" && <p className="mt-1 text-sm text-side-dim">Restarting…</p>}
-      {phase === "late" && (
-        <p className="mt-1 text-sm text-side-dim">Muster is taking long to start. Run the start file again.</p>
-      )}
-      {!busy && problem && <p className="mt-1 text-sm text-side-dim">{problem}</p>}
+      {recorder.status !== "idle" && <p className={`mt-1 text-sm ${tone}`}>Finish the recording first.</p>}
+      {phase === "restarting" && <p className={`mt-1 text-sm ${tone}`}>Restarting…</p>}
+      {phase === "late" && <p className={`mt-1 text-sm ${tone}`}>Muster is taking long to start. Run the start file again.</p>}
+      {!busy && problem && <p className={`mt-1 text-sm ${tone}`}>{problem}</p>}
     </div>
   );
 }
@@ -94,7 +94,7 @@ export function UpdateNotice() {
   return (
     <div className="mt-3 px-3 text-sm lg:mt-0 lg:mb-3">
       <p className="mb-1 text-side-dim">Update available</p>
-      <Install target={latest} />
+      <Install tone="text-side-dim" />
     </div>
   );
 }
@@ -138,7 +138,7 @@ export function UpdatePanel() {
           <>
             <p>Version {latest} is ready.</p>
             <div className="max-w-xs">
-              <Install target={latest} />
+              <Install tone="text-dim" />
             </div>
           </>
         )}

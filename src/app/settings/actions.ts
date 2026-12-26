@@ -271,32 +271,39 @@ export async function saveHistory(form: FormData): Promise<Result> {
 
 const UPDATE_CHECK_FAILED = "Could not check for updates. Check the internet connection, then try again.";
 const SIX_HOURS = 6 * 60 * 60_000;
-/** Global, because pages can get their own copy of this module. */
-const shared = globalThis as { musterLatest?: { at: number; latest: number }; musterUpdating?: boolean };
+const ONE_HOUR = 60 * 60_000;
+/**
+ * Global, because pages can get their own copy of this module. A failed check (`latest` null) is kept too, so that
+ * a network which drops GitHub does not hold up every page load.
+ */
+const shared = globalThis as {
+  musterLatest?: { at: number; latest: number | null };
+  musterUpdating?: boolean;
+  musterRestarting?: boolean;
+};
 
 /** The newest build on GitHub, checked at most every six hours unless `force` is true. Nothing is sent from a source checkout. */
 export async function checkUpdate(force?: unknown): Promise<UpdateCheck> {
   const me = installed();
   if (!me || !systemOf()) return { build: null, latest: null, failed: null };
   const failed = failedBuild(me.root);
+  const answer = (latest: number | null): UpdateCheck =>
+    latest === null
+      ? { build: me.build, latest: null, failed, error: UPDATE_CHECK_FAILED }
+      : { build: me.build, latest, failed };
   const cached = shared.musterLatest;
-  if (force !== true && cached && Date.now() - cached.at < SIX_HOURS)
-    return { build: me.build, latest: cached.latest, failed };
-  try {
-    const latest = await latestBuild();
-    if (latest === null) return { build: me.build, latest: null, failed, error: UPDATE_CHECK_FAILED };
-    shared.musterLatest = { at: Date.now(), latest };
-    return { build: me.build, latest, failed };
-  } catch {
-    return { build: me.build, latest: null, failed, error: UPDATE_CHECK_FAILED };
-  }
+  if (force !== true && cached && Date.now() - cached.at < (cached.latest === null ? ONE_HOUR : SIX_HOURS))
+    return answer(cached.latest);
+  const latest = await latestBuild().catch(() => null);
+  shared.musterLatest = { at: Date.now(), latest };
+  return answer(latest);
 }
 
 /**
  * Downloads and unpacks the newest build, then restarts through the launcher. Only from Muster's own page, and never
  * while a meeting is recorded or transcribed or a summary is written. Takes no input from the page.
  */
-export async function installUpdate(): Promise<Result> {
+export async function installUpdate(): Promise<Result & { build?: number }> {
   const me = installed();
   const system = systemOf();
   if (!me || !system) return fail("Updates are for an installed Muster.");
@@ -321,15 +328,18 @@ export async function installUpdate(): Promise<Result> {
     if (latest <= me.build) return fail("Muster is already up to date.");
     const before = readState(me.root);
     await install(me.root, before, latest, SOURCE, system);
-    // A meeting may have started while the archive came down. Then the update waits, and the old state is put back.
-    if (busy()) {
+    shared.musterLatest = { at: Date.now(), latest };
+    // A meeting or summary may have started while the archive came down. Then the update waits, and the old state is put back.
+    if (busy() || runningJob() !== null) {
       writeState(me.root, before);
-      return fail("A meeting started while the update was downloading, so the update waits.");
+      return fail("A meeting or summary started while the update was downloading, so the update waits.");
     }
+    // No await between the check and this flag, so no recording can start in between.
     restarting = true;
+    shared.musterRestarting = true;
     // Exit 75 tells the launcher to start the version named in current.json. The response goes out first.
     setTimeout(() => process.exit(75), 500);
-    return { ok: true, message: "Restarting…" };
+    return { ok: true, message: "Restarting…", build: latest };
   } catch (e) {
     const message = "The update could not be installed. Muster stays on this version.";
     return fail(e instanceof UpdateError ? e.message : message);

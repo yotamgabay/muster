@@ -1,18 +1,32 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
-const env = vi.hoisted(() => ({ host: "localhost:4747", root: "", build: 37, latest: 38 }));
+const env = vi.hoisted(() => ({
+  host: "localhost:4747",
+  root: "",
+  build: 37,
+  latest: 38,
+  offline: false,
+  calls: 0,
+  /** What the fake download does, so a test can change things while the archive "comes down". */
+  onInstall: (_root: string, _build: number) => {},
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: env.host }) }));
 vi.mock("@/lib/update", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/update")>();
   return {
     ...real,
     installed: () => (env.root ? { root: env.root, build: env.build } : null),
-    latestBuild: async () => env.latest,
+    latestBuild: async () => {
+      env.calls += 1;
+      if (env.offline) throw new Error("GitHub cannot be reached");
+      return env.latest;
+    },
+    install: async (root: string, _state: unknown, build: number) => env.onInstall(root, build),
   };
 });
 
@@ -21,7 +35,12 @@ let db: typeof import("@/lib/db");
 let store: typeof import("@/lib/meetings/store");
 let recording: typeof import("@/lib/meetings/recording");
 let settings: typeof import("@/app/settings/actions");
-const flags = globalThis as { musterUpdating?: boolean; musterJobs?: Map<string, unknown> };
+const flags = globalThis as {
+  musterUpdating?: boolean;
+  musterRestarting?: boolean;
+  musterLatest?: unknown;
+  musterJobs?: Map<string, unknown>;
+};
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = join(dir, "data");
@@ -38,10 +57,19 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 beforeEach(() => {
   env.host = "localhost:4747";
   env.latest = 38;
+  env.offline = false;
+  env.calls = 0;
+  env.onInstall = () => {};
   flags.musterUpdating = false;
+  flags.musterRestarting = false;
+  flags.musterLatest = undefined;
 });
 
 const meeting = (title: string) => store.addRecording({ title, day: "2026-03-01", kind: "retro" }, 3);
+const ageSound = (id: number) => {
+  const old = new Date(Date.now() - 60 * 60_000);
+  utimesSync(recording.soundFile(id, "live"), old, old);
+};
 
 describe("checkUpdate", () => {
   it("sends nothing and says nothing when Muster is not installed", async () => {
@@ -57,6 +85,20 @@ describe("checkUpdate", () => {
       env.root = saved;
     }
   });
+
+  it("remembers a failed check for an hour unless it is asked to check now", async () => {
+    env.offline = true;
+    expect(await settings.checkUpdate(true)).toMatchObject({
+      build: 37,
+      latest: null,
+      error: expect.stringMatching(/Could not check/),
+    });
+    expect(await settings.checkUpdate()).toMatchObject({ latest: null, error: expect.any(String) });
+    expect(env.calls).toBe(1);
+    env.offline = false;
+    expect(await settings.checkUpdate(true)).toEqual({ build: 37, latest: 38, failed: null });
+    expect(env.calls).toBe(2);
+  });
 });
 
 describe("installUpdate", () => {
@@ -71,8 +113,7 @@ describe("installUpdate", () => {
     recording.writeSound(id, 0, new Uint8Array(64));
     expect(await settings.installUpdate()).toMatchObject({ ok: false, message: expect.stringMatching(/recorded/) });
     // Its sound stops here, so that later tests see no live recording.
-    const old = new Date(Date.now() - 60 * 60_000);
-    utimesSync(recording.soundFile(id, "live"), old, old);
+    ageSound(id);
   });
 
   it("refuses while a transcript is being made", async () => {
@@ -103,10 +144,68 @@ describe("installUpdate", () => {
   it("does not let an old abandoned recording hold the update back", async () => {
     const id = meeting("Abandoned");
     recording.writeSound(id, 0, new Uint8Array(64));
-    const old = new Date(Date.now() - 60 * 60_000);
-    utimesSync(recording.soundFile(id, "live"), old, old);
+    ageSound(id);
     // Nothing newer exists, so the refusal can only come from the check itself.
     env.latest = 37;
     expect(await settings.installUpdate()).toEqual({ ok: false, message: "Muster is already up to date." });
+  });
+
+  it("returns the build it installed, which is the one the page waits for, and asks to restart", async () => {
+    vi.useFakeTimers();
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    try {
+      expect(await settings.installUpdate()).toEqual({ ok: true, message: "Restarting…", build: 38 });
+      expect(flags.musterRestarting).toBe(true);
+      expect(flags.musterLatest).toEqual({ at: expect.any(Number), latest: 38 });
+    } finally {
+      exit.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("puts the old state back when a meeting starts while the archive comes down", async () => {
+    let id = 0;
+    env.onInstall = (root) => {
+      id = meeting("Started early");
+      recording.writeSound(id, 0, new Uint8Array(64));
+      writeFileSync(join(root, "current.json"), JSON.stringify({ version: 38, previous: 37, pending: true }));
+    };
+    try {
+      expect(await settings.installUpdate()).toMatchObject({ ok: false, message: expect.stringMatching(/waits/) });
+      expect(JSON.parse(readFileSync(join(env.root, "current.json"), "utf8"))).toEqual({ version: 37 });
+      expect(flags.musterRestarting).toBe(false);
+    } finally {
+      env.onInstall = () => {};
+      ageSound(id);
+    }
+  });
+
+  it("puts the old state back when a summary starts while the archive comes down", async () => {
+    let id = 0;
+    env.onInstall = (root) => {
+      id = meeting("Summary early");
+      store.startJob("live", id, 2, true);
+      writeFileSync(join(root, "current.json"), JSON.stringify({ version: 38, previous: 37, pending: true }));
+    };
+    try {
+      expect(await settings.installUpdate()).toMatchObject({ ok: false, message: expect.stringMatching(/waits/) });
+      expect(JSON.parse(readFileSync(join(env.root, "current.json"), "utf8"))).toEqual({ version: 37 });
+      expect(flags.musterRestarting).toBe(false);
+    } finally {
+      env.onInstall = () => {};
+      db.db("live").prepare("DELETE FROM summary_job WHERE meetingId=?").run(id);
+    }
+  });
+
+  it("refuses a new recording while Muster restarts for the update", async () => {
+    const meetings = await import("@/app/meetings/actions");
+    flags.musterRestarting = true;
+    try {
+      expect(
+        await meetings.startRecording({ title: "Late", day: "2026-03-01", kind: "retro" }, 3),
+      ).toEqual({ ok: false, message: "Muster is restarting for an update. Start the recording when it is back." });
+    } finally {
+      flags.musterRestarting = false;
+    }
   });
 });

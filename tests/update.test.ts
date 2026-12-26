@@ -95,11 +95,15 @@ describe("install", () => {
   it("unpacks a good release beside the old version and marks it pending, with the old one as previous", async () => {
     publish(38);
     const root = freshRoot();
+    mkdirSync(join(root, "data"));
+    writeFileSync(join(root, "data", "muster.db"), Buffer.from([1, 2, 3, 250]));
     await install(root, readState(root), 38, source, "linux");
     expect(existsSync(join(root, "versions", "000038", "version.json"))).toBe(true);
     expect(readFileSync(join(root, "versions", "000037", "version.json"), "utf8")).toContain("37");
     expect(readState(root)).toEqual({ version: 38, previous: 37, pending: true });
     expect(existsSync(join(root, "tmp"))).toBe(false);
+    // Data is never touched by an install.
+    expect(readFileSync(join(root, "data", "muster.db"))).toEqual(Buffer.from([1, 2, 3, 250]));
   });
 
   it("leaves current.json and versions alone when the checksum is wrong, the file is missing or it is cut short", async () => {

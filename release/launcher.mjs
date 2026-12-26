@@ -62,7 +62,10 @@ function start(root, build, port, nodeFor) {
   // Companies often reach the internet through a proxy; Node only looks at it when told to, and never for this machine.
   if (PROXY_VARS.some((k) => process.env[k])) {
     env.NODE_USE_ENV_PROXY = "1";
-    env.NO_PROXY = [process.env.NO_PROXY, "127.0.0.1,localhost"].filter(Boolean).join(",");
+    // Node reads the lowercase name first, so both names carry the same list.
+    const noProxy = [process.env.no_proxy ?? process.env.NO_PROXY, "127.0.0.1,localhost"].filter(Boolean).join(",");
+    env.NO_PROXY = noProxy;
+    env.no_proxy = noProxy;
   }
   const args = ["--use-system-ca", "--max-old-space-size=256", "--max-semi-space-size=2", "server.js"];
   return spawn(nodeFor(dir), args, { cwd: dir, env, stdio: "inherit" });
@@ -89,12 +92,29 @@ function prune(root, keep) {
 
 /** The child that is running now, so that Ctrl+C and kill signals reach it. */
 let running = null;
+/** Set when Muster is asked to stop, so a version that was still starting is not judged as failed. */
+let stopping = false;
+
+/** Passes a stop from Ctrl+C or a service manager to the running version. */
+export function stop(signal) {
+  stopping = true;
+  running?.kill(signal);
+}
+
+/** Asks the child to end, and kills it if it has not ended in 5 s: Next waits for open requests on SIGTERM. */
+async function stopChild(child, ended) {
+  const force = setTimeout(() => child.kill("SIGKILL"), 5000);
+  child.kill();
+  await ended;
+  clearTimeout(force);
+}
 
 /**
  * Runs Muster from `root` (the muster folder) and resolves with the exit code of the version that ends.
  * With `pending` in current.json, the new version must answer as `build` within `timeoutMs`, or it is dropped.
  */
 export async function run({ root, port = 4747, nodeFor = defaultNode, timeoutMs = 60000 }) {
+  stopping = false;
   for (;;) {
     const state = readState(root);
     const build = state.version;
@@ -104,8 +124,12 @@ export async function run({ root, port = 4747, nodeFor = defaultNode, timeoutMs 
     if (state.pending) {
       const ok = await Promise.race([healthy(port, build, timeoutMs), ended.then(() => false)]);
       if (!ok) {
-        running.kill();
-        await ended;
+        if (stopping) {
+          // Stopped while the new version was starting: it is not at fault, so it stays pending for the next start.
+          await stopChild(running, ended);
+          return 0;
+        }
+        await stopChild(running, ended);
         if (state.previous === undefined) return 1; // nothing to go back to; the file stays as it is
         writeState(root, { version: state.previous, failed: build });
         continue;
@@ -124,7 +148,7 @@ export async function run({ root, port = 4747, nodeFor = defaultNode, timeoutMs 
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = dirname(fileURLToPath(import.meta.url));
-  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => running?.kill(signal));
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => stop(signal));
   run({ root }).then(
     (code) => process.exit(code),
     (error) => {

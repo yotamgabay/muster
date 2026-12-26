@@ -76,7 +76,7 @@ try {
   copy(join(root, "release", "start.cmd"), join(muster, "start.cmd"));
   chmodSync(join(muster, "start.sh"), 0o755);
   writeFileSync(join(muster, "current.json"), `${JSON.stringify({ version: build }, null, 2)}\n`);
-  rmSync(join(muster, "data"), { recursive: true, force: true });
+  for (const folder of [muster, dir]) rmSync(join(folder, "data"), { recursive: true, force: true });
   for (const folder of [muster, dir])
     for (const file of readdirSync(folder)) if (file.startsWith(".env")) rmSync(join(folder, file), { force: true });
 
@@ -90,11 +90,17 @@ try {
     env: { ...process.env, MUSTER_ROOT: muster, MUSTER_DATA_DIR: data, HOSTNAME: "127.0.0.1", PORT: String(port) },
     stdio: "ignore",
   });
+  // Resolves when the server has really ended: on Windows a file it still has open cannot be removed.
+  const ended = new Promise((done) => {
+    server.once("exit", done);
+    server.once("error", done);
+  });
   try {
     if (!(await healthy(port, build, 120_000))) throw new Error(`The packed server did not answer as build ${build}.`);
   } finally {
     server.kill();
-    rmSync(data, { recursive: true, force: true });
+    await ended;
+    rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 
   // Symlinks are followed, so the archive has no links that the other system cannot read.
@@ -110,5 +116,5 @@ try {
   writeFileSync(`${archive}.sha256`, `${digest}  ${name}\n`);
   console.log(`Wrote ${archive} (build ${build}, sha256 ${digest}).`);
 } finally {
-  rmSync(stage, { recursive: true, force: true });
+  rmSync(stage, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

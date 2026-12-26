@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { folderOf, readState, run, writeState } from "../release/launcher.mjs";
+import { folderOf, readState, run, stop, writeState } from "../release/launcher.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "muster-launcher-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -23,7 +23,11 @@ const mode = ${JSON.stringify(mode)};
 const build = ${build};
 fs.appendFileSync(path.join(process.env.MUSTER_ROOT, "started.txt"), build + "\\n");
 if (mode === "crash") process.exit(1);
-if (mode === "hang") setInterval(() => {}, 1000);
+if (mode === "hang") {
+  // Like Next, which waits for open requests on SIGTERM: a stuck one ignores it.
+  process.on("SIGTERM", () => {});
+  setInterval(() => {}, 1000);
+}
 else if (mode === "switch") {
   fs.writeFileSync(path.join(process.env.MUSTER_ROOT, "current.json"), JSON.stringify({ version: ${next}, previous: build, pending: true }));
   process.exit(75);
@@ -108,6 +112,23 @@ describe("launcher", () => {
       expect(readFileSync(data, "utf8")).toBe("keep me");
     }, 30_000);
   }
+
+  it("stops without marking a new version as failed when Muster is stopped while it starts", async () => {
+    const root = rootWith(
+      [
+        [1, fakeServer(1, "ok", 1500)],
+        [2, fakeServer(2, "wrong")],
+      ],
+      { version: 2, previous: 1, pending: true },
+    );
+    const started = launch(root, 10_000);
+    await new Promise((wait) => setTimeout(wait, 1000));
+    stop("SIGTERM");
+    expect(await started).toBe(0);
+    // The new version keeps its pending mark, so the next start tries it again.
+    expect(readState(root)).toEqual({ version: 2, previous: 1, pending: true });
+    expect(readFileSync(join(root, "started.txt"), "utf8")).toBe("2\n");
+  }, 30_000);
 
   it("keeps the state and stops when a pending version has no previous one to go back to", async () => {
     const root = rootWith([[2, fakeServer(2, "crash")]], { version: 2, pending: true });
