@@ -153,7 +153,7 @@ export function Board({
             {marks.notice && <p className="mb-3 rounded-md bg-sunk px-3 py-2">{marks.notice}</p>}
           </div>
           <RollCall
-            key={month}
+            key={days[0]?.day}
             days={days}
             members={members}
             cells={cells}

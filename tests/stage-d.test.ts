@@ -196,5 +196,7 @@ describe("stage D source", () => {
     expect(board).toContain('variant="drawer"');
     expect(board).toContain("keepMounted");
     expect(board).not.toContain("key={month}");
+    // The board itself must not be keyed by month, or Previous and Next lose keyboard focus.
+    expect(read("../src/app/presence/page.tsx")).not.toContain("key={month}");
   });
 });
