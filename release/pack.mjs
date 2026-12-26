@@ -28,7 +28,8 @@ import { folderOf, healthy } from "./launcher.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const build = Number(process.argv[2]);
-if (!Number.isInteger(build) || build < 1 || build > 999999) throw new Error("Give the build number, from 1 to 999999.");
+if (!Number.isInteger(build) || build < 1 || build > 999999)
+  throw new Error("Give the build number, from 1 to 999999.");
 
 const system = process.platform === "win32" ? "win" : "linux";
 const name = `muster-${system}-x64.tar.gz`;
@@ -100,7 +101,8 @@ try {
   mkdirSync(outDir, { recursive: true });
   const archive = join(outDir, name);
   rmSync(archive, { force: true });
-  const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+  const tar =
+    process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
   const made = spawnSync(tar, ["-czhf", archive, "muster"], { cwd: stage, stdio: "inherit" });
   if (made.status !== 0) throw new Error("tar could not make the archive.");
 

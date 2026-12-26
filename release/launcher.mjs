@@ -4,7 +4,7 @@
  * so it works before any version is trusted. Copied to muster/launcher.mjs by release/pack.mjs.
  */
 import { spawn } from "node:child_process";
-import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 

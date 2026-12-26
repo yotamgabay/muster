@@ -66,55 +66,47 @@ const launch = async (root: string, timeoutMs: number) =>
   run({ root, port: await freePort(), nodeFor: () => process.execPath, timeoutMs });
 
 describe("launcher", () => {
-  it(
-    "starts a new version when the running one exits with 75, and clears pending once it answers",
-    async () => {
-      const root = rootWith(
-        [
-          [1, fakeServer(1, "switch", 0, 2)],
-          [2, fakeServer(2, "ok", 4000)],
-        ],
-        { version: 1 },
-      );
-      const data = join(root, "data", "muster.db");
-      mkdirSync(join(root, "data"));
-      writeFileSync(data, Buffer.from([0, 1, 2, 250, 251]));
+  it("starts a new version when the running one exits with 75, and clears pending once it answers", async () => {
+    const root = rootWith(
+      [
+        [1, fakeServer(1, "switch", 0, 2)],
+        [2, fakeServer(2, "ok", 4000)],
+      ],
+      { version: 1 },
+    );
+    const data = join(root, "data", "muster.db");
+    mkdirSync(join(root, "data"));
+    writeFileSync(data, Buffer.from([0, 1, 2, 250, 251]));
 
-      expect(await launch(root, 10_000)).toBe(0);
-      expect(readState(root)).toEqual({ version: 2, previous: 1 });
-      expect(readFileSync(join(root, "started.txt"), "utf8")).toBe("1\n2\n");
-      // Data is never part of a version, so a switch cannot change it.
-      expect(readFileSync(data)).toEqual(Buffer.from([0, 1, 2, 250, 251]));
-    },
-    30_000,
-  );
+    expect(await launch(root, 10_000)).toBe(0);
+    expect(readState(root)).toEqual({ version: 2, previous: 1 });
+    expect(readFileSync(join(root, "started.txt"), "utf8")).toBe("1\n2\n");
+    // Data is never part of a version, so a switch cannot change it.
+    expect(readFileSync(data)).toEqual(Buffer.from([0, 1, 2, 250, 251]));
+  }, 30_000);
 
   for (const [mode, timeoutMs] of [
     ["crash", 10_000],
     ["hang", 2000],
     ["wrong", 2000],
   ] as const) {
-    it(
-      `goes back to the previous version when a new one ${mode === "crash" ? "crashes" : mode === "hang" ? "hangs" : "reports another build"}`,
-      async () => {
-        const root = rootWith(
-          [
-            [1, fakeServer(1, "ok", 1500)],
-            [2, fakeServer(2, mode)],
-          ],
-          { version: 2, previous: 1, pending: true },
-        );
-        const data = join(root, "data", "muster.db");
-        mkdirSync(join(root, "data"));
-        writeFileSync(data, "keep me");
+    it(`goes back to the previous version when a new one ${mode === "crash" ? "crashes" : mode === "hang" ? "hangs" : "reports another build"}`, async () => {
+      const root = rootWith(
+        [
+          [1, fakeServer(1, "ok", 1500)],
+          [2, fakeServer(2, mode)],
+        ],
+        { version: 2, previous: 1, pending: true },
+      );
+      const data = join(root, "data", "muster.db");
+      mkdirSync(join(root, "data"));
+      writeFileSync(data, "keep me");
 
-        expect(await launch(root, timeoutMs)).toBe(0);
-        expect(readState(root)).toEqual({ version: 1, failed: 2 });
-        expect(readFileSync(join(root, "started.txt"), "utf8")).toContain("1\n");
-        expect(readFileSync(data, "utf8")).toBe("keep me");
-      },
-      30_000,
-    );
+      expect(await launch(root, timeoutMs)).toBe(0);
+      expect(readState(root)).toEqual({ version: 1, failed: 2 });
+      expect(readFileSync(join(root, "started.txt"), "utf8")).toContain("1\n");
+      expect(readFileSync(data, "utf8")).toBe("keep me");
+    }, 30_000);
   }
 
   it("keeps the state and stops when a pending version has no previous one to go back to", async () => {

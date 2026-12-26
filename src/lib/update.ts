@@ -113,7 +113,8 @@ async function download(url: string, file: string): Promise<string> {
 }
 
 function untar(cwd: string, name: string): Promise<void> {
-  const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+  const tar =
+    process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
   return new Promise((done, fail) => {
     const child = spawn(tar, ["-xzf", name], { cwd, stdio: "ignore" });
     child.once("error", () => fail(new UpdateError("The download could not be unpacked.")));

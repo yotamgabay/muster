@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
 import { Tabs } from "@/components/tabs";
-import { UpdatePanel } from "@/components/update";
 import { Field, inputClass, PageHead, Panel } from "@/components/ui";
+import { UpdatePanel } from "@/components/update";
 import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
 import type { Holiday, Settings, SyncRun, WordsModel } from "@/lib/types";

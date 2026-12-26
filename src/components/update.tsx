@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { checkUpdate, installUpdate, type UpdateCheck } from "@/app/settings/actions";
 import { useRecorder } from "@/app/meetings/recorder";
+import { checkUpdate, installUpdate, type UpdateCheck } from "@/app/settings/actions";
 import { Button, Panel } from "./ui";
 
 const SIX_HOURS = 6 * 60 * 60_000;
