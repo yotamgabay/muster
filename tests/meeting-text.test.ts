@@ -61,6 +61,11 @@ describe("full stop in Hebrew", () => {
     expect(shown("עשינו deploy. 2 PRs נפלו")).toBe("עשינו deploy.\u200f 2 PRs נפלו");
     expect(shown('עשינו deploy. "staging" נפל שוב')).toBe('עשינו deploy.\u200f "staging" נפל שוב');
     expect(shown('בדקנו את ה-staging. "Done"')).toBe('בדקנו את ה-\u2060staging.\u200f "Done"');
+    expect(shown('בדקנו את ה-staging. "staging" and "prod" נפלו')).toBe(
+      'בדקנו את ה-\u2060staging.\u200f "staging" and "prod" נפלו',
+    );
+    expect(shown('בדקנו את ה-staging. "Then" run "test"')).toBe('בדקנו את ה-\u2060staging.\u200f "Then" run "test"');
+    expect(shown("בדקנו את ה-staging. \"users' data\" נפל")).toBe("בדקנו את ה-\u2060staging.\u200f \"users' data\" נפל");
     const text = "בדקנו את ה-pull request. 2 builds failed";
     expect(unmarked(shown(text))).toBe(text);
   });
