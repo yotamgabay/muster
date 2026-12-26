@@ -32,4 +32,3 @@ export function SourceMark({ from }: { from: From }) {
     </>
   );
 }
-</content>
