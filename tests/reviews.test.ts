@@ -188,6 +188,29 @@ describe("review figures", () => {
     expect(row(rows, "ben").closed).toBe(1);
   });
 
+  it("leaves out a draft closed as a draft even if it was marked ready first", () => {
+    const done = pull("o/r#6", { ...merged(9) });
+    const draft = pull("o/r#8", { draft: true, closedAt: t(6, 9) });
+    const rows = reviewFigures(
+      snap({ pulls: [done, draft] }),
+      [
+        activity("o/r#6"),
+        activity("o/r#8", {
+          readyAt: t(5, 9),
+          commits: [{ at: t(5, 9), checks: "passed", checkedAt: t(5, 9) }],
+          reviews: [{ author: "Ana", state: "changes", at: t(5, 12) }],
+        }),
+      ],
+      START,
+      END,
+    );
+    const ben = row(rows, "ben");
+    expect(ben.closed).toBe(1);
+    expect(ben.checksKnown).toBe(0);
+    expect(ben.rounds).toBe(0);
+    expect(ben.pullsWithChanges).toBe(0);
+  });
+
   it("gives every person a row of zeros with no data, and ignores pulls without activity", () => {
     const rows = reviewFigures(snap({ pulls: [P1] }), [], START, END);
     expect(rows).toHaveLength(2);

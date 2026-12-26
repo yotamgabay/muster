@@ -60,7 +60,7 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
     const p = byId.get(a.pullId);
     if (!p) return [];
     const closedAt = p.mergedAt ?? p.closedAt;
-    const draftClosed = p.draft && !p.mergedAt && !a.readyAt;
+    const draftClosed = p.draft && !p.mergedAt;
     return [{ p, a, key: loginKey(p.author), closed: closedAt ? ms(closedAt) : null, counted: !draftClosed }];
   });
 
