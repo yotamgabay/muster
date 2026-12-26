@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bar, FinishedTable, Legend, RangeSwitch, SizeChart, TextLink, WeeklyTrend } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
+import { ReviewByPerson, ReviewPanel } from "@/components/reviews";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
-import { loadSnapshot } from "@/lib/db";
+import { listPullActivity, loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats, sizeTable, weeklyTrend } from "@/lib/metrics";
+import { reviewFigures, reviewPeriods, teamFigures } from "@/lib/reviews";
 import { finishedIn, lastDays, nText, parseDays, type Search } from "./shared";
 
 export const metadata: Metadata = { title: "Delivery times" };
@@ -16,6 +18,44 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const s = loadSnapshot();
   const { start, end } = lastDays(days);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
+  const names = new Map(s.members.map((m) => [m.id, m.name]));
+
+  // Team review figures from GitHub: the period against the earlier one. Activity is read once.
+  const activity = listPullActivity();
+  const periods = reviewPeriods(s, new Date());
+  const now = activity.length ? reviewFigures(s, activity, periods.start, periods.end) : [];
+  const prev =
+    activity.length && periods.comparable ? reviewFigures(s, activity, periods.before.start, periods.before.end) : null;
+  const reviewSection = !activity.length ? (
+    <Empty title="No review data from GitHub yet">
+      <TextLink href="/settings">Sync GitHub in Settings</TextLink>
+    </Empty>
+  ) : !now.length ? (
+    <Empty title="No GitHub accounts linked">
+      <TextLink href="/team/manage">Link their GitHub logins</TextLink> to see team reviews.
+    </Empty>
+  ) : (
+    <ReviewPanel
+      title="Team reviews"
+      team
+      now={teamFigures(now)}
+      before={prev ? teamFigures(prev) : null}
+      period={periods}
+      actions={
+        <DialogButton label="By person" title="Reviews by person" variant="wide">
+          <ReviewByPerson
+            people={now.map((r) => ({
+              id: r.memberId,
+              name: names.get(r.memberId) ?? r.githubLogin,
+              now: r,
+              before: prev?.find((x) => x.memberId === r.memberId) ?? null,
+            }))}
+          />
+        </DialogButton>
+      }
+    />
+  );
+
   if (!members.length || !s.issues.length) {
     return (
       <>
@@ -25,9 +65,12 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
             <TextLink href="/team/manage">Add your people</TextLink> first.
           </Empty>
         ) : (
-          <Empty title="No Jira data synced yet">
-            <TextLink href="/settings">Connect Jira in Settings</TextLink> and sync to see how long work takes.
-          </Empty>
+          <>
+            <Empty title="No Jira data synced yet">
+              <TextLink href="/settings">Connect Jira in Settings</TextLink> and sync to see how long work takes.
+            </Empty>
+            <div className="mt-4">{reviewSection}</div>
+          </>
         )}
       </>
     );
@@ -38,7 +81,6 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
     return st ? [{ m, st }] : [];
   });
   const max = Math.max(0, ...rows.map((r) => (r.st.dev.median ?? 0) + (r.st.review.median ?? 0)));
-  const names = new Map(s.members.map((m) => [m.id, m.name]));
   const finished = finishedIn(issueFlows(s), start, end);
   const sizes = sizeTable(s, start, end);
   const review = reviewFrom(s.pulls);
@@ -169,6 +211,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
           )}
         </Panel>
       </div>
+      <div className="mt-4">{reviewSection}</div>
     </>
   );
 }

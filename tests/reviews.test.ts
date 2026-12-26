@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { reviewFigures } from "@/lib/reviews";
-import type { Member, PresenceEntry, PullActivity, PullRequest, Snapshot } from "@/lib/types";
+import { dist } from "@/lib/metrics";
+import { reviewFigures, reviewPeriods, teamFigures } from "@/lib/reviews";
+import type { Member, PresenceEntry, PullActivity, PullRequest, ReviewFigures, Snapshot, Sprint } from "@/lib/types";
 
 /** Local time in January 2026. The 5th is a Monday; the 10th and 11th are a weekend. */
 const t = (day: number, hour = 0, minute = 0) => new Date(2026, 0, day, hour, minute).toISOString();
@@ -238,5 +239,114 @@ describe("review figures", () => {
     expect(rows.map((r) => r.githubLogin)).toEqual(["ana", "ben", "zoe"]);
     // Friday 9:00 to Monday 9:00 is 15 hours with a holiday on Monday; Monday to Thursday with Ben's Wednesday off is 48 hours.
     expect(row(rows, "ben").hours.reviewer).toBeCloseTo(15 + 48);
+  });
+
+  it("keeps the answered requests' hours, for the team median", () => {
+    const ana = row(reviewFigures(snap({ pulls: [P1] }), [A1], START, END), "ana");
+    expect(ana.responseHours).toHaveLength(1);
+    expect(ana.responseHours[0]).toBeCloseTo(23);
+  });
+});
+
+/** Local noon, so the day is the same whatever the time zone. */
+const noon = (y: number, m: number, dd: number) => new Date(y, m, dd, 12).toISOString();
+const sprintAt = (id: number, name: string, startAt: string | null, endAt: string | null): Sprint => ({
+  id,
+  name,
+  state: "closed",
+  startAt,
+  endAt,
+});
+const NOW = new Date(2026, 0, 20, 12);
+const S1 = sprintAt(1, "S1", noon(2025, 11, 24), noon(2026, 0, 6));
+const S2 = sprintAt(2, "S2", noon(2026, 0, 7), noon(2026, 0, 15));
+
+describe("review periods", () => {
+  it("takes the sprint that ended last, and the sprint before it as the earlier period", () => {
+    expect(reviewPeriods(snap({ sprints: [S1, S2] }), NOW)).toEqual({
+      sprint: "S2",
+      start: "2026-01-07",
+      end: "2026-01-15",
+      before: { start: "2025-12-24", end: "2026-01-06", sprint: "S1" },
+      comparable: true,
+    });
+  });
+
+  it("compares with the same number of days just before when no sprint came before", () => {
+    const p = reviewPeriods(snap({ sprints: [S2] }), NOW);
+    expect(p.before).toEqual({ start: "2025-12-29", end: "2026-01-06", sprint: null });
+  });
+
+  it("uses the last 30 days when no sprint ended within them, and the 30 days before", () => {
+    const old = sprintAt(3, "Old", noon(2025, 10, 10), noon(2025, 11, 1));
+    for (const sprints of [[], [old]]) {
+      expect(reviewPeriods(snap({ sprints }), NOW)).toEqual({
+        sprint: null,
+        start: "2025-12-23",
+        end: "2026-01-20",
+        before: { start: "2025-11-23", end: "2025-12-22", sprint: null },
+        comparable: true,
+      });
+    }
+  });
+
+  it("ignores a sprint without both dates", () => {
+    const broken = sprintAt(3, "Broken", null, noon(2026, 0, 19));
+    expect(reviewPeriods(snap({ sprints: [broken, S2] }), NOW).sprint).toBe("S2");
+  });
+
+  it("is not comparable when the earlier period starts before the history kept", () => {
+    const short = snap({ sprints: [], settings: { ...snap().settings, historyDays: 30 } });
+    expect(reviewPeriods(short, NOW).comparable).toBe(false);
+  });
+});
+
+describe("team figures", () => {
+  const fig = (over: Partial<ReviewFigures>): ReviewFigures => ({
+    memberId: 1,
+    githubLogin: "x",
+    reviewsGiven: 0,
+    response: dist([]),
+    responseHours: [],
+    commentsGiven: 0,
+    commentsReceived: 0,
+    unanswered: 0,
+    closed: 0,
+    hours: { reviewer: 0, author: 0, checks: 0 },
+    checksKnown: 0,
+    rounds: 0,
+    pullsWithChanges: 0,
+    ...over,
+  });
+
+  it("sums counts and hours, and takes the median over all answers", () => {
+    const team = teamFigures([
+      fig({
+        reviewsGiven: 2,
+        responseHours: [1],
+        response: dist([1]),
+        closed: 1,
+        hours: { reviewer: 10, author: 1, checks: 0 },
+      }),
+      fig({
+        memberId: 2,
+        reviewsGiven: 3,
+        responseHours: [10, 20],
+        response: dist([10, 20]),
+        closed: 2,
+        hours: { reviewer: 5, author: 2, checks: 1 },
+        rounds: 1,
+      }),
+    ]);
+    expect(team.reviewsGiven).toBe(5);
+    expect(team.closed).toBe(3);
+    expect(team.rounds).toBe(1);
+    expect(team.hours).toEqual({ reviewer: 15, author: 3, checks: 1 });
+    expect(team.responseHours).toEqual([1, 10, 20]);
+    expect(team.response).toEqual({ n: 3, median: 10, p85: 17 });
+  });
+
+  it("has no median when nobody answered", () => {
+    expect(teamFigures([fig({}), fig({ memberId: 2 })]).response).toEqual({ n: 0, median: null, p85: null });
   });
 });
