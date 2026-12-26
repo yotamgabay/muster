@@ -17,7 +17,7 @@ function ByMeeting({ points, dirs }: { points: OpenPoint[]; dirs: Map<number, "r
       <div key={id} className="mt-3 first:mt-0">
         <p dir={dir} className="mb-1 text-sm text-dim">
           <Link href={`/meetings/${id}`} className="underline underline-offset-2 hover:text-ink">
-            <bdi>{rows[0]?.title}</bdi>
+            <bdi>{shown(rows[0]?.title ?? "")}</bdi>
           </Link>
           , <bdi>{formatDay(rows[0]?.day ?? "")}</bdi>
         </p>

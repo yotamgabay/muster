@@ -5,7 +5,7 @@ import { useState } from "react";
 import { formatDay } from "@/lib/dates";
 import type { MeetingRow } from "@/lib/meetings/store";
 import { MEETING_KINDS, type MeetingKind } from "@/lib/types";
-import { KIND_LABEL, length } from "./shared";
+import { KIND_LABEL, length, shown } from "./shared";
 
 const FULL = { day: "numeric", month: "short", year: "numeric" } as const;
 /** What a meeting is waiting for. */
@@ -82,7 +82,7 @@ export function MeetingTable({ rows }: { rows: Row[] }) {
                     href={`/meetings/${m.id}`}
                     className="underline-offset-2 after:absolute after:inset-0 hover:underline"
                   >
-                    <bdi>{m.title}</bdi>
+                    <bdi>{shown(m.title)}</bdi>
                   </Link>
                 </td>
                 <td className="px-4 py-3 text-dim">{KIND_LABEL[m.kind]}</td>

@@ -4,11 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { FollowUp } from "@/app/meetings/follow-up";
 import { Points } from "@/app/meetings/points";
+import { Notes } from "@/app/people/[id]/notes";
 import type { OpenPoint } from "@/lib/meetings/store";
 
 const store = vi.hoisted(() => ({ openTodos: vi.fn(), openQuestions: vi.fn(), openChanges: vi.fn() }));
 vi.mock("@/lib/meetings/store", () => store);
 vi.mock("@/app/meetings/actions", () => ({ createPoint: vi.fn(), removePoint: vi.fn(), tickPoint: vi.fn() }));
+vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
 const copies = vi.hoisted(() => [] as string[]);
 vi.mock("@/app/standup/copy", () => ({
   CopyButton: ({ text }: { text: string }) => {
@@ -140,5 +142,25 @@ describe("meeting direction", () => {
     const asText = page.slice(page.indexOf("function asText"), page.indexOf("const POINT_LABEL"));
     expect(asText).toContain("shown(m.summary)");
     expect(asText).toContain("shown(p.text)");
+  });
+
+  it("keeps a Hebrew prefix on the line with its English term in a meeting's title under Still to do", () => {
+    open({ todos: [point({ id: 1, meetingId: 1, text: HEBREW, title: "סיכום ה-billing ב-API" })] });
+    const html = render();
+    expect(html).toContain("ה-\u2060billing ב-\u2060API");
+    expect(html).not.toContain("ה-billing");
+  });
+
+  it("keeps a Hebrew prefix on the line with its English term in a person's note", () => {
+    const notes = [{ id: 1, memberId: 1, day: "2026-12-01", text: "סיכום ה-billing ב-API", done: false }];
+    const html = renderToStaticMarkup(createElement(Notes, { memberId: 1, notes }));
+    expect(html).toContain("סיכום ה-\u2060billing ב-\u2060API");
+    expect(html).not.toContain("ה-billing");
+  });
+
+  it("draws the meeting's heading, the meetings list and the search headings through shown()", () => {
+    expect(read("../src/app/meetings/[id]/page.tsx")).toContain("title={shown(m.title)}");
+    expect(read("../src/app/meetings/meeting-table.tsx")).toContain("<bdi>{shown(m.title)}</bdi>");
+    expect(read("../src/app/meetings/page.tsx")).toContain('<bdi>{shown(lines[0]?.title ?? "")}</bdi>');
   });
 });

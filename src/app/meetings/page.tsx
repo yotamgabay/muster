@@ -78,7 +78,7 @@ function Found({ words }: { words: string }) {
         <section key={id} dir={dirOf(lines.map((l) => l.text).join(" "))} className="mt-6 first-of-type:mt-0">
           <h3 className="mb-1">
             <Link href={`/meetings/${id}`} className="font-medium hover:underline">
-              <bdi>{lines[0]?.title}</bdi>
+              <bdi>{shown(lines[0]?.title ?? "")}</bdi>
             </Link>{" "}
             <bdi className="text-sm text-dim">{formatDay(lines[0]?.day ?? "", FULL)}</bdi>
           </h3>

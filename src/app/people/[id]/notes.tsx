@@ -1,5 +1,6 @@
 "use client";
 import { type FormEvent, useState, useTransition } from "react";
+import { shown } from "@/app/meetings/shared";
 import { Button, inputClass } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { Note } from "@/lib/types";
@@ -65,7 +66,7 @@ export function Notes({ memberId, notes }: { memberId: number; notes: Note[] }) 
               htmlFor={`note-${n.id}`}
               className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${n.done ? "text-dim line-through" : ""}`}
             >
-              {n.text}
+              {shown(n.text)}
             </label>
             <span className="whitespace-nowrap text-sm text-dim">{formatDay(n.day)}</span>
             {n.done && (
