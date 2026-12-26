@@ -31,14 +31,18 @@ export function dirOf(text: string): "rtl" | "ltr" {
   const count = (letters: RegExp) => text.match(letters)?.length ?? 0;
   return count(/[\u0590-\u08ff]/g) * 5 > count(/[a-z]/gi) ? "rtl" : "ltr";
 }
-/** For display only: ends a Hebrew sentence before the browser joins it to the English after it. */
+/**
+ * For display only: ends a Hebrew sentence before the browser joins it to the English after it, and keeps a
+ * Hebrew prefix ("ב-") on the same line as its English term.
+ */
 export const shown = (text: string) =>
-  dirOf(text) === "rtl"
+  (dirOf(text) === "rtl"
     ? text.replace(
         /(?:(?<!\.)\.+|[!?])(?=\s+[A-Za-z])(?<=(?<![א-ת])[ובהלכמש]{1,3}[-־]?[A-Za-z](?:[\w+#./-]*[\w+#])?(?: +[A-Za-z0-9](?:[\w+#./-]*[\w+#])?)*(?:\.+|[!?]))/g,
         "$&\u200f",
       )
-    : text;
+    : text
+  ).replace(/(?<=[א-ת][-־])(?=[A-Za-z0-9])/g, "\u2060");
 /** Where the character at each place in `text` sits in `drawn` (`text` with marks added), so highlights still land. */
 export function drawnAt(text: string, drawn = shown(text)): (i: number) => number {
   const at: number[] = [];

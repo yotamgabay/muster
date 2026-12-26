@@ -15,9 +15,9 @@ function show(words: string, who: string): number | null {
   let count = 0;
   for (const l of lines()) {
     const text = l.querySelector("[data-text]")?.firstChild;
-    // Searched without right-to-left marks, so 'staging. pull' is still found; the ranges move past them.
+    // Searched without right-to-left marks or word joiners, so 'staging. pull' is still found; ranges move past them.
     const drawn = text?.textContent ?? "";
-    const plain = drawn.replaceAll("\u200f", "");
+    const plain = drawn.replaceAll(/[\u200f\u2060]/g, "");
     const found = places(plain, words);
     l.hidden = !all && ((!!who && l.dataset.who !== who) || (!!words && !found.length));
     if (l.hidden) continue;

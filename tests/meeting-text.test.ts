@@ -14,13 +14,22 @@ describe("reading direction", () => {
 describe("full stop in Hebrew", () => {
   it("ends a Hebrew sentence before the English that follows it", () => {
     const sentence = "בדקנו את ה-staging. pull requests חיכו ימים.";
-    expect(shown(sentence)).toBe("בדקנו את ה-staging.\u200f pull requests חיכו ימים.");
-    expect(shown(sentence.replace(". ", "! "))).toBe("בדקנו את ה-staging!\u200f pull requests חיכו ימים.");
-    expect(shown(sentence.replace(". ", "? "))).toBe("בדקנו את ה-staging?\u200f pull requests חיכו ימים.");
+    expect(shown(sentence)).toBe("בדקנו את ה-\u2060staging.\u200f pull requests חיכו ימים.");
+    expect(shown(sentence.replace(". ", "! "))).toBe("בדקנו את ה-\u2060staging!\u200f pull requests חיכו ימים.");
+    expect(shown(sentence.replace(". ", "? "))).toBe("בדקנו את ה-\u2060staging?\u200f pull requests חיכו ימים.");
   });
   it("ends a Hebrew sentence after an English term of several words", () => {
-    expect(shown("בדקנו את ה-pull request. Staging נפל.")).toBe("בדקנו את ה-pull request.\u200f Staging נפל.");
-    expect(shown("בדקנו את ה-pull request... Staging נפל.")).toBe("בדקנו את ה-pull request...\u200f Staging נפל.");
+    expect(shown("בדקנו את ה-pull request. Staging נפל.")).toBe("בדקנו את ה-\u2060pull request.\u200f Staging נפל.");
+    expect(shown("בדקנו את ה-pull request... Staging נפל.")).toBe(
+      "בדקנו את ה-\u2060pull request...\u200f Staging נפל.",
+    );
+  });
+  it("keeps a Hebrew prefix on the same line as its English term", () => {
+    expect(shown("עדכנו את ה-billing ב-API")).toBe("עדכנו את ה-\u2060billing ב-\u2060API");
+    expect(shown("עדכנו את ה־billing ב־API")).toBe("עדכנו את ה־\u2060billing ב־\u2060API");
+    expect(shown("Ship the new release with the ב-API change next week")).toBe(
+      "Ship the new release with the ב-\u2060API change next week",
+    );
   });
   it("handles a very long English run after a Hebrew prefix quickly", () => {
     const long = `${"שלום ".repeat(5000)}בדקנו ה-${"a ".repeat(20000)}end. Next`;
@@ -33,11 +42,11 @@ describe("full stop in Hebrew", () => {
     expect(shown(quoted)).toBe(quoted);
   });
   it("leaves a dot inside a word alone", () => {
-    expect(shown("עברנו ל-node.js אתמול")).toBe("עברנו ל-node.js אתמול");
+    expect(shown("עברנו ל-node.js אתמול")).toBe("עברנו ל-\u2060node.js אתמול");
   });
   it("leaves left-to-right text alone", () => {
     const english = "The ה-staging. Pull requests waited for days.";
-    expect(shown(english)).toBe(english);
+    expect(shown(english)).toBe("The ה-\u2060staging. Pull requests waited for days.");
   });
   it("keeps the places of the stored text when the marks are added", () => {
     const text = "בדקנו את ה-staging. pull requests חיכו";
