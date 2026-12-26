@@ -131,7 +131,9 @@ export function ReviewPanel({
         <Row
           label="Reviews given"
           value={String(now.reviewsGiven)}
-          what={team ? "Pull requests reviewed, counted once for each reviewer" : "Other people’s pull requests reviewed"}
+          what={
+            team ? "Pull requests reviewed, counted once for each reviewer" : "Other people’s pull requests reviewed"
+          }
           earlier={e((r) => String(r.reviewsGiven))}
         />
         <Row

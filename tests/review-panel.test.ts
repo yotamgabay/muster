@@ -84,10 +84,7 @@ it("says a team's reviews are counted once for each reviewer", () => {
 });
 
 it("shows unknown check results as a dash, not as zero days", () => {
-  const html = render(
-    totals({ closed: 3, hours: { reviewer: 6, author: 3, checks: 0 }, checksKnown: 0 }),
-    totals(),
-  );
+  const html = render(totals({ closed: 3, hours: { reviewer: 6, author: 3, checks: 0 }, checksKnown: 0 }), totals());
   expect(html).toContain("Only 3, too few to judge");
   expect(html).toContain("Check results known for 0 of 3");
   expect(html).toMatch(/Failing checks<\/dt><dd[^>]*>–<\/dd>/);
