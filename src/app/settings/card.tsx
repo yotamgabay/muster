@@ -1,5 +1,5 @@
 "use client";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { Button, Panel } from "@/components/ui";
 import type { LastSync } from "./connections";
@@ -22,9 +22,13 @@ export function ConnectionCard({
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // A link such as /settings#llm opens the form straight away, as the page used to show it.
+  useEffect(() => {
+    if (id && window.location.hash === `#${id}`) setOpen(true);
+  }, [id]);
   return (
-    <div id={id} className="scroll-mt-8">
-      <Panel title={name} note={connected ? "Connected" : "Not connected"}>
+    <div id={id} className="h-full scroll-mt-8">
+      <Panel title={name} note={connected ? "Connected" : "Not connected"} className="h-full">
         {last !== undefined && (
           <p className="mb-4 text-sm break-words text-dim">
             {last ? (
