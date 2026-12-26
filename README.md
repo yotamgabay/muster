@@ -79,7 +79,7 @@ Muster can use the [GitHub CLI](https://cli.github.com) you are already signed i
 
 2. In **Settings**, enter the same host and the repositories to follow, then choose **Check connection**.
 
-This is built for github.com, `*.ghe.com` and self-hosted servers. You can also paste a read-only token instead. If your company uses a VPN, connect to it before you sync.
+This is built for github.com, `*.ghe.com` and self-hosted servers. You can also paste a read-only token instead; a fine-grained token also needs read access to pull requests, checks and commit statuses. Without checks the rest is still read. If your company uses a VPN, connect to it before you sync.
 
 When both are connected, choose **Sync now** to bring in the work. After that, **Sync now** on Today refreshes everything you have connected.
 

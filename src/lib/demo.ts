@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { addDays, dayRange, fromDay, toDay, today, weekday, weekStart } from "./dates";
 import { upsert } from "./db";
-import type { Issue, PresenceEntry, PresenceStatus, PullRequest, Sprint, Transition } from "./types";
+import type { Issue, PresenceEntry, PresenceStatus, PullActivity, PullRequest, Sprint, Transition } from "./types";
 
 /* name, role, login, days per point, review days, home-days per week */
 const PEOPLE = [
@@ -285,4 +285,95 @@ export function seedDemo(d: DatabaseSync) {
   upsert(d, "issue", ["key"], issues);
   upsert(d, "transition", ["issueKey", "at", "from", "to"], transitions);
   upsert(d, "pull", ["id"], pulls);
+}
+
+/**
+ * Review activity for the sample pull requests, read from their pull rows so older sample files get it too.
+ * Its own generator: seedDemo's random calls and the pull rows stay as they were. The first review is at
+ * firstReviewAt, and nothing happens after the merge or now.
+ */
+export function seedReviewActivity(d: DatabaseSync) {
+  const { rnd, pick } = generator(20262);
+  const nowMs = Date.now();
+  const rows = d
+    .prepare("SELECT id, author, createdAt, firstReviewAt, mergedAt FROM pull ORDER BY createdAt, id")
+    .all() as unknown as {
+    id: string;
+    author: string;
+    createdAt: string;
+    firstReviewAt: string | null;
+    mergedAt: string | null;
+  }[];
+  const out: PullActivity[] = rows.map((p) => {
+    const others = PEOPLE.map((x) => x[2]).filter((l) => l.toLowerCase() !== p.author.toLowerCase());
+    const first = pick(others as [string, ...string[]]);
+    const second = pick(others.filter((l) => l !== first) as [string, ...string[]]);
+    const created = Date.parse(p.createdAt);
+    const end = p.mergedAt ? Date.parse(p.mergedAt) : nowMs;
+    const fr = p.firstReviewAt ? Date.parse(p.firstReviewAt) : null;
+    /** A time between two others, never after the end. */
+    const between = (a: number, b: number, f: number) => Math.min(end, Math.round(a + (b - a) * f));
+
+    const requests: PullActivity["requests"] = [];
+    const reviews: PullActivity["reviews"] = [];
+    const comments: PullActivity["comments"] = [];
+    const commits: PullActivity["commits"] = [];
+
+    // The first commit; sometimes its checks fail and the next commit passes.
+    if (rnd() < 0.25) {
+      commits.push({ at: iso(created), checks: "failed", checkedAt: iso(between(created, end, 0.02)) });
+      const fix = between(created, fr ?? end, 0.6);
+      commits.push({ at: iso(fix), checks: "passed", checkedAt: iso(between(fix, end, 0.02)) });
+    } else {
+      commits.push({ at: iso(created), checks: "passed", checkedAt: iso(between(created, end, 0.02)) });
+    }
+
+    if (fr !== null) {
+      const asked = between(created, fr, 0.3 + rnd() * 0.3);
+      requests.push({ reviewer: first, at: iso(asked), removedAt: null });
+      // Asked again while the first request is still open: not a new request.
+      if (rnd() < 0.3) requests.push({ reviewer: first, at: iso(between(asked, fr, 0.5)), removedAt: null });
+      // A second reviewer who is asked and never answers; sometimes the request is taken back first.
+      if (rnd() < 0.5) {
+        const q = between(created, fr, 0.2 + rnd() * 0.2);
+        requests.push({
+          reviewer: second,
+          at: iso(q),
+          removedAt: rnd() < 0.5 ? iso(between(q, fr, 0.5)) : null,
+        });
+      }
+      if (rnd() < 0.35) {
+        // Changes requested, then a commit, then approval.
+        reviews.push({ author: first, state: "changes", at: iso(fr) });
+        const fixed = between(fr, end, 0.4);
+        commits.push({ at: iso(fixed), checks: "passed", checkedAt: iso(between(fixed, end, 0.02)) });
+        reviews.push({ author: first, state: "approved", at: iso(between(fixed, end, 0.5)) });
+      } else if (rnd() < 0.3) {
+        reviews.push({ author: first, state: "commented", at: iso(fr) });
+        reviews.push({ author: first, state: "approved", at: iso(between(fr, end, 0.5)) });
+      } else {
+        reviews.push({ author: first, state: "approved", at: iso(fr) });
+      }
+      comments.push({ author: first, at: iso(fr), kind: "review" });
+      if (rnd() < 0.5) comments.push({ author: p.author, at: iso(between(fr, end, 0.5)), kind: "review" });
+      if (rnd() < 0.4) comments.push({ author: first, at: iso(between(fr, end, 0.8)), kind: "issue" });
+    } else if (rnd() < 0.6) {
+      requests.push({ reviewer: first, at: iso(between(created, end, 0.3)), removedAt: null });
+    }
+
+    return {
+      pullId: p.id,
+      readyAt: iso(created),
+      requests,
+      reviews,
+      comments,
+      commits: commits.sort((a, b) => a.at.localeCompare(b.at)),
+    };
+  });
+  upsert(
+    d,
+    "pull_activity",
+    ["pullId"],
+    out.map((a) => ({ pullId: a.pullId, data: JSON.stringify(a) })),
+  );
 }

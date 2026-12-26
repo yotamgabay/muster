@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, expect, it, vi } from "vitest";
+import { reviewFigures } from "@/lib/reviews";
+import type { ReviewFigures } from "@/lib/types";
 
 const dir = mkdtempSync(join(tmpdir(), "muster-migrate-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -43,4 +45,45 @@ INSERT INTO note (id, memberId, day, text, done) VALUES (1, 1, '2026-01-05', 'As
   expect({ members: again.listMembers(), presence: again.loadSnapshot().presence, notes: again.listNotes() }).toEqual(
     first,
   );
+  // Review activity is new: the table exists, and there is no activity until the next sync.
+  expect(again.listPullActivity()).toEqual([]);
+});
+
+it("gives a sample file from before review activity its sample activity, and keeps its pull requests", async () => {
+  process.env.MUSTER_DATA_DIR = dir;
+  const db = await import("@/lib/db");
+  db.setMode("demo");
+  const before = db.loadSnapshot().pulls;
+  expect(before.length).toBeGreaterThan(0);
+  const activity = db.listPullActivity();
+  expect(activity.length).toBeGreaterThan(0);
+  // The earliest sample review is at firstReviewAt, and every kind of figure has sample values.
+  for (const p of before) {
+    const times = activity
+      .filter((a) => a.pullId === p.id)
+      .flatMap((a) => a.reviews.map((r) => r.at))
+      .sort();
+    expect(times[0] ?? null, p.id).toBe(p.firstReviewAt);
+  }
+  const rows = reviewFigures(db.loadSnapshot(), activity, "2000-01-01", "2100-01-01");
+  const total = (f: (r: ReviewFigures) => number) => rows.reduce((n, r) => n + f(r), 0);
+  expect(total((r) => r.reviewsGiven)).toBeGreaterThan(0);
+  expect(total((r) => r.response.n)).toBeGreaterThan(0);
+  expect(total((r) => r.commentsGiven)).toBeGreaterThan(0);
+  expect(total((r) => r.commentsReceived)).toBeGreaterThan(0);
+  expect(total((r) => r.unanswered)).toBeGreaterThan(0);
+  expect(total((r) => r.closed)).toBeGreaterThan(0);
+  expect(total((r) => r.hours.reviewer)).toBeGreaterThan(0);
+  expect(total((r) => r.hours.author)).toBeGreaterThan(0);
+  expect(total((r) => r.hours.checks)).toBeGreaterThan(0);
+  expect(total((r) => r.checksKnown)).toBeGreaterThan(0);
+  expect(total((r) => r.rounds)).toBeGreaterThan(0);
+  expect(total((r) => r.pullsWithChanges)).toBeGreaterThan(0);
+  // Turn it back into a file from before the table existed.
+  db.db("demo").exec("DROP TABLE pull_activity");
+
+  vi.resetModules();
+  const again = await import("@/lib/db");
+  expect(again.loadSnapshot().pulls).toEqual(before);
+  expect(again.listPullActivity().length).toBeGreaterThan(0);
 });
