@@ -1,5 +1,4 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 /**
  * DNS rebinding: another site's name can be pointed at this computer, and its pages then count as same-origin.

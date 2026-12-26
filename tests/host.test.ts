@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
+import { describe, expect, it } from "vitest";
 import * as edge from "@/proxy";
 
 /** A request to localhost; the Host header is set separately, so the test proves the header is what is read. */
@@ -9,11 +9,20 @@ function request(path: string, init: { host?: string | null; method?: string; he
   return new NextRequest(`http://localhost:4747${path}`, { method: init.method ?? "GET", headers });
 }
 
-const refused = ["evil.example", "evil.example:4747", "localhost.evil.example", "127.0.0.1.evil.example", "localhost@evil.example", "192.168.1.5:4747", ""];
+const refused = [
+  "evil.example",
+  "evil.example:4747",
+  "localhost.evil.example",
+  "127.0.0.1.evil.example",
+  "localhost@evil.example",
+  "192.168.1.5:4747",
+  "",
+];
 
 describe("proxy", () => {
   it("has no matcher, so every request is checked", () => {
-    expect(edge.config).toBeUndefined();
+    // Asked by name: the module has no `config` to read, so the type checker refuses `edge.config`.
+    expect("config" in edge).toBe(false);
   });
 
   it.each(refused)("refuses the Host %j with 403", (host) => {
