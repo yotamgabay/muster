@@ -38,14 +38,16 @@ export function dirOf(text: string): "rtl" | "ltr" {
  */
 export const shown = (text: string) =>
   (dirOf(text) === "rtl"
-    ? text.replace(
-        /(?:(?<!\.)\.+|[!?])(?=\s+[A-Za-z])(?:(?<=(?<![א-ת])[ובהלכמש]{1,3}[-־]?[A-Za-z](?:[\w+#./-]*[\w+#])?(?: +[A-Za-z0-9](?:[\w+#./-]*[\w+#])?)*(?:\.+|[!?]))|(?<=[א-ת](?:[^.!?"'‘“”«»״׳]|(?<=[A-Za-zא-ת])['׳]|[.!?](?!\s))*(?:(?<!\.)\.+|[!?]))(?=\s(?:[^.!?"“”«»״]|[.!?](?![\s"'”»״׳]))*[א-ת]))/g,
-        "$&\u200f",
-      )
+    ? text
+        .replace(
+          /(?:(?<!\.)\.+|[!?])(?=\s+["'“‘«״׳]?[A-Za-z0-9])(?:(?<=(?<![א-ת])[ובהלכמש]{1,3}[-־]?[A-Za-z](?:[\w+#./-]*[\w+#])?(?: +[A-Za-z0-9](?:[\w+#./-]*[\w+#])?)*(?:\.+|[!?]))|(?<=[א-ת](?:[^.!?"'‘“”«»״׳]|(?<=[A-Za-zא-ת])['׳]|[.!?](?!\s))*(?:(?<!\.)\.+|[!?]))(?=\s(?:\s*["“«״][^.!?"“”«»״]*["”»״])?(?:[^.!?"“”«»״]|[.!?](?![\s"'”»״׳]))*[א-ת]))/g,
+          "$&\u200f",
+        )
+        .replace(/(\u200f\s+)(?=(?:["'“‘«״׳]|\d)[^A-Za-zא-ת]*[A-Za-z])/g, "$1\u200e")
     : text
   ).replace(/(?<=[א-ת][-־])(?=[A-Za-z0-9])/g, "\u2060");
 /** The text without the marks shown() adds, also for words copied from the page. */
-export const unmarked = (text: string) => text.replace(/[\u200f\u2060]/g, "");
+export const unmarked = (text: string) => text.replace(/[\u200e\u200f\u2060]/g, "");
 /** Where the character at each place in `text` sits in `drawn` (`text` with marks added), so highlights still land. */
 export function drawnAt(text: string, drawn = shown(text)): (i: number) => number {
   const at: number[] = [];
