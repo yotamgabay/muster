@@ -1,0 +1,146 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { avatarColor, filterItems, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+const members = [
+  { id: 1, name: "Dana Cohen", role: "Backend", active: true },
+  { id: 2, name: "Omer Levi", role: "Frontend", active: false },
+];
+const meetings = [
+  { id: 7, title: "Sprint 12 retro", day: "2026-12-20" },
+  { id: 8, title: "Planning", day: "2026-12-21" },
+];
+
+describe("paletteItems", () => {
+  it("lists the actions, every page, every member and every meeting, in that order", () => {
+    const items = paletteItems(members, meetings, 0);
+    const labels = items.map((i) => i.label);
+    expect(labels.slice(0, 2)).toEqual(["Start standup", "New recording"]);
+    for (const page of ["Today", "Presence", "Sprint", "Meetings", "Team", "Manage team", "Delivery times", "Settings"]) {
+      expect(labels).toContain(page);
+    }
+    expect(items.find((i) => i.label === "Dana Cohen")).toMatchObject({ href: "/people/1", hint: "Backend" });
+    expect(items.find((i) => i.label === "Omer Levi")?.hint).toBe("Frontend · inactive");
+    expect(items.find((i) => i.label === "Planning")).toMatchObject({ href: "/meetings/8", hint: "2026-12-21" });
+    const at = (label: string) => items.findIndex((i) => i.label === label);
+    expect(at("Dana Cohen")).toBeLessThan(at("Planning"));
+  });
+
+  it("links the new recording to the form and the standup to /standup", () => {
+    const items = paletteItems([], [], 0);
+    expect(items.find((i) => i.label === "New recording")?.href).toBe("/meetings?new=1");
+    expect(items.find((i) => i.label === "Start standup")?.href).toBe("/standup");
+  });
+
+  it("offers the recording instead of a new one while a meeting is recorded", () => {
+    const items = paletteItems([], [], 42);
+    expect(items.find((i) => i.label === "Go to recording")?.href).toBe("/meetings/42");
+    expect(items.some((i) => i.label === "New recording")).toBe(false);
+  });
+
+  it("still offers the actions and pages with no members or meetings", () => {
+    const items = paletteItems([], [], 0);
+    expect(items.map((i) => i.label)).toContain("Start standup");
+    expect(items.map((i) => i.label)).toContain("Today");
+    expect(items.every((i) => i.href.length > 0)).toBe(true);
+  });
+});
+
+describe("filterItems", () => {
+  const items = paletteItems(members, meetings, 0);
+
+  it("matches case-insensitively and needs every word", () => {
+    expect(filterItems(items, "DANA").map((i) => i.label)).toEqual(["Dana Cohen"]);
+    expect(filterItems(items, "sprint retro").map((i) => i.label)).toEqual(["Sprint 12 retro"]);
+    expect(filterItems(items, "sprint zebra")).toEqual([]);
+  });
+
+  it("matches the hint too, and keeps the order", () => {
+    expect(filterItems(items, "backend").map((i) => i.label)).toEqual(["Dana Cohen"]);
+    const pages = filterItems(items, "e").map((i) => i.id);
+    expect(pages.indexOf("page:/presence")).toBeLessThan(pages.indexOf("page:/planner"));
+  });
+
+  it("shows at most 50 items", () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({ id: 100 + i, title: `Meeting ${i}`, day: "2026-01-01" }));
+    expect(filterItems(paletteItems([], many, 0), "meeting")).toHaveLength(50);
+    expect(filterItems(paletteItems([], many, 0), "")).toHaveLength(50);
+  });
+});
+
+describe("moveIndex", () => {
+  it("moves with the arrows and wraps at both ends", () => {
+    expect(moveIndex(0, "ArrowDown", 3)).toBe(1);
+    expect(moveIndex(2, "ArrowDown", 3)).toBe(0);
+    expect(moveIndex(0, "ArrowUp", 3)).toBe(2);
+    expect(moveIndex(1, "ArrowUp", 3)).toBe(0);
+  });
+  it("jumps to the ends with Home and End, and ignores other keys", () => {
+    expect(moveIndex(1, "Home", 3)).toBe(0);
+    expect(moveIndex(0, "End", 3)).toBe(2);
+    expect(moveIndex(1, "Enter", 3)).toBeNull();
+    expect(moveIndex(0, "ArrowDown", 0)).toBeNull();
+  });
+});
+
+describe("isPaletteKey", () => {
+  const press = (over: Partial<{ key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }>) => ({
+    key: "k",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    ...over,
+  });
+  it("is true for Ctrl+K and Cmd+K", () => {
+    expect(isPaletteKey(press({ ctrlKey: true }))).toBe(true);
+    expect(isPaletteKey(press({ metaKey: true }))).toBe(true);
+  });
+  it("is false for a plain k, and for Alt", () => {
+    expect(isPaletteKey(press({}))).toBe(false);
+    expect(isPaletteKey(press({ altKey: true }))).toBe(false);
+    expect(isPaletteKey(press({ ctrlKey: true, altKey: true }))).toBe(false);
+  });
+});
+
+describe("avatarColor", () => {
+  it("gives the same colour for the same name, from a fixed set", () => {
+    expect(avatarColor("Dana Cohen")).toBe(avatarColor("Dana Cohen"));
+    const seen = new Set(["Dana", "Omer", "Noa", "Yael", "Ben", "Tal", "Gil", "Maya"].map(avatarColor));
+    for (const c of seen) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+    expect(seen.size).toBeGreaterThan(1);
+  });
+});
+
+describe("design tokens and DESIGN.md", () => {
+  it("DESIGN.md names the approved colours", () => {
+    const design = read("../DESIGN.md");
+    for (const hex of ["#fbfbfa", "#e7e7e4", "#0f6f68", "#c2410c", "#0e3336", "#f97316"]) {
+      expect(design).toContain(hex);
+    }
+  });
+
+  it("globals.css holds the light values, each with a dark pair", () => {
+    const css = read("../src/app/globals.css");
+    const pairs: [string, string, string][] = [
+      ["ground", "#fbfbfa", "#101213"],
+      ["panel", "#ffffff", "#17191a"],
+      ["sunk", "#f2f2f0", "#202324"],
+      ["line", "#e7e7e4", "#2c3032"],
+      ["ink", "#17191a", "#eceeee"],
+      ["dim", "#6f7476", "#9aa0a3"],
+      ["brand", "#0f6f68", "#3fb5ab"],
+      ["accent", "#c2410c", "#f08a50"],
+      ["side", "#0e3336", "#0a2628"],
+      ["side-raised", "#17464a", "#12373a"],
+    ];
+    for (const [name, light, dark] of pairs) {
+      expect(css).toContain(`--c-${name}: light-dark(${light}, ${dark});`);
+    }
+    expect(css).toContain("--c-spark: #f97316;");
+    expect(css).toContain("--color-spark: var(--c-spark);");
+    expect(css).toContain("font-size: 13.5px;");
+    expect(css).toContain("font-variant-numeric: tabular-nums;");
+  });
+});

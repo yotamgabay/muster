@@ -137,8 +137,14 @@ function MeetingItems({ meetings }: { meetings: MeetingRow[] }) {
   );
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const { q } = await searchParams;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; new?: string | string[] }>;
+}) {
+  const { q, new: fresh } = await searchParams;
+  // The palette sends ?new=<time> each time, so the form focuses Record again even when it is already open.
+  const freshKey = typeof fresh === "string" ? fresh : "";
   const words = typeof q === "string" ? unmarked(q).trim().slice(0, 100) : "";
   const meetings = meetingRows();
   return (
@@ -154,7 +160,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
         <>
           <Panel title="New meeting" className="mb-4">
             {getMode() === "live" ? (
-              <NewMeeting today={today()} />
+              <NewMeeting today={today()} focusKey={freshKey} />
             ) : (
               <p>
                 <Link href="/settings" className="font-medium underline underline-offset-2">

@@ -1,15 +1,18 @@
 import type { ComponentProps, ReactNode } from "react";
+import { avatarColor } from "@/lib/palette";
 import type { PresenceStatus } from "@/lib/types";
 
-/** Page title row. `actions` sit on the right. */
+/** The one white bar at the top of every page: title, a short subtitle, and the main actions on the right. */
 export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0">
-        <h1 className="text-3xl font-medium leading-tight tracking-tight sm:text-4xl">{title}</h1>
-        {sub && <p className="mt-1 max-w-[70ch] text-dim">{sub}</p>}
+    <header className="-order-2 -mx-4 mb-6 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-2 sm:-mx-6 sm:px-6">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+        <h1 className="text-[15px] font-semibold leading-snug">
+          <bdi>{title}</bdi>
+        </h1>
+        {sub && <p className="text-xs text-dim">{sub}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
@@ -30,11 +33,11 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-lg ${tone} p-4 sm:p-5 ${className}`}>
+    <section className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            {title && <h2 className="text-lg font-medium leading-snug">{title}</h2>}
+            {title && <h2 className="text-xs font-semibold text-dim">{title}</h2>}
             {note && <p className="text-sm text-dim">{note}</p>}
           </div>
           {actions}
@@ -57,7 +60,7 @@ export function Fold({
   className?: string;
 }) {
   return (
-    <details className={`group min-w-0 rounded-lg bg-panel ${className}`}>
+    <details className={`group min-w-0 rounded-[10px] border border-line bg-panel ${className}`}>
       <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
         <svg
           aria-hidden
@@ -75,7 +78,7 @@ export function Fold({
     </details>
   );
 }
-const BTN = "inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 font-medium transition-colors";
+const BTN = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors";
 export const buttonClass = {
   primary: `${BTN} bg-brand text-on-brand hover:brightness-110`,
   plain: `${BTN} border border-line bg-panel hover:border-ink`,
@@ -112,7 +115,7 @@ export function Field({
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-md border border-dashed border-line p-6 text-center">
+    <div className="rounded-[10px] border border-dashed border-line p-6 text-center">
       <p className="font-medium">{title}</p>
       {children && <div className="mt-1 text-dim">{children}</div>}
     </div>
@@ -130,14 +133,19 @@ export const PRESENCE_META: Record<PresenceStatus, { label: string; letter: stri
 export function PresenceTag({ status }: { status: PresenceStatus | null }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
-      <span aria-hidden className={`size-3 rounded-sm ${status ? PRESENCE_META[status].bg : "border border-dim"}`} />
+      <span aria-hidden className={`size-2 rounded-full ${status ? PRESENCE_META[status].bg : "border border-dim"}`} />
       {status ? PRESENCE_META[status].label : "Not marked"}
     </span>
   );
 }
+/** Initials on a colour that always belongs to this name, so a person keeps their colour. */
 export function Initials({ name }: { name: string }) {
   return (
-    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-sunk text-sm font-medium">
+    <span
+      aria-hidden
+      className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium"
+      style={{ backgroundColor: avatarColor(name), color: "#ffffff" }}
+    >
       {name
         .split(/\s+/)
         .map((w) => w[0])

@@ -3,9 +3,11 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Nav } from "@/components/nav";
+import { Nav, SettingsLink } from "@/components/nav";
+import { Palette } from "@/components/palette";
 import { ThemeSwitch } from "@/components/theme-switch";
-import { getMode } from "@/lib/db";
+import { getMode, listMembers } from "@/lib/db";
+import { listMeetings } from "@/lib/meetings/store";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 import { RecorderBadge } from "./meetings/recorder-badge";
@@ -19,10 +21,14 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const meetings = listMeetings();
+  const recent = meetings.slice(0, 3);
+  const members = listMembers().map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active }));
+  const palette = meetings.map((m) => ({ id: m.id, title: m.title, day: m.day }));
   return (
     <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
       <body>
-        <div className="lg:grid lg:min-h-screen lg:grid-cols-[208px_minmax(0,1fr)]">
+        <div className="lg:grid lg:min-h-screen lg:grid-cols-[224px_minmax(0,1fr)]">
           <aside className="bg-side text-side-ink">
             <div className="flex flex-wrap items-center justify-between gap-y-2 p-4 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-y-0 lg:overflow-y-auto">
               <Link href="/" className="flex items-center gap-2 px-3 text-xl font-medium tracking-tight lg:mb-6">
@@ -35,20 +41,41 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                     strokeLinejoin="round"
                     className="stroke-side-ink"
                   />
-                  <circle cx="32" cy="14" r="7.5" className="fill-[#ff7a3c]" />
+                  <circle cx="32" cy="14" r="7.5" className="fill-spark" />
                 </svg>
                 Muster
               </Link>
+              <div className="w-full lg:mb-4">
+                <Palette members={members} meetings={palette} />
+              </div>
               <Nav />
+              {recent.length > 0 && (
+                <section aria-label="Recent meetings" className="hidden lg:mt-6 lg:block">
+                  <h2 className="px-3 pb-1 text-xs font-semibold text-side-dim">Recent meetings</h2>
+                  <ul>
+                    {recent.map((m) => (
+                      <li key={m.id}>
+                        <Link
+                          href={`/meetings/${m.id}`}
+                          className="block truncate rounded-lg px-3 py-1 text-left text-sm text-side-dim hover:bg-side-raised hover:text-side-ink"
+                        >
+                          <bdi>{m.title}</bdi>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <div className="contents lg:mt-auto lg:block">
                 <RecorderBadge />
+                <SettingsLink />
                 <ThemeSwitch initial={theme} />
               </div>
             </div>
           </aside>
-          <main className="mx-auto w-full max-w-[1320px] min-w-0 px-4 py-6 sm:px-8 sm:py-10">
+          <main className="flex min-w-0 flex-col px-4 pb-8 sm:px-6">
             {getMode() === "demo" && (
-              <p className="mb-6 rounded-md bg-sunk px-3 py-2 text-sm">
+              <p className="-order-1 mt-4 rounded-md bg-sunk px-3 py-2 text-sm">
                 You’re looking at a sample team.{" "}
                 <Link href="/settings" className="font-medium underline underline-offset-2">
                   Switch to your own data
