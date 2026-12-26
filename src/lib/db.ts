@@ -76,9 +76,11 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addPointOwnerColumns(d);
     open.set(file, d);
     if (mode === "demo") {
-      seedIfEmpty(d);
-      if (!hadMeetings) addSampleMeeting(d);
-      if (!hadActivity) tx(d, () => seedReviewActivity(d));
+      // A const keeps the narrowed type inside the closure below.
+      const conn: DatabaseSync = d;
+      seedIfEmpty(conn);
+      if (!hadMeetings) addSampleMeeting(conn);
+      if (!hadActivity) tx(conn, () => seedReviewActivity(conn));
     }
   }
   return d;

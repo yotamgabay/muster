@@ -136,7 +136,7 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
     let rounds = 0;
     let pullsWithChanges = 0;
     for (const item of closedPulls) {
-      const { a, p } = item;
+      const { a } = item;
       if (a.commits.some((c) => c.checks !== null)) checksKnown++;
 
       // Changes requested by others: a new round unless no commit came between two of them.
@@ -148,7 +148,8 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
       if (changes.length) pullsWithChanges++;
       let prev: number | null = null;
       for (const t of changes) {
-        if (prev === null || commitTimes.some((c) => c > prev && c <= t)) rounds++;
+        const before = prev;
+        if (before === null || commitTimes.some((c) => c > before && c <= t)) rounds++;
         prev = t;
       }
 
@@ -192,7 +193,8 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
     const failing: [number, number][] = [];
     commits.forEach((c, i) => {
       if (c.checks !== "failed" || !c.checkedAt) return;
-      const next = commits[i + 1] ? ms(commits[i + 1]!.at) : to;
+      const following = commits[i + 1];
+      const next = following ? ms(following.at) : to;
       failing.push([ms(c.checkedAt), next]);
     });
 
@@ -204,10 +206,12 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
     let approved = false;
     let ei = 0;
     for (let i = 0; i + 1 < cuts.length; i++) {
-      const x = cuts[i]!;
-      const y = cuts[i + 1]!;
-      while (ei < events.length && events[ei]!.at <= x) {
-        const e = events[ei++]!;
+      const x = cuts[i];
+      const y = cuts[i + 1];
+      if (x === undefined || y === undefined) continue;
+      let e = events[ei];
+      while (e && e.at <= x) {
+        ei++;
         if (e.type === "request") {
           state = "reviewer";
           approved = false;
@@ -218,6 +222,7 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
           if (e.type === "approved") approved = true;
           if (e.type === "changes") approved = false;
         }
+        e = events[ei];
       }
       const checking = failing.some(([a0, b0]) => a0 <= x && y <= b0);
       const bucket = checking ? "checks" : state;
