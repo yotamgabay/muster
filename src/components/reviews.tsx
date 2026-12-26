@@ -25,14 +25,19 @@ const daysOnly = (n: number | null) => (n === null ? "–" : formatDays(n).repla
 const few = (n: number) => (n > 0 && n < FEW ? `Only ${n}, too few to judge` : undefined);
 /** Average working days per closed pull request: hours in total over the count, then over 24. */
 const perPull = (hours: number, closed: number) => (closed === 0 ? null : hours / closed / 24);
+/** Failing checks per pull request; null when no check result is known, so it is not shown as zero. */
+const checksPerPull = (r: ReviewTotals) => (r.checksKnown === 0 ? null : perPull(r.hours.checks, r.closed));
 /** The three averages in words, for the earlier period. */
 const timeText = (r: ReviewTotals) =>
-  `reviewer ${daysOnly(perPull(r.hours.reviewer, r.closed))} days, author ${daysOnly(perPull(r.hours.author, r.closed))} days, checks ${daysOnly(perPull(r.hours.checks, r.closed))} days, from ${r.closed} pull requests`;
+  `reviewer ${daysOnly(perPull(r.hours.reviewer, r.closed))} days, author ${daysOnly(perPull(r.hours.author, r.closed))} days, checks ${formatDays(checksPerPull(r))}, from ${r.closed} pull requests`;
 /** Time to close says what it counts, and what is missing from it. */
 function closeExtra(now: ReviewTotals): string | undefined {
   if (now.closed === 0) return undefined;
-  if (now.closed < FEW) return few(now.closed);
-  return now.checksKnown < now.closed ? `Check results known for ${now.checksKnown} of ${now.closed}` : undefined;
+  const notes = [
+    now.closed < FEW ? few(now.closed) : undefined,
+    now.checksKnown < now.closed ? `Check results known for ${now.checksKnown} of ${now.closed}` : undefined,
+  ].filter((x): x is string => x !== undefined);
+  return notes.length ? notes.join(". ") : undefined;
 }
 const answeredText = (n: number) => (n === 0 ? "No requests answered" : `${n} answered${few(n) ? ", too few" : ""}`);
 
@@ -108,7 +113,7 @@ export function ReviewPanel({
   const parts = [
     ["Waiting for reviewer", perPull(now.hours.reviewer, closed)],
     ["Waiting for author", perPull(now.hours.author, closed)],
-    ["Failing checks", perPull(now.hours.checks, closed)],
+    ["Failing checks", checksPerPull(now)],
   ] as const;
 
   return (
@@ -126,7 +131,7 @@ export function ReviewPanel({
         <Row
           label="Reviews given"
           value={String(now.reviewsGiven)}
-          what="Other people’s pull requests reviewed"
+          what={team ? "Pull requests reviewed, counted once for each reviewer" : "Other people’s pull requests reviewed"}
           earlier={e((r) => String(r.reviewsGiven))}
         />
         <Row
@@ -251,7 +256,7 @@ export function ReviewByPerson({ people }: { people: PersonReviews[] }) {
             const avg = (r: ReviewFigures) => [
               perPull(r.hours.reviewer, r.closed),
               perPull(r.hours.author, r.closed),
-              perPull(r.hours.checks, r.closed),
+              checksPerPull(r),
             ];
             return (
               <tr key={id} className="align-top">
@@ -267,7 +272,9 @@ export function ReviewByPerson({ people }: { people: PersonReviews[] }) {
                   <Cell
                     value={formatHours(now.response.median)}
                     sub={answeredText(now.response.n)}
-                    before={b((r) => (r.response.n === 0 ? "no data" : formatHours(r.response.median)))}
+                    before={b((r) =>
+                      r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
+                    )}
                   />
                 </td>
                 <td className="py-3 pr-4">
@@ -287,7 +294,9 @@ export function ReviewByPerson({ people }: { people: PersonReviews[] }) {
                         ? "No pull requests closed"
                         : `${now.closed} closed${few(now.closed) ? ", too few" : ""}`
                     }
-                    before={b((r) => (r.closed === 0 ? "no data" : avg(r).map(daysOnly).join(" / ")))}
+                    before={b((r) =>
+                      r.closed === 0 ? "no data" : `${avg(r).map(daysOnly).join(" / ")}, ${r.closed} closed`,
+                    )}
                   />
                 </td>
                 <td className="py-3 pr-4">

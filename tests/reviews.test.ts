@@ -277,6 +277,18 @@ describe("review periods", () => {
     expect(p.before).toEqual({ start: "2025-12-29", end: "2026-01-06", sprint: null });
   });
 
+  it("does not take a sprint that ran in parallel as the sprint before", () => {
+    const alone = reviewPeriods(snap({ sprints: [S2] }), NOW).before;
+    // A closed sprint inside S2's dates ran at the same time, so it is not the sprint before.
+    const inner = sprintAt(4, "Inner", noon(2026, 0, 8), noon(2026, 0, 13));
+    expect(reviewPeriods(snap({ sprints: [inner, S2] }), NOW).before).toEqual(alone);
+    expect(reviewPeriods(snap({ sprints: [S1, inner, S2] }), NOW).before).toEqual({
+      start: "2025-12-24",
+      end: "2026-01-06",
+      sprint: "S1",
+    });
+  });
+
   it("uses the last 30 days when no sprint ended within them, and the 30 days before", () => {
     const old = sprintAt(3, "Old", noon(2025, 10, 10), noon(2025, 11, 1));
     for (const sprints of [[], [old]]) {
