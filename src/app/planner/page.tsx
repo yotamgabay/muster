@@ -57,11 +57,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         sub={`${running ? "What is left: " : ""}${formatDay(sel.start)} to ${formatDay(sel.end)}, ${plural(workingDays, "working day")}.${sel.capped ? ` Shortened to ${MAX_DAYS} days.` : ""}${sel.estimated ? " Jira has no dates for this sprint, so these are a guess." : ""}`}
         actions={
           <>
-            <DialogButton
-              label="Change dates"
-              title="Choose another sprint or dates"
-              mark={<SourceMark from="jira" />}
-            >
+            <DialogButton label="Change dates" title="Choose another sprint or dates" mark={<SourceMark from="jira" />}>
               <RangeForm
                 selected={sel.sprintId}
                 start={sel.start}

@@ -5,7 +5,7 @@ import { AttentionList, TeamTable } from "@/app/today";
 import { FinishedTable } from "@/components/charts";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { Trends } from "@/components/trends";
-import { type Attention, talkingPoints, type TeamRow } from "@/lib/brief";
+import { type Attention, type TeamRow, talkingPoints } from "@/lib/brief";
 import type { ActiveFlow } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
@@ -143,7 +143,7 @@ it("marks review items from GitHub, blocked and slow items from Jira, and presen
 });
 
 it("writes Ticket, and marks Dev and Review from GitHub only when pull requests back them", () => {
-  const done: (IssueFlow & { doneDay: string }) = {
+  const done: IssueFlow & { doneDay: string } = {
     issue: issue("A-1", { status: "Done", statusCategory: "done", url: "u/A-1" }),
     memberId: 1,
     pull: null,
@@ -177,9 +177,7 @@ it("says the review note comes from Jira statuses when there are no pull request
 
 it("carries a source on each conversation starter, and none on the vacation prompt", () => {
   const s = base({
-    issues: [
-      issue("A-1", { status: "Done", statusCategory: "done", assigneeId: "j1", resolvedAt: at(6, 17) }),
-    ],
+    issues: [issue("A-1", { status: "Done", statusCategory: "done", assigneeId: "j1", resolvedAt: at(6, 17) })],
     transitions: [
       { issueKey: "A-1", at: at(5, 9), from: "To Do", to: "In Progress" },
       { issueKey: "A-1", at: at(6, 17), from: "In Progress", to: "Done" },

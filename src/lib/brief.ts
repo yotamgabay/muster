@@ -481,8 +481,7 @@ export function talkingPoints(
     (f) => f.memberId === memberId && f.doneAt && toDay(new Date(f.doneAt)) >= addDays(day, -14),
   );
   const best = [...recent].sort((a, b) => (b.issue.points ?? 0) - (a.issue.points ?? 0))[0];
-  if (best)
-    out.push({ text: `Finished ${best.issue.key}, ${best.issue.summary}. Worth a mention.`, from: "jira" });
+  if (best) out.push({ text: `Finished ${best.issue.key}, ${best.issue.summary}. Worth a mention.`, from: "jira" });
   for (const { flow } of overdue(s, flows, day)
     .filter((x) => x.flow.memberId === memberId)
     .slice(0, 2)) {

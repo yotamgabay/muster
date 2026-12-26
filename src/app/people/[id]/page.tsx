@@ -236,7 +236,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
                 {hasWork && (
                   <>
-                    <Panel title={<>Week by week <SourceMark from="jira" /></>}>
+                    <Panel
+                      title={
+                        <>
+                          Week by week <SourceMark from="jira" />
+                        </>
+                      }
+                    >
                       <WeeklyTrend points={weeklyTrend(s, start, end, member.id)} />
                     </Panel>
                     <Panel
@@ -316,7 +322,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
                 />
               </div>
             </Panel>
-            <Panel title={<>In progress now <SourceMark from="jira" /></>}>
+            <Panel
+              title={
+                <>
+                  In progress now <SourceMark from="jira" />
+                </>
+              }
+            >
               {me.inProgress.length ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left">
