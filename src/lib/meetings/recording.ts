@@ -17,7 +17,7 @@ import { createInterface } from "node:readline";
 import type { Report, Spoken } from "../../worker/transcribe";
 import { DIR, getMode, getSettings, type Mode } from "../db";
 import type { Transcript } from "../types";
-import { getMeeting, getRecording, saveTranscript, setRecording } from "./store";
+import { getMeeting, getRecording, openRecordings, saveTranscript, setRecording } from "./store";
 
 /** 16 kHz mono, 16 bit: what the speech model listens to, and about 115 MB an hour. */
 export const RATE = 16_000;
@@ -188,4 +188,13 @@ export function stopTranscribing(id: number) {
 /** A meeting that can still take in sound. */
 export function takesSound(id: number, state: string | undefined): boolean {
   return state === "recording" && getMeeting(id) !== null;
+}
+
+/** Whether a meeting is being recorded or transcribed now. A recording whose sound stopped ten minutes ago is abandoned. */
+export function busy(): boolean {
+  if (running.size) return true;
+  const since = Date.now() - 10 * 60_000;
+  return openRecordings().some(
+    ({ mode, id }) => (statSync(soundFile(id, mode), { throwIfNoEntry: false })?.mtimeMs ?? 0) > since,
+  );
 }
