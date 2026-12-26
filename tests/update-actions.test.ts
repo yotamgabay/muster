@@ -201,9 +201,10 @@ describe("installUpdate", () => {
     const meetings = await import("@/app/meetings/actions");
     flags.musterRestarting = true;
     try {
-      expect(
-        await meetings.startRecording({ title: "Late", day: "2026-03-01", kind: "retro" }, 3),
-      ).toEqual({ ok: false, message: "Muster is restarting for an update. Start the recording when it is back." });
+      expect(await meetings.startRecording({ title: "Late", day: "2026-03-01", kind: "retro" }, 3)).toEqual({
+        ok: false,
+        message: "Muster is restarting for an update. Start the recording when it is back.",
+      });
     } finally {
       flags.musterRestarting = false;
     }

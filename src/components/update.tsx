@@ -64,7 +64,9 @@ function Install({ tone }: { tone: string }) {
       </Button>
       {recorder.status !== "idle" && <p className={`mt-1 text-sm ${tone}`}>Finish the recording first.</p>}
       {phase === "restarting" && <p className={`mt-1 text-sm ${tone}`}>Restarting…</p>}
-      {phase === "late" && <p className={`mt-1 text-sm ${tone}`}>Muster is taking long to start. Run the start file again.</p>}
+      {phase === "late" && (
+        <p className={`mt-1 text-sm ${tone}`}>Muster is taking long to start. Run the start file again.</p>
+      )}
       {!busy && problem && <p className={`mt-1 text-sm ${tone}`}>{problem}</p>}
     </div>
   );
