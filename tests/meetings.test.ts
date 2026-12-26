@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -486,5 +486,18 @@ describe("sound", () => {
     expect(await call(id, 8, piece)).toBe(404);
     await actions.removeMeeting(id);
     expect((await get()).status).toBe(404);
+  });
+
+  it("keeps taking the pieces of a live recording after the switch to the sample team", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 0);
+    const piece = new Uint8Array([1, 2, 3, 4]);
+    expect(await call(id, 0, piece)).toBe(204);
+    db.setMode("demo");
+    const status = await call(id, 4, piece);
+    db.setMode("live");
+    expect(status).toBe(204);
+    expect(statSync(join(dir, "sound", `live-${id}.pcm`)).size).toBe(8);
+    expect(existsSync(join(dir, "sound", `demo-${id}.pcm`))).toBe(false);
+    await actions.removeMeeting(id);
   });
 });

@@ -1,6 +1,6 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
 import type { DatabaseSync } from "node:sqlite";
-import { all, db, getMode, type Mode, tx, upsert } from "../db";
+import { all, allIn, db, getMode, type Mode, tx, upsert } from "../db";
 import type {
   Meeting,
   MeetingKind,
@@ -14,7 +14,8 @@ import type {
 } from "../types";
 
 export const listMeetings = () => all<Meeting>("SELECT * FROM meeting ORDER BY day DESC, id DESC");
-export const getMeeting = (id: number) => all<Meeting>("SELECT * FROM meeting WHERE id=?", id)[0] ?? null;
+export const getMeeting = (id: number, mode: Mode = getMode()) =>
+  allIn<Meeting>(mode, "SELECT * FROM meeting WHERE id=?", id)[0] ?? null;
 /** A meeting as the list shows it: with what still has to happen before its summary is there. */
 export type MeetingRow = Meeting & { next: "" | "transcribing" | "transcript" | "names" | "writing" | "summary" };
 export const meetingRows = () =>
@@ -222,8 +223,8 @@ export function addRecording(m: About, people: number): number {
     return id;
   });
 }
-export function getRecording(meetingId: number): Recording | null {
-  const r = all<Recording & { runner: string }>("SELECT * FROM recording WHERE meetingId=?", meetingId)[0];
+export function getRecording(meetingId: number, mode: Mode = getMode()): Recording | null {
+  const r = allIn<Recording & { runner: string }>(mode, "SELECT * FROM recording WHERE meetingId=?", meetingId)[0];
   if (!r) return null;
   const { runner, ...rec } = r;
   if (r.state !== "working" || runner === RUNNER) return rec;
@@ -236,8 +237,8 @@ export function setRecording(mode: Mode, meetingId: number, patch: Partial<Omit<
     .run(RUNNER, ...keys.map((k) => patch[k] ?? null), meetingId);
 }
 /** One at a time: each one keeps half of the processor busy. */
-export const transcribing = () =>
-  !!db().prepare("SELECT 1 FROM recording WHERE state='working' AND runner=?").get(RUNNER);
+export const transcribing = (mode: Mode = getMode()) =>
+  !!db(mode).prepare("SELECT 1 FROM recording WHERE state='working' AND runner=?").get(RUNNER);
 
 /** Meetings whose recording has not been finished, in both data sets. */
 export const openRecordings = (): { mode: Mode; id: number }[] =>

@@ -145,6 +145,28 @@ describe("following a recording", () => {
     expect(await actions.startTranscript(id, 2)).toEqual({ ok: false, message: "Nothing was recorded." });
     expect(follower.kill).toHaveBeenCalled();
   });
+
+  it("transcribes a recording with a follower after the switch to the sample team", async () => {
+    const id = (await actions.startRecording(about, 2, true)).id as number;
+    writeSound(id);
+    db.setMode("demo");
+    const started = await actions.startTranscript(id, 2);
+    db.setMode("live");
+    expect(started.ok).toBe(true);
+    expect(store.getRecording(id)?.state).toBe("working");
+
+    await actions.stopTranscript(id);
+  });
+
+  it("transcribes a recording without a follower after the switch to the sample team", async () => {
+    const id = (await actions.startRecording(about, 2)).id as number;
+    writeSound(id);
+    db.setMode("demo");
+    const started = await actions.startTranscript(id, 2);
+    db.setMode("live");
+    expect(started.ok).toBe(true);
+    expect(store.getRecording(id)?.state).toBe("working");
+  });
 });
 
 /** Writes sound for a meeting, as the recorder would have sent it. */
