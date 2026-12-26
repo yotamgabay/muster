@@ -69,6 +69,7 @@ function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot 
       hebrewHolidays: false,
       llmUrl: "",
       summaryModel: "",
+      wordsModel: "fast",
     },
   };
 }

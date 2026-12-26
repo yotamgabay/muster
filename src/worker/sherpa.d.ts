@@ -29,7 +29,7 @@ declare module "sherpa-onnx-node" {
   export class OfflineRecognizer {
     constructor(config: object);
     createStream(): OfflineStream;
-    decodeAsync(s: OfflineStream): Promise<{ text: string }>;
+    decodeAsync(s: OfflineStream): Promise<{ text: string; tokens: string[]; timestamps: number[] }>;
   }
   export class SpeakerEmbeddingExtractor {
     constructor(config: object);

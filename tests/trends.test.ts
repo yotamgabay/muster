@@ -57,6 +57,7 @@ function snap(tasks: { day: string; points: number; length: number }[], over: Pa
       hebrewHolidays: false,
       llmUrl: "",
       summaryModel: "",
+      wordsModel: "fast",
     },
     ...over,
   };

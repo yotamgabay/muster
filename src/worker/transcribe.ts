@@ -2,13 +2,14 @@
  * Turns a recording into a transcript with names for each voice, on this computer.
  * Runs as its own process: speech models need up to two gigabytes, and it goes back the moment this ends.
  *
- *   node transcribe.ts <recording.pcm> <models folder> <people, 0 = find out> <threads>
+ *   node transcribe.ts <recording.pcm> <models folder> <people, 0 = find out> <threads> <words: fast or accurate>
  *
  * The recording is 16 kHz mono, 16 bit. Reports one JSON object per line on stdout; see Report.
  */
 import { fork } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  appendFileSync,
   closeSync,
   createReadStream,
   existsSync,
@@ -25,6 +26,7 @@ import { open, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import type { WordsModel } from "../lib/types.ts";
 import { cluster, type Local, type Turn, toTurns, windows } from "./voices.ts";
 
 const RATE = 16_000;
@@ -77,15 +79,40 @@ const FILES = {
     "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
     816_730,
   ],
+  fastEncoder: [
+    "https://github.com/yotamgabay/muster/releases/download/models-he-1/encoder.onnx",
+    "bd57c17cc97c80a281a842b8e805379e81bfcfa4019cb8fd9f5d5380ecaa978e",
+    655_515_393,
+  ],
+  fastDecoder: [
+    "https://github.com/yotamgabay/muster/releases/download/models-he-1/decoder.onnx",
+    "8f1b19e225299ccb557182e8f2bfd7e28b6522ea00bfdfe8ba694d0dd9efbad3",
+    7_257_753,
+  ],
+  fastJoiner: [
+    "https://github.com/yotamgabay/muster/releases/download/models-he-1/joiner.onnx",
+    "5f6e2556b3d57aecc6ec17bd428b0b0464cd3db19af2ea912f63a9a422d50f6b",
+    1_739_080,
+  ],
+  fastTokens: [
+    "https://github.com/yotamgabay/muster/releases/download/models-he-1/tokens.txt",
+    "1329afd679db2a4da56fbc69aa370c1530c94a53ebe7e3b9d3c879185d0afd34",
+    11_924,
+  ],
 } as const satisfies Record<string, readonly [path: string, sha256: string, bytes: number]>;
 
 export { FILES };
 
 type Models = Record<keyof typeof FILES, string>;
-/** The words of the meeting transcript (Whisper, about 1 GB), and everything else (the live words, voices). */
-const WORDS: (keyof Models)[] = ["wordsEncoder", "wordsDecoder", "wordsTokens"];
+/** The words of the meeting transcript: Fast (Parakeet) or Most accurate (Whisper, about 1 GB). Each choice has its own files. */
+const WORDS: Record<WordsModel, (keyof Models)[]> = {
+  fast: ["fastEncoder", "fastDecoder", "fastJoiner", "fastTokens"],
+  accurate: ["wordsEncoder", "wordsDecoder", "wordsTokens"],
+};
+/** The encoder of the fast model lacks one metadata entry that sherpa-onnx needs; see getModels. */
+const FAST_FIX = Buffer.from("72130a0375726c120c706172616b6565742d746474", "hex");
 const ALL = Object.keys(FILES) as (keyof Models)[];
-const LIGHT = ALL.filter((n) => !WORDS.includes(n));
+const LIGHT = ALL.filter((n) => !WORDS.fast.includes(n) && !WORDS.accurate.includes(n));
 
 export interface Word {
   at: number;
@@ -109,7 +136,7 @@ class Told extends Error {}
 export const report = (r: Report) =>
   new Promise<void>((sent) => process.stdout.write(`${JSON.stringify(r)}\n`, () => sent()));
 
-/* Models: fetched once, about 1 GB */
+/* Models: fetched once; each words choice only when it is picked */
 
 async function sha256(file: string) {
   const hash = createHash("sha256");
@@ -119,7 +146,7 @@ async function sha256(file: string) {
 async function download(url: string, file: string, onBytes: (n: number) => void) {
   const res = await fetch(url).catch(() => null);
   if (!res?.ok || !res.body)
-    throw new Told(`Could not download the speech model from huggingface.co. Check that your network allows it.`);
+    throw new Told(`Could not download the speech model from ${new URL(url).hostname}. Check that your network allows it.`);
   const out = await open(file, "w", 0o600);
   try {
     for await (const part of res.body) {
@@ -144,7 +171,7 @@ export function clearParts(dir: string) {
     }
   }
 }
-async function getModels(dir: string, names: (keyof Models)[] = ALL): Promise<Models> {
+export async function getModels(dir: string, names: (keyof Models)[] = ALL): Promise<Models> {
   mkdirSync(dir, { recursive: true });
   clearParts(dir);
   // The fingerprint is part of the name, so a finished file never needs checking again and an update gets its own.
@@ -156,7 +183,8 @@ async function getModels(dir: string, names: (keyof Models)[] = ALL): Promise<Mo
   for (const n of missing) {
     const part = `${path(n)}.${process.pid}.part`;
     try {
-      await download(`${HOST}/${FILES[n][0]}`, part, (k) => {
+      const url = FILES[n][0].startsWith("https://") ? FILES[n][0] : `${HOST}/${FILES[n][0]}`;
+      await download(url, part, (k) => {
         bytes += k;
         if (bytes - shown < total / 50) return;
         shown = bytes;
@@ -164,6 +192,9 @@ async function getModels(dir: string, names: (keyof Models)[] = ALL): Promise<Mo
       });
       if ((await sha256(part)) !== FILES[n][1])
         throw new Told("The downloaded speech model is damaged or was changed on the way. Try again.");
+      // Added after the check, so the fingerprint is still that of the published file. Nothing checks the size later,
+      // and the name comes from the fingerprint, so the longer file is kept and never downloaded again.
+      if (n === "fastEncoder") appendFileSync(part, FAST_FIX);
       renameSync(part, path(n));
     } finally {
       await rm(part, { force: true });
@@ -326,7 +357,7 @@ function captions(recognizer: InstanceType<Sherpa["OnlineRecognizer"]>, file: st
   };
 }
 
-/** Whisper needs no more than this, or it stops in the middle of a sentence. */
+/** Whisper needs no more than this, or it stops in the middle of a sentence. Both words models get the same pieces. */
 const LONGEST = 10;
 
 /** Cuts speech longer than `longest` seconds at a pause, where one is: the finder's limit is only soft. */
@@ -365,6 +396,21 @@ export async function decodeWords(
   return (await recognizer.decodeAsync(stream)).text;
 }
 
+/**
+ * One piece of speech to words with the fast model. It gives a time for each piece, so the words keep their own times
+ * and `from` is where the piece starts in the recording. No token rate here: it would cut the Hebrew off.
+ */
+export async function decodeFast(
+  recognizer: Pick<InstanceType<Sherpa["OfflineRecognizer"]>, "createStream" | "decodeAsync">,
+  samples: Float32Array,
+  from: number,
+): Promise<Word[]> {
+  const stream = recognizer.createStream();
+  stream.acceptWaveform({ samples, sampleRate: RATE });
+  const r = await recognizer.decodeAsync(stream);
+  return joinPieces(r.tokens, r.timestamps.map((t) => from + t));
+}
+
 /** Waits for `work`, calling `tick` every 700 ms meanwhile, so captions keep moving. */
 export async function during<T>(work: Promise<T>, tick?: Tick): Promise<T> {
   if (!tick) return work;
@@ -381,21 +427,41 @@ export async function during<T>(work: Promise<T>, tick?: Tick): Promise<T> {
   return work;
 }
 
-export function wordsConfig(m: Pick<Models, "wordsEncoder" | "wordsDecoder" | "wordsTokens">, live: boolean) {
+export function wordsConfig(m: Partial<Models>, live: boolean, model: WordsModel) {
+  // While the meeting goes on, the laptop is also recording and doing other work.
+  const numThreads = live ? 2 : 4;
+  if (model === "fast")
+    return {
+      featConfig: { sampleRate: RATE, featureDim: 128 },
+      modelConfig: {
+        transducer: { encoder: m.fastEncoder, decoder: m.fastDecoder, joiner: m.fastJoiner },
+        tokens: m.fastTokens,
+        modelType: "nemo_transducer",
+        numThreads,
+        provider: "cpu",
+      },
+    };
   return {
     featConfig: { sampleRate: RATE, featureDim: 80 },
     modelConfig: {
       whisper: { encoder: m.wordsEncoder, decoder: m.wordsDecoder, language: "he", task: "transcribe" },
       tokens: m.wordsTokens,
-      // While the meeting goes on, the laptop is also recording and doing other work.
-      numThreads: live ? 2 : 4,
+      numThreads,
       provider: "cpu",
     },
   };
 }
 
 /** Writes down the words of every `step`-th block, starting at `first`. */
-async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step: number, live: boolean) {
+async function hear(
+  sherpa: Sherpa,
+  m: Models,
+  file: string,
+  first: number,
+  step: number,
+  live: boolean,
+  choice: WordsModel,
+) {
   // While the meeting goes on, the live words are shown from the start, and the transcript waits for its model.
   const tick = live
     ? captions(
@@ -418,11 +484,11 @@ async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step
         file,
       )
     : undefined;
-  while (WORDS.some((n) => !existsSync(m[n]))) {
+  while (WORDS[choice].some((n) => !existsSync(m[n]))) {
     await tick?.();
     await setTimeout(700);
   }
-  const recognizer = new sherpa.OfflineRecognizer(wordsConfig(m, live));
+  const recognizer = new sherpa.OfflineRecognizer(wordsConfig(m, live, choice));
   // One finder for all blocks, as for the voices.
   const speechIn = speechFinder(sherpa, m, LONGEST);
   for await (const block of blocks(file, first, step, live, tick)) {
@@ -431,11 +497,13 @@ async function hear(sherpa: Sherpa, m: Models, file: string, first: number, step
     const loud = level(block.samples);
     let done = 0;
     for (const seg of shorten(loud, speechIn(loud))) {
-      const text = await during(
-        decodeWords(recognizer, loud.subarray(Math.round(seg.start * RATE), Math.round(seg.end * RATE))),
-        tick,
+      const part = loud.subarray(Math.round(seg.start * RATE), Math.round(seg.end * RATE));
+      const at = block.at + seg.start;
+      words.push(
+        ...(choice === "fast"
+          ? await during(decodeFast(recognizer, part, at), tick)
+          : spread(await during(decodeWords(recognizer, part), tick), at, block.at + seg.end)),
       );
-      words.push(...spread(text, block.at + seg.start, block.at + seg.end));
       await send({ heard: seg.end - done });
       done = seg.end;
       await tick?.();
@@ -539,7 +607,7 @@ type Note<T> = { heard: number } | { words: string[] } | { block: number; found:
 const send = <T>(note: Note<T>) => new Promise((sent) => process.send?.(note, sent));
 
 const JOBS = { words: hear, voices: listen };
-/** Each takes a few hundred MB, on a laptop that has other things to do. The words one needs about 1.9 GB. */
+/** Each takes a few hundred MB, on a laptop that has other things to do. The words one needs about 1.9 GB with Most accurate. */
 const HELPERS = { words: 1, voices: 2 };
 
 async function shared<T>(
@@ -548,13 +616,14 @@ async function shared<T>(
   dir: string,
   threads: number,
   live: boolean,
+  choice: WordsModel,
   onNote: (note: Note<T>) => void,
 ): Promise<T[]> {
   // One each while the meeting goes on: there is time, and the laptop is busy recording.
   const step = live ? 1 : Math.min(threads, HELPERS[job], blockCount(file));
   const found: T[][] = [];
   const helpers = Array.from({ length: step }, (_, first) =>
-    fork(import.meta.filename, [`--${job}`, file, dir, String(first), String(step), live ? "live" : ""], {
+    fork(import.meta.filename, [`--${job}`, file, dir, String(first), String(step), live ? "live" : "", choice], {
       stdio: "ignore",
     }),
   );
@@ -585,11 +654,13 @@ function loadSherpa(): Sherpa {
     throw new Told("The speech engine is missing. Run npm install in the Muster folder, then try again.");
   }
 }
-async function main([file, dir, people, threadCount]: string[], live: boolean) {
+async function main([file, dir, people, threadCount, model]: string[], live: boolean) {
   if (!file || !dir) throw new Told("Nothing to transcribe.");
   const threads = Number(threadCount) || 2;
+  // Anything but "accurate" is the fast model, so an older caller gets the new default.
+  const choice: WordsModel = model === "accurate" ? "accurate" : "fast";
   // While the meeting goes on, only the live words' model is needed to start; the transcript's comes after.
-  await getModels(dir, live ? LIGHT : ALL);
+  await getModels(dir, live ? LIGHT : [...LIGHT, ...WORDS[choice]]);
   // Loaded here only to say clearly when it is missing.
   loadSherpa();
   report({ stage: "words", share: 0 });
@@ -603,7 +674,7 @@ async function main([file, dir, people, threadCount]: string[], live: boolean) {
     // While the meeting goes on, how many talk may still be changed.
     Number(people) === 1 && !live
       ? Promise.resolve([])
-      : shared<Local>("voices", file, dir, threads, live, (note) => {
+      : shared<Local>("voices", file, dir, threads, live, choice, (note) => {
           if (!("found" in note)) return;
           voiced++;
           if (wordsDone) report({ stage: "voices", share: share() });
@@ -612,12 +683,12 @@ async function main([file, dir, people, threadCount]: string[], live: boolean) {
   found.catch(() => {});
   // Live, the transcript's model is downloaded beside the words helper, which waits for it.
   const big = live
-    ? getModels(dir, WORDS).then(() => {
+    ? getModels(dir, WORDS[choice]).then(() => {
         if (!heard) report({ stage: "words", share: 0 });
       })
     : Promise.resolve();
   const [words] = await Promise.all([
-    shared<Word>("words", file, dir, threads, live, (note) => {
+    shared<Word>("words", file, dir, threads, live, choice, (note) => {
       if ("words" in note) report({ words: note.words });
       if (!("heard" in note)) return;
       heard += note.heard;
@@ -633,10 +704,11 @@ async function main([file, dir, people, threadCount]: string[], live: boolean) {
   await report({ segments: weave(words, talked === 1 ? [] : toTurns(locals, talked)), seconds: seconds() });
 }
 /** A helper process; see shared(). */
-async function help(job: keyof typeof JOBS, [file, dir, first, step, live]: string[]) {
+async function help(job: keyof typeof JOBS, [file, dir, first, step, live, model]: string[]) {
   process.on("disconnect", () => process.exit(1));
   const models = await getModels(dir ?? "", LIGHT);
-  await JOBS[job](loadSherpa(), models, file ?? "", Number(first), Number(step), live === "live");
+  const choice: WordsModel = model === "accurate" ? "accurate" : "fast";
+  await JOBS[job](loadSherpa(), models, file ?? "", Number(first), Number(step), live === "live", choice);
   process.exit(0);
 }
 

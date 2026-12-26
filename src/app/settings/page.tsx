@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
-import type { Holiday, Settings, SyncRun } from "@/lib/types";
+import type { Holiday, Settings, SyncRun, WordsModel } from "@/lib/types";
 import {
   addHoliday,
   removeHoliday,
@@ -11,6 +11,7 @@ import {
   saveHebrewHolidays,
   saveHistory,
   saveLlm,
+  saveWordsModel,
   saveWorkWeek,
   switchMode,
 } from "./actions";
@@ -161,6 +162,32 @@ function LanguageModel({ url, saved }: { url: string; saved: boolean }) {
   );
 }
 
+function WordsPanel({ choice }: { choice: WordsModel }) {
+  return (
+    <Panel title="Meetings">
+      <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
+        <legend className="mb-2 font-medium">Words in transcripts</legend>
+        {(
+          [
+            ["fast", "Fast (recommended)"],
+            ["accurate", "Most accurate, about 10 times slower"],
+          ] as const
+        ).map(([v, label]) => (
+          <ActionButton
+            key={v}
+            action={saveWordsModel.bind(null, v)}
+            kind={choice === v ? "primary" : "plain"}
+            aria-pressed={choice === v}
+            pendingLabel="Saving…"
+          >
+            {label}
+          </ActionButton>
+        ))}
+      </fieldset>
+    </Panel>
+  );
+}
+
 function WorkingWeek({ workWeek }: { workWeek: number[] }) {
   return (
     <Section title="Working week" value={weekText(workWeek)}>
@@ -272,6 +299,7 @@ export default function Page() {
         <DataPanel mode={mode} />
         <Connections mode={mode} settings={s} />
         {mode === "live" && <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} />}
+        <WordsPanel choice={s.wordsModel} />
         <div className="grid gap-2">
           <Section
             title="Workflow stages"

@@ -224,6 +224,13 @@ export async function saveHebrewHolidays(form: FormData): Promise<Result> {
   return done("Hebrew holidays saved.");
 }
 
+/** Which model writes the words of a transcript. Anything else is refused and the old choice stays. */
+export async function saveWordsModel(value: unknown): Promise<Result> {
+  if (value !== "fast" && value !== "accurate") return fail("Choose the fast or the most accurate words model.");
+  saveSettings({ wordsModel: value });
+  return done("Saved.");
+}
+
 export async function addHoliday(form: FormData): Promise<Result> {
   const day = text(form, "day"),
     name = text(form, "name");

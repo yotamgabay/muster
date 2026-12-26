@@ -56,6 +56,22 @@ describe("following a recording", () => {
     expect(spawned.mock.calls[0]?.[1]).toContain("--live");
   });
 
+  it("passes the words model as the last argument, with --live and without", async () => {
+    db.saveSettings({ wordsModel: "accurate" });
+    await actions.startRecording(about, 2, true);
+    const following = spawned.mock.calls[0]?.[1] ?? [];
+    expect(following).toContain("--live");
+    expect(following.at(-1)).toBe("accurate");
+
+    const other = (await actions.startRecording(about, 2)).id as number;
+    writeSound(other);
+    recording.transcribe(other, 2);
+    const transcript = spawned.mock.calls.at(-1)?.[1] ?? [];
+    expect(transcript).not.toContain("--live");
+    expect(transcript.at(-1)).toBe("accurate");
+    db.saveSettings({ wordsModel: "fast" });
+  });
+
   it("stops the follower of a recording before another meeting is transcribed", async () => {
     const b = (await actions.startRecording(about, 2, true)).id as number;
     const a = (await actions.startRecording(about, 2)).id as number;
