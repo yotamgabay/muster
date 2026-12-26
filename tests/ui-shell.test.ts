@@ -280,6 +280,14 @@ describe("settings and shell source", () => {
     expect(layout).toContain('bg-side text-side-ink">');
   });
 
+  it("wraps recent meeting titles in full", () => {
+    const layout = read("../src/app/layout.tsx");
+    expect(layout).toContain(
+      '<bdi dir={dirOf(m.title)} className="block break-words text-left">{shown(m.title)}</bdi>',
+    );
+    expect(layout).not.toMatch(/truncate|line-clamp|text-ellipsis|whitespace-nowrap/);
+  });
+
   it("builds the sidebar in the agreed order: palette, nav, recent meetings, then the foot", () => {
     const layout = read("../src/app/layout.tsx");
     const parts = ["224px", "<Palette", "Recent meetings", "<bdi", "slice(0, 3)", "<SettingsLink", "<ThemeSwitch"];
