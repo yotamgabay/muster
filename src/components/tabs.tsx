@@ -41,7 +41,11 @@ export function Tabs({
   const current = pickTab(ids, params.get("tab"), initial);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
-  const choose = (id: string) => window.history.replaceState(null, "", `?tab=${id}`);
+  const choose = (id: string) => {
+    const query = new URLSearchParams(window.location.search);
+    query.set("tab", id);
+    window.history.replaceState(null, "", `?${query}`);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     const next = nextTab(ids, current, e.key);
     if (next === null) return;
