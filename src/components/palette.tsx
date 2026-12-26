@@ -4,7 +4,7 @@ import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
 import { inputClass } from "@/components/ui";
-import { filterItems, isPaletteKey, type Item, moveIndex, paletteItems } from "@/lib/palette";
+import { filterItems, type Item, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
 
 /** The sidebar button and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, or starts something. */
 export function Palette({

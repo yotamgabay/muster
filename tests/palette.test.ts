@@ -18,7 +18,16 @@ describe("paletteItems", () => {
     const items = paletteItems(members, meetings, 0);
     const labels = items.map((i) => i.label);
     expect(labels.slice(0, 2)).toEqual(["Start standup", "New recording"]);
-    for (const page of ["Today", "Presence", "Sprint", "Meetings", "Team", "Manage team", "Delivery times", "Settings"]) {
+    for (const page of [
+      "Today",
+      "Presence",
+      "Sprint",
+      "Meetings",
+      "Team",
+      "Manage team",
+      "Delivery times",
+      "Settings",
+    ]) {
       expect(labels).toContain(page);
     }
     expect(items.find((i) => i.label === "Dana Cohen")).toMatchObject({ href: "/people/1", hint: "Backend" });
