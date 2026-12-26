@@ -64,7 +64,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                             href={`/meetings/${m.id}`}
                             className="block rounded-lg px-3 py-1 text-left text-sm text-side-dim hover:bg-side-raised hover:text-side-ink"
                           >
-                            <bdi dir={dirOf(m.title)} className="block break-words text-left">{shown(m.title)}</bdi>
+                            <bdi dir={dirOf(m.title)} className="block break-words text-left">
+                              {shown(m.title)}
+                            </bdi>
                           </Link>
                         </li>
                       ))}
