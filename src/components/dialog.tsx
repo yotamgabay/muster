@@ -8,19 +8,22 @@ const VARIANT = {
 
 /**
  * A native modal dialog. Escape closes it, and so does a click on the backdrop.
- * Focus goes back to whatever opened it. Children exist only while it is open.
+ * Focus goes back to whatever opened it. Children exist only while it is open, unless `keepMounted`
+ * keeps them there, so a form keeps what was typed or what is still running when the dialog closes.
  */
 export function Dialog({
   open,
   onClose,
   title,
   variant = "center",
+  keepMounted = false,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   variant?: keyof typeof VARIANT;
+  keepMounted?: boolean;
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -79,7 +82,7 @@ export function Dialog({
             </svg>
           </button>
         </div>
-        {open && children}
+        {(open || keepMounted) && children}
       </div>
     </dialog>
   );

@@ -168,7 +168,7 @@ function Head({ days }: { days: Day[] }) {
           >
             <span className="block text-dim">{d.initial}</span>
             <span
-              className={`mx-auto block w-6 rounded-sm text-sm tabular-nums ${d.today ? "bg-accent font-medium text-panel" : ""}`}
+              className={`mx-auto block w-6 rounded-sm text-sm tabular-nums ${d.today ? "bg-brand font-medium text-on-brand" : ""}`}
             >
               {d.num}
             </span>
@@ -197,7 +197,7 @@ function Square({
   if (status) look = `${PRESENCE_META[status].bg} ${LETTER[status]} ${day.working ? "" : "opacity-60"}`;
   return (
     <td
-      className={`p-0 ${day.working ? "" : "bg-sunk"} ${day.today ? "border-x-2 border-accent" : ""} ${day.today && lastRow ? "border-b-2" : ""}`}
+      className={`p-0 ${day.working ? "" : "bg-sunk"} ${day.today ? "border-x-2 border-brand" : ""} ${day.today && lastRow ? "border-b-2 border-brand" : ""}`}
     >
       <button
         {...button}

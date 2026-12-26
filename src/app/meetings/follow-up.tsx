@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CopyButton } from "@/app/standup/copy";
 import { Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
@@ -33,16 +34,19 @@ function ByMeeting({ points, dirs }: { points: OpenPoint[]; dirs: Map<number, "r
 const asText = (title: string, points: OpenPoint[]) =>
   points.length ? [`${title}\n${points.map((p) => `- ${p.text}${p.who && ` (${p.who})`}`).join("\n")}`] : [];
 
-/** What to come back to in the next meeting. Null when earlier meetings left nothing open. */
+/** What to come back to in the next meeting. Nothing when earlier meetings left nothing open, or `empty` when given. */
 export function FollowUp({
   title,
   outside,
   className = "",
+  empty,
 }: {
   title: string;
   /** Only from meetings with other teams, or only from the team's own: the screen may be shared. Both when left out. */
   outside?: boolean;
   className?: string;
+  /** Shown instead of nothing when no point is open. */
+  empty?: ReactNode;
 }) {
   const fits = (p: OpenPoint) => outside === undefined || (p.meetingKind === "outside") === outside;
   const todos = openTodos().filter(fits);
@@ -50,7 +54,7 @@ export function FollowUp({
     { title: "Open questions", points: openQuestions().filter(fits) },
     { title: "What to change", points: openChanges().filter(fits) },
   ].filter((l) => l.points.length);
-  if (!todos.length && !lists.length) return null;
+  if (!todos.length && !lists.length) return empty ?? null;
   const older = todos.slice(SHOWN);
   // One direction per meeting, from all its open points, so a meeting reads the same under every heading.
   const all = [...todos, ...lists.flatMap((l) => l.points)];

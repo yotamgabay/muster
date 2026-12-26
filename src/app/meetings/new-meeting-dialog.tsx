@@ -1,0 +1,49 @@
+"use client";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Dialog } from "@/components/dialog";
+import { Button } from "@/components/ui";
+import { NewMeeting } from "./new-meeting";
+
+/**
+ * The header's "New meeting" button. It opens the new-meeting form in a dialog. `?new=` (from the palette,
+ * or Today's "Record meeting") opens it too, and focuses Record without starting anything.
+ */
+export function NewMeetingButton({ live, today }: { live: boolean; today: string }) {
+  const fresh = useSearchParams().get("new");
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (fresh) setOpen(true);
+  }, [fresh]);
+
+  // Only the new-meeting parameter goes; any other part of the address stays as it is.
+  const close = () => {
+    setOpen(false);
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("new")) return;
+    url.searchParams.delete("new");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  return (
+    <>
+      <Button kind="primary" onClick={() => setOpen(true)}>
+        New meeting
+      </Button>
+      {/* Kept mounted, so a running import or a recording survives closing the dialog. */}
+      <Dialog open={open} onClose={close} title="New meeting" keepMounted>
+        {live ? (
+          <NewMeeting today={today} focusKey={fresh ?? ""} onError={() => setOpen(true)} />
+        ) : (
+          <p>
+            <Link href="/settings" className="font-medium underline underline-offset-2">
+              Switch to your own data
+            </Link>{" "}
+            to record a meeting, so it doesn’t end up in the sample team.
+          </p>
+        )}
+      </Dialog>
+    </>
+  );
+}

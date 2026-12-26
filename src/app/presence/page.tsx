@@ -39,38 +39,43 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
     };
   });
   const year = presenceCounts(snapshot, addDays(now, -364), now);
+  const title = formatDay(first, { month: "long", year: "numeric" });
+  const nav = (
+    <nav aria-label="Month" className="flex gap-2">
+      <Link href={`/presence?month=${shift(-1)}`} className={buttonClass.plain}>
+        Previous
+      </Link>
+      <Link href="/presence" className={buttonClass.plain}>
+        Today
+      </Link>
+      <Link href={`/presence?month=${shift(1)}`} className={buttonClass.plain}>
+        Next
+      </Link>
+    </nav>
+  );
 
-  return (
+  // The board stays mounted when the month changes, so keyboard focus stays on Previous or Next.
+  return members.length ? (
+    <Board
+      title={title}
+      nav={nav}
+      days={days}
+      members={members}
+      entries={listPresence(first, last)}
+      year={year}
+      today={now}
+    />
+  ) : (
     <>
-      <PageHead
-        title="Presence"
-        sub={formatDay(first, { month: "long", year: "numeric" })}
-        actions={
-          <nav aria-label="Month" className="flex gap-2">
-            <Link href={`/presence?month=${shift(-1)}`} className={buttonClass.plain}>
-              Previous
-            </Link>
-            <Link href="/presence" className={buttonClass.plain}>
-              Today
-            </Link>
-            <Link href={`/presence?month=${shift(1)}`} className={buttonClass.plain}>
-              Next
-            </Link>
-          </nav>
-        }
-      />
-      {members.length ? (
-        <Board key={month} days={days} members={members} entries={listPresence(first, last)} year={year} today={now} />
-      ) : (
-        <Panel>
-          <Empty title="No one to mark yet">
-            <Link href="/team/manage" className="font-medium underline underline-offset-2">
-              Add people on the Team page
-            </Link>
-            , then come back to fill in their days.
-          </Empty>
-        </Panel>
-      )}
+      <PageHead title="Presence" sub={title} actions={nav} />
+      <Panel>
+        <Empty title="No one to mark yet">
+          <Link href="/team/manage" className="font-medium underline underline-offset-2">
+            Add people on the Team page
+          </Link>
+          , then come back to fill in their days.
+        </Empty>
+      </Panel>
     </>
   );
 }

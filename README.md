@@ -82,14 +82,14 @@ Work is matched when a pull request's branch, title or description contains the 
 
 Muster records a retro or planning, writes down who said what, and turns it into a summary, a to-do list and suggested changes. It is made for Hebrew meetings with English terms and one microphone in the room.
 
-1. In **Meetings**, say how many people will talk and choose **Record**. Tell them that you are recording. What earlier meetings left open is listed below the recording, so you can go through it together. You can keep using Muster meanwhile, in the same tab.
+1. In **Meetings**, choose **New meeting**, say how many people will talk and choose **Record**. Tell them that you are recording. What earlier meetings left open is under **Open items**, so you can go through it together. You can keep using Muster meanwhile, in the same tab.
 2. Choose **Finish**. Muster writes the transcript while you talk and shows the latest words at once, so after Finish it usually needs only a few more minutes. An uploaded file takes longer. By default Muster uses the fast words model, which is about 10 times faster than **Most accurate** (Whisper, about 30 minutes for an hour of recording on 4 cores, and about 2 GB of free memory). The fast one is **less accurate than Whisper**; to switch, choose **Settings > Meetings > Words in transcripts**. Only the chosen words model is downloaded: Fast is 0.65 GB from github.com, Most accurate about 1 GB from huggingface.co. The smaller models for the live words and the voices, about 0.1 GB, always come from huggingface.co. The first transcript has to wait for these downloads, one time only.
 3. Give each voice a name. **Listen** plays what they said.
 4. Choose **Write the summary**. Connect your LiteLLM server under **Settings** first. Any model that writes text will do; it does not need to understand speech.
 
 Choose **With other teams** as the kind for a meeting with product or another lead. Its summary says what the sides agreed on and which questions are still open, instead of what your team should change. While you record one, only points from earlier meetings with other teams are listed. You can change the kind later under **Change this meeting**.
 
-Before the next meeting, **For your next meeting** lists the open tasks and what the last meeting wanted to change. Tick off what has happened.
+Before the next meeting, the **Open items** tab of **Meetings** lists under **For your next meeting** the open tasks and what the last meeting wanted to change. Tick off what has happened.
 
 **Choose a file** takes a recording from your phone, or a finished transcript as JSON, SRT, VTT or TXT.
 
