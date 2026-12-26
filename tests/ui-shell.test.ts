@@ -131,7 +131,8 @@ describe("ConnectionCard", () => {
     expect(html).toContain("Not connected");
     expect(html).toContain("Set up Jira");
     expect(html).not.toContain("Last sync");
-    expect(html).not.toContain("FORM-INSIDE");
+    // The form stays mounted inside the closed dialog, so a sync still running survives closing it.
+    expect(html).toMatch(/<dialog[^>]*>[\s\S]*FORM-INSIDE[\s\S]*<\/dialog>/);
   });
 
   it("shows Connected and Not synced yet before any sync", () => {
