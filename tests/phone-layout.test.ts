@@ -14,10 +14,8 @@ describe("phone layout", () => {
     expect(nav).toContain("max-lg:flex-auto");
   });
 
-  it("puts the right column beside the main one from xl, and the cards two across below sm", () => {
-    const page = read("../src/app/page.tsx");
-    expect(page).toContain("xl:grid-cols-[");
-    expect(read("../src/app/today.tsx")).toContain("grid-cols-2");
+  it("puts the right column beside the main one from xl", () => {
+    expect(read("../src/app/page.tsx")).toContain("xl:grid-cols-[");
   });
 
   it("lets the team table scroll inside its own box, and orders attention, team, then the right column", () => {

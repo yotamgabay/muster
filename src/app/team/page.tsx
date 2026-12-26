@@ -4,6 +4,7 @@ import { TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { Trends } from "@/components/trends";
 import { PageHead } from "@/components/ui";
+import { reviewStat } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats } from "@/lib/metrics";
@@ -25,6 +26,9 @@ export default function TeamPage() {
   const open = new Map<number, number>();
   for (const n of listNotes()) if (!n.done) open.set(n.memberId, (open.get(n.memberId) ?? 0) + 1);
   const hasWork = s.issues.length > 0;
+  const clock = new Date();
+  const flows = issueFlows(s, clock);
+  const review = reviewStat(s, flows, clock);
 
   const rows: TeamRowView[] = members.map((m) => {
     const x = stats.get(m.id);
@@ -64,7 +68,11 @@ export default function TeamPage() {
       />
       {hasWork && (
         <section aria-label="How the team is doing" className="mb-4">
-          <Trends name="Team" points={trend(s, issueFlows(s), new Date())} />
+          <Trends
+            name="Team"
+            points={trend(s, flows, clock)}
+            counts={review ? { review: `Median of ${review.n} in the last 4 weeks` } : undefined}
+          />
         </section>
       )}
       <TeamTable rows={rows} hasWork={hasWork} />

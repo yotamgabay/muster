@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { StatCards, TeamTable } from "@/app/today";
-import { burndown, needsYou, reviewStat, stuckCount, type TeamRow, teamRows } from "@/lib/brief";
+import { AttentionList, TeamTable } from "@/app/today";
+import { Burndown } from "@/components/charts";
+import { type Attention, burndown, needsYou, reviewStat, type TeamRow, teamRows, unsaid } from "@/lib/brief";
 import { type ActiveFlow, issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, Snapshot, Transition } from "@/lib/types";
 
@@ -100,7 +101,6 @@ it("marks each attention item with its kind, and counts a blocked-and-slow task 
       { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
     ],
   });
-  expect(stuckCount(s, now)).toBe(1);
   const items = needsYou(s, null, now);
   expect(items.map((i) => [i.kind, i.title])).toEqual([["blocked", "A-1 Thing"]]);
   const lone = base({ members: [member(1, "Ana Lee"), member(2, "Bo Ek"), member(3, "Cy Fox")], presence: [] });
@@ -185,7 +185,7 @@ it("gives the review time with how many reviews it rests on, and nothing with no
 it("keeps the Today page's words and layout hooks in its source", () => {
   const source = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
   const parts = source + readFileSync(new URL("../src/app/today.tsx", import.meta.url), "utf8");
-  for (const text of ["Record meeting", "/meetings?new=1", "Needs attention", "Away soon", "rounded-none"]) {
+  for (const text of ["Record meeting", "/meetings?new=1", "Needs attention", "Away soon"]) {
     expect(parts).toContain(text);
   }
   expect(source).not.toContain("h-28");
@@ -233,11 +233,47 @@ it("shows only the first two columns, and no task, without Jira", () => {
   expect(html).not.toContain("Time on it");
 });
 
-it("renders a stat card only where it has data", () => {
-  const one = renderToStaticMarkup(
-    createElement(StatCards, { cards: [null, { tone: "brand", value: "2", label: "in today of 3" }, null] }),
+it("leaves out a slow task the Team table already marks as over, and keeps the rest in order", () => {
+  const item = (kind: Attention["kind"], title: string): Attention => ({ kind, title, detail: "", href: "x" });
+  const items = [
+    item("slow", "A-1 Thing"),
+    item("slow", "A-9 Other"),
+    item("blocked", "B-1 Stuck"),
+    item("review", "Add login"),
+    item("load", "Next work is unevenly spread"),
+    item("thin", "Only 1 of 3 in on Mon"),
+    item("unmarked", "2 people not marked today"),
+  ];
+  const rows = [row({ task: task(), over: true })];
+  expect(unsaid(items, rows).map((x) => x.title)).toEqual([
+    "A-9 Other",
+    "B-1 Stuck",
+    "Add login",
+    "Next work is unevenly spread",
+    "Only 1 of 3 in on Mon",
+  ]);
+  // A row that is not over keeps its slow item.
+  expect(unsaid([item("slow", "A-1 Thing")], [row({ task: task() })]).map((x) => x.title)).toEqual(["A-1 Thing"]);
+});
+
+it("says nothing else needs you only when some items sit in other panels", () => {
+  expect(renderToStaticMarkup(createElement(AttentionList, { items: [] }))).toContain("Nothing needs you right now");
+  const hidden = renderToStaticMarkup(createElement(AttentionList, { items: [], hidden: true }));
+  expect(hidden).toContain("Nothing else needs you right now");
+  expect(hidden).not.toContain("Nothing needs you right now");
+});
+
+it("offers Mark today by the Team heading only when asked", () => {
+  const on = renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: false, mark: true }));
+  expect(on).toContain("Mark today");
+  expect(on).toContain('href="/presence"');
+  expect(renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: false }))).not.toContain("Mark today");
+});
+
+it("shows the burndown without a projected carry-over paragraph", () => {
+  const html = renderToStaticMarkup(
+    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3 }),
   );
-  expect(one.match(/<li/g)).toHaveLength(1);
-  expect(one).toContain("rounded-none");
-  expect(renderToStaticMarkup(createElement(StatCards, { cards: [null, null] }))).toBe("");
+  expect(html).not.toContain("Projected carry-over:");
+  expect(html).toContain("projected carry-over 3");
 });

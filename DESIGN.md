@@ -37,9 +37,9 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - Panels, folds and empty states: 10px radius with a 1px `line` border.
 - A box with a coloured top edge always has square corners. The owner dislikes a coloured edge bending round a corner.
 - Lists and tables use hairline rows (`divide-line`) rather than big cards.
-- Today: four stat cards on top (square, coloured top edge, only those with data), then Needs attention and the Team table in the left column.
-- Today's right column (300px on large screens) holds the sprint, its burndown and Away soon.
-- On a phone Today is one column: cards two by two, and the Team table scrolls inside its own box.
+- Today has no number cards. The left column holds Needs attention, then the Team table. Needs attention never repeats what another panel on the page says.
+- Today's right column (300px on large screens) holds one sprint panel, with its burndown inside it, then Away soon.
+- On a phone Today is one column, and the Team table scrolls inside its own box.
 
 ## Shell
 

@@ -2,41 +2,6 @@ import Link from "next/link";
 import { buttonClass, Initials, PresenceTag } from "@/components/ui";
 import { type Attention, inDays, type TeamGroup, type TeamRow } from "@/lib/brief";
 
-type Tone = "brand" | "accent" | "office" | "review" | "remote";
-export interface StatCard {
-  tone: Tone;
-  value: string;
-  label: string;
-}
-
-/** The edge and the number share one colour, written out in full so Tailwind can find both classes. */
-const CARD: Record<Tone, { edge: string; text: string }> = {
-  brand: { edge: "border-t-brand", text: "text-brand" },
-  accent: { edge: "border-t-accent", text: "text-accent" },
-  office: { edge: "border-t-office", text: "text-office" },
-  review: { edge: "border-t-review", text: "text-review" },
-  remote: { edge: "border-t-remote", text: "text-remote" },
-};
-
-/** Square cards with a coloured top edge. A null card is missing data and is not shown. */
-export function StatCards({ cards }: { cards: (StatCard | null)[] }) {
-  const shown = cards.filter((c): c is StatCard => c !== null);
-  if (!shown.length) return null;
-  return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
-      {shown.map((c) => (
-        <li
-          key={c.label}
-          className={`rounded-none border border-line border-t-[3px] bg-panel p-3 ${CARD[c.tone].edge}`}
-        >
-          <p className={`text-3xl font-semibold tabular-nums ${CARD[c.tone].text}`}>{c.value}</p>
-          <p className="text-xs text-dim">{c.label}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 const DOT: Record<Attention["kind"], string> = {
   blocked: "bg-accent",
   review: "bg-review",
@@ -78,13 +43,13 @@ function AttentionRow({ item }: { item: Attention }) {
   );
 }
 
-/** Work and people to look at, most urgent first. The first five show; the rest fold away. */
-export function AttentionList({ items }: { items: Attention[] }) {
+/** Work and people to look at, most urgent first. The first five show; the rest fold away. `hidden` means some items sit in other panels. */
+export function AttentionList({ items, hidden }: { items: Attention[]; hidden?: boolean }) {
   return (
     <section>
       <h2 className="mb-2 text-xs font-semibold text-dim">Needs attention</h2>
       {items.length === 0 ? (
-        <p className="text-dim">Nothing needs you right now</p>
+        <p className="text-dim">{hidden ? "Nothing else needs you right now" : "Nothing needs you right now"}</p>
       ) : (
         <>
           <ul className="divide-y divide-line">
@@ -138,8 +103,18 @@ function TimeOnIt({
   );
 }
 
-/** Who is where, and what each person has under way. Without Jira there are only the first two columns. */
-export function TeamTable({ rows, groups = [], work }: { rows: TeamRow[]; groups?: TeamGroup[]; work: boolean }) {
+/** Who is where, and what each person has under way. Without Jira there are only the first two columns. `mark` offers the presence page. */
+export function TeamTable({
+  rows,
+  groups = [],
+  work,
+  mark,
+}: {
+  rows: TeamRow[];
+  groups?: TeamGroup[];
+  work: boolean;
+  mark?: boolean;
+}) {
   const scale = Math.max(1, ...rows.flatMap((r) => (r.task ? [r.task.ageDays, r.usual ?? 0] : []))) * 1.05;
   const ticks = rows.some((r) => r.usual !== null);
   const cols = work ? 5 : 2;
@@ -152,7 +127,14 @@ export function TeamTable({ rows, groups = [], work }: { rows: TeamRow[]; groups
     : [{ key: "all", title: null, rows }];
   return (
     <section>
-      <h2 className="mb-2 text-xs font-semibold text-dim">Team</h2>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="text-xs font-semibold text-dim">Team</h2>
+        {mark && (
+          <Link href="/presence" className={buttonClass.plain}>
+            Mark today
+          </Link>
+        )}
+      </div>
       <div className="overflow-x-auto">
         <table className={`w-full text-sm ${work ? "min-w-[680px]" : ""}`}>
           <thead className="text-left text-dim">

@@ -85,13 +85,6 @@ function firstPerTask<T>(items: T[], task: (x: T) => string | null, shown: Set<s
   });
 }
 
-/** Unique tasks that are blocked in a running sprint or slower than usual. A task in both counts once. */
-export function stuckCount(s: Snapshot, now: Date = new Date()): number {
-  const keys = new Set(blockedTasks(s, now).map((x) => taskKey(x.issue.key)));
-  for (const { flow } of overdue(s, issueFlows(s, now), toDay(now))) keys.add(taskKey(flow.issue.key));
-  return keys.size;
-}
-
 function blockedItems(tasks: ReturnType<typeof blockedTasks>): Attention[] {
   return tasks.map(({ issue, days }) => ({
     kind: "blocked",
@@ -193,6 +186,12 @@ export function needsYou(s: Snapshot, next: NextSprint, now: Date = new Date()):
     ...thinDayItems(s, members.length, day),
     ...unmarkedItems(s, members, day),
   ];
+}
+
+/** Leaves out what the Team table already shows: the unmarked people, and a slow task the table marks as over. */
+export function unsaid(items: Attention[], rows: TeamRow[]): Attention[] {
+  const shown = new Set(rows.flatMap((r) => (r.over && r.task ? [`${r.task.issue.key} ${r.task.issue.summary}`] : [])));
+  return items.filter((x) => x.kind !== "unmarked" && !(x.kind === "slow" && shown.has(x.title)));
 }
 
 /** Working days when at most half the team is available, today excluded. */

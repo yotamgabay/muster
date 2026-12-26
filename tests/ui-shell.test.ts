@@ -25,6 +25,11 @@ describe("pickTab and nextTab", () => {
     expect(pickTab(ids, "zzz")).toBe("a");
     expect(pickTab(ids, "")).toBe("a");
   });
+  it("opens the initial tab when the URL names none, and a known URL tab wins over it", () => {
+    expect(pickTab(ids, null, "b")).toBe("b");
+    expect(pickTab(ids, "c", "b")).toBe("c");
+    expect(pickTab(ids, null, "zzz")).toBe("a");
+  });
   it("moves with the arrows, wrapping at both ends, and Home and End jump", () => {
     expect(nextTab(ids, "a", "ArrowRight")).toBe("b");
     expect(nextTab(ids, "c", "ArrowRight")).toBe("a");

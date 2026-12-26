@@ -291,7 +291,6 @@ export function Burndown({
   const left = actual.at(-1) ?? total;
   const text = `Sprint burndown: ${total} points, ${left} left${carry === null ? "" : `, projected carry-over ${Math.round(carry)}`}`;
   const last = actual.length - 1;
-  const n = Math.round(carry ?? 0);
   return (
     <div>
       <Legend
@@ -334,11 +333,6 @@ export function Burndown({
           />
         )}
       </svg>
-      {carry !== null && (
-        <p className="mt-2 text-sm tabular-nums">
-          Projected carry-over: {n} {n === 1 ? "point" : "points"}
-        </p>
-      )}
     </div>
   );
 }
