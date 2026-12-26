@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
+import { reviewFrom } from "@/components/source";
 import { Trends } from "@/components/trends";
 import { PageHead } from "@/components/ui";
 import { reviewStat } from "@/lib/brief";
@@ -41,8 +42,8 @@ export default function TeamPage() {
       usual: !x
         ? ""
         : x.cycle.median === null
-          ? "No finished tasks in 30 days"
-          : `A task usually takes ${formatDays(x.cycle.median)}${x.cycle.n < 5 ? ` (only ${x.cycle.n} finished)` : ""}`,
+          ? "No finished tickets in 30 days"
+          : `A ticket usually takes ${formatDays(x.cycle.median)}${x.cycle.n < 5 ? ` (only ${x.cycle.n} finished)` : ""}`,
       notes: open.get(m.id) ?? 0,
     };
   });
@@ -71,6 +72,7 @@ export default function TeamPage() {
           <Trends
             name="Team"
             points={trend(s, flows, clock)}
+            review={reviewFrom(s.pulls)}
             counts={review ? { review: `Median of ${review.n} in the last 4 weeks` } : undefined}
           />
         </section>

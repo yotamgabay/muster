@@ -5,13 +5,25 @@ import { DemoNotice } from "./shell-context";
 export { Initials } from "./shell-context";
 
 /** The one white bar at the top of every page: title, a short subtitle, and the main actions on the right. */
-export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
+export function PageHead({
+  title,
+  sub,
+  actions,
+  mark,
+}: {
+  title: string;
+  sub?: ReactNode;
+  actions?: ReactNode;
+  /** Where the page's figures come from, shown after the title. */
+  mark?: ReactNode;
+}) {
   return (
     <>
       <header className="-order-2 -mx-4 mb-6 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1 sm:-mx-6 sm:px-6">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
           <h1 className="text-[15px] font-semibold leading-snug">
             <bdi>{title}</bdi>
+            {mark}
           </h1>
           {sub && <p className="text-xs text-dim">{sub}</p>}
         </div>

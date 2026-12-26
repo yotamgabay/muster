@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TextLink } from "@/components/charts";
+import { type From, SourceMark } from "@/components/source";
 import { Empty, Initials, PageHead, Panel, PRESENCE_META } from "@/components/ui";
 import { inDays, standup, standupText } from "@/lib/brief";
 import { formatDay, today } from "@/lib/dates";
@@ -15,12 +16,15 @@ function Line({
   href,
   note,
   strong,
+  from,
 }: {
   tag: string;
   name: string;
   href: string;
   note?: string;
   strong?: boolean;
+  /** Which system the item comes from. */
+  from: From;
 }) {
   return (
     <li className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 py-1">
@@ -29,6 +33,7 @@ function Line({
         <a href={href} target="_blank" rel="noreferrer" className="hover:underline">
           {name}
         </a>
+        <SourceMark from={from} />
         {note && <span className="text-dim"> · {note}</span>}
       </span>
     </li>
@@ -72,10 +77,11 @@ export default function StandupPage() {
                         name={f.issue.summary}
                         href={f.issue.url}
                         note={f.issue.key}
+                        from="jira"
                       />
                     ))}
                     {r.opened.map((p) => (
-                      <Line key={p.id} tag="Opened" name={p.title} href={p.url} note="pull request" />
+                      <Line key={p.id} tag="Opened" name={p.title} href={p.url} note="pull request" from="github" />
                     ))}
                     {r.now.map((f) => (
                       <Line
@@ -84,6 +90,7 @@ export default function StandupPage() {
                         strong={f.late}
                         name={f.issue.summary}
                         href={f.issue.url}
+                        from="jira"
                         note={`${f.issue.key}${f.late && f.inReview ? ", in review" : ""}${f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`}${f.late ? " so far" : ""}`}
                       />
                     ))}

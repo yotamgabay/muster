@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bar, FinishedTable, Legend, RangeSwitch, SizeChart, TextLink, WeeklyTrend } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
+import { reviewFrom, SourceMark } from "@/components/source";
 import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
@@ -40,21 +41,28 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const names = new Map(s.members.map((m) => [m.id, m.name]));
   const finished = finishedIn(issueFlows(s), start, end);
   const sizes = sizeTable(s, start, end);
+  const review = reviewFrom(s.pulls);
 
   return (
     <>
       <PageHead
         title="Delivery times"
+        mark={<SourceMark from={review} />}
         sub={`${formatDay(start)} to ${formatDay(end)}, in working days`}
         actions={
           <>
             <RangeSwitch base="/flow" days={days} />
-            <DialogButton label="Recently finished" title="Recently finished" variant="wide">
+            <DialogButton
+              label="Recently finished"
+              title="Recently finished"
+              mark={<SourceMark from="jira" />}
+              variant="wide"
+            >
               <p className="mb-3 text-sm text-dim">
                 {finished.length > 20 ? `Latest 20 of ${finished.length}` : `${finished.length} in this range`}
               </p>
               {finished.length ? (
-                <FinishedTable flows={finished.slice(0, 20)} names={names} />
+                <FinishedTable flows={finished.slice(0, 20)} names={names} review={review} />
               ) : (
                 <p className="text-dim">Nothing finished in this range.</p>
               )}
@@ -70,7 +78,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                 <li>
                   Medians add up differently from totals, so median dev plus median review need not equal median cycle.
                 </li>
-                <li>"85% within" means 85% of finished issues took that long or less. The median is the middle one.</li>
+                <li>"85% within" means 85% of finished tickets took that long or less. The median is the middle one.</li>
                 <li>These numbers describe the work, not a person’s worth.</li>
               </ul>
             </DialogButton>
@@ -79,7 +87,11 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
       />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel
-          title="Dev and review time by person"
+          title={
+            <>
+              Dev and review time by person <SourceMark from={review} />
+            </>
+          }
           note="Median dev plus median review. Listed by name."
           className="xl:col-span-2"
         >
@@ -131,14 +143,27 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
             })}
           </ul>
         </Panel>
-        <Panel title="Week by week">
+        <Panel
+          title={
+            <>
+              Week by week <SourceMark from="jira" />
+            </>
+          }
+        >
           <WeeklyTrend points={weeklyTrend(s, start, end)} />
         </Panel>
-        <Panel title="What each estimate really takes" note="Cycle time by story points, in working days">
+        <Panel
+          title={
+            <>
+              What each estimate really takes <SourceMark from="jira" />
+            </>
+          }
+          note="Cycle time by story points, in working days"
+        >
           {sizes.length ? (
             <SizeChart rows={sizes} />
           ) : (
-            <p className="text-dim">No estimated issues finished in this range.</p>
+            <p className="text-dim">No estimated tickets finished in this range.</p>
           )}
         </Panel>
       </div>

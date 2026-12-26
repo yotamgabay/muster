@@ -1,0 +1,205 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { AttentionList, TeamTable } from "@/app/today";
+import { FinishedTable } from "@/components/charts";
+import { reviewFrom, SourceMark } from "@/components/source";
+import { Trends } from "@/components/trends";
+import { type Attention, talkingPoints, type TeamRow } from "@/lib/brief";
+import type { ActiveFlow } from "@/lib/metrics";
+import { planSprint } from "@/lib/planner";
+import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
+
+/** January 2026: the 5th is a Monday. */
+const at = (d: number, h = 9) => new Date(2026, 0, d, h).toISOString();
+const day = (d: number) => `2026-01-${String(d).padStart(2, "0")}`;
+const count = (html: string, s: string) => html.split(s).length - 1;
+const jiraMarks = (html: string) => count(html, 'aria-label="From Jira"');
+const githubMarks = (html: string) => count(html, 'aria-label="From GitHub"');
+const member = (id: number, name: string): Member => ({
+  id,
+  name,
+  role: "",
+  groupName: "",
+  focus: 100,
+  jiraAccountId: `j${id}`,
+  githubLogin: `g${id}`,
+  active: true,
+});
+const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
+  key,
+  summary: "Thing",
+  type: "Story",
+  status: "In Progress",
+  statusCategory: "doing",
+  assigneeId: "j1",
+  points: 1,
+  createdAt: at(1),
+  resolvedAt: null,
+  sprintId: null,
+  url: "",
+  ...over,
+});
+const base = (over: Partial<Snapshot> = {}): Snapshot => ({
+  members: [member(1, "Ana Lee"), member(2, "Bo Ek"), member(3, "Cy Fox")],
+  holidays: [],
+  issues: [],
+  transitions: [],
+  pulls: [],
+  sprints: [],
+  presence: [1, 2, 3].map((id) => ({ memberId: id, day: day(7), status: "office" as const })),
+  settings: {
+    workWeek: [1, 2, 3, 4, 5],
+    devStatuses: ["In Progress"],
+    reviewStatuses: [],
+    doneStatuses: ["Done"],
+    historyDays: 90,
+    jiraSite: "",
+    jiraEmail: "",
+    jiraProjects: [],
+    jiraBoardId: null,
+    githubHost: "github.com",
+    githubAuth: "cli",
+    githubRepos: [],
+    hebrewHolidays: false,
+    llmUrl: "",
+    summaryModel: "",
+    wordsModel: "fast",
+  },
+  ...over,
+});
+const now = new Date(2026, 0, 7, 10);
+
+const flow = (over: Partial<ActiveFlow> = {}): ActiveFlow => ({
+  issue: issue("A-1", { summary: "Thing", url: "u/A-1" }),
+  memberId: 1,
+  pull: null,
+  devStartedAt: null,
+  doneAt: null,
+  devDays: null,
+  reviewDays: null,
+  cycleDays: null,
+  ageDays: 6,
+  ...over,
+});
+const row = (over: Partial<TeamRow> = {}): TeamRow => ({
+  member: member(1, "Ana Lee"),
+  status: "office",
+  task: null,
+  more: 0,
+  usual: null,
+  n: 0,
+  over: false,
+  ...over,
+});
+
+it("draws one mark per source, with a matching label and title", () => {
+  const jira = renderToStaticMarkup(createElement(SourceMark, { from: "jira" }));
+  expect(count(jira, "<svg")).toBe(1);
+  expect(jira).toContain('aria-label="From Jira"');
+  expect(jira).toContain("<title>From Jira</title>");
+  const github = renderToStaticMarkup(createElement(SourceMark, { from: "github" }));
+  expect(count(github, "<svg")).toBe(1);
+  expect(github).toContain('aria-label="From GitHub"');
+  expect(github).toContain("<title>From GitHub</title>");
+  const both = renderToStaticMarkup(createElement(SourceMark, { from: "both" }));
+  expect(count(both, "<svg")).toBe(2);
+  expect(jiraMarks(both)).toBe(1);
+  expect(githubMarks(both)).toBe(1);
+});
+
+it("takes review figures from GitHub only when there are pull requests", () => {
+  const pull = { number: 1 } as unknown as PullRequest;
+  expect(reviewFrom([])).toBe("jira");
+  expect(reviewFrom([pull])).toBe("both");
+});
+
+it("marks the Team table's ticket column once, with the Ticket header", () => {
+  const rows = [
+    row({ task: flow(), usual: 2, n: 5 }),
+    row({ member: member(2, "Bo Ek"), task: flow({ memberId: 2 }), usual: 2, n: 5 }),
+    row({ member: member(3, "Cy Fox"), task: flow({ memberId: 3 }), usual: 2, n: 5 }),
+  ];
+  const html = renderToStaticMarkup(createElement(TeamTable, { rows, work: true }));
+  expect(jiraMarks(html)).toBe(1);
+  expect(html).toContain("Ticket");
+  expect(html).not.toContain(">Task<");
+  expect(githubMarks(html)).toBe(0);
+  const plain = renderToStaticMarkup(createElement(TeamTable, { rows, work: false }));
+  expect(jiraMarks(plain)).toBe(0);
+});
+
+it("marks review items from GitHub, blocked and slow items from Jira, and presence items not at all", () => {
+  const item = (kind: Attention["kind"]): Attention => ({ kind, title: `${kind} item`, detail: "", href: "x" });
+  const review = renderToStaticMarkup(createElement(AttentionList, { items: [item("review")] }));
+  expect(githubMarks(review)).toBe(1);
+  expect(jiraMarks(review)).toBe(0);
+  const blocked = renderToStaticMarkup(createElement(AttentionList, { items: [item("blocked")] }));
+  expect(jiraMarks(blocked)).toBe(1);
+  expect(githubMarks(blocked)).toBe(0);
+  const unmarked = renderToStaticMarkup(createElement(AttentionList, { items: [item("unmarked")] }));
+  expect(jiraMarks(unmarked)).toBe(0);
+  expect(githubMarks(unmarked)).toBe(0);
+});
+
+it("writes Ticket, and marks Dev and Review from GitHub only when pull requests back them", () => {
+  const done: (IssueFlow & { doneDay: string }) = {
+    issue: issue("A-1", { status: "Done", statusCategory: "done", url: "u/A-1" }),
+    memberId: 1,
+    pull: null,
+    devStartedAt: null,
+    doneAt: at(6, 17),
+    devDays: 1,
+    reviewDays: 1,
+    cycleDays: 2,
+    ageDays: null,
+    doneDay: day(6),
+  };
+  const jira = renderToStaticMarkup(createElement(FinishedTable, { flows: [done], review: "jira" }));
+  expect(jira).toContain("Ticket");
+  expect(jira).not.toContain(">Issue<");
+  expect(githubMarks(jira)).toBe(0);
+  const both = renderToStaticMarkup(createElement(FinishedTable, { flows: [done], review: "both" }));
+  expect(githubMarks(both)).toBe(2);
+  expect(both).toContain("Ticket");
+  expect(both).not.toContain(">Issue<");
+});
+
+it("says the review note comes from Jira statuses when there are no pull requests", () => {
+  const jira = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "jira" }));
+  expect(githubMarks(jira)).toBe(0);
+  expect(jira).toContain("Time in review status");
+  expect(jira).toContain("Time per ticket");
+  const both = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "both" }));
+  expect(githubMarks(both)).toBe(1);
+  expect(both).toContain("From pull request to merge");
+});
+
+it("carries a source on each conversation starter, and none on the vacation prompt", () => {
+  const s = base({
+    issues: [
+      issue("A-1", { status: "Done", statusCategory: "done", assigneeId: "j1", resolvedAt: at(6, 17) }),
+    ],
+    transitions: [
+      { issueKey: "A-1", at: at(5, 9), from: "To Do", to: "In Progress" },
+      { issueKey: "A-1", at: at(6, 17), from: "In Progress", to: "Done" },
+    ] as Transition[],
+    presence: [{ memberId: 1, day: "2025-09-01", status: "office" }],
+  });
+  const points = talkingPoints(s, 1, now);
+  expect(points[0]).toEqual({ text: "Finished A-1, Thing. Worth a mention.", from: "jira" });
+  expect(points.at(-1)).toEqual({
+    text: "No vacation in the last 90 days, and none booked. Do they need a break?",
+    from: null,
+  });
+});
+
+it("marks the sprint's estimate advice from Jira", () => {
+  const s = base({
+    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
+    issues: [issue("A-1", { sprintId: 1, points: null })],
+  });
+  const plan = planSprint(s, { start: day(7), end: day(9), sprintId: 1 }, now);
+  const advice = plan.advice.find((a) => a.title === "1 sprint ticket has no estimate");
+  expect(advice?.from).toBe("jira");
+});

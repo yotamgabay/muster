@@ -62,7 +62,7 @@ export async function syncJira(): Promise<Result> {
     );
     assertStillLive();
     saveJira(data);
-    return `Synced ${count(data.issues.length, "issue")}, ${count(data.transitions.length, "status change")} and ${count(data.sprints.length, "sprint")}.`;
+    return `Synced ${count(data.issues.length, "ticket")}, ${count(data.transitions.length, "status change")} and ${count(data.sprints.length, "sprint")}.`;
   });
 }
 

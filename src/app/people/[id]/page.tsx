@@ -11,6 +11,7 @@ import {
   WeeklyTrend,
 } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
+import { type From, reviewFrom, SourceMark } from "@/components/source";
 import { Trends } from "@/components/trends";
 import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
 import { talkingPoints } from "@/lib/brief";
@@ -53,27 +54,36 @@ export default async function PersonPage({ params, searchParams }: Props) {
     directory.find((u) => u.source === "jira" && u.id === member.jiraAccountId)?.name ?? member.jiraAccountId;
   const site = s.settings.jiraSite;
 
-  const durations: { label: string; d: Dist; team: number | null }[] = (
+  // Review figures come from GitHub when there are pull requests, otherwise from Jira statuses.
+  const review = reviewFrom(s.pulls);
+  const durations: { label: string; d: Dist; team: number | null; from: From }[] = (
     [
-      ["Dev time", "devDays", me.dev],
-      ["Review time", "reviewDays", me.review],
-      ["Cycle time", "cycleDays", me.cycle],
+      ["Dev time", "devDays", me.dev, review],
+      ["Review time", "reviewDays", me.review, review],
+      ["Cycle time", "cycleDays", me.cycle, "jira"],
     ] as const
-  ).map(([label, k, d]) => ({ label, d, team: dist(teamDone.map((f) => f[k])).median }));
+  ).map(([label, k, d, from]) => ({ label, d, team: dist(teamDone.map((f) => f[k])).median, from }));
   const firstReviewTeam = median(all.map((x) => x.firstReview.median));
-  durations.push({ label: "First review", d: me.firstReview, team: firstReviewTeam });
+  durations.push({ label: "First review", d: me.firstReview, team: firstReviewTeam, from: "github" });
   const num = (n: number | null, digits = 0) => (n === null ? "–" : n.toFixed(digits));
   const counts = [
-    ["Finished issues", num(me.doneIssues), num(median(all.map((x) => x.doneIssues)), 1), ""],
-    ["Finished points", num(me.donePoints), num(median(all.map((x) => x.donePoints)), 1), ""],
+    ["Finished tickets", num(me.doneIssues), num(median(all.map((x) => x.doneIssues)), 1), "", "jira"],
+    ["Finished points", num(me.donePoints), num(median(all.map((x) => x.donePoints)), 1), "", "jira"],
     [
       "Points per available day",
       num(me.pointsPerDay, 2),
       num(median(all.map((x) => x.pointsPerDay)), 2),
       `${me.availableDays} available days`,
+      "jira",
     ],
-    ["Merged pull requests", num(me.mergedPulls), num(median(all.map((x) => x.mergedPulls)), 1), ""],
-    ["Median PR size", num(me.medianPullSize), num(median(all.map((x) => x.medianPullSize))), "lines changed"],
+    ["Merged pull requests", num(me.mergedPulls), num(median(all.map((x) => x.mergedPulls)), 1), "", "github"],
+    [
+      "Median pull request size",
+      num(me.medianPullSize),
+      num(median(all.map((x) => x.medianPullSize))),
+      "lines changed",
+      "github",
+    ],
   ] as const;
   const total = PRESENCE.reduce((n, p) => n + presence.counts[p], presence.unmarked);
   const segments = [
@@ -145,7 +155,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     <ul className="divide-y divide-line">
                       {durations.map((x) => (
                         <li key={x.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-                          <span className="font-medium">{x.label}</span>
+                          <span className="font-medium">
+                            {x.label}
+                            <SourceMark from={x.from} />
+                          </span>
                           <span className="text-3xl font-medium tabular-nums">{formatDays(x.d.median)}</span>
                           <span className="col-span-2 text-sm text-dim">
                             85% within {formatDays(x.d.p85)},{" "}
@@ -167,9 +180,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
                 {hasWork && (
                   <Panel title="Output" note="Depends on the kind of work taken on">
                     <dl className="divide-y divide-line">
-                      {counts.map(([label, value, team, unit]) => (
+                      {counts.map(([label, value, team, unit, from]) => (
                         <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-                          <dt className="font-medium">{label}</dt>
+                          <dt className="font-medium">
+                            {label}
+                            <SourceMark from={from} />
+                          </dt>
                           <dd className="text-3xl font-medium tabular-nums">{value}</dd>
                           <dd className="col-span-2 text-sm text-dim">
                             Team median {team}
@@ -220,23 +236,34 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
                 {hasWork && (
                   <>
-                    <Panel title="Week by week">
+                    <Panel title={<>Week by week <SourceMark from="jira" /></>}>
                       <WeeklyTrend points={weeklyTrend(s, start, end, member.id)} />
                     </Panel>
-                    <Panel title="What each estimate takes them" note="Cycle time by story points, in working days">
+                    <Panel
+                      title={
+                        <>
+                          What each estimate takes them <SourceMark from="jira" />
+                        </>
+                      }
+                      note="Cycle time by story points, in working days"
+                    >
                       {sizes.length ? (
                         <SizeChart rows={sizes} />
                       ) : (
-                        <p className="text-dim">No estimated issues finished in this range.</p>
+                        <p className="text-dim">No estimated tickets finished in this range.</p>
                       )}
                     </Panel>
                     <Panel
-                      title="Recently finished"
+                      title={
+                        <>
+                          Recently finished <SourceMark from="jira" />
+                        </>
+                      }
                       note={mine.length > 15 ? `Latest 15 of ${mine.length}` : `${mine.length} in this range`}
                       className="xl:col-span-2"
                     >
                       {mine.length ? (
-                        <FinishedTable flows={mine.slice(0, 15)} />
+                        <FinishedTable flows={mine.slice(0, 15)} review={review} />
                       ) : (
                         <p className="text-dim">Nothing finished in this range.</p>
                       )}
@@ -258,9 +285,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
           <div className="grid content-start gap-4">
             <Panel
               title={
-                me.cycle.median === null
-                  ? "No finished work yet"
-                  : `A task usually takes ${formatDays(me.cycle.median)}`
+                <>
+                  {me.cycle.median === null
+                    ? "No finished work yet"
+                    : `A ticket usually takes ${formatDays(me.cycle.median)}`}
+                  <SourceMark from={review} />
+                </>
               }
               note={
                 me.cycle.median === null
@@ -286,13 +316,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
                 />
               </div>
             </Panel>
-            <Panel title="In progress now">
+            <Panel title={<>In progress now <SourceMark from="jira" /></>}>
               {me.inProgress.length ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left">
                     <thead className="sr-only">
                       <tr>
-                        <th>Issue</th>
+                        <th>Ticket</th>
                         <th>Summary</th>
                         <th>Age</th>
                       </tr>
@@ -329,8 +359,9 @@ export default async function PersonPage({ params, searchParams }: Props) {
           {points.length > 0 && (
             <ul className="mb-4 grid gap-2">
               {points.map((x) => (
-                <li key={x} className="rounded-md bg-ground px-3 py-2">
-                  {x}
+                <li key={x.text} className="rounded-md bg-ground px-3 py-2">
+                  {x.text}
+                  {x.from && <SourceMark from={x.from} />}
                 </li>
               ))}
             </ul>
@@ -344,6 +375,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             name={member.name}
             points={trend(s, flows, new Date(), member.id)}
             team={trend(loaded, flows, new Date())}
+            review={review}
           />
         </section>
       )}

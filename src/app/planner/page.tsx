@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadBar, TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
+import { SourceMark } from "@/components/source";
 import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
@@ -52,10 +53,15 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     <>
       <PageHead
         title={verdict}
+        mark={sel.sprintId !== null && <SourceMark from="jira" />}
         sub={`${running ? "What is left: " : ""}${formatDay(sel.start)} to ${formatDay(sel.end)}, ${plural(workingDays, "working day")}.${sel.capped ? ` Shortened to ${MAX_DAYS} days.` : ""}${sel.estimated ? " Jira has no dates for this sprint, so these are a guess." : ""}`}
         actions={
           <>
-            <DialogButton label="Change dates" title="Choose another sprint or dates">
+            <DialogButton
+              label="Change dates"
+              title="Choose another sprint or dates"
+              mark={<SourceMark from="jira" />}
+            >
               <RangeForm
                 selected={sel.sprintId}
                 start={sel.start}
@@ -66,7 +72,12 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 }))}
               />
             </DialogButton>
-            <DialogButton label="Point sizes" title="How many points should a task get?" variant="drawer">
+            <DialogButton
+              label="Point sizes"
+              title="How many points should a ticket get?"
+              mark={<SourceMark from="jira" />}
+              variant="drawer"
+            >
               <p className="mb-3 text-sm text-dim">What each size has really taken</p>
               {sizes.length ? (
                 <ul className="divide-y divide-line">
@@ -97,10 +108,15 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                   })}
                 </ul>
               ) : (
-                <p className="text-dim">No estimated issues have finished yet.</p>
+                <p className="text-dim">No estimated tickets have finished yet.</p>
               )}
             </DialogButton>
-            <DialogButton label="The numbers" title="The numbers behind this" variant="drawer">
+            <DialogButton
+              label="The numbers"
+              title="The numbers behind this"
+              mark={<SourceMark from="jira" />}
+              variant="drawer"
+            >
               <p className="mb-3 max-w-[70ch]">
                 The team should finish {plan.low} to {plan.high} points, most likely {plan.likely}. This uses each
                 person’s finished work over the last {s.settings.historyDays} days and the days they are in.
@@ -132,11 +148,18 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             <p className="mt-3">
               {plural(load, "point")} {running ? "left" : "planned"}. The team usually finishes about {plan.likely} in
               this time{plan.unassigned > 0 && `. ${plural(plan.unassigned, "point")} not assigned to anyone yet`}.
+              <SourceMark from="jira" />
             </p>
           </Panel>
         )}
         <div className="grid items-start gap-4 xl:grid-cols-2">
-          <Panel title="Who can take what">
+          <Panel
+            title={
+              <>
+                Who can take what <SourceMark from="jira" />
+              </>
+            }
+          >
             <ul className="-my-3 divide-y divide-line">
               {rows.map((m) => {
                 return (
@@ -171,7 +194,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               <ul className="-my-3 divide-y divide-line">
                 {plan.advice.slice(0, 4).map((a) => (
                   <li key={a.title + a.detail} className="py-3">
-                    <p className="font-medium">{a.title}</p>
+                    <p className="font-medium">
+                      {a.title}
+                      {a.from && <SourceMark from={a.from} />}
+                    </p>
                     <p className="text-sm text-dim">{a.detail}</p>
                   </li>
                 ))}
