@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { inputClass } from "@/components/ui";
-import { drawnAt, places } from "../shared";
+import { drawnAt, places, unmarked } from "../shared";
 
 const lines = () => document.querySelectorAll<HTMLElement>("#transcript > li");
 
@@ -17,7 +17,7 @@ function show(words: string, who: string): number | null {
     const text = l.querySelector("[data-text]")?.firstChild;
     // Searched without right-to-left marks or word joiners, so 'staging. pull' is still found; ranges move past them.
     const drawn = text?.textContent ?? "";
-    const plain = drawn.replaceAll(/[\u200f\u2060]/g, "");
+    const plain = unmarked(drawn);
     const found = places(plain, words);
     l.hidden = !all && ((!!who && l.dataset.who !== who) || (!!words && !found.length));
     if (l.hidden) continue;
@@ -46,7 +46,7 @@ export function Find({ people }: { people: string[] }) {
   const [words, setWords] = useState("");
   const [who, setWho] = useState("");
   const [count, setCount] = useState<number | null>(null);
-  useEffect(() => setCount(show(words.trim(), who)), [words, who]);
+  useEffect(() => setCount(show(unmarked(words).trim(), who)), [words, who]);
   useEffect(() => {
     const click = (e: MouseEvent) => {
       if (!(e.target as Element).closest('a[href^="#l"]')) return;

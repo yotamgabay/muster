@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dirOf, drawnAt, listsOpen, places, shown, timeLeft } from "@/app/meetings/shared";
+import { dirOf, drawnAt, listsOpen, places, shown, timeLeft, unmarked } from "@/app/meetings/shared";
 
 describe("reading direction", () => {
   it("follows the language of the sentence, not its first word", () => {
@@ -55,6 +55,10 @@ describe("full stop in Hebrew", () => {
     expect(drawn.slice(at(0), at(text.length))).toBe(drawn);
     expect(drawn.slice(at(text.indexOf("pull")), at(text.indexOf("pull") + 4))).toBe("pull");
     expect(drawn.slice(at(text.indexOf("staging")), at(text.indexOf("staging") + 7))).toBe("staging");
+  });
+  it("gives back the stored text from shown() text, so copied words still match", () => {
+    const text = "בדקנו את ה-staging. pull requests חיכו";
+    expect(unmarked(shown(text))).toBe(text);
   });
   it("moves past a mark the stored text already had", () => {
     expect(drawnAt("ab cd", "ab\u200f cd")(3)).toBe(4);

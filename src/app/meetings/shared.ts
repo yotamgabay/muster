@@ -43,6 +43,8 @@ export const shown = (text: string) =>
       )
     : text
   ).replace(/(?<=[א-ת][-־])(?=[A-Za-z0-9])/g, "\u2060");
+/** The text without the marks shown() adds, also for words copied from the page. */
+export const unmarked = (text: string) => text.replace(/[\u200f\u2060]/g, "");
 /** Where the character at each place in `text` sits in `drawn` (`text` with marks added), so highlights still land. */
 export function drawnAt(text: string, drawn = shown(text)): (i: number) => number {
   const at: number[] = [];
