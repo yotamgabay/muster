@@ -126,7 +126,7 @@ function TimeOnIt({
   const at = (v: number) => `${Math.min(100, (v / scale) * 100)}%`;
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
-      <div role="img" aria-label={label} title={label} className="relative h-2 w-28 rounded-sm bg-sunk">
+      <div role="img" aria-label={label} title={label} className="relative h-2 w-16 shrink-0 rounded-sm bg-sunk">
         <span
           className={`absolute inset-y-0 left-0 rounded-sm ${over ? "bg-review" : "bg-brand"}`}
           style={{ width: at(age) }}
@@ -154,7 +154,7 @@ export function TeamTable({ rows, groups = [], work }: { rows: TeamRow[]; groups
     <section>
       <h2 className="mb-2 text-xs font-semibold text-dim">Team</h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-sm">
+        <table className={`w-full text-sm ${work ? "min-w-[680px]" : ""}`}>
           <thead className="text-left text-dim">
             <tr className="border-b border-line">
               <th className="py-2 pr-3 font-medium">Person</th>
@@ -204,12 +204,12 @@ export function TeamTable({ rows, groups = [], work }: { rows: TeamRow[]; groups
                             {r.task.issue.key}
                           </a>
                           {r.more > 0 && (
-                            <Link href={`/people/${r.member.id}`} className="ml-2 text-dim hover:underline">
+                            <Link href={`/people/${r.member.id}`} className="block text-dim hover:underline">
                               +{r.more} more
                             </Link>
                           )}
                         </td>
-                        <td className="max-w-[16rem] py-2 pr-3">
+                        <td className="w-full max-w-0 py-2 pr-3">
                           <bdi className="block truncate" title={r.task.issue.summary}>
                             {r.task.issue.summary}
                           </bdi>

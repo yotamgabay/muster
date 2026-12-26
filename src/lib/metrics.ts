@@ -257,8 +257,8 @@ export type ActiveFlow = IssueFlow & { ageDays: number };
 export const isUnderWay = (f: IssueFlow): f is ActiveFlow => f.ageDays !== null;
 
 /**
- * Work that has been in progress longer than 85% of similar finished work: the same estimate when
- * at least 3 of those are finished, else everything finished. Furthest past the limit first.
+ * The time 85% of similar finished work stayed within, and how many finished tasks that rests on: the same
+ * estimate when at least 3 of those are finished, else everything finished when there are at least 5.
  */
 export function usualDays(
   s: Snapshot,
@@ -282,6 +282,7 @@ export function usualDays(
   };
 }
 
+/** Work that has been in progress longer than its usual limit. Furthest past the limit first. */
 export function overdue(
   s: Snapshot,
   flows: IssueFlow[],

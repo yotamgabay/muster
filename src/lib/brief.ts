@@ -363,7 +363,7 @@ export function burndown(s: Snapshot, sprint: Sprint, now: Date = new Date()): B
   const day = toDay(now);
   const start = toDay(new Date(sprint.startAt));
   const end = toDay(new Date(sprint.endAt));
-  // Day strings compare correctly as text. The range runs to today if the sprint has not ended yet.
+  // Day strings compare correctly as text. The range runs to the sprint's end, or to today when it is overrunning.
   const days = end > day ? dayRange(start, end) : dayRange(start, day);
   const working = dayRange(start, end).filter((d) => isWorkingDay(s, null, d));
   const flows = new Map(issueFlows(s, now).map((f) => [f.issue.key, f]));
