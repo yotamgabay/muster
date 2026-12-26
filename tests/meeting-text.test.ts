@@ -52,6 +52,10 @@ describe("full stop in Hebrew", () => {
     const quoted = 'הוא אמר "Ship it. Then test" ואז הלכנו';
     expect(shown(quoted)).toBe(quoted);
   });
+  it("leaves an English pair in single quotes in its order", () => {
+    const quoted = "הוא אמר 'Ship it. Then test' ואז הלכנו";
+    expect(shown(quoted)).toBe(quoted);
+  });
   it("leaves an unquoted English pair inside Hebrew in its order", () => {
     const pair = "הוא אמר Ship it. Then test. ואז הלכנו";
     expect(shown(pair)).toBe(pair);
