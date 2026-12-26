@@ -28,8 +28,9 @@ export const apart = (s: string) => (s ? `\u2068${s}\u2069` : "");
  * sentence that starts with "PR" or a ticket number would come out in the wrong order.
  */
 export function dirOf(text: string): "rtl" | "ltr" {
-  const count = (letters: RegExp) => text.match(letters)?.length ?? 0;
-  return count(/[\u0590-\u08ff]/g) * 5 > count(/[a-z]/gi) ? "rtl" : "ltr";
+  const count = (letters: RegExp, s = text) => s.match(letters)?.length ?? 0;
+  const english = text.replace(/\b[A-Z][A-Z0-9]+-\d+\b/g, "");
+  return count(/[\u0590-\u08ff]/g) * 5 > count(/[a-z]/gi, english) ? "rtl" : "ltr";
 }
 /**
  * For display only: ends a Hebrew sentence before the browser joins it to the English after it, and keeps a
@@ -38,7 +39,7 @@ export function dirOf(text: string): "rtl" | "ltr" {
 export const shown = (text: string) =>
   (dirOf(text) === "rtl"
     ? text.replace(
-        /(?:(?<!\.)\.+|[!?])(?=\s+[A-Za-z])(?<=(?<![א-ת])[ובהלכמש]{1,3}[-־]?[A-Za-z](?:[\w+#./-]*[\w+#])?(?: +[A-Za-z0-9](?:[\w+#./-]*[\w+#])?)*(?:\.+|[!?]))/g,
+        /(?:(?<!\.)\.+|[!?])(?=\s+[A-Za-z])(?:(?<=(?<![א-ת])[ובהלכמש]{1,3}[-־]?[A-Za-z](?:[\w+#./-]*[\w+#])?(?: +[A-Za-z0-9](?:[\w+#./-]*[\w+#])?)*(?:\.+|[!?]))|(?<=[א-ת](?:[^.!?"'‘“”«»״׳]|(?<=[A-Za-zא-ת])['׳]|[.!?](?!\s))*(?:(?<!\.)\.+|[!?]))(?=\s(?:[^.!?"“”«»״]|[.!?](?![\s"'”»״׳]))*[א-ת]))/g,
         "$&\u200f",
       )
     : text
