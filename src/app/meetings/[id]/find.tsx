@@ -49,16 +49,20 @@ export function Find({ people }: { people: string[] }) {
   useEffect(() => setCount(show(unmarked(words).trim(), who)), [words, who]);
   useEffect(() => {
     const timers: number[] = [];
-    // Opens the Transcript tab at a line. The tab is hidden until the URL says so, hence the wait.
+    // Opens the Transcript tab at a line. The router shows the tab in its own time, so wait until the line is there.
+    const reach = (id: string, tries: number) => {
+      const line = document.getElementById(id);
+      if (!line) return;
+      if (!line.getClientRects().length && tries > 0) {
+        timers.push(window.setTimeout(() => reach(id, tries - 1), 20));
+        return;
+      }
+      line.scrollIntoView();
+      line.focus({ preventScroll: true });
+    };
     const go = (hash: string) => {
       history.replaceState(null, "", `?tab=transcript${hash}`);
-      timers.push(
-        window.setTimeout(() => {
-          const line = document.getElementById(hash.slice(1));
-          line?.scrollIntoView();
-          line?.focus({ preventScroll: true });
-        }, 0),
-      );
+      timers.push(window.setTimeout(() => reach(hash.slice(1), 100), 0));
     };
     const hashed = () => {
       if (/^#l\d+$/.test(location.hash)) go(location.hash);

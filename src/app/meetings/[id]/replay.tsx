@@ -179,8 +179,9 @@ export function Replay({
 
           {lanes.lanes.map((lane) => (
             <div key={lane.name} className="mt-2 flex items-center">
-              <p className="w-(--label) shrink-0 truncate pe-3 text-sm">
-                <bdi>{lane.name}</bdi> <span className="tabular-nums text-dim">{lane.share}%</span>
+              <p className="flex w-(--label) shrink-0 gap-1 pe-3 text-sm">
+                <bdi className="min-w-0 truncate" title={lane.name}>{lane.name}</bdi>
+                <span className="shrink-0 tabular-nums text-dim">{lane.share}%</span>
               </p>
               <div className="min-w-0 flex-1">
                 <Track lane={lane} end={span} seek={seek} now={now} />
