@@ -21,7 +21,7 @@ export function Dialog({
   onClose: () => void;
   title: string;
   variant?: keyof typeof VARIANT;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);

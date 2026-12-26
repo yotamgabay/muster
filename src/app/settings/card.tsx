@@ -19,7 +19,7 @@ export function ConnectionCard({
   name: string;
   connected: boolean;
   last?: LastSync | null;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
