@@ -99,9 +99,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const periods = reviewPeriods(s, new Date());
   const reviewNow = activity.length ? reviewFigures(s, activity, periods.start, periods.end) : [];
   const reviewBefore =
-    activity.length && periods.comparable
-      ? reviewFigures(s, activity, periods.before.start, periods.before.end)
-      : null;
+    activity.length && periods.comparable ? reviewFigures(s, activity, periods.before.start, periods.before.end) : null;
   const reviewMine = reviewNow.find((x) => x.memberId === member.id);
   const reviewPrev = reviewBefore?.find((x) => x.memberId === member.id) ?? null;
 

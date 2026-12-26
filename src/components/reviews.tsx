@@ -133,9 +133,7 @@ export function ReviewPanel({
           label="Response time (median)"
           value={formatHours(now.response.median)}
           what={
-            answered === 0
-              ? "No requests answered"
-              : `From a review request to the first review, ${answered} answered`
+            answered === 0 ? "No requests answered" : `From a review request to the first review, ${answered} answered`
           }
           extra={few(answered)}
           earlier={e((r) =>
@@ -284,7 +282,11 @@ export function ReviewByPerson({ people }: { people: PersonReviews[] }) {
                 <td className="py-3 pr-4">
                   <Cell
                     value={avg(now).map(daysOnly).join(" / ")}
-                    sub={now.closed === 0 ? "No pull requests closed" : `${now.closed} closed${few(now.closed) ? ", too few" : ""}`}
+                    sub={
+                      now.closed === 0
+                        ? "No pull requests closed"
+                        : `${now.closed} closed${few(now.closed) ? ", too few" : ""}`
+                    }
                     before={b((r) => (r.closed === 0 ? "no data" : avg(r).map(daysOnly).join(" / ")))}
                   />
                 </td>
