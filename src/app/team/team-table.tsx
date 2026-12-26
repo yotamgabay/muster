@@ -79,7 +79,9 @@ export function PersonSummary({ row, hasWork }: { row: TeamRowView; hasWork: boo
       <div className="flex min-w-0 items-center gap-3">
         <Initials name={row.name} />
         <div className="min-w-0">
-          <p className="break-words font-medium"><bdi>{row.name}</bdi></p>
+          <p className="break-words font-medium">
+            <bdi>{row.name}</bdi>
+          </p>
           <p className="text-sm text-dim">{row.role || "No role set"}</p>
         </div>
       </div>
