@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dirOf, drawnAt, places, shown, timeLeft, unmarked } from "@/app/meetings/shared";
+import { dirOf, drawnAt, places, plainClick, shown, timeLeft, unmarked } from "@/app/meetings/shared";
 
 describe("reading direction", () => {
   it("follows the language of the sentence, not its first word", () => {
@@ -134,6 +134,19 @@ describe("finding words", () => {
     expect(places("ה-staging נפל", "נפל")).toEqual([[10, 13]]);
     expect(places("aaaa", "aa")).toHaveLength(2);
     expect(places("text", "")).toEqual([]);
+  });
+});
+
+describe("plain clicks", () => {
+  const none = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+  it("takes a click with no modifier key", () => {
+    expect(plainClick(none)).toBe(true);
+  });
+  it("leaves a click with any modifier key to the browser", () => {
+    expect(plainClick({ ...none, ctrlKey: true })).toBe(false);
+    expect(plainClick({ ...none, metaKey: true })).toBe(false);
+    expect(plainClick({ ...none, shiftKey: true })).toBe(false);
+    expect(plainClick({ ...none, altKey: true })).toBe(false);
   });
 });
 

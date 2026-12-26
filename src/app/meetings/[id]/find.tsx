@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { inputClass } from "@/components/ui";
-import { drawnAt, places, unmarked } from "../shared";
+import { drawnAt, places, plainClick, unmarked } from "../shared";
 
 const lines = () => document.querySelectorAll<HTMLElement>("#transcript > li");
 
@@ -69,7 +69,7 @@ export function Find({ people }: { people: string[] }) {
     };
     const click = (e: MouseEvent) => {
       const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#l"]');
-      if (!link) return;
+      if (!link || !plainClick(e)) return;
       e.preventDefault();
       show("", "");
       setWords("");
