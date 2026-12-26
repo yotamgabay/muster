@@ -1,0 +1,208 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { ConnectionCard } from "@/app/settings/card";
+import { Dialog } from "@/components/dialog";
+import { Nav } from "@/components/nav";
+import { nextTab, pickTab, Tabs } from "@/components/tabs";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+const nav = vi.hoisted(() => ({ search: "", path: "/" }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(nav.search),
+  usePathname: () => nav.path,
+}));
+
+describe("pickTab and nextTab", () => {
+  const ids = ["a", "b", "c"];
+  it("picks the tab named in the URL, or the first for a missing or unknown name", () => {
+    expect(pickTab(ids, null)).toBe("a");
+    expect(pickTab(ids, "b")).toBe("b");
+    expect(pickTab(ids, "zzz")).toBe("a");
+    expect(pickTab(ids, "")).toBe("a");
+  });
+  it("moves with the arrows, wrapping at both ends, and Home and End jump", () => {
+    expect(nextTab(ids, "a", "ArrowRight")).toBe("b");
+    expect(nextTab(ids, "c", "ArrowRight")).toBe("a");
+    expect(nextTab(ids, "a", "ArrowLeft")).toBe("c");
+    expect(nextTab(ids, "b", "ArrowLeft")).toBe("a");
+    expect(nextTab(ids, "b", "Home")).toBe("a");
+    expect(nextTab(ids, "b", "End")).toBe("c");
+  });
+  it("ignores other keys", () => {
+    expect(nextTab(ids, "a", "Enter")).toBeNull();
+    expect(nextTab(ids, "a", "Tab")).toBeNull();
+  });
+});
+
+describe("Tabs", () => {
+  const tabs = [
+    { id: "connections", label: "Connections", content: createElement("p", null, "ALPHA-PANEL") },
+    { id: "meetings", label: "Meetings", content: createElement("p", null, "BETA-PANEL") },
+    { id: "workflow", label: "Workflow", content: createElement("p", null, "GAMMA-PANEL") },
+    { id: "data", label: "Data", content: createElement("p", null, "DELTA-PANEL") },
+  ];
+  const render = (search: string) => {
+    nav.search = search;
+    return renderToStaticMarkup(createElement(Tabs, { label: "Settings sections", tabs }));
+  };
+  const tag = (html: string, pattern: RegExp) => html.match(pattern)?.[0] ?? "";
+
+  it("selects the tab named in the URL and shows only its panel", () => {
+    const html = render("tab=workflow");
+    expect(tag(html, /<button[^>]*id="tab-workflow"[^>]*>/)).toContain('aria-selected="true"');
+    expect(tag(html, /<button[^>]*id="tab-connections"[^>]*>/)).toContain('aria-selected="false"');
+    expect(tag(html, /<div[^>]*id="panel-workflow"[^>]*>/)).not.toContain('hidden=""');
+    for (const id of ["connections", "meetings", "data"]) {
+      expect(tag(html, new RegExp(`<div[^>]*id="panel-${id}"[^>]*>`))).toContain('hidden=""');
+    }
+  });
+
+  it("keeps every panel's contents in the markup", () => {
+    const html = render("tab=workflow");
+    for (const text of ["ALPHA-PANEL", "BETA-PANEL", "GAMMA-PANEL", "DELTA-PANEL"]) {
+      expect(html).toContain(text);
+    }
+  });
+
+  it("falls back to the first tab for an unknown name", () => {
+    const html = render("tab=nope");
+    expect(tag(html, /<button[^>]*id="tab-connections"[^>]*>/)).toContain('aria-selected="true"');
+    expect(tag(html, /<div[^>]*id="panel-connections"[^>]*>/)).not.toContain('hidden=""');
+  });
+});
+
+describe("Dialog", () => {
+  const render = (open: boolean) =>
+    renderToStaticMarkup(
+      createElement(Dialog, { open, onClose: () => {}, title: "GitHub" }, createElement("p", null, "FORM-CONTENT")),
+    );
+
+  it("is a native dialog whose title labels a Close button", () => {
+    const html = render(true);
+    const labelled = html.match(/<dialog[^>]*aria-labelledby="([^"]+)"/)?.[1];
+    expect(labelled).toBeTruthy();
+    expect(html).toContain(`<h2 id="${labelled}"`);
+    expect(html).toContain(">GitHub</h2>");
+    expect(html).toMatch(/<button[^>]*aria-label="Close"/);
+    expect(html).toContain("FORM-CONTENT");
+  });
+
+  it("leaves its children out while closed", () => {
+    const html = render(false);
+    expect(html).toContain("<dialog");
+    expect(html).not.toContain("FORM-CONTENT");
+  });
+
+  it("opens with showModal and gives focus back to the opener", () => {
+    const src = read("../src/components/dialog.tsx");
+    expect(src).toContain("showModal()");
+    expect(src).toContain("document.activeElement");
+    expect(src).toContain("opener.current?.focus()");
+  });
+
+  it("only animates when reduced motion is not requested", () => {
+    const css = read("../src/app/globals.css");
+    for (const selector of [".dialog[open]", ".drawer[open]"]) {
+      const at = css.indexOf(selector);
+      expect(at).toBeGreaterThan(-1);
+      expect(css.slice(css.lastIndexOf("@media", at), at)).toContain("prefers-reduced-motion: no-preference");
+    }
+  });
+});
+
+describe("ConnectionCard", () => {
+  const render = (props: { connected: boolean; last?: { ok: boolean; at: string; message: string } | null }) =>
+    renderToStaticMarkup(
+      createElement(ConnectionCard, { name: "Jira", ...props }, createElement("p", null, "FORM-INSIDE")),
+    );
+
+  it("shows Not connected and a set-up button", () => {
+    const html = render({ connected: false });
+    expect(html).toContain("Not connected");
+    expect(html).toContain("Set up Jira");
+    expect(html).not.toContain("Last sync");
+    expect(html).not.toContain("FORM-INSIDE");
+  });
+
+  it("shows Connected and Not synced yet before any sync", () => {
+    const html = render({ connected: true, last: null });
+    expect(html).toContain("Connected");
+    expect(html).not.toContain("Not connected");
+    expect(html).toContain("Not synced yet.");
+    expect(html).toContain("Manage Jira");
+  });
+
+  it("shows the last sync time", () => {
+    const html = render({ connected: true, last: { ok: true, at: "5 Jan, 10:00", message: "42 issues" } });
+    expect(html).toContain("Last sync 5 Jan, 10:00");
+    expect(html).not.toContain("failed.");
+  });
+
+  it("shows a failed sync in words", () => {
+    const html = render({ connected: true, last: { ok: false, at: "5 Jan, 10:00", message: "Bad token" } });
+    expect(html).toContain("failed.");
+    expect(html).toContain("text-accent");
+  });
+
+  it("leaves out the sync line for a connection that does not sync", () => {
+    const html = renderToStaticMarkup(
+      createElement(ConnectionCard, { name: "LiteLLM", connected: true }, createElement("p", null, "x")),
+    );
+    expect(html).not.toContain("Last sync");
+    expect(html).not.toContain("Not synced yet.");
+  });
+});
+
+describe("Nav", () => {
+  it("gives every link an icon hidden from screen readers", () => {
+    nav.path = "/";
+    const html = renderToStaticMarkup(createElement(Nav));
+    const links = html.split("<a ").slice(1);
+    expect(links).toHaveLength(6);
+    for (const link of links) {
+      expect(link).toMatch(/<svg[^>]*aria-hidden="true"/);
+    }
+  });
+});
+
+describe("settings and shell source", () => {
+  it("splits Settings into the four tabs and keeps every form and panel", () => {
+    const src = read("../src/app/settings/page.tsx");
+    for (const id of ["connections", "meetings", "workflow", "data"]) {
+      expect(src).toContain(`id: "${id}"`);
+    }
+    for (const name of [
+      "JiraForm",
+      "GithubForm",
+      "LanguageModel",
+      "WordsPanel",
+      "DataPanel",
+      "StagesForm",
+      "WorkingWeek",
+      "Holidays",
+      "HistoryWindow",
+      "saveLlm",
+      "removeLlm",
+    ]) {
+      expect(src).toContain(name);
+    }
+  });
+
+  it("runs on port 4747 and the README says so", () => {
+    const pkg = JSON.parse(read("../package.json")) as { scripts: Record<string, string> };
+    expect(pkg.scripts.dev).toContain("-p 4747");
+    expect(pkg.scripts.start).toMatch(/-p 4747$/);
+    expect(read("../README.md")).not.toContain(":3000");
+  });
+
+  it("keeps the sidebar full height while it scrolls", () => {
+    const layout = read("../src/app/layout.tsx");
+    for (const cls of ["lg:sticky", "lg:top-0", "lg:h-screen", "lg:overflow-y-auto", "lg:flex-nowrap"]) {
+      expect(layout).toContain(cls);
+    }
+    expect(layout).toContain('bg-side text-side-ink">');
+  });
+});

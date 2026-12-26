@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Tabs } from "@/components/tabs";
 import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
-import { getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
+import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
 import type { Holiday, Settings, SyncRun, WordsModel } from "@/lib/types";
 import {
   addHoliday,
@@ -15,6 +16,7 @@ import {
   saveWorkWeek,
   switchMode,
 } from "./actions";
+import { ConnectionCard } from "./card";
 import { GithubForm, JiraForm, type LastSync } from "./connections";
 import { ActionButton, SaveForm } from "./form";
 import { StagesForm } from "./stages";
@@ -95,9 +97,10 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
     );
   }
   const runs = lastSyncs();
+  const sources = connectedSources();
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Panel title="Jira">
+    <div className="grid gap-4 lg:grid-cols-3">
+      <ConnectionCard name="Jira" connected={sources.includes("jira")} last={lastSync(runs, "jira")}>
         <JiraForm
           site={s.jiraSite}
           email={s.jiraEmail}
@@ -106,8 +109,8 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
           saved={hasSecret("jiraToken")}
           last={lastSync(runs, "jira")}
         />
-      </Panel>
-      <Panel title="GitHub">
+      </ConnectionCard>
+      <ConnectionCard name="GitHub" connected={sources.includes("github")} last={lastSync(runs, "github")}>
         <GithubForm
           host={s.githubHost}
           auth={s.githubAuth}
@@ -115,50 +118,50 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
           saved={hasSecret("githubToken")}
           last={lastSync(runs, "github")}
         />
-      </Panel>
+      </ConnectionCard>
+      <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} />
     </div>
   );
 }
 
 function LanguageModel({ url, saved }: { url: string; saved: boolean }) {
   return (
-    <div id="llm" className="scroll-mt-8">
-      <Panel title="LiteLLM" note="Writes meeting summaries. Transcripts are sent to it, recordings are not.">
-        <SaveForm action={saveLlm} label="Save and check">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Field label="Address" htmlFor="llm-url">
-              <input
-                id="llm-url"
-                name="url"
-                defaultValue={url}
-                placeholder="https://litellm.yourcompany.com"
-                autoCapitalize="none"
-                spellCheck={false}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Key" htmlFor="llm-key" hint={saved ? "Saved. Leave empty to keep it." : undefined}>
-              <input
-                id="llm-key"
-                name="token"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={saved ? "Saved" : ""}
-                className={inputClass}
-              />
-            </Field>
-          </div>
-        </SaveForm>
-        {url && (
-          <div className="mt-3">
-            <ActionButton action={removeLlm} pendingLabel="Disconnecting…">
-              Disconnect
-            </ActionButton>
-          </div>
-        )}
-      </Panel>
-    </div>
+    <ConnectionCard id="llm" name="LiteLLM" connected={!!url}>
+      <p className="mb-4 text-sm text-dim">Writes meeting summaries. Transcripts are sent to it, recordings are not.</p>
+      <SaveForm action={saveLlm} label="Save and check">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Field label="Address" htmlFor="llm-url">
+            <input
+              id="llm-url"
+              name="url"
+              defaultValue={url}
+              placeholder="https://litellm.yourcompany.com"
+              autoCapitalize="none"
+              spellCheck={false}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Key" htmlFor="llm-key" hint={saved ? "Saved. Leave empty to keep it." : undefined}>
+            <input
+              id="llm-key"
+              name="token"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={saved ? "Saved" : ""}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+      </SaveForm>
+      {url && (
+        <div className="mt-3">
+          <ActionButton action={removeLlm} pendingLabel="Disconnecting…">
+            Disconnect
+          </ActionButton>
+        </div>
+      )}
+    </ConnectionCard>
   );
 }
 
@@ -295,24 +298,32 @@ export default function Page() {
     // Keyed so forms drop their typed values when the data set changes.
     <div key={mode}>
       <PageHead title="Settings" />
-      <div className="grid gap-4">
-        <DataPanel mode={mode} />
-        <Connections mode={mode} settings={s} />
-        {mode === "live" && <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} />}
-        <WordsPanel choice={s.wordsModel} />
-        <div className="grid gap-2">
-          <Section
-            title="Workflow stages"
-            value={`work starts at ${s.devStatuses[0] ?? "none"}, ends at ${s.doneStatuses[0] ?? "none"}`}
-          >
-            <p className="mb-4 text-sm text-dim">Jira status names for each stage, separated by commas.</p>
-            <StagesForm initial={s} seen={seen} />
-          </Section>
-          <WorkingWeek workWeek={s.workWeek} />
-          <Holidays holidays={listHolidays()} hebrew={s.hebrewHolidays} />
-          <HistoryWindow days={s.historyDays} />
-        </div>
-      </div>
+      <Tabs
+        label="Settings sections"
+        tabs={[
+          { id: "connections", label: "Connections", content: <Connections mode={mode} settings={s} /> },
+          { id: "meetings", label: "Meetings", content: <WordsPanel choice={s.wordsModel} /> },
+          {
+            id: "workflow",
+            label: "Workflow",
+            content: (
+              <div className="grid gap-2">
+                <Section
+                  title="Workflow stages"
+                  value={`work starts at ${s.devStatuses[0] ?? "none"}, ends at ${s.doneStatuses[0] ?? "none"}`}
+                >
+                  <p className="mb-4 text-sm text-dim">Jira status names for each stage, separated by commas.</p>
+                  <StagesForm initial={s} seen={seen} />
+                </Section>
+                <WorkingWeek workWeek={s.workWeek} />
+                <Holidays holidays={listHolidays()} hebrew={s.hebrewHolidays} />
+                <HistoryWindow days={s.historyDays} />
+              </div>
+            ),
+          },
+          { id: "data", label: "Data", content: <DataPanel mode={mode} /> },
+        ]}
+      />
     </div>
   );
 }

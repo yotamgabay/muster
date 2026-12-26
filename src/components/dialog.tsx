@@ -1,0 +1,86 @@
+"use client";
+import { type ReactNode, useEffect, useId, useRef } from "react";
+
+const VARIANT = {
+  center: "m-auto w-[min(34rem,calc(100%-2rem))] max-h-[85dvh] rounded-lg dialog",
+  drawer: "ml-auto mr-0 my-0 h-dvh max-h-dvh max-w-none w-[min(28rem,100%)] drawer",
+};
+
+/**
+ * A native modal dialog. Escape closes it, and so does a click on the backdrop.
+ * Focus goes back to whatever opened it. Children exist only while it is open.
+ */
+export function Dialog({
+  open,
+  onClose,
+  title,
+  variant = "center",
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  variant?: keyof typeof VARIANT;
+  children?: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const pressedInside = useRef(false);
+  const titleId = useId();
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      d.showModal();
+    } else if (!open && d.open) {
+      d.close();
+    }
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={() => {
+        opener.current?.focus();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        // Escape closes through the keyboard handler too; the native cancel is then suppressed.
+        if (e.key === "Escape") {
+          e.preventDefault();
+          ref.current?.close();
+        }
+      }}
+      onPointerDown={(e) => {
+        pressedInside.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (pressedInside.current && e.target === e.currentTarget) ref.current?.close();
+        pressedInside.current = false;
+      }}
+      className={`${VARIANT[variant]} bg-panel p-0 text-ink backdrop:bg-side/60`}
+    >
+      <div className="p-4 sm:p-5">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 id={titleId} className="min-w-0 text-lg font-medium leading-snug break-words">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => ref.current?.close()}
+            className="grid size-10 shrink-0 place-items-center rounded-md border border-line bg-panel hover:border-ink"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-2">
+              <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        {open && children}
+      </div>
+    </dialog>
+  );
+}

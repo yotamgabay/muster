@@ -420,12 +420,12 @@ describe("LiteLLM", () => {
 });
 
 describe("sound", () => {
-  const call = async (id: number, at: number, body: Uint8Array<ArrayBuffer>, origin = "http://localhost:3000") => {
+  const call = async (id: number, at: number, body: Uint8Array<ArrayBuffer>, origin = "http://localhost:4747") => {
     const { POST } = await import("@/app/api/sound/[id]/route");
-    const req = new Request(`http://localhost:3000/api/sound/${id}?at=${at}`, {
+    const req = new Request(`http://localhost:4747/api/sound/${id}?at=${at}`, {
       method: "POST",
       body,
-      headers: { origin, host: "localhost:3000" },
+      headers: { origin, host: "localhost:4747" },
     });
     return (await POST(req, { params: Promise.resolve({ id: String(id) }) })).status;
   };
@@ -441,7 +441,7 @@ describe("sound", () => {
     expect(await call(id + 50, 0, piece)).toBe(404);
     const { GET } = await import("@/app/api/sound/[id]/route");
     const get = (range?: string) =>
-      GET(new Request("http://localhost:3000/", { headers: range ? { range } : {} }), {
+      GET(new Request("http://localhost:4747/", { headers: range ? { range } : {} }), {
         params: Promise.resolve({ id: String(id) }),
       });
     const whole = new Uint8Array(await (await get()).arrayBuffer());

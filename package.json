@@ -7,9 +7,9 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "next dev -H 127.0.0.1",
+    "dev": "next dev -H 127.0.0.1 -p 4747",
     "build": "next build",
-    "start": "node --use-system-ca --max-old-space-size=256 --max-semi-space-size=2 node_modules/next/dist/bin/next start -H 127.0.0.1",
+    "start": "node --use-system-ca --max-old-space-size=256 --max-semi-space-size=2 node_modules/next/dist/bin/next start -H 127.0.0.1 -p 4747",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "biome check .",
