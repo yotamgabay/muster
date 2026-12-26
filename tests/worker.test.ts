@@ -98,12 +98,10 @@ describe("following a recording", () => {
 describe("reporting", () => {
   it("resolves only once the line is written, so a process exit cannot cut it off", async () => {
     const sink: { flush?: () => void } = {};
-    const spy = vi
-      .spyOn(process.stdout, "write")
-      .mockImplementation(((_chunk: string, cb?: () => void) => {
-        sink.flush = cb;
-        return true;
-      }) as never);
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation(((_chunk: string, cb?: () => void) => {
+      sink.flush = cb;
+      return true;
+    }) as never);
     try {
       let done = false;
       const sent = report({ segments: [], seconds: 1 }).then(() => {
