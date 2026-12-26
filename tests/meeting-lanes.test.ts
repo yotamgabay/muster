@@ -146,13 +146,17 @@ describe("around", () => {
 describe("replay", () => {
   const hebrew = "לבדוק את הפריסה לפני יום חמישי";
   const data = [line(1, 1, 0, hebrew), line(2, 2, 9, "Ship it")];
-  const render = (sound: boolean, prompt: string | null = null) => {
+  const render = (
+    sound: boolean,
+    prompt: string | null = null,
+    points: MeetingPoint[] = [point(1, "todo", 1, "Check it")],
+  ) => {
     const out = lanes(data, names, 20);
     return renderToStaticMarkup(
       createElement(Replay, {
         lines: data.map((l) => ({ n: l.n, at: l.at, who: names.get(l.voiceId) ?? "", text: l.text })),
         lanes: out,
-        markers: markers([point(1, "todo", 1, "Check it")], data, out.end).map((m) => ({ ...m, who: "Dana" })),
+        markers: markers(points, data, out.end).map((m) => ({ ...m, who: "Dana" })),
         sound,
         dir: "ltr",
         prompt,
@@ -187,8 +191,24 @@ describe("replay", () => {
     expect(render(true)).toContain('aria-label="Play"');
   });
 
+  it("shows no marker row when there are no markers, and keeps the lanes and the panel", () => {
+    const html = render(false, null, []);
+    expect(html.split("Decisions and tasks").length - 1).toBe(1);
+    expect(html).not.toContain("height:1.5rem");
+    expect(html).toContain("Dana");
+    expect(html).toContain("No decisions or tasks with a time yet.");
+  });
+
   it("sizes the marker box to its rows, so one row needs only 1.5rem", () => {
-    expect(render(false)).toContain("height:1.5rem");
+    const html = render(false);
+    expect(html).toContain("height:1.5rem");
+    expect(html.split("Decisions and tasks").length - 1).toBe(2);
+  });
+
+  it("sizes the marker box to three rows when three markers collide", () => {
+    // Equal times on line 1 take rows 0, 1 and 2.
+    const html = render(false, null, [point(1, "todo", 1), point(2, "todo", 1), point(3, "todo", 1)]);
+    expect(html).toContain("height:5rem");
   });
 
   it("keeps the playhead inside the markers and lanes, so the 0:00 row sits below it", () => {
