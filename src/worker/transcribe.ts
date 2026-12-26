@@ -146,7 +146,9 @@ async function sha256(file: string) {
 async function download(url: string, file: string, onBytes: (n: number) => void) {
   const res = await fetch(url).catch(() => null);
   if (!res?.ok || !res.body)
-    throw new Told(`Could not download the speech model from ${new URL(url).hostname}. Check that your network allows it.`);
+    throw new Told(
+      `Could not download the speech model from ${new URL(url).hostname}. Check that your network allows it.`,
+    );
   const out = await open(file, "w", 0o600);
   try {
     for await (const part of res.body) {
@@ -408,7 +410,10 @@ export async function decodeFast(
   const stream = recognizer.createStream();
   stream.acceptWaveform({ samples, sampleRate: RATE });
   const r = await recognizer.decodeAsync(stream);
-  return joinPieces(r.tokens, r.timestamps.map((t) => from + t));
+  return joinPieces(
+    r.tokens,
+    r.timestamps.map((t) => from + t),
+  );
 }
 
 /** Waits for `work`, calling `tick` every 700 ms meanwhile, so captions keep moving. */
