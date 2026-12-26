@@ -148,12 +148,14 @@ export function upsert(d: DatabaseSync, table: string, pk: string[], rows: objec
       }),
     );
 }
+/** `all`, on the data set named rather than the one on screen. */
 // Spread: node:sqlite rows have a null prototype, which React refuses to pass to client components.
-export const all = <T>(sql: string, ...p: Val[]) =>
-  db()
+export const allIn = <T>(mode: Mode, sql: string, ...p: Val[]) =>
+  db(mode)
     .prepare(sql)
     .all(...p)
     .map((r) => ({ ...r })) as T[];
+export const all = <T>(sql: string, ...p: Val[]) => allIn<T>(getMode(), sql, ...p);
 
 /* members */
 export function listMembers(): Member[] {
@@ -247,9 +249,9 @@ export const DEFAULT_SETTINGS: Settings = {
   summaryModel: "",
   wordsModel: "fast",
 };
-export function getSettings(): Settings {
+export function getSettings(mode: Mode = getMode()): Settings {
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
-  for (const r of all<{ key: string; value: string }>("SELECT * FROM setting")) s[r.key] = JSON.parse(r.value);
+  for (const r of allIn<{ key: string; value: string }>(mode, "SELECT * FROM setting")) s[r.key] = JSON.parse(r.value);
   return s as unknown as Settings;
 }
 export function saveSettings(patch: Partial<Settings>) {

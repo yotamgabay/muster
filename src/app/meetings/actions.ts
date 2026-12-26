@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
 import { listModels } from "@/lib/meetings/models";
-import { deleteSound, follow, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
+import { deleteSound, follow, RECORDED, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
 import { CORRECTED, summarise } from "@/lib/meetings/summary";
 import {
@@ -91,20 +91,20 @@ export async function startRecording(about: unknown, people: unknown, listen: un
 }
 /** Also used to finish a recording whose browser went away, and to try again. */
 export async function startTranscript(id: unknown, people: unknown): Promise<Result> {
-  const rec = isId(id) ? store.getRecording(id) : null;
+  const rec = isId(id) ? store.getRecording(id, RECORDED) : null;
   if (!rec) return fail(GONE);
   if (!isCount(people)) return fail("Choose how many people spoke.");
   if (rec.state === "working") return done();
-  if (!soundBytes(rec.meetingId)) {
-    stopTranscribing(rec.meetingId);
+  if (!soundBytes(rec.meetingId, RECORDED)) {
+    stopTranscribing(rec.meetingId, RECORDED);
     return fail("Nothing was recorded.");
   }
-  if (store.transcribing()) {
-    store.setRecording(getMode(), rec.meetingId, { state: "saved", people });
+  if (store.transcribing(RECORDED)) {
+    store.setRecording(RECORDED, rec.meetingId, { state: "saved", people });
     revalidatePath("/", "layout");
     return fail("Another recording is being transcribed. Start this one when that is finished.");
   }
-  void transcribe(rec.meetingId, people);
+  void transcribe(rec.meetingId, people, RECORDED);
   return done();
 }
 export async function stopTranscript(id: unknown): Promise<Result> {

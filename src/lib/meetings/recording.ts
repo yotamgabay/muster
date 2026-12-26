@@ -22,12 +22,14 @@ import { getMeeting, getRecording, openRecordings, saveTranscript, setRecording 
 /** 16 kHz mono, 16 bit: what the speech model listens to, and about 115 MB an hour. */
 export const RATE = 16_000;
 export const MAX_BYTES = 6 * 3600 * RATE * 2;
+/** Recordings are only made in the live data (see checkAbout), and keep going there when the screen switches. */
+export const RECORDED: Mode = "live";
 
 export const soundFile = (id: number, mode: Mode = getMode()) => join(DIR, "sound", `${mode}-${id}.pcm`);
 
 /** Writing at a given place makes a repeated request harmless. A gap means that a piece got lost. */
-export function writeSound(id: number, offset: number, bytes: Uint8Array): boolean {
-  const file = soundFile(id);
+export function writeSound(id: number, offset: number, bytes: Uint8Array, mode: Mode = getMode()): boolean {
+  const file = soundFile(id, mode);
   mkdirSync(join(DIR, "sound"), { recursive: true, mode: 0o700 });
   const fd = openSync(file, constants.O_RDWR | constants.O_CREAT, 0o600);
   try {
@@ -84,7 +86,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
   if (live) args.push("--live");
   const child = spawn(
     process.execPath,
-    [...args, soundFile(id, mode), join(DIR, "models"), String(people), String(threads), getSettings().wordsModel],
+    [...args, soundFile(id, mode), join(DIR, "models"), String(people), String(threads), getSettings(mode).wordsModel],
     // Companies often reach the internet through a proxy; Node only looks at it when told to.
     {
       cwd: root,
@@ -148,7 +150,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
       writeFileSync(doneFile(soundFile(id, mode)), String(count), { mode: 0o600 });
       await ended;
       if (ready || stopped) return;
-      if (getMode() === mode && getRecording(id)) await transcribe(id, count);
+      if (getRecording(id, mode)) await transcribe(id, count, mode);
       else setRecording(mode, id, { state: "failed", message: problem });
     },
   };
@@ -166,14 +168,13 @@ export function follow(id: number, people: number): void {
 }
 
 /** The last words said in a meeting being recorded, or nothing when nobody is listening along. */
-export function lastWords(id: number): string[] | undefined {
-  const job = running.get(`${getMode()}-${id}`);
+export function lastWords(id: number, mode: Mode = getMode()): string[] | undefined {
+  const job = running.get(`${mode}-${id}`);
   return job?.live ? job.words : undefined;
 }
 
 /** Runs beside other work: half of the processor, and behind everything the lead is doing. */
-export function transcribe(id: number, people: number): Promise<void> {
-  const mode = getMode();
+export function transcribe(id: number, people: number, mode: Mode = getMode()): Promise<void> {
   const follower = running.get(`${mode}-${id}`);
   if (follower?.live) return follower.finish(people);
   // Two meetings' models at once are too much for a laptop. The recording goes on; its transcript comes later.
@@ -181,13 +182,13 @@ export function transcribe(id: number, people: number): Promise<void> {
   setRecording(mode, id, { state: "working", people, stage: "models", share: 0, message: "" });
   return launch(mode, id, people, false).ended;
 }
-export function stopTranscribing(id: number) {
-  running.get(`${getMode()}-${id}`)?.stop();
+export function stopTranscribing(id: number, mode: Mode = getMode()) {
+  running.get(`${mode}-${id}`)?.stop();
 }
 
 /** A meeting that can still take in sound. */
-export function takesSound(id: number, state: string | undefined): boolean {
-  return state === "recording" && getMeeting(id) !== null;
+export function takesSound(id: number, state: string | undefined, mode: Mode = getMode()): boolean {
+  return state === "recording" && getMeeting(id, mode) !== null;
 }
 
 /** Whether a meeting is being recorded or transcribed now. A recording whose sound stopped ten minutes ago is abandoned. */

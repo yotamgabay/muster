@@ -1,6 +1,15 @@
 import { createReadStream } from "node:fs";
 import { ReadableStream as WebStream } from "node:stream/web";
-import { lastWords, MAX_BYTES, RATE, soundBytes, soundFile, takesSound, writeSound } from "@/lib/meetings/recording";
+import {
+  lastWords,
+  MAX_BYTES,
+  RATE,
+  RECORDED,
+  soundBytes,
+  soundFile,
+  takesSound,
+  writeSound,
+} from "@/lib/meetings/recording";
 import { getMeeting, getRecording } from "@/lib/meetings/store";
 
 type Context = { params: Promise<{ id: string }> };
@@ -19,16 +28,17 @@ export async function POST(req: Request, c: Context) {
   const origin = req.headers.get("origin");
   if (!origin || new URL(origin).host !== req.headers.get("host")) return say(403, "Not allowed.");
   const id = await meetingId(c);
-  if (!id || !takesSound(id, getRecording(id)?.state)) return say(404, "That recording no longer exists.");
+  if (!id || !takesSound(id, getRecording(id, RECORDED)?.state, RECORDED))
+    return say(404, "That recording no longer exists.");
   const at = Number(new URL(req.url).searchParams.get("at"));
   if (Number(req.headers.get("content-length")) > MAX_PIECE) return say(413, "That piece is too big.");
   const bytes = new Uint8Array(await req.arrayBuffer());
   if (!Number.isInteger(at) || at < 0 || at % 2 || bytes.length % 2 || !bytes.length || bytes.length > MAX_PIECE)
     return say(400, "That is not sound.");
   if (at + bytes.length > MAX_BYTES) return say(413, "A recording can be 6 hours long at most.");
-  if (!writeSound(id, at, bytes)) return say(409, "A piece is missing.");
+  if (!writeSound(id, at, bytes, RECORDED)) return say(409, "A piece is missing.");
   // The answer carries the last words made out, for the recording screen.
-  const words = lastWords(id);
+  const words = lastWords(id, RECORDED);
   return words ? Response.json({ words }) : new Response(null, { status: 204 });
 }
 
