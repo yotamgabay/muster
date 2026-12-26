@@ -24,9 +24,9 @@ export function NewMeeting({ today, focusKey = "" }: { today: string; focusKey?:
   const recorder = useRecorder();
   const form = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const record = useRef<HTMLButtonElement>(null);
+  const recordButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (focusKey) record.current?.focus();
+    if (focusKey) recordButton.current?.focus();
   }, [focusKey]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -113,7 +113,7 @@ export function NewMeeting({ today, focusKey = "" }: { today: string; focusKey?:
           <PeopleSelect id="people" />
         </Field>
         <div className="flex flex-wrap items-center gap-2">
-          <Button ref={record} type="submit" kind="primary" disabled={off}>
+          <Button ref={recordButton} type="submit" kind="primary" disabled={off}>
             <span aria-hidden className="size-2.5 rounded-full bg-current" />
             Record
           </Button>

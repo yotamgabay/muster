@@ -102,27 +102,30 @@ export function Palette({
           className={inputClass}
         />
         {shown.length > 0 ? (
-          <ul
+          <div
             role="listbox"
             id={`${base}-list`}
             aria-label="Results"
             className="mt-3 max-h-[60dvh] overflow-y-auto overscroll-contain"
           >
             {shown.map((it, i) => (
-              <li
+              // Focus stays in the search field (aria-activedescendant), so the options are not tab stops.
+              <button
+                type="button"
                 key={it.id}
                 id={`${base}-${i}`}
                 role="option"
+                tabIndex={-1}
                 aria-selected={i === index}
                 onClick={() => choose(it)}
                 onMouseMove={() => setIndex(i)}
-                className={`flex cursor-pointer items-baseline justify-between gap-3 rounded-md px-3 py-2 text-left ${i === index ? "bg-sunk text-brand" : ""}`}
+                className={`flex w-full cursor-pointer items-baseline justify-between gap-3 rounded-md px-3 py-2 text-left ${i === index ? "bg-sunk text-brand" : ""}`}
               >
                 <bdi className="min-w-0 truncate font-medium">{it.label}</bdi>
                 {it.hint && <bdi className="shrink-0 text-xs text-dim">{it.hint}</bdi>}
-              </li>
+              </button>
             ))}
-          </ul>
+          </div>
         ) : (
           <p className="mt-3 px-3 py-2 text-dim">Nothing found</p>
         )}
