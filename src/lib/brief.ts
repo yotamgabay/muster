@@ -1,6 +1,7 @@
 /** What a lead should notice today. Pure: Snapshot in, short sentences out. */
 import { addDays, dayRange, formatDay, toDay } from "./dates";
 import {
+  type ActiveFlow,
   dist,
   isAuthor,
   isDoneIssue,
@@ -12,9 +13,11 @@ import {
   memberStats,
   overdue,
   statusOn,
+  usualDays,
   workingDaysBetween,
 } from "./metrics";
-import type { Issue, IssueFlow, Member, PresenceStatus, PullRequest, Snapshot, SprintPlan } from "./types";
+import { type Change, change, trend } from "./trends";
+import type { Issue, IssueFlow, Member, PresenceStatus, PullRequest, Snapshot, Sprint, SprintPlan } from "./types";
 import { WORKING_STATUSES } from "./types";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -23,6 +26,7 @@ export const inDays = (n: number) => (n < 0.75 ? "less than a day" : plural(Math
 const firstName = (m: Member) => m.name.split(" ", 1).join("");
 
 export interface Attention {
+  kind: "blocked" | "review" | "slow" | "load" | "thin" | "unmarked";
   title: string;
   detail: string;
   href: string;
@@ -81,8 +85,16 @@ function firstPerTask<T>(items: T[], task: (x: T) => string | null, shown: Set<s
   });
 }
 
+/** Unique tasks that are blocked in a running sprint or slower than usual. A task in both counts once. */
+export function stuckCount(s: Snapshot, now: Date = new Date()): number {
+  const keys = new Set(blockedTasks(s, now).map((x) => taskKey(x.issue.key)));
+  for (const { flow } of overdue(s, issueFlows(s, now), toDay(now))) keys.add(taskKey(flow.issue.key));
+  return keys.size;
+}
+
 function blockedItems(tasks: ReturnType<typeof blockedTasks>): Attention[] {
   return tasks.map(({ issue, days }) => ({
+    kind: "blocked",
     title: `${issue.key} ${issue.summary}`,
     detail: `Blocked for ${inDays(days)}.`,
     href: issue.url,
@@ -92,6 +104,7 @@ function blockedItems(tasks: ReturnType<typeof blockedTasks>): Attention[] {
 
 function reviewItems(waiting: ReturnType<typeof waitingForReview>): Attention[] {
   return waiting.map((w) => ({
+    kind: "review",
     title: w.pull.title,
     detail: `Waiting ${inDays(w.days)} for a reviewer.`,
     href: w.pull.url,
@@ -101,6 +114,7 @@ function reviewItems(waiting: ReturnType<typeof waitingForReview>): Attention[] 
 
 function slowItems(slow: ReturnType<typeof overdue>): Attention[] {
   return slow.map(({ flow, usual }) => ({
+    kind: "slow",
     title: `${flow.issue.key} ${flow.issue.summary}`,
     detail: `Under way for ${inDays(flow.ageDays)}. Similar work takes up to ${usual.toFixed(1)} days.`,
     href: flow.issue.url,
@@ -117,6 +131,7 @@ function overloadItems(members: Map<number, Member>, next: NextSprint): Attentio
   if (n < 1) return [];
   return [
     {
+      kind: "load",
       title: `${next.name} work is unevenly spread`,
       detail: `More is assigned than usually fits for ${plural(n, "person", "people")}.`,
       href: "/planner",
@@ -131,6 +146,7 @@ function thinDayItems(s: Snapshot, teamSize: number, day: string): Attention[] {
   const date = formatDay(soonest.day, { weekday: "short", day: "numeric", month: "short" });
   return [
     {
+      kind: "thin",
       title: `Only ${soonest.present} of ${teamSize} in on ${date}`,
       detail:
         thin.length > 1
@@ -147,6 +163,7 @@ function unmarkedItems(s: Snapshot, members: Member[], day: string): Attention[]
   if (!unmarked.length) return [];
   return [
     {
+      kind: "unmarked",
       title: `${plural(unmarked.length, "person", "people")} not marked today`,
       detail: unmarked.map(firstName).join(", "),
       href: "/presence",
@@ -233,7 +250,7 @@ export function headcount(s: Snapshot, day: string): Headcount {
       : `${here} of ${total} in today`;
   return { total, here, away: total - here - unmarked, unmarked, title };
 }
-const isCount = (c: Headcount) => c.title === `${c.here} of ${c.total} in today`;
+export const isCount = (c: Headcount) => c.title === `${c.here} of ${c.total} in today`;
 
 export interface TeamGroup {
   name: string;
@@ -271,6 +288,102 @@ export function teamGroups(s: Snapshot, day: string): TeamGroup[] {
       title: whole ? `${name}: ${c.here} of ${c.total} in` : `${name}: ${plural(c.total, "person", "people")}`,
     };
   });
+}
+
+/** Team review time now against a month ago, and how many finished reviews it is based on. */
+export function reviewStat(s: Snapshot, flows: IssueFlow[], now: Date): (Change & { n: number }) | null {
+  const c = change(trend(s, flows, now), "review");
+  if (!c) return null;
+  const day = toDay(now);
+  const start = addDays(day, -27);
+  const active = new Set(s.members.filter((m) => m.active).map((m) => m.id));
+  const n = flows.filter((f) => {
+    if (f.reviewDays === null || f.memberId === null || !active.has(f.memberId) || !f.doneAt) return false;
+    const done = toDay(new Date(f.doneAt));
+    return done >= start && done <= day;
+  }).length;
+  return { ...c, n };
+}
+
+export interface TeamRow {
+  member: Member;
+  status: PresenceStatus | null;
+  /** The task under way that is furthest past its usual time; the oldest when no usual time is known. */
+  task: ActiveFlow | null;
+  /** Other tasks this person has under way. */
+  more: number;
+  usual: number | null;
+  /** Finished tasks behind `usual`. */
+  n: number;
+  over: boolean;
+}
+
+/** One row per active person, in snapshot order, so the order never changes with the time. */
+export function teamRows(s: Snapshot, now: Date = new Date()): TeamRow[] {
+  const day = toDay(now);
+  const flows = issueFlows(s, now);
+  const limit = usualDays(s, flows, day);
+  return s.members
+    .filter((m) => m.active)
+    .map((member) => {
+      const mine = flows.filter((f): f is ActiveFlow => isUnderWay(f) && f.memberId === member.id);
+      const beyond = (f: ActiveFlow) => {
+        const usual = limit(f.issue.points).usual;
+        return usual === null ? f.ageDays : f.ageDays - usual;
+      };
+      const task: ActiveFlow | null = [...mine].sort((a, b) => beyond(b) - beyond(a))[0] ?? null;
+      const lim = task ? limit(task.issue.points) : null;
+      const usual = lim?.usual ?? null;
+      return {
+        member,
+        status: statusOn(s, member.id, day),
+        task,
+        more: task ? mine.length - 1 : 0,
+        usual,
+        n: lim?.n ?? 0,
+        over: task !== null && usual !== null && task.ageDays > usual,
+      };
+    });
+}
+
+export interface Burndown {
+  total: number;
+  days: string[];
+  /** One value per point in time: the start, then the end of each day in `days`. */
+  ideal: number[];
+  actual: number[];
+}
+
+/** Points left in a sprint day by day: the straight line to zero on working days, and what is really done. */
+export function burndown(s: Snapshot, sprint: Sprint, now: Date = new Date()): Burndown | null {
+  if (!sprint.startAt || !sprint.endAt) return null;
+  const issues = s.issues.filter((x) => x.sprintId === sprint.id);
+  const total = issues.reduce((n, x) => n + (x.points ?? 0), 0);
+  if (!total) return null;
+  const day = toDay(now);
+  const start = toDay(new Date(sprint.startAt));
+  const end = toDay(new Date(sprint.endAt));
+  // Day strings compare correctly as text. The range runs to the sprint's end, or to today when it is overrunning.
+  const days = end > day ? dayRange(start, end) : dayRange(start, day);
+  const working = dayRange(start, end).filter((d) => isWorkingDay(s, null, d));
+  const flows = new Map(issueFlows(s, now).map((f) => [f.issue.key, f]));
+  // When each finished issue left the sprint. One with no date is treated as gone from the start.
+  const leaves = issues
+    .filter((x) => isDoneIssue(s, x))
+    .map((x) => {
+      const at = flows.get(x.key)?.doneAt ?? x.resolvedAt;
+      return { points: x.points ?? 0, day: at ? toDay(new Date(at)) : start };
+    });
+  const ideal = [
+    total,
+    ...days.map((d) => (d >= end ? 0 : total * (1 - working.filter((w) => w <= d).length / (working.length || 1)))),
+  ];
+  const actual = [total];
+  for (const d of days) {
+    if (d > day) break;
+    actual.push(total - leaves.filter((x) => x.day <= d).reduce((n, x) => n + x.points, 0));
+  }
+  return { total, days, ideal, actual };
 }
 
 export interface StandupRow {

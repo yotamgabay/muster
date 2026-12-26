@@ -257,34 +257,44 @@ export type ActiveFlow = IssueFlow & { ageDays: number };
 export const isUnderWay = (f: IssueFlow): f is ActiveFlow => f.ageDays !== null;
 
 /**
- * Work that has been in progress longer than 85% of similar finished work: the same estimate when
- * at least 3 of those are finished, else everything finished. Furthest past the limit first.
+ * The time 85% of similar finished work stayed within, and how many finished tasks that rests on: the same
+ * estimate when at least 3 of those are finished, else everything finished when there are at least 5.
  */
+export function usualDays(
+  s: Snapshot,
+  flows: IssueFlow[],
+  today: string,
+): (points: number | null) => { usual: number | null; n: number } {
+  const from = addDays(today, -(Math.max(1, s.settings.historyDays) - 1));
+  const finished = finishedIn(flows, from, today);
+  const everything = dist(finished.map((f) => f.cycleDays));
+  const limits = new Map<number | null, { usual: number | null; n: number }>();
+  return (points) => {
+    const known = limits.get(points);
+    if (known) return known;
+    const same =
+      points === null ? null : dist(finished.filter((f) => f.issue.points === points).map((f) => f.cycleDays));
+    let out = { usual: everything.n >= 5 ? everything.p85 : null, n: everything.n };
+    if (same && same.n >= 3) out = { usual: same.p85, n: same.n };
+    if (out.usual === null) out = { usual: null, n: 0 };
+    limits.set(points, out);
+    return out;
+  };
+}
+
+/** Work that has been in progress longer than its usual limit. Furthest past the limit first. */
 export function overdue(
   s: Snapshot,
   flows: IssueFlow[],
   today: string,
 ): { flow: ActiveFlow & { memberId: number }; usual: number }[] {
-  const from = addDays(today, -(Math.max(1, s.settings.historyDays) - 1));
-  const finished = finishedIn(flows, from, today);
-  const everything = dist(finished.map((f) => f.cycleDays));
-  const limits = new Map<number | null, number | null>();
-  const limit = (points: number | null) => {
-    const known = limits.get(points);
-    if (known !== undefined) return known;
-    const same =
-      points === null ? null : dist(finished.filter((f) => f.issue.points === points).map((f) => f.cycleDays));
-    let usual = everything.n >= 5 ? everything.p85 : null;
-    if (same && same.n >= 3) usual = same.p85;
-    limits.set(points, usual);
-    return usual;
-  };
+  const limit = usualDays(s, flows, today);
   const active = new Set(activeMembers(s).map((m) => m.id));
   return flows
     .filter(isUnderWay)
     .flatMap((flow) => {
       const { memberId } = flow;
-      const usual = limit(flow.issue.points);
+      const usual = limit(flow.issue.points).usual;
       return memberId !== null && active.has(memberId) && usual !== null && flow.ageDays > usual
         ? [{ flow: { ...flow, memberId }, usual }]
         : [];
