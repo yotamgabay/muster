@@ -43,7 +43,10 @@ export function MeetingTable({ rows }: { rows: Row[] }) {
   return (
     <div>
       {kinds.length > 1 && (
-        <fieldset aria-label="Kind" className="mx-0 mt-0 mb-4 flex min-w-0 gap-1 overflow-x-auto border-b border-line p-0">
+        <fieldset
+          aria-label="Kind"
+          className="mx-0 mt-0 mb-4 flex min-w-0 gap-1 overflow-x-auto border-b border-line p-0"
+        >
           {[null, ...kinds].map((k) => {
             const on = k === kind;
             return (
