@@ -19,6 +19,39 @@ export function avatarColor(name: string): string {
   return AVATAR_TONES[h % AVATAR_TONES.length] ?? AVATAR_TONES[0];
 }
 
+/** The first six team members each get their own tone; anyone else keeps avatarColor. */
+export function toneFor(name: string, team: readonly string[]): string {
+  const i = team.indexOf(name);
+  return AVATAR_TONES[i] ?? avatarColor(name);
+}
+
+/** Twelve tones for the voices in a replay: the six avatar tones, then six more that are clearly apart. */
+const VOICE_TONES: readonly string[] = [...AVATAR_TONES, "#c0392b", "#0891b2", "#c026a3", "#ca8a04", "#6b7280", "#1e3a8a"];
+
+/**
+ * One colour per voice, in the same order as the names. A first-six team member gets their own tone,
+ * the others the first tone not yet used. Past twelve voices, colours repeat.
+ */
+export function voiceColors(names: readonly string[], team: readonly string[]): string[] {
+  const taken = new Set<string>();
+  const own = names.map((name) => {
+    const i = team.indexOf(name);
+    const tone = i >= 0 && i < AVATAR_TONES.length ? VOICE_TONES[i] : undefined;
+    if (tone === undefined || taken.has(tone)) return undefined;
+    taken.add(tone);
+    return tone;
+  });
+  return own.map((tone, p) => {
+    if (tone !== undefined) return tone;
+    const free = VOICE_TONES.find((t) => !taken.has(t));
+    if (free !== undefined) {
+      taken.add(free);
+      return free;
+    }
+    return VOICE_TONES[p % VOICE_TONES.length] ?? AVATAR_TONES[0];
+  });
+}
+
 const PAGES: [string, string][] = [
   ["/", "Today"],
   ["/presence", "Presence"],

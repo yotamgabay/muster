@@ -142,7 +142,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 return (
                   <li
                     key={m.memberId}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_12rem]"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)_12rem]"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <Initials name={names.get(m.memberId) ?? ""} />
@@ -150,7 +150,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                         <Link href={`/people/${m.memberId}`} className="font-medium hover:underline">
                           {names.get(m.memberId)}
                         </Link>
-                        <p className="text-sm text-dim">
+                        <p className="whitespace-nowrap text-sm text-dim">
                           {m.availableDays === m.workingDays
                             ? "Here throughout"
                             : `In ${m.availableDays} of ${m.workingDays} days`}

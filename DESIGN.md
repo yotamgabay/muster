@@ -21,7 +21,7 @@ The rules every page follows. Colours come only from the tokens in `src/app/glob
 
 Side ink (#eaf5f3) and side dim (#a9c9c6) are the same in both modes: they sit on the dark sidebar.
 
-Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark teal, blue, violet, plum, brown and green tones that take white letters.
+Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark teal, blue, violet, plum, brown and green tones that take white letters. The first six members added each have their own tone, in order; later ones keep the name-based colour. Replay lanes give each voice its own of 12 tones (`voiceColors`).
 
 ## Type
 
@@ -47,7 +47,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - Order from top: brand (logo with a spark dot), the "Find or do… Ctrl K" button, the main navigation, "Recent meetings" (the last three, large screens only), then at the bottom the recording badge, Settings and the theme switch.
 - Navigation items have a small line icon and a label. The active item is white with teal text (in dark mode: side-ink background with side text).
 - Header bar: every page has one 56px white bar with a border below. It holds the title (15px semibold), a short dim subtitle beside it, and the page's main actions on the right. It spans the full width of the main area.
-- Main area: content sits left-aligned and is at most 1320px wide. The demo notice sits below the header.
+- Main area: content sits left-aligned and is at most 1320px wide. The demo notice sits below the header, 16px above and below.
 
 ## Focus and motion
 

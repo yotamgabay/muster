@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { type MouseEvent, memo, useCallback, useEffect, useRef, useState } from "react";
+import { useTeam } from "@/components/shell-context";
 import { Button, Panel } from "@/components/ui";
-import { avatarColor } from "@/lib/palette";
+import { voiceColors } from "@/lib/palette";
 import { dirOf, length, shown, stamp } from "../shared";
 import { around, type Lane, type Lanes, type Marker } from "./lanes";
 
@@ -24,11 +25,13 @@ const Track = memo(function Track({
   end,
   seek,
   now,
+  color,
 }: {
   lane: Lane;
   end: number;
   seek: (t: number) => void;
   now: () => number;
+  color: string;
 }) {
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     const block = (e.target as Element).closest<HTMLElement>("[data-from]");
@@ -57,7 +60,7 @@ const Track = memo(function Track({
           style={{
             left: `${(b.from / end) * 100}%`,
             width: `${((b.to - b.from) / end) * 100}%`,
-            backgroundColor: avatarColor(lane.name),
+            backgroundColor: color,
           }}
         />
       ))}
@@ -89,6 +92,10 @@ export function Replay({
   const clock = useRef(0);
   const { end, talk } = lanes;
   const span = end || 1;
+  const colors = voiceColors(
+    lanes.lanes.map((l) => l.name),
+    useTeam(),
+  );
   const put = useCallback((t: number) => {
     clock.current = t;
     setTime(t);
@@ -159,37 +166,48 @@ export function Replay({
         </div>
 
         <div dir="ltr" className="relative [--label:6rem] sm:[--label:10rem]">
-          <div className="flex">
-            <p className="w-(--label) shrink-0 pe-3 text-sm text-dim">Decisions and tasks</p>
-            <div className="relative h-24 min-w-0 flex-1">
-              {markers.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  aria-label={`${KIND[m.kind]} ${m.n} at ${stamp(m.at)}`}
-                  onClick={() => seek(m.at)}
-                  className="absolute grid size-6 -translate-x-1/2 place-items-center rounded-full border border-line bg-panel text-xs font-medium tabular-nums hover:border-ink"
-                  style={{ left: `${(m.at / span) * 100}%`, top: `${m.row * 1.75}rem` }}
-                >
-                  {m.n}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {lanes.lanes.map((lane) => (
-            <div key={lane.name} className="mt-2 flex items-center">
-              <p className="flex w-(--label) shrink-0 gap-1 pe-3 text-sm">
-                <bdi className="min-w-0 truncate" title={lane.name}>
-                  {lane.name}
-                </bdi>
-                <span className="shrink-0 tabular-nums text-dim">{lane.share}%</span>
-              </p>
-              <div className="min-w-0 flex-1">
-                <Track lane={lane} end={span} seek={seek} now={now} />
+          <div className="relative">
+            <div className="flex">
+              <p className="w-(--label) shrink-0 pe-3 text-sm text-dim">Decisions and tasks</p>
+              <div
+                className="relative min-w-0 flex-1"
+                style={{ height: `${Math.max(0, ...markers.map((m) => m.row)) * 1.75 + 1.5}rem` }}
+              >
+                {markers.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-label={`${KIND[m.kind]} ${m.n} at ${stamp(m.at)}`}
+                    onClick={() => seek(m.at)}
+                    className="absolute grid size-6 -translate-x-1/2 place-items-center rounded-full border border-line bg-panel text-xs font-medium tabular-nums hover:border-ink"
+                    style={{ left: `${(m.at / span) * 100}%`, top: `${m.row * 1.75}rem` }}
+                  >
+                    {m.n}
+                  </button>
+                ))}
               </div>
             </div>
-          ))}
+
+            {lanes.lanes.map((lane, i) => (
+              <div key={lane.name} className="mt-2 flex items-center">
+                <p className="flex w-(--label) shrink-0 gap-1 pe-3 text-sm">
+                  <bdi className="min-w-0 truncate" title={lane.name}>
+                    {lane.name}
+                  </bdi>
+                  <span className="shrink-0 tabular-nums text-dim">{lane.share}%</span>
+                </p>
+                <div className="min-w-0 flex-1">
+                  <Track lane={lane} end={span} seek={seek} now={now} color={colors[i] ?? ""} />
+                </div>
+              </div>
+            ))}
+
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 w-px bg-brand"
+              style={{ left: `calc(var(--label) + (100% - var(--label)) * ${ratio})` }}
+            />
+          </div>
 
           <div className="mt-2 flex">
             <div className="w-(--label) shrink-0" />
@@ -199,12 +217,6 @@ export function Replay({
               ))}
             </div>
           </div>
-
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 w-px bg-brand"
-            style={{ left: `calc(var(--label) + (100% - var(--label)) * ${ratio})` }}
-          />
         </div>
         <p className="mt-3 text-sm text-dim">Share of {length(talk)} of talk, estimated from when each line starts.</p>
       </Panel>

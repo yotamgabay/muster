@@ -178,4 +178,21 @@ describe("replay", () => {
   it("shows the play button when there is sound", () => {
     expect(render(true)).toContain('aria-label="Play"');
   });
+
+  it("sizes the marker box to its rows, so one row needs only 1.5rem", () => {
+    expect(render(false)).toContain("height:1.5rem");
+  });
+
+  it("keeps the playhead inside the markers and lanes, so the 0:00 row sits below it", () => {
+    const html = render(false);
+    const wrapper = html.indexOf('<div class="relative">');
+    const playhead = html.indexOf("pointer-events-none");
+    const axis = html.indexOf('<div class="mt-2 flex">');
+    expect(wrapper).toBeGreaterThan(-1);
+    expect(playhead).toBeGreaterThan(wrapper);
+    expect(playhead).toBeLessThan(axis);
+    // The wrapper closes before the time axis, so the playhead stops above the labels.
+    const between = html.slice(wrapper, axis);
+    expect(between.split("<div").length - 1).toBe(between.split("</div>").length - 1);
+  });
 });

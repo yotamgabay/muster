@@ -1,0 +1,47 @@
+"use client";
+import Link from "next/link";
+import { createContext, type ReactNode, useContext } from "react";
+import { toneFor } from "@/lib/palette";
+
+/** What the shell knows about the data set: whether it is the sample team, and the team's names in order. */
+const ShellContext = createContext<{ demo: boolean; team: string[] }>({ demo: false, team: [] });
+
+export function ShellProvider({ demo, team, children }: { demo: boolean; team: string[]; children: ReactNode }) {
+  return <ShellContext.Provider value={{ demo, team }}>{children}</ShellContext.Provider>;
+}
+
+export function useTeam(): string[] {
+  return useContext(ShellContext).team;
+}
+
+/** Below the page header on every page, on the sample team only. */
+export function DemoNotice() {
+  const { demo } = useContext(ShellContext);
+  if (!demo) return null;
+  return (
+    <p className="-order-1 -mt-2 mb-4 rounded-md bg-sunk px-3 py-2 text-sm">
+      You’re looking at a sample team.{" "}
+      <Link href="/settings" className="font-medium underline underline-offset-2">
+        Switch to your own data
+      </Link>
+    </p>
+  );
+}
+
+/** Initials on a colour that belongs to this name: the first six team members each have their own tone. */
+export function Initials({ name }: { name: string }) {
+  return (
+    <span
+      aria-hidden
+      className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium"
+      style={{ backgroundColor: toneFor(name, useTeam()), color: "#ffffff" }}
+    >
+      {name
+        .split(/\s+/)
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase()}
+    </span>
+  );
+}

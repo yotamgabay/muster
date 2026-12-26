@@ -1,19 +1,24 @@
 import type { ComponentProps, ReactNode } from "react";
-import { avatarColor } from "@/lib/palette";
 import type { PresenceStatus } from "@/lib/types";
+import { DemoNotice } from "./shell-context";
+
+export { Initials } from "./shell-context";
 
 /** The one white bar at the top of every page: title, a short subtitle, and the main actions on the right. */
 export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="-order-2 -mx-4 mb-6 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1 sm:-mx-6 sm:px-6">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-        <h1 className="text-[15px] font-semibold leading-snug">
-          <bdi>{title}</bdi>
-        </h1>
-        {sub && <p className="text-xs text-dim">{sub}</p>}
-      </div>
-      {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
-    </header>
+    <>
+      <header className="-order-2 -mx-4 mb-6 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1 sm:-mx-6 sm:px-6">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h1 className="text-[15px] font-semibold leading-snug">
+            <bdi>{title}</bdi>
+          </h1>
+          {sub && <p className="text-xs text-dim">{sub}</p>}
+        </div>
+        {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+      </header>
+      <DemoNotice />
+    </>
   );
 }
 export function Panel({
@@ -135,23 +140,6 @@ export function PresenceTag({ status }: { status: PresenceStatus | null }) {
     <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
       <span aria-hidden className={`size-2 rounded-full ${status ? PRESENCE_META[status].bg : "border border-dim"}`} />
       {status ? PRESENCE_META[status].label : "Not marked"}
-    </span>
-  );
-}
-/** Initials on a colour that always belongs to this name, so a person keeps their colour. */
-export function Initials({ name }: { name: string }) {
-  return (
-    <span
-      aria-hidden
-      className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium"
-      style={{ backgroundColor: avatarColor(name), color: "#ffffff" }}
-    >
-      {name
-        .split(/\s+/)
-        .map((w) => w[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()}
     </span>
   );
 }
