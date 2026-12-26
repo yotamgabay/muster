@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { FollowUp } from "@/app/meetings/follow-up";
 import { MeetingTable, type Row } from "@/app/meetings/meeting-table";
 import { NewMeetingButton } from "@/app/meetings/new-meeting-dialog";
-import type { Day, Person } from "@/app/presence/cells";
 import { Board } from "@/app/presence/board";
+import type { Day, Person } from "@/app/presence/cells";
 import { RangeForm } from "@/app/presence/range-form";
 import { Totals } from "@/app/presence/totals";
 import { Dialog } from "@/components/dialog";
@@ -62,7 +62,9 @@ const days = [day("2026-12-09"), day("2026-12-10"), day("2026-12-11", { working:
 describe("Dialog", () => {
   const html = (keepMounted?: boolean) => {
     const inside = createElement("p", null, "Inside");
-    return renderToStaticMarkup(createElement(Dialog, { open: false, onClose: () => {}, title: "Hidden", keepMounted }, inside));
+    return renderToStaticMarkup(
+      createElement(Dialog, { open: false, onClose: () => {}, title: "Hidden", keepMounted }, inside),
+    );
   };
 
   it("leaves its children out while closed, unless keepMounted keeps them", () => {
@@ -166,9 +168,7 @@ describe("Board", () => {
 
 describe("RangeForm and Totals", () => {
   it("has the person, status, dates and the booking button", () => {
-    const out = renderToStaticMarkup(
-      createElement(RangeForm, { members, today: "2026-12-10", onBook: () => {} }),
-    );
+    const out = renderToStaticMarkup(createElement(RangeForm, { members, today: "2026-12-10", onBook: () => {} }));
     for (const label of ["Person", "Status", "From", "To", "Book days"]) {
       expect(out).toContain(label);
     }

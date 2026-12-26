@@ -103,11 +103,7 @@ function Found({ words }: { words: string }) {
   );
 }
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string | string[] }>;
-}) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const { q } = await searchParams;
   const words = typeof q === "string" ? unmarked(q).trim().slice(0, 100) : "";
   const meetings = meetingRows();
