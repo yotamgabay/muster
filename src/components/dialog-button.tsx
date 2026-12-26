@@ -24,13 +24,7 @@ export function DialogButton({
   return (
     <>
       <Button onClick={() => setOpen(true)}>{label}</Button>
-      <Dialog
-        open={open}
-        onClose={() => setOpen(false)}
-        title={title}
-        variant={variant}
-        keepMounted={keepMounted}
-      >
+      <Dialog open={open} onClose={() => setOpen(false)} title={title} variant={variant} keepMounted={keepMounted}>
         {children}
       </Dialog>
     </>

@@ -49,11 +49,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         actions={
           <>
             <RangeSwitch base="/flow" days={days} />
-            <DialogButton
-              label="Recently finished"
-              title="Recently finished"
-              variant="wide"
-            >
+            <DialogButton label="Recently finished" title="Recently finished" variant="wide">
               <p className="mb-3 text-sm text-dim">
                 {finished.length > 20 ? `Latest 20 of ${finished.length}` : `${finished.length} in this range`}
               </p>

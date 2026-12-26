@@ -109,8 +109,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 {rows.map((m) => (
                   <li key={m.memberId}>
                     <span className="font-medium">{names.get(m.memberId)}</span>:{" "}
-                    {m.basis === "none" ? "no estimate" : `${m.low} to ${m.high} points, likely ${m.likely}`}, {m.assigned}{" "}
-                    assigned{m.basis === "team" && ". Based on the team average, as they have little history"}
+                    {m.basis === "none" ? "no estimate" : `${m.low} to ${m.high} points, likely ${m.likely}`},{" "}
+                    {m.assigned} assigned
+                    {m.basis === "team" && ". Based on the team average, as they have little history"}
                   </li>
                 ))}
               </ul>

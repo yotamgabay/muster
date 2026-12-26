@@ -10,7 +10,7 @@ import { issueFlows, memberStats } from "@/lib/metrics";
 import { trend } from "@/lib/trends";
 import { lastDays } from "../flow/shared";
 import { TeamList } from "./manage/team-list";
-import { TeamTable, type TeamRowView } from "./team-table";
+import { type TeamRowView, TeamTable } from "./team-table";
 
 export const metadata: Metadata = { title: "Team" };
 
