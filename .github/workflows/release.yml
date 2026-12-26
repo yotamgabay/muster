@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            system: linux
+          - os: windows-latest
+            system: win
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - name: Check
+        if: matrix.system == 'linux'
+        run: npm run check
+
+      - name: Build for release
+        env:
+          MUSTER_RELEASE: "1"
+        run: npm run build
+
+      - name: Pack
+        run: node release/pack.mjs ${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.system }}
+          path: release-out/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: out
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD: build-${{ github.run_number }}
+        run: |
+          if gh release view "$BUILD" >/dev/null 2>&1; then
+            echo "$BUILD already exists."
+            exit 0
+          fi
+          gh release create "$BUILD" \
+            out/muster-linux-x64.tar.gz out/muster-linux-x64.tar.gz.sha256 \
+            out/muster-win-x64.tar.gz out/muster-win-x64.tar.gz.sha256 \
+            --target "$GITHUB_SHA" --title "Muster version ${{ github.run_number }}" --latest

@@ -1,0 +1,151 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRecorder } from "@/app/meetings/recorder";
+import { checkUpdate, installUpdate, type UpdateCheck } from "@/app/settings/actions";
+import { Button, Panel } from "./ui";
+
+const SIX_HOURS = 6 * 60 * 60_000;
+const POLL_MS = 1000;
+/** A new version that has not answered after this long is probably stuck, and the lead is told how to start it. */
+const GIVE_UP_MS = 3 * 60_000;
+
+/** Starts the update, then waits for the new version to answer and reloads the page. `tone` is the text colour of the notes. */
+function Install({ tone }: { tone: string }) {
+  const recorder = useRecorder();
+  const [phase, setPhase] = useState<"idle" | "working" | "restarting" | "late">("idle");
+  const [problem, setProblem] = useState("");
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => () => clearInterval(timer.current ?? undefined), []);
+
+  async function start() {
+    setPhase("working");
+    setProblem("");
+    const result = await installUpdate();
+    if (!result.ok || result.build === undefined) {
+      setPhase("idle");
+      setProblem(result.message);
+      return;
+    }
+    // The build that was installed, which can be newer than the one that was offered when the page loaded.
+    const target = result.build;
+    setPhase("restarting");
+    const until = Date.now() + GIVE_UP_MS;
+    timer.current = setInterval(async () => {
+      if (Date.now() > until) {
+        clearInterval(timer.current ?? undefined);
+        setPhase("late");
+        return;
+      }
+      try {
+        const res = await fetch("/api/version", { cache: "no-store" });
+        const { build, failed } = (await res.json()) as { build: number | null; failed: number | null };
+        // Reloading either way: the page then shows the new version, or the old one with a note that the new one did not start.
+        if (build === target || failed === target) {
+          clearInterval(timer.current ?? undefined);
+          location.reload();
+        }
+      } catch {
+        // Muster is restarting; a request that fails now is no news.
+      }
+    }, POLL_MS);
+  }
+
+  const busy = phase === "working" || phase === "restarting";
+  return (
+    <div>
+      <Button
+        kind="primary"
+        disabled={recorder.status !== "idle" || phase !== "idle"}
+        onClick={start}
+        className="w-full"
+      >
+        {phase === "working" ? "Updating…" : "Update"}
+      </Button>
+      {recorder.status !== "idle" && <p className={`mt-1 text-sm ${tone}`}>Finish the recording first.</p>}
+      {phase === "restarting" && <p className={`mt-1 text-sm ${tone}`}>Restarting…</p>}
+      {phase === "late" && (
+        <p className={`mt-1 text-sm ${tone}`}>Muster is taking long to start. Run the start file again.</p>
+      )}
+      {!busy && problem && <p className={`mt-1 text-sm ${tone}`}>{problem}</p>}
+    </div>
+  );
+}
+
+/** The sidebar's quiet notice. Shows nothing unless a newer build is out and it has not just failed to start. */
+export function UpdateNotice() {
+  const [info, setInfo] = useState<UpdateCheck | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const look = () =>
+      checkUpdate().then(
+        (r) => {
+          if (alive) setInfo(r);
+        },
+        () => {},
+      );
+    void look();
+    const every = setInterval(look, SIX_HOURS);
+    return () => {
+      alive = false;
+      clearInterval(every);
+    };
+  }, []);
+  const latest = info?.latest;
+  if (!info || info.build === null || latest == null || latest <= info.build || latest === info.failed) return null;
+  return (
+    <div className="mt-3 px-3 text-sm lg:mt-0 lg:mb-3">
+      <p className="mb-1 text-side-dim">Update available</p>
+      <Install tone="text-side-dim" />
+    </div>
+  );
+}
+
+/** Settings: the version in use, a check, and the update when there is one. */
+export function UpdatePanel() {
+  const [info, setInfo] = useState<UpdateCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    void checkUpdate().then(setInfo);
+  }, []);
+
+  async function check() {
+    setChecking(true);
+    setInfo(await checkUpdate(true));
+    setChecking(false);
+  }
+
+  if (!info) return null;
+  const { build, latest, failed, error } = info;
+  if (build === null)
+    return (
+      <Panel title="Updates" className="mt-6">
+        <p className="text-dim">Running from source. Updates are for an installed Muster.</p>
+      </Panel>
+    );
+  return (
+    <Panel title="Updates" className="mt-6">
+      <p className="mb-4">Version {build}</p>
+      <Button onClick={check} disabled={checking}>
+        {checking ? "Checking…" : "Check for updates"}
+      </Button>
+      <div className="mt-3 space-y-2" aria-live="polite">
+        {error && <p className="text-dim">{error}</p>}
+        {failed !== null && failed !== build && (
+          <p className="text-dim">
+            Version {failed} did not start, so you are still on {build}.
+          </p>
+        )}
+        {!error && latest !== null && latest > build && latest !== failed && (
+          <>
+            <p>Version {latest} is ready.</p>
+            <div className="max-w-xs">
+              <Install tone="text-dim" />
+            </div>
+          </>
+        )}
+        {!error && latest !== null && latest <= build && <p className="text-dim">You have the latest version.</p>}
+      </div>
+    </Panel>
+  );
+}

@@ -7,6 +7,7 @@ import { Nav, SettingsLink } from "@/components/nav";
 import { Palette } from "@/components/palette";
 import { ShellProvider } from "@/components/shell-context";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { UpdateNotice } from "@/components/update";
 import { getMode, listMembers } from "@/lib/db";
 import { listMeetings } from "@/lib/meetings/store";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -71,6 +72,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 )}
                 <div className="contents lg:mt-auto lg:block">
                   <RecorderBadge />
+                  <UpdateNotice />
                   <SettingsLink />
                   <ThemeSwitch initial={theme} />
                 </div>

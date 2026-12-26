@@ -78,6 +78,9 @@ const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number
 
 /** Makes the meeting that the sound is then sent to, piece by piece; see api/sound. */
 export async function startRecording(about: unknown, people: unknown, listen: unknown = false): Promise<Added> {
+  // Set by installUpdate just before Muster exits to restart; a recording started now would be cut off.
+  if ((globalThis as { musterRestarting?: boolean }).musterRestarting)
+    return fail("Muster is restarting for an update. Start the recording when it is back.");
   const a = checkAbout(about);
   if (typeof a === "string") return fail(a);
   if (!isCount(people)) return fail("Choose how many people spoke.");

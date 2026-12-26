@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  // Release builds carry only what the server needs; see release/pack.mjs.
+  ...(process.env.MUSTER_RELEASE ? { output: "standalone" as const, outputFileTracingRoot: process.cwd() } : {}),
   devIndicators: false,
   experimental: {
     // Load a page when it is first opened, so Muster stays small on a work laptop.
