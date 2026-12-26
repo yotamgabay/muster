@@ -244,7 +244,7 @@ describe("transcript words", () => {
   describe("the fast model's download", () => {
     // The real files are too big for a test: a small stand-in takes the place of the encoder for each test.
     const files = FILES as Record<string, readonly [string, string, number]>;
-    const real = files.fastEncoder;
+    const real = files.fastEncoder as readonly [string, string, number];
     const fake = Buffer.from("a small stand-in for the encoder");
     const fix = Buffer.from("72130a0375726c120c706172616b6565742d746474", "hex");
     const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
