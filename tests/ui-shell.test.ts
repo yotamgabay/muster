@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConnectionCard } from "@/app/settings/card";
 import { Dialog } from "@/components/dialog";
 import { Nav, SettingsLink } from "@/components/nav";
+import { ShellProvider } from "@/components/shell-context";
 import { nextTab, pickTab, Tabs } from "@/components/tabs";
 import { Initials, PageHead } from "@/components/ui";
 
@@ -188,6 +189,17 @@ describe("PageHead", () => {
     expect(html).toContain("Pick a person.");
     expect(html).toContain("ACTION-HERE");
   });
+
+  it("shows the sample-team notice below the header on the sample team only", () => {
+    const head = createElement(PageHead, { title: "T" });
+    const demo = renderToStaticMarkup(createElement(ShellProvider, { demo: true, team: [] }, head));
+    expect(demo).toContain("You’re looking at a sample team.");
+    expect(demo.indexOf("</header>")).toBeLessThan(demo.indexOf("sample team"));
+
+    const live = renderToStaticMarkup(createElement(ShellProvider, { demo: false, team: [] }, head));
+    expect(live).not.toContain("sample team");
+    expect(renderToStaticMarkup(head)).not.toContain("sample team");
+  });
 });
 
 describe("Initials", () => {
@@ -227,6 +239,31 @@ describe("settings and shell source", () => {
     expect(pkg.scripts.dev).toContain("-p 4747");
     expect(pkg.scripts.start).toMatch(/-p 4747$/);
     expect(read("../README.md")).not.toContain(":3000");
+  });
+
+  it("shows the sample-team notice once, in the layout's context and not in the layout itself", () => {
+    const layout = read("../src/app/layout.tsx");
+    expect(layout).not.toContain("sample team");
+    expect(layout).toContain("<ShellProvider");
+  });
+
+  it("keeps the Settings header a direct child of the main area, not inside a div", () => {
+    const src = read("../src/app/settings/page.tsx");
+    expect(src).not.toContain("<div key={mode}>");
+    expect(src).toContain("<Fragment key={mode}>");
+  });
+
+  it("centres every cell of a team table row", () => {
+    const src = read("../src/app/team/team-table.tsx");
+    expect(src).toContain("cursor-pointer align-middle hover:bg-ground");
+    expect(src).not.toContain("cursor-pointer align-top");
+  });
+
+  it("gives the sprint's name column 11rem and keeps availability on one line", () => {
+    const src = read("../src/app/planner/page.tsx");
+    expect(src).toContain("sm:grid-cols-[11rem_minmax(0,1fr)_12rem]");
+    expect(src).not.toContain("sm:grid-cols-[9rem_");
+    expect(src).toContain('<p className="whitespace-nowrap text-sm text-dim">');
   });
 
   it("keeps the sidebar full height while it scrolls", () => {

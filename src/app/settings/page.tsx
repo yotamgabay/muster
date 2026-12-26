@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Tabs } from "@/components/tabs";
 import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
@@ -296,7 +296,7 @@ export default function Page() {
 
   return (
     // Keyed so forms drop their typed values when the data set changes.
-    <div key={mode}>
+    <Fragment key={mode}>
       <PageHead title="Settings" />
       <Tabs
         label="Settings sections"
@@ -324,6 +324,6 @@ export default function Page() {
           { id: "data", label: "Data", content: <DataPanel mode={mode} /> },
         ]}
       />
-    </div>
+    </Fragment>
   );
 }

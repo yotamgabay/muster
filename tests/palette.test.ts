@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { avatarColor, filterItems, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
+import { avatarColor, filterItems, isPaletteKey, moveIndex, paletteItems, toneFor, voiceColors } from "@/lib/palette";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -132,6 +132,58 @@ describe("avatarColor", () => {
     expect(seen.size).toBeGreaterThan(1);
   });
 });
+
+describe("toneFor", () => {
+  const team = ["Ana", "Ben", "Cai", "Dor", "Eli", "Fay"];
+  it("gives the first six team members six different colours", () => {
+    const colours = team.map((n) => toneFor(n, team));
+    expect(new Set(colours).size).toBe(6);
+  });
+  it("gives a seventh or unknown name its avatarColor", () => {
+    expect(toneFor("Gil", [...team, "Gil"])).toBe(avatarColor("Gil"));
+    expect(toneFor("Nobody", team)).toBe(avatarColor("Nobody"));
+    expect(toneFor("Dana", [])).toBe(avatarColor("Dana"));
+  });
+});
+
+describe("voiceColors", () => {
+  const team = ["Ana", "Ben", "Cai", "Dor", "Eli", "Fay"];
+  it("gives all different colours for up to 12 voices", () => {
+    const names = Array.from({ length: 12 }, (_, i) => `Voice ${i}`);
+    const colours = voiceColors(names, team);
+    expect(colours).toHaveLength(12);
+    expect(new Set(colours).size).toBe(12);
+  });
+  it("gives different colours to two names whose avatarColor is equal", () => {
+    const [a, b] = findSameAvatar();
+    expect(avatarColor(a)).toBe(avatarColor(b));
+    const colours = voiceColors([a, b], []);
+    expect(colours[0]).not.toBe(colours[1]);
+  });
+  it("gives a first-six team member their toneFor colour, in the order of the names", () => {
+    const names = ["Fay", "Someone", "Ana"];
+    const colours = voiceColors(names, team);
+    expect(colours[0]).toBe(toneFor("Fay", team));
+    expect(colours[2]).toBe(toneFor("Ana", team));
+    expect(new Set(colours).size).toBe(3);
+  });
+  it("repeats colours only past twelve voices", () => {
+    const names = Array.from({ length: 13 }, (_, i) => `Voice ${i}`);
+    expect(voiceColors(names, []).length).toBe(13);
+  });
+});
+
+/** Two names that share an avatarColor, found by search so the test does not depend on the hash. */
+function findSameAvatar(): [string, string] {
+  const seen = new Map<string, string>();
+  for (let i = 0; ; i++) {
+    const name = `Person ${i}`;
+    const c = avatarColor(name);
+    const prev = seen.get(c);
+    if (prev) return [prev, name];
+    seen.set(c, name);
+  }
+}
 
 describe("design tokens and DESIGN.md", () => {
   it("DESIGN.md names the approved colours", () => {

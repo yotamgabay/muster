@@ -36,7 +36,7 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map((r) => (
-              <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer align-top hover:bg-ground">
+              <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer align-middle hover:bg-ground">
                 <td className="px-4 py-3 sm:px-5">
                   <button
                     type="button"
