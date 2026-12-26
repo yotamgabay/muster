@@ -8,7 +8,7 @@ import { getMode } from "@/lib/db";
 import { type Hit, type MeetingRow, meetingRows, searchLines } from "@/lib/meetings/store";
 import { FollowUp } from "./follow-up";
 import { NewMeeting } from "./new-meeting";
-import { dirOf, drawnAt, KIND_LABEL, length, places, shown, stamp } from "./shared";
+import { dirOf, drawnAt, KIND_LABEL, length, places, shown, stamp, unmarked } from "./shared";
 
 export const metadata: Metadata = { title: "Meetings" };
 
@@ -139,7 +139,7 @@ function MeetingItems({ meetings }: { meetings: MeetingRow[] }) {
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const { q } = await searchParams;
-  const words = typeof q === "string" ? q.trim().slice(0, 100) : "";
+  const words = typeof q === "string" ? unmarked(q).trim().slice(0, 100) : "";
   const meetings = meetingRows();
   return (
     <>
