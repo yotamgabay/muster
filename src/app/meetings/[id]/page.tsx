@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { CopyButton } from "@/app/standup/copy";
+import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getSettings, listMembers } from "@/lib/db";
@@ -12,11 +13,14 @@ import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types"
 import { Check } from "../bar";
 import { FollowUp } from "../follow-up";
 import { AddPoint, Points, type Row } from "../points";
-import { dirOf, KIND_LABEL, length, listsOpen, shown, stamp } from "../shared";
+import { dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
+import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
+import { lanes, markers } from "./lanes";
 import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
+import { Replay } from "./replay";
 import { Sound } from "./sound";
 import { Summarise } from "./summarise";
 import { Voices } from "./voices";
@@ -234,7 +238,6 @@ export default async function MeetingPage({ params }: Props) {
     />
   );
   const offer = running || !lines.length ? { models: [], problem: "" } : await listModels();
-  const open = listsOpen({ summary: m.summary, points: points.length, models: offer.models.length, running });
   const writer = (
     <Summarise
       key={job?.state ?? "none"}
@@ -272,35 +275,134 @@ export default async function MeetingPage({ params }: Props) {
       )
     );
   };
+  // Replay: who spoke when, and the decisions and tasks on that timeline.
+  const timeline = lanes(lines, names, m.seconds);
+  const pointWho = new Map(points.map((p) => [p.id, who(p)]));
+  const marks = markers(points, lines, timeline.end).map((mk) => ({ ...mk, who: pointWho.get(mk.id) ?? "" }));
+  const hasReplay = lines.some((l) => l.at !== null) && voices.length > 0;
+  const replayLines = lines.map((l) => ({ n: l.n, at: l.at, who: names.get(l.voiceId) ?? "", text: l.text }));
+  const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
+
   // Only the content follows the meeting's language. Panels, headings and buttons stay left to right.
-  const outcome = (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-      <div className="grid min-w-0 gap-4">
-        {m.summary && (
-          <Panel title="Summary">
-            <p
-              dir={dirOf(m.summary)}
-              className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
+  const summaryTab = (
+    <div className="grid gap-4">
+      {!m.summary && (
+        <Panel>
+          <ol className="divide-y divide-line">
+            {unnamed > 0 ? (
+              <Step n={1} title="Who is who?" note={namesNote}>
+                {naming}
+              </Step>
+            ) : (
+              <Step n={1} title="Every voice has a name" done>
+                <details>
+                  <summary className="list-none [&::-webkit-details-marker]:hidden">
+                    {people.map((p, i) => (
+                      <span key={p}>
+                        {i > 0 && ", "}
+                        <bdi>{p}</bdi>
+                      </span>
+                    ))}
+                    <span className="ms-3 text-sm text-dim underline underline-offset-2">Change</span>
+                  </summary>
+                  <div className="mt-5">{naming}</div>
+                </details>
+              </Step>
+            )}
+            <Step
+              n={2}
+              title={running ? "Writing the summary" : "Get the summary"}
+              note={`The main points, who does what, what was decided and what ${outside ? "is still open" : "to change"}.`}
             >
-              {shown(m.summary)}
-            </p>
-            <p className="mt-3 text-sm text-dim">
-              Written by a language model. Check anything important.
-              {m.missed > 0 && ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
-            </p>
-          </Panel>
-        )}
-        {group("decision")}
-      </div>
-      <div className="grid min-w-0 gap-4">
-        {group("todo")}
-        {group(last)}
-        {/* Left from before the kind of meeting was changed. */}
-        {points.some((p) => p.kind === other) && group(other)}
+              {writer}
+            </Step>
+          </ol>
+        </Panel>
+      )}
+      {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
+      {m.summary && job && <Panel title="New summary">{writer}</Panel>}
+      {m.summary && (
+        <Panel title="Summary">
+          <p
+            dir={dirOf(m.summary)}
+            className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
+          >
+            {shown(m.summary)}
+          </p>
+          <p className="mt-3 text-sm text-dim">
+            Written by a language model. Check anything important.
+            {m.missed > 0 && ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
+          </p>
+        </Panel>
+      )}
+      {m.summary && unnamed > 0 && (
+        <Fold title="Who is who?" note={unnamed === 1 ? "1 voice has no name" : `${unnamed} voices have no name`}>
+          {naming}
+        </Fold>
+      )}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-4">{group("decision")}</div>
+        <div className="grid min-w-0 gap-4">
+          {group(last)}
+          {/* Left from before the kind of meeting was changed. */}
+          {points.some((p) => p.kind === other) && group(other)}
+        </div>
       </div>
     </div>
   );
-  const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
+  const transcript = (
+    <Panel>
+      <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
+        {sound && <Sound meetingId={m.id} />}
+        <Find people={people} />
+      </div>
+      <TranscriptLines lines={lines} names={names} points={points} sound={sound} />
+    </Panel>
+  );
+  const tabs = [
+    ...(hasReplay
+      ? [
+          {
+            id: "replay",
+            label: "Replay",
+            content: (
+              <Replay
+                lines={replayLines}
+                lanes={timeline}
+                markers={marks}
+                sound={sound}
+                dir={dir}
+                prompt={!m.summary}
+              />
+            ),
+          },
+        ]
+      : []),
+    { id: "summary", label: "Summary", content: summaryTab },
+    { id: "tasks", label: "Tasks", content: <div className="grid gap-4">{group("todo")}</div> },
+    { id: "transcript", label: "Transcript", content: transcript },
+  ];
+
+  // What is used less often, behind the header's menu button.
+  const changes = (
+    <div className="divide-y divide-line">
+      <Part title="Name and kind">
+        <Rename key={m.title + m.kind} meetingId={m.id} title={m.title} kind={m.kind} />
+      </Part>
+      {m.summary && !unnamed && <Part title="Who is who?">{naming}</Part>}
+      {m.summary && <Part title="Write the summary again">{writer}</Part>}
+      {sound && (
+        <Part title="Transcribe again">
+          <p className="mb-3 max-w-[70ch] text-dim">
+            Use this when voices are mixed up. It replaces the transcript, its names and what was written from it.
+          </p>
+          <Again rec={rec} label="Transcribe again" />
+        </Part>
+      )}
+      <Deleting meetingId={m.id} sound={sound} />
+    </div>
+  );
+
   return (
     <>
       <PageHead
@@ -313,7 +415,12 @@ export default async function MeetingPage({ params }: Props) {
         ]
           .filter(Boolean)
           .join(" · ")}
-        actions={(m.summary || points.length > 0) && <CopyButton text={asText(m, points, who)} />}
+        actions={
+          <>
+            {(m.summary || points.length > 0) && <CopyButton text={asText(m, points, who)} label="Copy notes" />}
+            <ChangeMenu key={rec?.state}>{changes}</ChangeMenu>
+          </>
+        }
       />
       <div className="grid gap-4">
         {rec && rec.state !== "done" && (
@@ -321,87 +428,7 @@ export default async function MeetingPage({ params }: Props) {
             <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}
-        {lines.length > 0 && (
-          <>
-            {!m.summary && (
-              <Panel>
-                <ol className="divide-y divide-line">
-                  {unnamed > 0 ? (
-                    <Step n={1} title="Who is who?" note={namesNote}>
-                      {naming}
-                    </Step>
-                  ) : (
-                    <Step n={1} title="Every voice has a name" done>
-                      <details>
-                        <summary className="list-none [&::-webkit-details-marker]:hidden">
-                          {people.map((p, i) => (
-                            <span key={p}>
-                              {i > 0 && ", "}
-                              <bdi>{p}</bdi>
-                            </span>
-                          ))}
-                          <span className="ms-3 text-sm text-dim underline underline-offset-2">Change</span>
-                        </summary>
-                        <div className="mt-5">{naming}</div>
-                      </details>
-                    </Step>
-                  )}
-                  <Step
-                    n={2}
-                    title={running ? "Writing the summary" : "Get the summary"}
-                    note={`The main points, who does what, what was decided and what ${outside ? "is still open" : "to change"}.`}
-                  >
-                    {writer}
-                  </Step>
-                </ol>
-              </Panel>
-            )}
-            {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
-            {m.summary && job && <Panel title="New summary">{writer}</Panel>}
-            {open && outcome}
-            <Fold title="Transcript" note={sound ? "Read, find and listen" : "Everything that was said"}>
-              <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
-                {sound && <Sound meetingId={m.id} />}
-                <Find people={people} />
-              </div>
-              <TranscriptLines lines={lines} names={names} points={points} sound={sound} />
-            </Fold>
-            {m.summary && unnamed > 0 && (
-              <Fold title="Who is who?" note={unnamed === 1 ? "1 voice has no name" : `${unnamed} voices have no name`}>
-                {naming}
-              </Fold>
-            )}
-            {!open && (
-              <Fold
-                title="Write it down yourself"
-                note={outside ? "Tasks, decisions and open questions" : "Tasks, decisions and changes"}
-              >
-                {outcome}
-              </Fold>
-            )}
-          </>
-        )}
-        <Fold
-          title="Change this meeting"
-          note={lines.length ? "Name, kind, voices, start again, delete" : "Name, kind, delete"}
-        >
-          <div className="divide-y divide-line">
-            <Part title="Name and kind">
-              <Rename key={m.title + m.kind} meetingId={m.id} title={m.title} kind={m.kind} />
-            </Part>
-            {m.summary && !unnamed && <Part title="Who is who?">{naming}</Part>}
-            {m.summary && !job && <Part title="Write the summary again">{writer}</Part>}
-            {sound && (
-              <Part title="Transcribe again">
-                <p className="mb-3 max-w-[70ch] text-dim">
-                  Use this when voices are mixed up. It replaces the transcript, its names and what was written from it.
-                </p>
-                <Again rec={rec} label="Transcribe again" />
-              </Part>
-            )}
-            <Deleting meetingId={m.id} sound={sound} />
-          </div>
-        </Fold>
+        {lines.length > 0 && <Tabs label="Meeting" tabs={tabs} />}
       </div>
     </>
   );
