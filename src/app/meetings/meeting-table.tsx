@@ -43,7 +43,7 @@ export function MeetingTable({ rows }: { rows: Row[] }) {
   return (
     <div>
       {kinds.length > 1 && (
-        <div role="group" aria-label="Kind" className="flex gap-1 overflow-x-auto border-b border-line">
+        <fieldset aria-label="Kind" className="m-0 flex min-w-0 gap-1 overflow-x-auto border-b border-line p-0">
           {[null, ...kinds].map((k) => {
             const on = k === kind;
             return (
@@ -58,7 +58,7 @@ export function MeetingTable({ rows }: { rows: Row[] }) {
               </button>
             );
           })}
-        </div>
+        </fieldset>
       )}
       <div className="overflow-x-auto rounded-[10px] border border-line bg-panel">
         <table className="w-full min-w-[40rem] border-collapse text-start">
