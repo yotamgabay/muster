@@ -101,7 +101,11 @@ export default function TodayPage() {
         }
       : null,
     plan && health !== "unknown"
-      ? { tone: over ? "review" : "office", value: String(over), label: `${over === 1 ? "point" : "points"} over in ${active?.name}` }
+      ? {
+          tone: over ? "review" : "office",
+          value: String(over),
+          label: `${over === 1 ? "point" : "points"} over in ${active?.name}`,
+        }
       : null,
     review
       ? {
