@@ -76,6 +76,18 @@ export interface PullRequest {
   url: string;
 }
 
+export type ReviewState = "approved" | "changes" | "commented" | "dismissed";
+/** Review activity of one pull request, read from GitHub. Times are ISO. */
+export interface PullActivity {
+  pullId: string;
+  /** Last time the pull request was marked ready for review. */
+  readyAt: string | null;
+  requests: { reviewer: string; at: string; removedAt: string | null }[];
+  reviews: { author: string; state: ReviewState; at: string }[];
+  comments: { author: string; at: string; kind: "review" | "issue" }[];
+  commits: { at: string; checks: "passed" | "failed" | null; checkedAt: string | null }[];
+}
+
 export interface Sprint {
   id: number;
   name: string;
@@ -252,6 +264,29 @@ export interface MemberStats {
   /** donePoints / availableDays; null when there is not enough data */
   pointsPerDay: number | null;
   inProgress: IssueFlow[];
+}
+
+/** Review figures for one active member, from GitHub activity. Hours are working hours (days off excluded). */
+export interface ReviewFigures {
+  memberId: number;
+  githubLogin: string;
+  /** Other people's pull requests they reviewed in the range. */
+  reviewsGiven: number;
+  /** Hours from a request to the reviewer's first review. */
+  response: Dist;
+  commentsGiven: number;
+  commentsReceived: number;
+  /** Requests in the range that were never answered on a merged or closed pull request. */
+  unanswered: number;
+  /** Their pull requests closed in the range. */
+  closed: number;
+  /** Hours from ready (or open) to close, split by who the pull waited for. */
+  hours: { reviewer: number; author: number; checks: number };
+  /** Closed pull requests with any check result known. */
+  checksKnown: number;
+  /** Rounds of changes requested by others. */
+  rounds: number;
+  pullsWithChanges: number;
 }
 
 export interface PresenceCount {

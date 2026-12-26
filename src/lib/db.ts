@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { seedDemo } from "./demo";
+import { seedDemo, seedReviewActivity } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
 import { seedMeeting } from "./meetings/sample";
 import type {
@@ -12,6 +12,7 @@ import type {
   Note,
   PresenceEntry,
   PresenceStatus,
+  PullActivity,
   PullRequest,
   SecretName,
   Settings,
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS holiday (day TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT);
 CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
 CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, draft INTEGER NOT NULL DEFAULT 0, issueKey TEXT, url TEXT);
+CREATE TABLE IF NOT EXISTS pull_activity (pullId TEXT PRIMARY KEY REFERENCES pull(id) ON DELETE CASCADE, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT);
 CREATE TABLE IF NOT EXISTS directory (source TEXT, id TEXT, name TEXT, PRIMARY KEY (source, id));
 CREATE TABLE IF NOT EXISTS sync_run (id INTEGER PRIMARY KEY, source TEXT, finishedAt TEXT, ok INTEGER, message TEXT);
@@ -68,6 +70,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     chmodSync(file, 0o600); // holds API tokens and personal absence data
     d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
     const hadMeetings = !!d.prepare("SELECT 1 FROM sqlite_master WHERE name='meeting'").get();
+    const hadActivity = !!d.prepare("SELECT 1 FROM sqlite_master WHERE name='pull_activity'").get();
     d.exec(SCHEMA);
     addGroupColumn(d);
     addPointOwnerColumns(d);
@@ -75,6 +78,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     if (mode === "demo") {
       seedIfEmpty(d);
       if (!hadMeetings) addSampleMeeting(d);
+      if (!hadActivity) tx(d, () => seedReviewActivity(d));
     }
   }
   return d;
@@ -315,13 +319,23 @@ export function saveJira(data: {
     upsert(d, "directory", ["source", "id"], data.users);
   });
 }
-export function saveGithub(data: { pulls: PullRequest[]; users: DirectoryUser[] }) {
+/** Review activity is kept as JSON: it is read whole, and only for the review figures. Deleting a pull removes its activity. */
+export function saveGithub(data: { pulls: PullRequest[]; users: DirectoryUser[]; activity?: PullActivity[] }) {
   const d = db();
   tx(d, () => {
-    d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';");
+    d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';"); // pull_activity cascades
     upsert(d, "pull", ["id"], data.pulls);
     upsert(d, "directory", ["source", "id"], data.users);
+    upsert(
+      d,
+      "pull_activity",
+      ["pullId"],
+      (data.activity ?? []).map((a) => ({ pullId: a.pullId, data: JSON.stringify(a) })),
+    );
   });
+}
+export function listPullActivity(): PullActivity[] {
+  return all<{ data: string }>("SELECT data FROM pull_activity").map((r) => JSON.parse(r.data) as PullActivity);
 }
 export function loadSnapshot(): Snapshot {
   const settings = getSettings();

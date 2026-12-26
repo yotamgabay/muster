@@ -1,4 +1,4 @@
-import type { DirectoryUser, PullRequest, Settings } from "../types";
+import type { DirectoryUser, PullActivity, PullRequest, ReviewState, Settings } from "../types";
 import { ghFetch } from "./gh";
 import { isToken, type Net, request, SyncError } from "./http";
 import { githubGraphqlUrl, normalizeGithubHost, normalizeRepo, PROJECT_KEY } from "./validate";
@@ -16,6 +16,9 @@ export interface GithubConfig extends GithubAccess {
 export interface GithubData {
   pulls: PullRequest[];
   users: DirectoryUser[];
+  activity: PullActivity[];
+  /** Pull requests whose review activity could not be read. */
+  unread: number;
 }
 
 export interface RawActor {
@@ -49,7 +52,8 @@ export interface RawPull {
   reviews: Page<RawReview>;
 }
 
-const REVIEWS = `pageInfo { hasNextPage endCursor } nodes { submittedAt state author { __typename login } }`;
+const REVIEWS_SEL = "submittedAt state author { __typename login }";
+const REVIEWS = `pageInfo { hasNextPage endCursor } nodes { ${REVIEWS_SEL} }`;
 const PULLS = `query($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(first: 50, after: $cursor, orderBy: { field: UPDATED_AT, direction: DESC }) {
@@ -59,7 +63,69 @@ const PULLS = `query($owner: String!, $name: String!, $cursor: String) {
     }
   }
 }`;
-const MORE_REVIEWS = `query($id: ID!, $cursor: String) { node(id: $id) { ... on PullRequest { reviews(first: 100, after: $cursor) { ${REVIEWS} } } } }`;
+
+/** A requested reviewer or comment author. Teams have no login; they are skipped. */
+type Reviewer = { __typename?: string; login?: string } | null;
+interface RawEvent {
+  __typename: string;
+  createdAt: string;
+  requestedReviewer?: Reviewer;
+}
+interface RawComment {
+  author: Reviewer;
+  createdAt: string;
+  pullRequestReview?: { state: string } | null;
+}
+interface RawContext {
+  __typename?: string;
+  conclusion?: string | null;
+  completedAt?: string | null;
+  state?: string;
+  createdAt?: string | null;
+}
+interface RawThread {
+  id: string;
+  comments: Page<RawComment>;
+}
+interface RawCommit {
+  commit: {
+    committedDate: string;
+    statusCheckRollup?: { state: string; contexts: { nodes: RawContext[] } } | null;
+  };
+}
+export interface RawDetail {
+  id: string;
+  timelineItems: Page<RawEvent>;
+  comments: Page<RawComment>;
+  reviewThreads: Page<RawThread>;
+  commits: Page<RawCommit>;
+}
+
+/** Review activity. Connections are read in full with morePages(); contexts are not paged. */
+const PAGE = "pageInfo { hasNextPage endCursor }";
+const ACTOR = "__typename ... on User { login } ... on Mannequin { login }";
+const TIMELINE_TYPES = "[REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT, READY_FOR_REVIEW_EVENT]";
+const COMMENT_SEL = `author { __typename login } createdAt`;
+const THREAD_COMMENT_SEL = `${COMMENT_SEL} pullRequestReview { state }`;
+const THREAD_SEL = `id comments(first: 30) { ${PAGE} nodes { ${THREAD_COMMENT_SEL} } }`;
+const commitSel = (checks: boolean) =>
+  `commit { committedDate ${
+    checks
+      ? "statusCheckRollup { state contexts(first: 50) { nodes { __typename ... on CheckRun { conclusion completedAt } ... on StatusContext { state createdAt } } } }"
+      : ""
+  } }`;
+const TIMELINE_SEL = `__typename ... on ReviewRequestedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReviewRequestRemovedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReadyForReviewEvent { createdAt }`;
+
+const detailQuery = (checks: boolean) => `query($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { id
+  timelineItems(first: 100, itemTypes: ${TIMELINE_TYPES}) { ${PAGE} nodes { ${TIMELINE_SEL} } }
+  comments(first: 100) { ${PAGE} nodes { ${COMMENT_SEL} } }
+  reviewThreads(first: 50) { ${PAGE} nodes { ${THREAD_SEL} } }
+  commits(first: 100) { ${PAGE} nodes { ${commitSel(checks)} } }
+} } }`;
+
+/** Next pages of one connection, by node id. Returns every node, the first page included. */
+const pageQuery = (type: string, field: string, extra: string, sel: string) =>
+  `query($id: ID!, $cursor: String) { node(id: $id) { ... on ${type} { page: ${field}(first: 100, after: $cursor${extra ? `, ${extra}` : ""}) { ${PAGE} nodes { ${sel} } } } } }`;
 
 export const isBot = (a: RawActor | null) => !!a && (a.__typename === "Bot" || a.login.endsWith("[bot]"));
 
@@ -111,6 +177,92 @@ export function toPull(repo: string, p: RawPull, reviews: RawReview[], projects:
     issueKey: findIssueKey([p.headRefName, p.title, p.body], projects),
     url: p.url,
   };
+}
+
+/** Login of a person who counts: not a team, not a bot, not deleted. */
+const who = (a: Reviewer | undefined): string | null => {
+  if (!a?.login) return null;
+  return isBot({ __typename: a.__typename, login: a.login }) ? null : a.login;
+};
+
+const REVIEW_STATES: Record<string, ReviewState> = {
+  APPROVED: "approved",
+  CHANGES_REQUESTED: "changes",
+  COMMENTED: "commented",
+  DISMISSED: "dismissed",
+};
+const FAILING_CONCLUSIONS = ["ACTION_REQUIRED", "CANCELLED", "ERROR", "FAILURE", "STARTUP_FAILURE", "TIMED_OUT"];
+const FAILING_STATES = ["ERROR", "FAILURE"];
+
+/** The check result of one commit and when it was known. Times are the context times, the commit time as fallback. */
+function commitChecks(c: RawCommit["commit"]): Pick<PullActivity["commits"][number], "checks" | "checkedAt"> {
+  const rollup = c.statusCheckRollup;
+  if (!rollup) return { checks: null, checkedAt: null };
+  const times = (contexts: RawContext[]) =>
+    contexts.flatMap((x) => {
+      const t = x.__typename === "CheckRun" ? x.completedAt : x.createdAt;
+      return t ? [toIso(t)] : [];
+    });
+  const failing = rollup.contexts.nodes.filter((x) =>
+    x.__typename === "CheckRun" ? FAILING_CONCLUSIONS.includes(x.conclusion ?? "") : FAILING_STATES.includes(x.state ?? ""),
+  );
+  const at = toIso(c.committedDate);
+  if (rollup.state === "SUCCESS") {
+    const all = times(rollup.contexts.nodes).sort();
+    return { checks: "passed", checkedAt: all.at(-1) ?? at };
+  }
+  if (rollup.state === "FAILURE" || rollup.state === "ERROR") {
+    return { checks: "failed", checkedAt: times(failing).sort()[0] ?? at };
+  }
+  return { checks: null, checkedAt: null };
+}
+
+/** Review activity of one pull request. Bots, teams, null actors and PENDING reviews are left out. */
+export function toActivity(pullId: string, raw: RawDetail, reviews: RawReview[]): PullActivity {
+  const requests: PullActivity["requests"] = [];
+  let readyAt: string | null = null;
+  const events = [...raw.timelineItems.nodes].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  for (const ev of events) {
+    const at = toIso(ev.createdAt);
+    if (ev.__typename === "ReadyForReviewEvent") {
+      readyAt = at;
+      continue;
+    }
+    const reviewer = who(ev.requestedReviewer);
+    if (!reviewer) continue;
+    const same = (r: { reviewer: string }) => r.reviewer.toLowerCase() === reviewer.toLowerCase();
+    if (ev.__typename === "ReviewRequestedEvent") requests.push({ reviewer, at, removedAt: null });
+    else if (ev.__typename === "ReviewRequestRemovedEvent") {
+      const open = requests.findLast((r) => same(r) && !r.removedAt);
+      if (open) open.removedAt = at;
+    }
+  }
+
+  const reviewList = reviews.flatMap((r) => {
+    const author = who(r.author);
+    const state = REVIEW_STATES[r.state];
+    return author && state && r.submittedAt ? [{ author, state, at: toIso(r.submittedAt) }] : [];
+  });
+
+  const comments: PullActivity["comments"] = [
+    ...raw.comments.nodes.flatMap((c) => {
+      const author = who(c.author);
+      return author ? [{ author, at: toIso(c.createdAt), kind: "issue" as const }] : [];
+    }),
+    ...raw.reviewThreads.nodes.flatMap((t) =>
+      t.comments.nodes.flatMap((c) => {
+        const author = who(c.author);
+        if (!author || c.pullRequestReview?.state === "PENDING") return [];
+        return [{ author, at: toIso(c.createdAt), kind: "review" as const }];
+      }),
+    ),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+
+  const commits = raw.commits.nodes
+    .map(({ commit }) => ({ at: toIso(commit.committedDate), ...commitChecks(commit) }))
+    .sort((a, b) => a.at.localeCompare(b.at));
+
+  return { pullId, readyAt, requests, reviews: reviewList, comments, commits };
 }
 
 /** How to reach a host: through the GitHub CLI, or directly with a token. */
@@ -189,26 +341,91 @@ export async function checkGithub(cfg: GithubAccess, net: Net, repos: string[] =
   return data.viewer.login;
 }
 
-/** Follows extra review pages only until a review by someone else turns up. Rarely needed. */
-async function allReviews(graphql: Graphql, pull: RawPull, author: string, what: string): Promise<RawReview[]> {
-  let reviews = pull.reviews.nodes;
-  for (let info = pull.reviews.pageInfo; info.hasNextPage && !firstReviewAt(author, reviews); ) {
-    const more: { node: { reviews: Page<RawReview> } } = await graphql(
-      MORE_REVIEWS,
-      { id: pull.id, cursor: info.endCursor },
-      what,
-    );
-    reviews = reviews.concat(more.node.reviews.nodes);
-    info = more.node.reviews.pageInfo;
-  }
-  return reviews;
+/** Every review page of a pull request. */
+async function allReviews(graphql: Graphql, pull: RawPull, what: string): Promise<RawReview[]> {
+  return morePages(graphql, pull.id ?? "", "PullRequest", "reviews", "", REVIEWS_SEL, pull.reviews, what);
 }
 
-/** Pull requests of one repository updated since the cutoff, newest first. */
-async function fetchRepo(graphql: Graphql, repo: string, cutoff: number, projects: string[]): Promise<PullRequest[]> {
+/** Reads the rest of a connection by node id. The first page is already in `first`. */
+async function morePages<T>(
+  graphql: Graphql,
+  id: string,
+  type: string,
+  field: string,
+  extra: string,
+  sel: string,
+  first: Page<T>,
+  what: string,
+): Promise<T[]> {
+  const nodes = [...first.nodes];
+  const query = pageQuery(type, field, extra, sel);
+  for (let info = first.pageInfo; info.hasNextPage; ) {
+    const res: { node: { page: Page<T> } | null } = await graphql(query, { id, cursor: info.endCursor }, what);
+    if (!res.node) throw new SyncError(`GitHub could not answer the query for ${what}.`);
+    nodes.push(...res.node.page.nodes);
+    info = res.node.page.pageInfo;
+  }
+  return nodes;
+}
+
+/** A pull request kept in the list, with what its activity needs. */
+interface Read {
+  gid: string;
+  pullId: string;
+  reviews: RawReview[];
+}
+
+/** Reads every connection of one batch of pull requests in full. Null when GitHub refused. */
+async function readBatch(graphql: Graphql, what: string, batch: Read[], checks: boolean): Promise<PullActivity[] | null> {
+  const byId = new Map(batch.map((b) => [b.gid, b]));
+  try {
+    const res: { nodes: (RawDetail | null)[] | null } = await graphql(detailQuery(checks), { ids: batch.map((b) => b.gid) }, what);
+    if (!res.nodes) throw new SyncError(`GitHub could not answer the query for ${what}.`);
+    const out: PullActivity[] = [];
+    for (const raw of res.nodes) {
+      const read = raw && byId.get(raw.id);
+      if (!raw || !read) continue;
+      const id = raw.id;
+      raw.timelineItems.nodes = await morePages(graphql, id, "PullRequest", "timelineItems", `itemTypes: ${TIMELINE_TYPES}`, TIMELINE_SEL, raw.timelineItems, what);
+      raw.comments.nodes = await morePages(graphql, id, "PullRequest", "comments", "", COMMENT_SEL, raw.comments, what);
+      raw.commits.nodes = await morePages(graphql, id, "PullRequest", "commits", "", commitSel(checks), raw.commits, what);
+      raw.reviewThreads.nodes = await morePages(graphql, id, "PullRequest", "reviewThreads", "", THREAD_SEL, raw.reviewThreads, what);
+      for (const t of raw.reviewThreads.nodes)
+        t.comments.nodes = await morePages(graphql, t.id, "PullRequestReviewThread", "comments", "", THREAD_COMMENT_SEL, t.comments, what);
+      out.push(toActivity(read.pullId, raw, read.reviews));
+    }
+    return out;
+  } catch (e) {
+    if (e instanceof SyncError) return null;
+    throw e;
+  }
+}
+
+/** Activity for one repository's pull requests, in batches of ten. After a failure the rest stay unread. */
+async function readActivity(graphql: Graphql, repo: string, reads: Read[]): Promise<{ activity: PullActivity[]; unread: number }> {
+  const what = `repository ${repo}`;
+  const activity: PullActivity[] = [];
+  let checks = true;
+  for (let i = 0; i < reads.length; i += 10) {
+    const batch = reads.slice(i, i + 10);
+    let got = await readBatch(graphql, what, batch, checks);
+    if (!got && checks) {
+      // The token may lack the Checks permission: read the rest without check results.
+      checks = false;
+      got = await readBatch(graphql, what, batch, checks);
+    }
+    if (!got) break;
+    activity.push(...got);
+  }
+  return { activity, unread: reads.length - activity.length };
+}
+
+/** Pull requests of one repository updated since the cutoff, newest first, with their review activity. */
+async function fetchRepo(graphql: Graphql, repo: string, cutoff: number, projects: string[]): Promise<{ pulls: PullRequest[]; activity: PullActivity[]; unread: number }> {
   const [owner, name] = repo.split("/");
   const what = `repository ${repo}`;
-  const out: PullRequest[] = [];
+  const pulls: PullRequest[] = [];
+  const reads: Read[] = [];
   for (let cursor: string | null = null; ; ) {
     const data: { repository: { pullRequests: Page<RawPull> } | null } = await graphql(
       PULLS,
@@ -218,15 +435,24 @@ async function fetchRepo(graphql: Graphql, repo: string, cutoff: number, project
     if (!data.repository)
       throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 404);
     const page: Page<RawPull> = data.repository.pullRequests;
+    let old = false;
     for (const p of page.nodes) {
-      if (Date.parse(p.updatedAt) < cutoff) return out;
+      if (Date.parse(p.updatedAt) < cutoff) {
+        old = true;
+        break;
+      }
       if (!p.author || isBot(p.author)) continue;
-      const pull = toPull(repo, p, await allReviews(graphql, p, p.author.login, what), projects);
-      if (pull) out.push(pull);
+      const reviews = await allReviews(graphql, p, what);
+      const pull = toPull(repo, p, reviews, projects);
+      if (pull && p.id) {
+        pulls.push(pull);
+        reads.push({ gid: p.id, pullId: pull.id, reviews });
+      }
     }
-    if (!page.pageInfo.hasNextPage) return out;
+    if (old || !page.pageInfo.hasNextPage) break;
     cursor = page.pageInfo.endCursor;
   }
+  return { pulls, ...(await readActivity(graphql, repo, reads)) };
 }
 
 export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date()): Promise<GithubData> {
@@ -235,11 +461,21 @@ export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date())
 
   const cutoff = now.getTime() - cfg.historyDays * 864e5;
   const pulls = new Map<string, PullRequest>();
+  const activity = new Map<string, PullActivity>();
+  let unread = 0;
   for (const entry of cfg.repos) {
     const repo = normalizeRepo(entry, cfg.host);
     if (!repo) throw new SyncError("A repository is not in owner/repo form. Check the list in Settings.");
-    for (const pull of await fetchRepo(graphql, repo, cutoff, cfg.jiraProjects)) pulls.set(pull.id, pull);
+    const got = await fetchRepo(graphql, repo, cutoff, cfg.jiraProjects);
+    for (const pull of got.pulls) pulls.set(pull.id, pull);
+    for (const a of got.activity) activity.set(a.pullId, a);
+    unread += got.unread;
   }
   const authors = [...new Set([...pulls.values()].map((p) => p.author))];
-  return { pulls: [...pulls.values()], users: authors.map((a) => ({ source: "github" as const, id: a, name: a })) };
+  return {
+    pulls: [...pulls.values()],
+    users: authors.map((a) => ({ source: "github" as const, id: a, name: a })),
+    activity: [...activity.values()],
+    unread,
+  };
 }

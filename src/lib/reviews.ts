@@ -1,0 +1,234 @@
+import { toDay } from "./dates";
+import { dist, isAuthor, loginKey, workingDaysBetween } from "./metrics";
+import type { PullActivity, PullRequest, ReviewFigures, ReviewState, Snapshot } from "./types";
+
+/** One pull request with its activity. `key` is the author's login, lower-cased. */
+interface Item {
+  p: PullRequest;
+  a: PullActivity;
+  key: string;
+  /** Merged, or else closed, time; null while open. */
+  closed: number | null;
+  /** False for a draft closed as a draft: those are not counted. */
+  counted: boolean;
+}
+interface Req {
+  item: Item;
+  reviewer: string;
+  at: number;
+  removed: number | null;
+}
+interface Rev {
+  item: Item;
+  reviewer: string;
+  at: number;
+  state: ReviewState;
+}
+interface Com {
+  item: Item;
+  author: string;
+  at: number;
+}
+type Event = { at: number; type: "request" | "commit" | "comment" | ReviewState };
+
+const ms = (t: string) => Date.parse(t);
+const iso = (t: number) => new Date(t).toISOString();
+
+function group<T>(xs: T[], key: (x: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const x of xs) {
+    const k = key(x);
+    const list = m.get(k);
+    if (list) list.push(x);
+    else m.set(k, [x]);
+  }
+  return m;
+}
+
+/**
+ * Review figures per active member with a GitHub login, in name order. Days are local "YYYY-MM-DD", inclusive.
+ * Pull requests without activity are ignored; members without a row still count for the others.
+ */
+export function reviewFigures(s: Snapshot, activity: PullActivity[], start: string, end: string): ReviewFigures[] {
+  const inRange = (t: number) => {
+    const day = toDay(new Date(t));
+    return day >= start && day <= end;
+  };
+
+  const byId = new Map(s.pulls.map((p) => [p.id, p]));
+  const items: Item[] = activity.flatMap((a) => {
+    const p = byId.get(a.pullId);
+    if (!p) return [];
+    const closedAt = p.mergedAt ?? p.closedAt;
+    const draftClosed = p.draft && !p.mergedAt && !a.readyAt;
+    return [{ p, a, key: loginKey(p.author), closed: closedAt ? ms(closedAt) : null, counted: !draftClosed }];
+  });
+
+  const reqs: Req[] = items.flatMap((item) =>
+    item.a.requests.map((r) => ({
+      item,
+      reviewer: loginKey(r.reviewer),
+      at: ms(r.at),
+      removed: r.removedAt ? ms(r.removedAt) : null,
+    })),
+  );
+  const revs: Rev[] = items.flatMap((item) =>
+    item.a.reviews.map((r) => ({ item, reviewer: loginKey(r.author), at: ms(r.at), state: r.state })),
+  );
+  const coms: Com[] = items.flatMap((item) =>
+    item.a.comments.map((c) => ({ item, author: loginKey(c.author), at: ms(c.at) })),
+  );
+  const reqBy = group(reqs, (r) => r.reviewer);
+  const revBy = group(revs, (r) => r.reviewer);
+  const comBy = group(coms, (c) => c.author);
+  const comOn = group(coms, (c) => c.item.key);
+  const itemsBy = group(items, (i) => i.key);
+
+  const members = s.members
+    .flatMap((m) => (m.active && m.githubLogin ? [{ m, key: loginKey(m.githubLogin) }] : []))
+    .sort((a, b) => a.m.name.localeCompare(b.m.name));
+
+  return members.map(({ m, key }) => {
+    // Reviews given: other people's pull requests reviewed in the range.
+    const reviewsGiven = new Set(
+      (revBy.get(key) ?? []).filter((r) => r.item.key !== key && inRange(r.at)).map((r) => r.item.p.id),
+    ).size;
+
+    // Requests to this person: response time, and unanswered ones.
+    const response: (number | null)[] = [];
+    let unanswered = 0;
+    const revsOn = group(revBy.get(key) ?? [], (r) => r.item.p.id);
+    const reqsOn = group(
+      (reqBy.get(key) ?? []).filter((r) => r.item.key !== key),
+      (r) => r.item.p.id,
+    );
+    for (const [pid, list] of reqsOn) {
+      list.sort((a, b) => a.at - b.at);
+      const times = (revsOn.get(pid) ?? []).map((r) => r.at).sort((a, b) => a - b);
+      const counted: { req: Req; answer: number | null }[] = [];
+      for (const r of list) {
+        // Taken back before any review: dropped.
+        if (r.removed !== null && !times.some((t) => t >= r.at && t < (r.removed ?? 0))) continue;
+        // Asked again while an earlier request is still pending: the same request.
+        const pending = counted.some(
+          (q) =>
+            (q.req.removed === null || q.req.removed > r.at) && !times.some((t) => t >= q.req.at && t <= r.at),
+        );
+        if (pending) continue;
+        counted.push({ req: r, answer: times.find((t) => t >= r.at) ?? null });
+      }
+      for (const { req, answer } of counted) {
+        if (!inRange(req.at)) continue;
+        if (answer !== null) response.push(workingDaysBetween(s, m.id, iso(req.at), iso(answer)) * 24);
+        else if (req.removed === null && req.item.closed !== null) unanswered++;
+      }
+    }
+
+    // Comments: given on others' pull requests, received on their own.
+    const commentsGiven = (comBy.get(key) ?? []).filter((c) => c.item.key !== key && inRange(c.at)).length;
+    const commentsReceived = (comOn.get(key) ?? []).filter((c) => c.author !== key && inRange(c.at)).length;
+
+    // Their pull requests closed in the range.
+    const closedPulls = (itemsBy.get(key) ?? []).filter(
+      (i) => isAuthor(m, i.p) && i.counted && i.closed !== null && inRange(i.closed),
+    );
+    const hours = { reviewer: 0, author: 0, checks: 0 };
+    let checksKnown = 0;
+    let rounds = 0;
+    let pullsWithChanges = 0;
+    for (const item of closedPulls) {
+      const { a, p } = item;
+      if (a.commits.some((c) => c.checks !== null)) checksKnown++;
+
+      // Changes requested by others: a new round unless no commit came between two of them.
+      const commitTimes = a.commits.map((c) => ms(c.at)).sort((x, y) => x - y);
+      const changes = a.reviews
+        .filter((r) => r.state === "changes" && loginKey(r.author) !== key)
+        .map((r) => ms(r.at))
+        .sort((x, y) => x - y);
+      if (changes.length) pullsWithChanges++;
+      let prev: number | null = null;
+      for (const t of changes) {
+        if (prev === null || commitTimes.some((c) => c > prev && c <= t)) rounds++;
+        prev = t;
+      }
+
+      // Time from ready (or open) to close, by who the pull waited for.
+      addHours(item, hours, m.id);
+    }
+
+    return {
+      memberId: m.id,
+      githubLogin: m.githubLogin ?? key,
+      reviewsGiven,
+      response: dist(response),
+      commentsGiven,
+      commentsReceived,
+      unanswered,
+      closed: closedPulls.length,
+      hours,
+      checksKnown,
+      rounds,
+      pullsWithChanges,
+    };
+  });
+
+  /** Walks one pull request's events in time order and adds its working hours to the three buckets. */
+  function addHours(item: Item, hours: ReviewFigures["hours"], memberId: number) {
+    const { a, p, key } = item;
+    if (item.closed === null) return;
+    const from = ms(a.readyAt ?? p.createdAt);
+    const to = item.closed;
+    if (!(to > from)) return;
+
+    const events: Event[] = [
+      ...a.requests.map((r) => ({ at: ms(r.at), type: "request" as const })),
+      ...a.reviews
+        .filter((r) => loginKey(r.author) !== key)
+        .map((r) => ({ at: ms(r.at), type: r.state })),
+      ...a.commits.map((c) => ({ at: ms(c.at), type: "commit" as const })),
+      ...a.comments
+        .filter((c) => loginKey(c.author) === key)
+        .map((c) => ({ at: ms(c.at), type: "comment" as const })),
+    ].sort((x, y) => x.at - y.at);
+
+    // Failing checks: from the failed commit's check time until the next commit.
+    const commits = [...a.commits].sort((x, y) => ms(x.at) - ms(y.at));
+    const failing: [number, number][] = [];
+    commits.forEach((c, i) => {
+      if (c.checks !== "failed" || !c.checkedAt) return;
+      const next = commits[i + 1] ? ms(commits[i + 1]!.at) : to;
+      failing.push([ms(c.checkedAt), next]);
+    });
+
+    const inside = (t: number) => t >= from && t <= to;
+    const points = [from, to, ...events.map((e) => e.at), ...failing.flat()]
+      .filter(inside)
+      .sort((x, y) => x - y);
+    const cuts = [...new Set(points)];
+
+    let state: "reviewer" | "author" = "reviewer";
+    let approved = false;
+    let ei = 0;
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const x = cuts[i]!;
+      const y = cuts[i + 1]!;
+      while (ei < events.length && events[ei]!.at <= x) {
+        const e = events[ei++]!;
+        if (e.type === "request") {
+          state = "reviewer";
+          approved = false;
+        } else if (e.type === "commit" || e.type === "comment") {
+          if (!approved) state = "reviewer";
+        } else {
+          state = "author";
+          if (e.type === "approved") approved = true;
+          if (e.type === "changes") approved = false;
+        }
+      }
+      const checking = failing.some(([a0, b0]) => a0 <= x && y <= b0);
+      const bucket = checking ? "checks" : state;
+      hours[bucket] += workingDaysBetween(s, memberId, iso(x), iso(y)) * 24;
+    }
+  }
+}

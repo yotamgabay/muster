@@ -2,7 +2,16 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { checkGithub, fetchGithub, findIssueKey, firstReviewAt, githubNet, type RawPull } from "../src/lib/sync/github";
+import {
+  checkGithub,
+  fetchGithub,
+  findIssueKey,
+  firstReviewAt,
+  githubNet,
+  type RawDetail,
+  type RawPull,
+  toActivity,
+} from "../src/lib/sync/github";
 import { buildJql, currentSprint, fetchJira, findFields, type JiraConfig, toTransitions } from "../src/lib/sync/jira";
 import { githubGraphqlUrl, normalizeGithubHost, normalizeJiraSite, normalizeRepo } from "../src/lib/sync/validate";
 
@@ -12,7 +21,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 interface SentBody {
   nextPageToken?: string;
   query: string;
-  variables: { cursor: string | null };
+  variables: { cursor?: string | null; ids?: string[] };
 }
 function fake(handler: (url: URL, body: SentBody) => Response) {
   const calls: { url: URL; body: SentBody; init: RequestInit }[] = [];
@@ -234,6 +243,24 @@ const gh = {
 };
 const NOW = new Date("2026-12-25T00:00:00Z");
 
+/** A connection as GitHub answers it; `more` says whether a next page exists. */
+const conn = <T,>(nodes: T[], more = false) => ({
+  pageInfo: { hasNextPage: more, endCursor: more ? "next" : null },
+  nodes,
+});
+const user = (login: string) => ({ __typename: "User", login });
+const comment = (login: string, at: string) => ({ author: user(login), createdAt: at });
+const commitNode = (at: string, rollup: unknown = null) => ({ commit: { committedDate: at, statusCheckRollup: rollup } });
+/** One pull request's details as the activity query answers them; empty unless given. */
+const detail = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  timelineItems: conn([]),
+  comments: conn([]),
+  reviewThreads: conn([]),
+  commits: conn([]),
+  ...over,
+});
+
 describe("github", () => {
   it("links issue keys from branch, then title, then body", () => {
     expect(findIssueKey(["orb-12_fix", "ORB-13"], ["ORB"])).toBe("ORB-12");
@@ -260,9 +287,13 @@ describe("github", () => {
       if (body.query.includes("node(id"))
         return json({
           data: {
-            node: { reviews: { pageInfo: { hasNextPage: false }, nodes: [review("bo", "2026-12-03T00:00:00Z")] } },
+            node: {
+              page: { pageInfo: { hasNextPage: false }, nodes: [review("bo", "2026-12-03T00:00:00Z")] },
+            },
           },
         });
+      if (body.query.includes("nodes(ids"))
+        return json({ data: { nodes: (body.variables.ids ?? []).map((id) => detail(id)) } });
       const nodes = body.variables.cursor
         ? [pull(3), pull(4, { updatedAt: "2026-01-01T00:00:00Z" })]
         : [
@@ -286,7 +317,8 @@ describe("github", () => {
       firstReviewAt: "2026-12-03T00:00:00.000Z",
     });
     expect(d.users).toEqual([{ source: "github", id: "ann", name: "ann" }]);
-    expect(calls).toHaveLength(3);
+    // Two pull request pages, the second review page of pull 1, and one batch of details.
+    expect(calls).toHaveLength(4);
   });
 
   it("names the repository when it cannot be read, and hides the token on 401", async () => {
@@ -298,6 +330,207 @@ describe("github", () => {
     expect(e.message).not.toContain("ghp_");
     expect(normalizeRepo("https://github.com/acme/web.git")).toBe("acme/web");
     expect(normalizeRepo("acme/..")).toBeNull();
+  });
+
+  it("reads requests, reviews, comments and commits, and leaves out bots, teams and pending reviews", async () => {
+    const { net } = fake((_u, body) => {
+      if (body.query.includes("nodes(ids"))
+        return json({
+          data: {
+            nodes: [
+              detail("PR_1", {
+                timelineItems: conn([
+                  { __typename: "ReadyForReviewEvent", createdAt: "2026-12-02T00:00:00Z" },
+                  {
+                    __typename: "ReviewRequestedEvent",
+                    createdAt: "2026-12-03T00:00:00Z",
+                    requestedReviewer: user("bo"),
+                  },
+                  {
+                    __typename: "ReviewRequestedEvent",
+                    createdAt: "2026-12-03T01:00:00Z",
+                    requestedReviewer: { __typename: "Team" },
+                  },
+                  {
+                    __typename: "ReviewRequestedEvent",
+                    createdAt: "2026-12-03T02:00:00Z",
+                    requestedReviewer: { __typename: "Bot", login: "ci[bot]" },
+                  },
+                  {
+                    __typename: "ReviewRequestRemovedEvent",
+                    createdAt: "2026-12-04T00:00:00Z",
+                    requestedReviewer: user("bo"),
+                  },
+                ]),
+                comments: conn([
+                  comment("bo", "2026-12-05T00:00:00Z"),
+                  { author: { __typename: "Bot", login: "ci[bot]" }, createdAt: "2026-12-05T01:00:00Z" },
+                ]),
+                reviewThreads: conn([
+                  {
+                    id: "T1",
+                    comments: conn([
+                      { ...comment("cy", "2026-12-06T00:00:00Z"), pullRequestReview: { state: "PENDING" } },
+                      { ...comment("cy", "2026-12-07T00:00:00Z"), pullRequestReview: { state: "COMMENTED" } },
+                    ]),
+                  },
+                ]),
+                commits: conn([
+                  commitNode("2026-12-02T12:00:00Z", {
+                    state: "FAILURE",
+                    contexts: conn([
+                      { __typename: "CheckRun", conclusion: "FAILURE", completedAt: "2026-12-02T12:30:00Z" },
+                      { __typename: "StatusContext", state: "SUCCESS", createdAt: "2026-12-02T12:40:00Z" },
+                    ]),
+                  }),
+                ]),
+              }),
+            ],
+          },
+        });
+      return json({
+        data: {
+          repository: {
+            pullRequests: {
+              pageInfo: { hasNextPage: false },
+              nodes: [
+                pull(1, {
+                  reviews: conn([
+                    review("bo", "2026-12-02T00:00:00Z"),
+                    review("cy", null, "PENDING"),
+                    review("ci", "2026-12-02T01:00:00Z", "COMMENTED", "Bot"),
+                  ]),
+                }),
+              ],
+            },
+          },
+        },
+      });
+    });
+    const d = await fetchGithub(gh, net, NOW);
+    expect(d.unread).toBe(0);
+    expect(d.activity).toEqual([
+      {
+        pullId: "acme/web#1",
+        readyAt: "2026-12-02T00:00:00.000Z",
+        requests: [{ reviewer: "bo", at: "2026-12-03T00:00:00.000Z", removedAt: "2026-12-04T00:00:00.000Z" }],
+        reviews: [{ author: "bo", state: "approved", at: "2026-12-02T00:00:00.000Z" }],
+        comments: [
+          { author: "bo", at: "2026-12-05T00:00:00.000Z", kind: "issue" },
+          { author: "cy", at: "2026-12-07T00:00:00.000Z", kind: "review" },
+        ],
+        commits: [{ at: "2026-12-02T12:00:00.000Z", checks: "failed", checkedAt: "2026-12-02T12:30:00.000Z" }],
+      },
+    ]);
+  });
+
+  it("reads the second pages of reviews, comments, thread comments and commits", async () => {
+    const more = (nodes: unknown[]) => json({ data: { node: { page: conn(nodes) } } });
+    const { net } = fake((_u, body) => {
+      const q = body.query;
+      if (q.includes("page: reviews")) return more([review("cy", "2026-12-04T00:00:00Z")]);
+      if (q.includes("page: comments") && q.includes("PullRequestReviewThread"))
+        return more([{ ...comment("cy", "2026-12-08T00:00:00Z"), pullRequestReview: { state: "COMMENTED" } }]);
+      if (q.includes("page: comments")) return more([comment("ci2", "2026-12-09T00:00:00Z")]);
+      if (q.includes("page: commits")) return more([commitNode("2026-12-03T00:00:00Z")]);
+      if (q.includes("nodes(ids"))
+        return json({
+          data: {
+            nodes: [
+              detail("PR_1", {
+                comments: conn([comment("bo", "2026-12-05T00:00:00Z")], true),
+                reviewThreads: conn([
+                  {
+                    id: "T1",
+                    comments: conn([{ ...comment("cy", "2026-12-06T00:00:00Z"), pullRequestReview: null }], true),
+                  },
+                ]),
+                commits: conn([commitNode("2026-12-02T12:00:00Z")], true),
+              }),
+            ],
+          },
+        });
+      return json({
+        data: {
+          repository: {
+            pullRequests: {
+              pageInfo: { hasNextPage: false },
+              nodes: [pull(1, { reviews: conn([review("bo", "2026-12-02T00:00:00Z")], true) })],
+            },
+          },
+        },
+      });
+    });
+    const [a] = (await fetchGithub(gh, net, NOW)).activity;
+    expect(a!.reviews.map((r) => r.author)).toEqual(["bo", "cy"]);
+    expect(a!.comments.map((c) => c.at)).toEqual([
+      "2026-12-05T00:00:00.000Z",
+      "2026-12-06T00:00:00.000Z",
+      "2026-12-08T00:00:00.000Z",
+      "2026-12-09T00:00:00.000Z",
+    ]);
+    expect(a!.commits.map((c) => c.at)).toEqual(["2026-12-02T12:00:00.000Z", "2026-12-03T00:00:00.000Z"]);
+  });
+
+  it("reads the activity without check results when the token cannot read them", async () => {
+    const { net, calls } = fake((_u, body) => {
+      if (body.query.includes("nodes(ids")) {
+        if (body.query.includes("statusCheckRollup"))
+          return json({ data: null, errors: [{ type: "FORBIDDEN", message: "Resource not accessible" }] });
+        return json({
+          data: {
+            nodes: (body.variables.ids ?? []).map((id) =>
+              detail(id, { commits: conn([commitNode("2026-12-02T12:00:00Z")]) }),
+            ),
+          },
+        });
+      }
+      return json({
+        data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes: [pull(1)] } } },
+      });
+    });
+    const d = await fetchGithub(gh, net, NOW);
+    expect(d.pulls).toHaveLength(1);
+    expect(d.activity[0]!.commits).toEqual([{ at: "2026-12-02T12:00:00.000Z", checks: null, checkedAt: null }]);
+    expect(d.unread).toBe(0);
+    expect(calls.filter((c) => c.body.query.includes("nodes(ids"))).toHaveLength(2);
+  });
+
+  it("keeps the pull requests when their activity cannot be read, and counts them as unread", async () => {
+    const { net } = fake((_u, body) =>
+      body.query.includes("nodes(ids")
+        ? json({ errors: [{ message: "boom" }] })
+        : json({
+            data: {
+              repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes: [pull(1), pull(2)] } },
+            },
+          }),
+    );
+    const d = await fetchGithub(gh, net, NOW);
+    expect(d.pulls).toHaveLength(2);
+    expect(d.activity).toEqual([]);
+    expect(d.unread).toBe(2);
+  });
+
+  it("turns one pull request's details into activity, with no checks when the rollup is missing", () => {
+    const a = toActivity(
+      "acme/web#9",
+      detail("PR_9", {
+        commits: conn([commitNode("2026-12-02T12:00:00Z", null)]),
+        timelineItems: conn([
+          { __typename: "ReviewRequestRemovedEvent", createdAt: "2026-12-02T13:00:00Z", requestedReviewer: user("bo") },
+        ]),
+      }) as unknown as RawDetail,
+      [],
+    );
+    expect(a).toEqual({
+      pullId: "acme/web#9",
+      readyAt: null,
+      requests: [],
+      reviews: [],
+      comments: [],
+      commits: [{ at: "2026-12-02T12:00:00.000Z", checks: null, checkedAt: null }],
+    });
   });
 });
 
@@ -476,21 +709,49 @@ describe("sync runs", () => {
     db.setSecret("githubToken", gh.token);
     vi.stubGlobal(
       "fetch",
-      fake(() =>
-        json({
-          data: {
-            repository: {
-              pullRequests: {
-                pageInfo: { hasNextPage: false },
-                nodes: [pull(1, { updatedAt: new Date().toISOString() })],
+      fake((_u, body) =>
+        body.query.includes("nodes(ids")
+          ? json({ data: { nodes: (body.variables.ids ?? []).map((id) => detail(id)) } })
+          : json({
+              data: {
+                repository: {
+                  pullRequests: {
+                    pageInfo: { hasNextPage: false },
+                    nodes: [pull(1, { updatedAt: new Date().toISOString() })],
+                  },
+                },
               },
-            },
-          },
-        }),
+            }),
       ).net.fetch,
     );
     expect(await sync.syncGithub()).toEqual({ ok: true, message: "Synced 1 pull request from 1 repository." });
     expect(db.loadSnapshot().pulls).toHaveLength(1);
+    expect(db.listPullActivity()).toEqual([expect.objectContaining({ pullId: "acme/web#1" })]);
+
+    // The activity query fails: the pull requests are still saved, and the message says so.
+    vi.stubGlobal(
+      "fetch",
+      fake((_u, body) =>
+        body.query.includes("nodes(ids")
+          ? json({ errors: [{ message: "boom" }] })
+          : json({
+              data: {
+                repository: {
+                  pullRequests: {
+                    pageInfo: { hasNextPage: false },
+                    nodes: [pull(1, { updatedAt: new Date().toISOString() })],
+                  },
+                },
+              },
+            }),
+      ).net.fetch,
+    );
+    expect(await sync.syncGithub()).toEqual({
+      ok: true,
+      message: "Synced 1 pull request from 1 repository. Review activity could not be read for 1 pull request.",
+    });
+    expect(db.loadSnapshot().pulls).toHaveLength(1);
+    expect(db.listPullActivity()).toEqual([]);
     vi.stubGlobal("fetch", fake(() => json({}, 401)).net.fetch);
     expect((await sync.syncGithub()).ok).toBe(false);
     expect(db.lastSyncs()[0]).toMatchObject({ source: "github", ok: false });
