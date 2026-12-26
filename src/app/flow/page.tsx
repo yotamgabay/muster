@@ -42,12 +42,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
       before={prev ? teamFigures(prev) : null}
       period={periods}
       actions={
-        <DialogButton
-          label="By person"
-          title="Reviews by person"
-          mark={<SourceMark from="github" />}
-          variant="wide"
-        >
+        <DialogButton label="By person" title="Reviews by person" mark={<SourceMark from="github" />} variant="wide">
           <ReviewByPerson
             people={now.map((r) => ({
               id: r.memberId,
