@@ -6,28 +6,26 @@ import {
   burndown,
   headcount,
   inDays,
-  isCount,
   needsYou,
   plural,
-  reviewStat,
   sprintHealth,
   sprintWords,
-  stuckCount,
   teamGroups,
   teamRows,
   todayText,
+  unsaid,
   workItems,
 } from "@/lib/brief";
 import { addDays, dayRange, formatDay, toDay, today } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
-import { issueFlows, isWorkingDay } from "@/lib/metrics";
+import { isWorkingDay } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { WORKING_STATUSES } from "@/lib/types";
 import { select } from "./planner/select";
 import { CopyButton } from "./standup/copy";
 import { SyncLine } from "./sync-line";
-import { AttentionList, type StatCard, StatCards, TeamTable } from "./today";
+import { AttentionList, TeamTable } from "./today";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -50,8 +48,6 @@ export default function TodayPage() {
   const clock = new Date();
   const count = headcount(s, now);
   const groups = teamGroups(s, now);
-  const marked = new Map(s.presence.filter((p) => p.day === now).map((p) => [p.memberId, p.status]));
-  const remote = members.filter((m) => marked.get(m.id) === "remote").length;
 
   const hasWork = s.issues.length > 0;
   const active = s.sprints.find((x) => x.state === "active" && x.endAt);
@@ -67,54 +63,14 @@ export default function TodayPage() {
   const over = Math.max(0, load - (plan?.likely ?? 0));
 
   const next = select(s);
-  const items = needsYou(
+  const all = needsYou(
     s,
     hasWork && next.sprintId !== null && next.sprintId !== active?.id
       ? { name: next.name, plan: planSprint(s, next) }
       : null,
   );
-
-  const flows = issueFlows(s, clock);
-  const review = reviewStat(s, flows, clock);
-  const reviewSince =
-    review?.direction === "up" && review.before !== null
-      ? `, up from ${review.before.toFixed(1)} a month ago`
-      : review?.direction === "down" && review.before !== null
-        ? `, down from ${review.before.toFixed(1)} a month ago`
-        : review?.direction === "steady"
-          ? ", same as a month ago"
-          : "";
-  const stuck = hasWork ? stuckCount(s, clock) : 0;
-  const cards: (StatCard | null)[] = [
-    isCount(count)
-      ? {
-          tone: "brand",
-          value: String(count.here),
-          label: `in today of ${count.total}${remote ? `, ${remote} remote` : ""}`,
-        }
-      : null,
-    hasWork
-      ? {
-          tone: stuck ? "accent" : "office",
-          value: String(stuck),
-          label: stuck === 1 ? "task stuck" : "tasks stuck",
-        }
-      : null,
-    plan && health !== "unknown"
-      ? {
-          tone: over ? "review" : "office",
-          value: String(over),
-          label: `${over === 1 ? "point" : "points"} over in ${active?.name}`,
-        }
-      : null,
-    review
-      ? {
-          tone: "remote",
-          value: review.now.toFixed(1),
-          label: `days in review, median of ${review.n}${reviewSince}`,
-        }
-      : null,
-  ];
+  const rows = teamRows(s, clock);
+  const items = unsaid(all, rows);
   const sprintBurn = active && hasWork ? burndown(s, active, clock) : null;
   // No projection when the health is unknown or the sprint is overrunning.
   const projecting = plan !== null && health !== "unknown" && !overrunning;
@@ -161,9 +117,8 @@ export default function TodayPage() {
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-4">
-          <StatCards cards={cards} />
-          <AttentionList items={items} />
-          <TeamTable rows={teamRows(s, clock)} groups={groups} work={hasWork} />
+          <AttentionList items={items} hidden={all.length > items.length} />
+          <TeamTable rows={rows} groups={groups} work={hasWork} mark={all.some((x) => x.kind === "unmarked")} />
         </div>
 
         <div className="min-w-0 space-y-4">
@@ -180,6 +135,16 @@ export default function TodayPage() {
               {health !== "unknown" && (
                 <p className="mt-3 text-sm">The team usually finishes about {plan.likely} in that time.</p>
               )}
+              {sprintBurn && (
+                <div className="mt-4">
+                  <Burndown
+                    total={sprintBurn.total}
+                    ideal={sprintBurn.ideal}
+                    actual={sprintBurn.actual}
+                    carry={projecting ? over : null}
+                  />
+                </div>
+              )}
             </Panel>
           ) : hasWork ? (
             <Panel title="No sprint is running">
@@ -188,17 +153,6 @@ export default function TodayPage() {
           ) : (
             <Panel title="Connect Jira to see your sprint" note="Presence works without it.">
               <TextLink href="/settings">Open Settings</TextLink>
-            </Panel>
-          )}
-
-          {sprintBurn && (
-            <Panel title="Burndown">
-              <Burndown
-                total={sprintBurn.total}
-                ideal={sprintBurn.ideal}
-                actual={sprintBurn.actual}
-                carry={projecting ? over : null}
-              />
             </Panel>
           )}
 

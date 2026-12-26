@@ -35,16 +35,27 @@ function inWords(c: Change, up: string, down: string): string {
   return `${c.direction === "up" ? up : down} ${c.before.toFixed(1)} a month ago`;
 }
 
-/** Three small charts. With `team`, the person is drawn against the team as grey context. */
-export function Trends({ points, name, team }: { points: TrendPoint[]; name: string; team?: TrendPoint[] }) {
+/** Three small charts. With `team`, the person is drawn against the team as grey context. `counts` adds a sample size to a note. */
+export function Trends({
+  points,
+  name,
+  team,
+  counts,
+}: {
+  points: TrendPoint[];
+  name: string;
+  team?: TrendPoint[];
+  counts?: Partial<Record<TrendKey, string>>;
+}) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {MEASURES.map((m) => {
         const c = change(points, m.key);
         const series: Series[] = [{ name, tone: "main", values: points.map((p) => p[m.key]) }];
         if (team) series.unshift({ name: "Team", tone: "context", values: team.map((p) => p[m.key]) });
+        const note = counts?.[m.key] ? `${m.note}. ${counts[m.key]}` : m.note;
         return (
-          <Panel key={m.key} title={m.title} note={m.note}>
+          <Panel key={m.key} title={m.title} note={note}>
             {c ? (
               <>
                 <p className="text-3xl font-medium tabular-nums">

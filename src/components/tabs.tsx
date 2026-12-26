@@ -2,9 +2,10 @@
 import { useSearchParams } from "next/navigation";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 
-/** The tab named in the URL, or the first tab when the name is missing or unknown. */
-export function pickTab(ids: string[], param: string | null): string {
-  return param !== null && ids.includes(param) ? param : (ids[0] ?? "");
+/** The tab named in the URL, else the initial tab, else the first. Unknown names are skipped. */
+export function pickTab(ids: string[], param: string | null, initial?: string): string {
+  if (param !== null && ids.includes(param)) return param;
+  return initial !== undefined && ids.includes(initial) ? initial : (ids[0] ?? "");
 }
 
 /** The tab an arrow, Home or End key moves to (wrapping at the ends), or null for any other key. */
@@ -26,10 +27,18 @@ export function nextTab(ids: string[], current: string, key: string): string | n
 }
 
 /** Tabs whose choice lives in the URL (?tab=), so links and reloads keep it. Every panel stays mounted. */
-export function Tabs({ label, tabs }: { label: string; tabs: { id: string; label: string; content: ReactNode }[] }) {
+export function Tabs({
+  label,
+  tabs,
+  initial,
+}: {
+  label: string;
+  tabs: { id: string; label: string; content: ReactNode }[];
+  initial?: string;
+}) {
   const params = useSearchParams();
   const ids = tabs.map((t) => t.id);
-  const current = pickTab(ids, params.get("tab"));
+  const current = pickTab(ids, params.get("tab"), initial);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
   const choose = (id: string) => window.history.replaceState(null, "", `?tab=${id}`);

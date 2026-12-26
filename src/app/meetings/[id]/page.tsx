@@ -360,6 +360,8 @@ export default async function MeetingPage({ params }: Props) {
     </Panel>
   );
   const tabs = [
+    { id: "summary", label: "Summary", content: summaryTab },
+    { id: "tasks", label: "Tasks", content: <div className="grid gap-4">{group("todo")}</div> },
     ...(hasReplay
       ? [
           {
@@ -378,8 +380,6 @@ export default async function MeetingPage({ params }: Props) {
           },
         ]
       : []),
-    { id: "summary", label: "Summary", content: summaryTab },
-    { id: "tasks", label: "Tasks", content: <div className="grid gap-4">{group("todo")}</div> },
     { id: "transcript", label: "Transcript", content: transcript },
   ];
 
@@ -428,7 +428,9 @@ export default async function MeetingPage({ params }: Props) {
             <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}
-        {lines.length > 0 && <Tabs label="Meeting" tabs={tabs} />}
+        {lines.length > 0 && (
+          <Tabs label="Meeting" initial={!m.summary && hasReplay ? "replay" : "summary"} tabs={tabs} />
+        )}
       </div>
     </>
   );
