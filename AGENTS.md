@@ -16,6 +16,8 @@ Self-hosted Next.js (App Router) app for one team lead. SQLite through `node:sql
 
 Checks: `npm run check` (Biome, TypeScript, tests) and `npm run build`. `npm run fix` formats.
 
+Every change, also one made by an assistant working for the owner, goes through the factory or a reviewed pull request. Nothing is pushed straight to main.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
