@@ -4,8 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ConnectionCard } from "@/app/settings/card";
 import { Dialog } from "@/components/dialog";
-import { Nav } from "@/components/nav";
+import { Nav, SettingsLink } from "@/components/nav";
 import { nextTab, pickTab, Tabs } from "@/components/tabs";
+import { Initials, PageHead } from "@/components/ui";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -161,10 +162,40 @@ describe("Nav", () => {
     nav.path = "/";
     const html = renderToStaticMarkup(createElement(Nav));
     const links = html.split("<a ").slice(1);
-    expect(links).toHaveLength(6);
+    expect(links).toHaveLength(5);
     for (const link of links) {
       expect(link).toMatch(/<svg[^>]*aria-hidden="true"/);
     }
+  });
+
+  it("renders Settings as its own link with an icon, at the foot of the sidebar", () => {
+    nav.path = "/settings";
+    const html = renderToStaticMarkup(createElement(SettingsLink));
+    expect(html.split("<a ")).toHaveLength(2);
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(html).toContain('aria-current="page"');
+  });
+});
+
+describe("PageHead", () => {
+  it("renders one header bar with the title in an h1, the subtitle and the actions", () => {
+    const actions = createElement("a", null, "ACTION-HERE");
+    const html = renderToStaticMarkup(createElement(PageHead, { title: "Team", sub: "Pick a person.", actions }));
+    expect(html.match(/<header/g)).toHaveLength(1);
+    expect(html).toContain("min-h-14");
+    expect(html).toContain("<h1");
+    expect(html).toContain("<bdi>Team</bdi>");
+    expect(html).toContain("Pick a person.");
+    expect(html).toContain("ACTION-HERE");
+  });
+});
+
+describe("Initials", () => {
+  it("gives the same colour for the same name", () => {
+    const colour = (name: string) =>
+      renderToStaticMarkup(createElement(Initials, { name })).match(/background-color:([^;"]+)/)?.[1];
+    expect(colour("Dana Cohen")).toBeTruthy();
+    expect(colour("Dana Cohen")).toBe(colour("Dana Cohen"));
   });
 });
 
@@ -204,5 +235,18 @@ describe("settings and shell source", () => {
       expect(layout).toContain(cls);
     }
     expect(layout).toContain('bg-side text-side-ink">');
+  });
+
+  it("builds the sidebar in the agreed order: palette, nav, recent meetings, then the foot", () => {
+    const layout = read("../src/app/layout.tsx");
+    const parts = ["224px", "<Palette", "Recent meetings", "<bdi", "slice(0, 3)", "<SettingsLink", "<ThemeSwitch"];
+    for (const part of parts) {
+      expect(layout).toContain(part);
+    }
+    const at = (s: string) => layout.indexOf(s);
+    expect(at("<Palette")).toBeLessThan(at("<Nav"));
+    expect(at("<Nav")).toBeLessThan(at("Recent meetings"));
+    expect(at("Recent meetings")).toBeLessThan(at("<SettingsLink"));
+    expect(at("<SettingsLink")).toBeLessThan(at("<ThemeSwitch"));
   });
 });

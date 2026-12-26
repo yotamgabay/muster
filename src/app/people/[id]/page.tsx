@@ -220,7 +220,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
         <div className="mb-4 flex">
           <RangeSwitch base={`/people/${member.id}`} days={days} />
         </div>
-        <div className="grid gap-8 xl:grid-cols-2 [&>section]:p-0 sm:[&>section]:p-0">
+        <div className="grid gap-8 xl:grid-cols-2 [&>section]:p-0 sm:[&>section]:p-0 [&>section]:border-0">
           {hasWork && (
             <Panel title="Time taken" note={`${formatDay(start)} to ${formatDay(end)}, working days`}>
               <ul className="divide-y divide-line">

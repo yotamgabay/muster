@@ -1,0 +1,102 @@
+/** Pure helpers for the Ctrl/Cmd+K palette and for avatar colours. No database imports, so client code can use them. */
+
+export interface Item {
+  id: string;
+  label: string;
+  hint: string;
+  href: string;
+}
+
+export const PALETTE_MAX = 50;
+
+/** Six dark tones, each dark enough for white letters. */
+const AVATAR_TONES = ["#0f6f68", "#2f5d9e", "#6b4fa8", "#a1475a", "#8a5a12", "#3d6b2a"] as const;
+
+/** The same name always gets the same colour. */
+export function avatarColor(name: string): string {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return AVATAR_TONES[h % AVATAR_TONES.length] ?? AVATAR_TONES[0];
+}
+
+const PAGES: [string, string][] = [
+  ["/", "Today"],
+  ["/presence", "Presence"],
+  ["/planner", "Sprint"],
+  ["/meetings", "Meetings"],
+  ["/team", "Team"],
+  ["/team/manage", "Manage team"],
+  ["/flow", "Delivery times"],
+  ["/settings", "Settings"],
+];
+
+/** Everything the palette can jump to, in the order it lists them. */
+export function paletteItems(
+  members: { id: number; name: string; role: string; active: boolean }[],
+  meetings: { id: number; title: string; day: string }[],
+  recordingId: number,
+): Item[] {
+  const items: Item[] = [{ id: "standup", label: "Start standup", hint: "Action", href: "/standup" }];
+  if (recordingId) {
+    items.push({ id: "recording", label: "Go to recording", hint: "Recording now", href: `/meetings/${recordingId}` });
+  } else {
+    items.push({ id: "new", label: "New recording", hint: "Action", href: "/meetings?new=1" });
+  }
+  for (const [href, label] of PAGES) items.push({ id: `page:${href}`, label, hint: "Page", href });
+  for (const m of members) {
+    items.push({
+      id: `person:${m.id}`,
+      label: m.name,
+      hint: [m.role, m.active ? "" : "inactive"].filter(Boolean).join(" · "),
+      href: `/people/${m.id}`,
+    });
+  }
+  for (const m of meetings) {
+    items.push({ id: `meeting:${m.id}`, label: m.title, hint: m.day, href: `/meetings/${m.id}` });
+  }
+  return items;
+}
+
+/** Every word of the query must appear in the label or the hint (ignoring case). Keeps the order. */
+export function filterItems(items: Item[], query: string): Item[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return items
+    .filter((it) => {
+      const text = `${it.label} ${it.hint}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    })
+    .slice(0, PALETTE_MAX);
+}
+
+/** The new highlighted index for an arrow, Home or End key (arrows wrap), or null for any other key. */
+export function moveIndex(i: number, key: string, n: number): number | null {
+  if (n <= 0) return null;
+  switch (key) {
+    case "ArrowDown":
+      return (i + 1) % n;
+    case "ArrowUp":
+      return (i - 1 + n) % n;
+    case "Home":
+      return 0;
+    case "End":
+      return n - 1;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Ctrl+K or Cmd+K, without Alt. With a non-Latin layout (Hebrew) the key is not "k",
+ * so the physical key (code "KeyK") counts too, unless the layout types a Latin letter there (Dvorak).
+ */
+export function isPaletteKey(e: {
+  key: string;
+  code?: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+}): boolean {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return false;
+  if (e.key.toLowerCase() === "k") return true;
+  return e.code === "KeyK" && !/^[a-z]$/i.test(e.key);
+}

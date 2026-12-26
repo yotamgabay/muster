@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TextLink } from "@/components/charts";
 import { Trends } from "@/components/trends";
-import { buttonClass, PageHead, PresenceTag } from "@/components/ui";
+import { buttonClass, Initials, PageHead, PresenceTag } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { listNotes, loadSnapshot } from "@/lib/db";
@@ -57,12 +57,17 @@ export default function TeamPage() {
             <li key={m.id} className="min-w-0">
               <Link
                 href={`/people/${m.id}`}
-                className="flex h-full flex-col gap-4 rounded-lg border-2 border-transparent bg-panel p-4 hover:border-brand sm:p-5"
+                className="flex h-full flex-col gap-4 rounded-[10px] border border-line bg-panel p-4 hover:border-brand sm:p-5"
               >
                 <span className="flex items-start justify-between gap-3">
-                  <span className="min-w-0">
-                    <span className="block text-xl font-medium leading-tight">{m.name}</span>
-                    <span className="text-dim">{m.role}</span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Initials name={m.name} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium leading-tight">
+                        <bdi>{m.name}</bdi>
+                      </span>
+                      <span className="block text-dim">{m.role}</span>
+                    </span>
                   </span>
                   <PresenceTag status={status.get(m.id) ?? null} />
                 </span>

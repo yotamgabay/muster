@@ -42,6 +42,8 @@ npm start
 
 Open <http://localhost:4747>. Muster starts with an invented sample team, so you can look around before connecting anything.
 
+Press Ctrl+K (Cmd+K on a Mac) to jump to any page, person or meeting, or to start a standup or a recording.
+
 ## Connect your own data
 
 Open **Settings** and choose **My own data**. Your data and the sample team are stored separately.

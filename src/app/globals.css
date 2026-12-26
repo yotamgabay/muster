@@ -14,23 +14,24 @@
 
 :root {
   color-scheme: light dark;
-  --c-ground: light-dark(#e8f0ee, #0f191b);
-  --c-panel: light-dark(#ffffff, #18272a);
-  --c-sunk: light-dark(#d5e2df, #0b1315);
-  --c-line: light-dark(#c3d3d0, #2e4346);
-  --c-ink: light-dark(#0f2022, #edf5f4);
-  --c-dim: light-dark(#4a5f60, #a0b6b4);
-  --c-brand: light-dark(#008573, #2aa59d);
-  --c-on-brand: light-dark(#ffffff, #0b1315);
-  --c-accent: light-dark(#cf4a0c, #f0793f);
+  --c-ground: light-dark(#fbfbfa, #101213);
+  --c-panel: light-dark(#ffffff, #17191a);
+  --c-sunk: light-dark(#f2f2f0, #202324);
+  --c-line: light-dark(#e7e7e4, #2c3032);
+  --c-ink: light-dark(#17191a, #eceeee);
+  --c-dim: light-dark(#6f7476, #9aa0a3);
+  --c-brand: light-dark(#0f6f68, #3fb5ab);
+  --c-on-brand: light-dark(#ffffff, #08201e);
+  --c-accent: light-dark(#c2410c, #f08a50);
   --c-review: light-dark(#e0591b, #e8713a);
   --c-good-soft: light-dark(#d3efe3, #16382f);
   --c-warn-soft: light-dark(#fbe9b7, #3d3312);
   --c-bad-soft: light-dark(#fddccb, #472413);
-  --c-side: light-dark(#0c3b40, #0a2023);
-  --c-side-raised: light-dark(#145058, #133136);
+  --c-side: light-dark(#0e3336, #0a2628);
+  --c-side-raised: light-dark(#17464a, #12373a);
   --c-side-ink: #eaf5f3;
   --c-side-dim: #a9c9c6;
+  --c-spark: #f97316;
   --c-office: light-dark(#1f7a4d, #3fae78);
   --c-remote: light-dark(#2b62c9, #6c9bf5);
   --c-vacation: light-dark(#e0a100, #f0bb35);
@@ -67,6 +68,7 @@
   --color-vacation: var(--c-vacation);
   --color-sick: var(--c-sick);
   --color-other: var(--c-other);
+  --color-spark: var(--c-spark);
   --color-transparent: transparent;
   --color-current: currentColor;
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
@@ -76,8 +78,9 @@
     background: var(--c-ground);
     color: var(--c-ink);
     font-family: var(--font-geist-sans), system-ui, sans-serif;
-    font-size: 15px;
+    font-size: 13.5px;
     line-height: 1.5;
+    font-variant-numeric: tabular-nums;
   }
   button,
   select,
@@ -90,14 +93,26 @@
     opacity: 0.5;
   }
   :focus-visible {
-    outline: 2px solid var(--c-accent);
+    outline: 2px solid var(--c-brand);
     outline-offset: 2px;
+  }
+  aside :focus-visible {
+    outline-color: var(--c-side-ink);
+  }
+  aside dialog :focus-visible {
+    outline-color: var(--c-brand);
   }
   h1,
   h2,
   h3 {
     text-wrap: balance;
   }
+}
+
+/* The header bar is the only child of main that spans the full width; the rest is capped (see layout.tsx). */
+main > :not(header) {
+  width: 100%;
+  max-width: 1320px;
 }
 /* Words found in a transcript; see meetings/[id]/find.tsx. */
 ::highlight(found) {

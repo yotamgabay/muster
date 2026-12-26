@@ -2,7 +2,7 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
 const VARIANT = {
-  center: "m-auto w-[min(34rem,calc(100%-2rem))] max-h-[85dvh] rounded-lg dialog",
+  center: "m-auto w-[min(34rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
   drawer: "ml-auto mr-0 my-0 h-dvh max-h-dvh max-w-none w-[min(28rem,100%)] drawer",
 };
 
@@ -65,14 +65,14 @@ export function Dialog({
     >
       <div className="p-4 sm:p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 id={titleId} className="min-w-0 text-lg font-medium leading-snug break-words">
+          <h2 id={titleId} className="min-w-0 text-[15px] font-semibold leading-snug break-words">
             {title}
           </h2>
           <button
             type="button"
             aria-label="Close"
             onClick={() => ref.current?.close()}
-            className="grid size-10 shrink-0 place-items-center rounded-md border border-line bg-panel hover:border-ink"
+            className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-panel hover:border-ink"
           >
             <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-2">
               <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />

@@ -20,7 +20,7 @@ export function ThemeSwitch({ initial }: { initial: Theme }) {
       {THEMES.map((t) => (
         <label
           key={t}
-          className="flex min-h-8 flex-1 cursor-pointer items-center justify-center rounded px-2 text-sm text-side-dim has-checked:bg-side-ink has-checked:font-medium has-checked:text-side has-focus-visible:outline-2 has-focus-visible:outline-accent"
+          className="flex min-h-8 flex-1 cursor-pointer items-center justify-center rounded px-1 text-xs text-side-dim has-checked:bg-side-ink has-checked:font-medium has-checked:text-side has-focus-visible:outline-2 has-focus-visible:outline-side-ink"
         >
           <input
             type="radio"

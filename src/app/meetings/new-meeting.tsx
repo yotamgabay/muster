@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import { toDay } from "@/lib/dates";
 import { decode, parseTranscript } from "@/lib/meetings/parse";
@@ -15,12 +15,19 @@ const TEXT = /\.(json|srt|vtt|txt)$/i;
 const MAX_TEXT = 60_000_000;
 const MAX_SOUND = 1_900_000_000;
 
-/** Record now, or bring a recording or a finished transcript. All three end up on the meeting's page. */
-export function NewMeeting({ today }: { today: string }) {
+/**
+ * Record now, or bring a recording or a finished transcript. All three end up on the meeting's page.
+ * A new `focusKey` (from ?new= in the URL) puts focus on Record, but never starts it.
+ */
+export function NewMeeting({ today, focusKey = "" }: { today: string; focusKey?: string }) {
   const router = useRouter();
   const recorder = useRecorder();
   const form = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const recordButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusKey) recordButton.current?.focus();
+  }, [focusKey]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
 
@@ -106,7 +113,7 @@ export function NewMeeting({ today }: { today: string }) {
           <PeopleSelect id="people" />
         </Field>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" kind="primary" disabled={off}>
+          <Button ref={recordButton} type="submit" kind="primary" disabled={off}>
             <span aria-hidden className="size-2.5 rounded-full bg-current" />
             Record
           </Button>
