@@ -125,8 +125,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
       over = true;
       if (running.get(name) === job) running.delete(name);
       // A job that followed the recording gets a second chance from the start; see finish().
-      if (finishing && !live && !ready)
-        setRecording(mode, id, { state: "failed", message: stopped ? "Stopped." : problem });
+      if (finishing && !live && !ready && !stopped) setRecording(mode, id, { state: "failed", message: problem });
       ok();
     };
     child.on("close", end);
@@ -138,8 +137,10 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
     ended,
     stop() {
       stopped = true;
+      // Gone from the map now, so that a new job can start before this process has closed.
+      if (running.get(name) === job) running.delete(name);
+      if (finishing && !ready) setRecording(mode, id, { state: "failed", message: "Stopped." });
       child.kill();
-      if (live && finishing) setRecording(mode, id, { state: "failed", message: "Stopped." });
     },
     async finish(count: number) {
       finishing = true;
@@ -158,11 +159,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
 /** Writes down a meeting while it is recorded, so that little is left to do at the end. */
 export function follow(id: number, people: number): void {
   // Only one meeting is recorded at a time, so an earlier follower has nobody waiting for it.
-  for (const [name, job] of running)
-    if (job.live) {
-      job.stop();
-      running.delete(name);
-    }
+  for (const job of running.values()) if (job.live) job.stop();
   if (running.size) return; // the models of two meetings at once are too much for a laptop
   mkdirSync(join(DIR, "sound"), { recursive: true, mode: 0o700 });
   launch(getMode(), id, people, true);
@@ -179,6 +176,8 @@ export function transcribe(id: number, people: number): Promise<void> {
   const mode = getMode();
   const follower = running.get(`${mode}-${id}`);
   if (follower?.live) return follower.finish(people);
+  // Two meetings' models at once are too much for a laptop. The recording goes on; its transcript comes later.
+  for (const job of running.values()) if (job.live) job.stop();
   setRecording(mode, id, { state: "working", people, stage: "models", share: 0, message: "" });
   return launch(mode, id, people, false).ended;
 }

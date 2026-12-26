@@ -81,7 +81,9 @@ export type Report =
   | { error: string };
 
 class Told extends Error {}
-const report = (r: Report) => process.stdout.write(`${JSON.stringify(r)}\n`);
+/** Resolves once it is written: leaving earlier would cut a long transcript off. */
+export const report = (r: Report) =>
+  new Promise<void>((sent) => process.stdout.write(`${JSON.stringify(r)}\n`, () => sent()));
 
 /* Models: fetched once, about 100 MB */
 
@@ -515,7 +517,7 @@ async function main([file, dir, people, threadCount]: string[], live: boolean) {
   report({ stage: "voices", share: share() });
   const locals = await found;
   const talked = Number(live ? readFileSync(doneFile(file), "utf8") : people) || 0;
-  report({ segments: weave(words, talked === 1 ? [] : toTurns(locals, talked)), seconds: seconds() });
+  await report({ segments: weave(words, talked === 1 ? [] : toTurns(locals, talked)), seconds: seconds() });
 }
 /** A helper process; see shared(). */
 async function help(job: keyof typeof JOBS, [file, dir, first, step, live]: string[]) {

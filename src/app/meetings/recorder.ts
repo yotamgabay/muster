@@ -128,7 +128,7 @@ export async function record(about: About, people: number): Promise<number | str
   };
   try {
     await context.audioWorklet.addModule("/recorder-worklet.js");
-    const made = await startRecording(about, people);
+    const made = await startRecording(about, people, true);
     if (!made.ok || !made.id) return giveUp(made.message);
     const node = new AudioWorkletNode(context, "recorder", { numberOfOutputs: 0 });
     context.createMediaStreamSource(stream).connect(node);

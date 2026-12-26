@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { normalizeLlmUrl } from "@/lib/sync/validate";
-import { blocks, doneFile, joinPieces, level, quietest, weave } from "@/worker/transcribe";
+import { blocks, doneFile, joinPieces, level, quietest, report, weave } from "@/worker/transcribe";
 import { cluster, group, type Local, toTurns, windows } from "@/worker/voices";
 
 const local = (print: number[], seconds: number, start = 0): Local => ({
@@ -92,6 +92,29 @@ describe("following a recording", () => {
       expect(after.reduce((sum, [, n]) => sum + n, 0)).toBe(seconds * 16_000);
     }
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("reporting", () => {
+  it("resolves only once the line is written, so a process exit cannot cut it off", async () => {
+    const sink: { flush?: () => void } = {};
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation(((_chunk: string, cb?: () => void) => {
+      sink.flush = cb;
+      return true;
+    }) as never);
+    try {
+      let done = false;
+      const sent = report({ segments: [], seconds: 1 }).then(() => {
+        done = true;
+      });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(done).toBe(false);
+      sink.flush?.();
+      await sent;
+      expect(done).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

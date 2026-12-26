@@ -515,11 +515,19 @@ describe("checking the repositories", () => {
         const { variables } = JSON.parse(String(init.body));
         asked.push(variables);
         if (variables.name === "gone") return Response.json({ errors: [{ type: "NOT_FOUND" }] });
+        if (variables.name) return Response.json({ data: { repository: {} } });
         return Response.json({ data: { viewer: { login: "ann" } } });
       }) as typeof fetch,
     };
     expect(await checkGithub(gh, net, ["acme/app"])).toBe("ann");
     expect(asked).toContainEqual({ owner: "acme", name: "app" });
     await expect(checkGithub(gh, net, ["acme/gone"])).rejects.toThrow("No access to repository acme/gone");
+  });
+
+  it("fails on a repository that GitHub answers with no repository at all", async () => {
+    const empty = {
+      fetch: (async () => Response.json({ data: { repository: null } })) as typeof fetch,
+    };
+    await expect(checkGithub(gh, empty, ["acme/app"])).rejects.toThrow("No access to repository acme/app in GitHub");
   });
 });

@@ -182,7 +182,9 @@ export async function checkGithub(cfg: GithubAccess, net: Net, repos: string[] =
   const data = await graphql<{ viewer: { login: string } }>("query { viewer { login } }", {}, "your account");
   for (const repo of repos) {
     const [owner, name] = repo.split("/");
-    await graphql(CAN_READ, { owner, name }, `repository ${repo}`);
+    const got = await graphql<{ repository: unknown }>(CAN_READ, { owner, name }, `repository ${repo}`);
+    if (!got.repository)
+      throw new SyncError(`No access to repository ${repo} in GitHub. Check the name and your permissions.`, 404);
   }
   return data.viewer.login;
 }
