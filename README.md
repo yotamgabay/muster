@@ -65,7 +65,7 @@ Open **Settings** and choose **My own data**. Your data and the sample team are 
 
 1. Create an [API token](https://id.atlassian.com/manage-profile/security/api-tokens).
 2. In **Settings**, enter your Jira address, the email you sign in with, and the token.
-3. List the project keys you want to follow, then choose **Check connection**.
+3. List the project keys you want to follow, then choose **Save**.
 
 ### GitHub and GitHub Enterprise
 
