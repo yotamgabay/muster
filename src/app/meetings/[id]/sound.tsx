@@ -18,6 +18,11 @@ export function Sound({ meetingId }: { meetingId: number }) {
       on?.removeAttribute("data-on");
       on = null;
     };
+    // A pause, or a jump from Replay, ends any stretch that was set to stop by itself.
+    const stop = () => {
+      end = Number.POSITIVE_INFINITY;
+      off();
+    };
     const click = (e: MouseEvent) => {
       const b = (e.target as Element).closest<HTMLElement>("button[data-at]");
       if (!b) return;
@@ -47,17 +52,20 @@ export function Sound({ meetingId }: { meetingId: number }) {
     };
     document.addEventListener("click", click);
     audio.addEventListener("timeupdate", tick);
-    audio.addEventListener("pause", off);
+    audio.addEventListener("pause", stop);
+    audio.addEventListener("muster:seek", stop);
     return () => {
       document.removeEventListener("click", click);
       audio.removeEventListener("timeupdate", tick);
-      audio.removeEventListener("pause", off);
+      audio.removeEventListener("pause", stop);
+      audio.removeEventListener("muster:seek", stop);
     };
   }, []);
   return (
     // biome-ignore lint/a11y/useMediaCaption: the transcript below is the caption
     <audio
       ref={player}
+      id="sound"
       controls
       preload="metadata"
       src={`/api/sound/${meetingId}`}

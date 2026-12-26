@@ -48,24 +48,38 @@ export function Find({ people }: { people: string[] }) {
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => setCount(show(unmarked(words).trim(), who)), [words, who]);
   useEffect(() => {
+    const timers: number[] = [];
+    // Opens the Transcript tab at a line. The tab is hidden until the URL says so, hence the wait.
+    const go = (hash: string) => {
+      history.replaceState(null, "", `?tab=transcript${hash}`);
+      timers.push(
+        window.setTimeout(() => {
+          const line = document.getElementById(hash.slice(1));
+          line?.scrollIntoView();
+          line?.focus({ preventScroll: true });
+        }, 0),
+      );
+    };
+    const hashed = () => {
+      if (/^#l\d+$/.test(location.hash)) go(location.hash);
+    };
     const click = (e: MouseEvent) => {
-      if (!(e.target as Element).closest('a[href^="#l"]')) return;
-      // The browser goes to the line right after this, so it must be there by then.
+      const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#l"]');
+      if (!link) return;
+      e.preventDefault();
       show("", "");
       setWords("");
       setWho("");
+      go(link.getAttribute("href") ?? "");
     };
     document.addEventListener("click", click);
-    // Coming from another page the browser does not open the closed transcript by itself.
-    const line = /^#l\d+$/.test(location.hash) ? document.getElementById(location.hash.slice(1)) : null;
-    const fold = line?.closest("details");
-    if (line && fold) {
-      fold.open = true;
-      line.scrollIntoView();
-      line.focus({ preventScroll: true });
-    }
+    window.addEventListener("hashchange", hashed);
+    // A link from another page arrives with its hash; the browser's own history patch must be in place first.
+    timers.push(window.setTimeout(hashed, 0));
     return () => {
       document.removeEventListener("click", click);
+      window.removeEventListener("hashchange", hashed);
+      for (const t of timers) clearTimeout(t);
       if ("highlights" in CSS) CSS.highlights.delete("found");
     };
   }, []);
