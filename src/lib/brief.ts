@@ -16,18 +16,9 @@ import {
   usualDays,
   workingDaysBetween,
 } from "./metrics";
-import type {
-  Issue,
-  IssueFlow,
-  Member,
-  PresenceStatus,
-  PullRequest,
-  Snapshot,
-  Sprint,
-  SprintPlan,
-} from "./types";
-import { WORKING_STATUSES } from "./types";
 import { type Change, change, trend } from "./trends";
+import type { Issue, IssueFlow, Member, PresenceStatus, PullRequest, Snapshot, Sprint, SprintPlan } from "./types";
+import { WORKING_STATUSES } from "./types";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Durations in words: "3 hours" would mislead for working time, so under a day is just that. */

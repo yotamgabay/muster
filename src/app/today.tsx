@@ -25,10 +25,7 @@ export function StatCards({ cards }: { cards: (StatCard | null)[] }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
       {shown.map((c, i) => (
-        <li
-          key={i}
-          className={`rounded-none border border-line border-t-[3px] bg-panel p-3 ${CARD[c.tone].edge}`}
-        >
+        <li key={i} className={`rounded-none border border-line border-t-[3px] bg-panel p-3 ${CARD[c.tone].edge}`}>
           <p className={`text-3xl font-semibold tabular-nums ${CARD[c.tone].text}`}>{c.value}</p>
           <p className="text-xs text-dim">{c.label}</p>
         </li>
@@ -177,7 +174,10 @@ export function TeamTable({ rows, groups = [], work }: { rows: TeamRow[]; groups
               {b.rows.map((r) => (
                 <tr key={r.member.id} className="border-b border-line last:border-0">
                   <td className="whitespace-nowrap py-2 pr-3">
-                    <Link href={`/people/${r.member.id}`} className="flex items-center gap-2 font-medium hover:underline">
+                    <Link
+                      href={`/people/${r.member.id}`}
+                      className="flex items-center gap-2 font-medium hover:underline"
+                    >
                       <Initials name={r.member.name} />
                       <bdi>{r.member.name}</bdi>
                     </Link>
@@ -209,13 +209,7 @@ export function TeamTable({ rows, groups = [], work }: { rows: TeamRow[]; groups
                           </bdi>
                         </td>
                         <td className="py-2">
-                          <TimeOnIt
-                            age={r.task.ageDays}
-                            usual={r.usual}
-                            n={r.n}
-                            scale={scale}
-                            over={r.over}
-                          />
+                          <TimeOnIt age={r.task.ageDays} usual={r.usual} n={r.n} scale={scale} over={r.over} />
                         </td>
                       </>
                     ) : (
@@ -229,9 +223,7 @@ export function TeamTable({ rows, groups = [], work }: { rows: TeamRow[]; groups
           ))}
         </table>
       </div>
-      {ticks && (
-        <p className="mt-2 text-xs text-dim">The tick: 85% of similar finished work took this long or less.</p>
-      )}
+      {ticks && <p className="mt-2 text-xs text-dim">The tick: 85% of similar finished work took this long or less.</p>}
     </section>
   );
 }

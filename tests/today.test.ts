@@ -3,14 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { StatCards, TeamTable } from "@/app/today";
-import {
-  burndown,
-  needsYou,
-  reviewStat,
-  stuckCount,
-  type TeamRow,
-  teamRows,
-} from "@/lib/brief";
+import { burndown, needsYou, reviewStat, stuckCount, type TeamRow, teamRows } from "@/lib/brief";
 import { type ActiveFlow, issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, Snapshot, Transition } from "@/lib/types";
 
@@ -149,7 +142,10 @@ it("draws the burndown from the sprint's dates, with the ideal line reaching zer
   };
   const s = base({
     sprints: [sprint],
-    issues: [issue("A-1", { points: 3, sprintId: 1, status: "Done", statusCategory: "done" }), issue("A-2", { points: 2, sprintId: 1 })],
+    issues: [
+      issue("A-1", { points: 3, sprintId: 1, status: "Done", statusCategory: "done" }),
+      issue("A-2", { points: 2, sprintId: 1 }),
+    ],
     transitions: [
       { issueKey: "A-1", at: at(5, 9), from: "To Do", to: "In Progress" },
       { issueKey: "A-1", at: at(6, 10), from: "In Progress", to: "Done" },

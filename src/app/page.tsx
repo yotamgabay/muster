@@ -21,7 +21,7 @@ import {
 import { addDays, dayRange, formatDay, toDay, today } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
-import { isWorkingDay, issueFlows } from "@/lib/metrics";
+import { issueFlows, isWorkingDay } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { WORKING_STATUSES } from "@/lib/types";
 import { select } from "./planner/select";
@@ -166,12 +166,10 @@ export default function TodayPage() {
           {plan && sprint ? (
             <Panel title={sprint.title} actions={<TextLink href="/planner">Plan next</TextLink>}>
               <p>
-                <span className="text-3xl font-semibold tabular-nums">{load}</span>{" "}
-                {load === 1 ? "point" : "points"} left
+                <span className="text-3xl font-semibold tabular-nums">{load}</span> {load === 1 ? "point" : "points"}{" "}
+                left
               </p>
-              <p className="text-sm text-dim">
-                {left ? plural(left, "working day") : "no working days"} to go
-              </p>
+              <p className="text-sm text-dim">{left ? plural(left, "working day") : "no working days"} to go</p>
               <div className="mt-3">
                 <LoadBar load={load} likely={plan.likely} high={plan.high} over={health === "over"} />
               </div>
