@@ -4,7 +4,7 @@ import type { PresenceStatus } from "@/lib/types";
 /** Page title row. `actions` sit on the right. */
 export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         <h1 className="text-3xl font-medium leading-tight tracking-tight sm:text-4xl">{title}</h1>
         {sub && <p className="mt-1 max-w-[70ch] text-dim">{sub}</p>}

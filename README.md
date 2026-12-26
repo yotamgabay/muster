@@ -40,7 +40,7 @@ npm run build
 npm start
 ```
 
-Open <http://localhost:3000>. Muster starts with an invented sample team, so you can look around before connecting anything.
+Open <http://localhost:4747>. Muster starts with an invented sample team, so you can look around before connecting anything.
 
 ## Connect your own data
 
