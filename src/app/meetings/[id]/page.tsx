@@ -410,7 +410,7 @@ export default async function MeetingPage({ params }: Props) {
   return (
     <>
       <PageHead
-        title={m.title}
+        title={shown(m.title)}
         sub={[
           KIND_LABEL[m.kind],
           formatDay(m.day, { weekday: "long", day: "numeric", month: "long" }),
