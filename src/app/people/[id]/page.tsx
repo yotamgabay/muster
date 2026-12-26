@@ -11,13 +11,15 @@ import {
   WeeklyTrend,
 } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
+import { ReviewPanel } from "@/components/reviews";
 import { type From, reviewFrom, SourceMark } from "@/components/source";
 import { Trends } from "@/components/trends";
 import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
 import { talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
-import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
+import { listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
+import { reviewFigures, reviewPeriods } from "@/lib/reviews";
 import { trend } from "@/lib/trends";
 import { type Dist, PRESENCE } from "@/lib/types";
 import { finishedIn, lastDays, median, nText, parseDays, type Search } from "../../flow/shared";
@@ -92,6 +94,14 @@ export default async function PersonPage({ params, searchParams }: Props) {
   ].filter((x) => x.n > 0);
   const hasWork = s.issues.length > 0;
   const points = talkingPoints(s, member.id);
+  // GitHub review figures: the period against the earlier one. Activity is read once; each period is counted once.
+  const activity = listPullActivity();
+  const periods = reviewPeriods(s, new Date());
+  const reviewNow = activity.length ? reviewFigures(s, activity, periods.start, periods.end) : [];
+  const reviewBefore =
+    activity.length && periods.comparable ? reviewFigures(s, activity, periods.before.start, periods.before.end) : null;
+  const reviewMine = reviewNow.find((x) => x.memberId === member.id);
+  const reviewPrev = reviewBefore?.find((x) => x.memberId === member.id) ?? null;
 
   return (
     <>
@@ -380,6 +390,19 @@ export default async function PersonPage({ params, searchParams }: Props) {
           )}
           <Notes memberId={member.id} notes={listNotes(member.id)} />
         </Panel>
+      </div>
+      <div className="mt-4">
+        {!activity.length ? (
+          <Empty title="No review data from GitHub yet">
+            <TextLink href="/settings">Sync GitHub in Settings</TextLink>
+          </Empty>
+        ) : !reviewMine ? (
+          <Empty title="No GitHub account linked">
+            <TextLink href="/team/manage">Link their GitHub login</TextLink> to see their reviews.
+          </Empty>
+        ) : (
+          <ReviewPanel now={reviewMine} before={reviewPrev} period={periods} />
+        )}
       </div>
       {hasWork && (
         <section aria-label="Trends" className="mt-4">

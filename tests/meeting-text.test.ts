@@ -39,7 +39,7 @@ describe("full stop in Hebrew", () => {
     expect(Date.now() - start).toBeLessThan(1000);
   });
   it("handles long runs of spaces or dots without a Hebrew letter after them quickly", () => {
-    for (const text of ["אא. " + " ".repeat(100_000) + "a", "a" + ".".repeat(100_000) + " b אאאא"]) {
+    for (const text of [`אא. ${" ".repeat(100_000)}a`, `a${".".repeat(100_000)} b אאאא`]) {
       const start = Date.now();
       shown(text);
       expect(Date.now() - start).toBeLessThan(1000);

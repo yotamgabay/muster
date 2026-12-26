@@ -1,6 +1,6 @@
-import { toDay } from "./dates";
+import { addDays, dayRange, toDay } from "./dates";
 import { dist, isAuthor, loginKey, workingDaysBetween } from "./metrics";
-import type { PullActivity, PullRequest, ReviewFigures, ReviewState, Snapshot } from "./types";
+import type { PullActivity, PullRequest, ReviewFigures, ReviewState, ReviewTotals, Snapshot } from "./types";
 
 /** One pull request with its activity. `key` is the author's login, lower-cased. */
 interface Item {
@@ -162,6 +162,7 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
       githubLogin: m.githubLogin ?? key,
       reviewsGiven,
       response: dist(response),
+      responseHours: response.filter((x): x is number => x !== null),
       commentsGiven,
       commentsReceived,
       unanswered,
@@ -229,4 +230,92 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
       hours[bucket] += workingDaysBetween(s, memberId, iso(x), iso(y)) * 24;
     }
   }
+}
+
+/** Days shown for the figures: the last 30 days, or the sprint that ended most recently within them. */
+const PERIOD_DAYS = 30;
+
+export interface ReviewPeriods {
+  /** Name of the sprint the figures are for; null for the last 30 days. */
+  sprint: string | null;
+  start: string;
+  end: string;
+  /** The earlier period to compare with: the sprint before, else the same number of days just before. */
+  before: { start: string; end: string; sprint: string | null };
+  /** False when the earlier period starts before the history kept in settings. */
+  comparable: boolean;
+}
+
+/** Works out the period for the review panel. Sprints without both dates are ignored. */
+export function reviewPeriods(s: Snapshot, now: Date): ReviewPeriods {
+  const today = toDay(now);
+  const closed = s.sprints
+    .flatMap((x) =>
+      x.state === "closed" && x.startAt && x.endAt
+        ? [{ name: x.name, start: toDay(new Date(x.startAt)), end: toDay(new Date(x.endAt)) }]
+        : [],
+    )
+    .sort((a, b) => b.end.localeCompare(a.end));
+
+  const windowStart = addDays(today, 1 - PERIOD_DAYS);
+  const latest = closed[0];
+  const sprint = latest && latest.end >= windowStart ? latest : null;
+
+  let start: string;
+  let end: string;
+  let before: ReviewPeriods["before"];
+  if (sprint) {
+    start = sprint.start;
+    end = sprint.end;
+    const prev = closed.find((x) => x.start < start && x.end <= start);
+    if (prev) {
+      // Capped so the two periods never share a day.
+      const cap = addDays(start, -1);
+      let prevEnd = prev.end;
+      if (cap < prevEnd) prevEnd = cap;
+      before = { start: prev.start, end: prevEnd, sprint: prev.name };
+    } else {
+      const length = Math.max(1, dayRange(start, end).length);
+      const beforeEnd = addDays(start, -1);
+      before = { start: addDays(beforeEnd, 1 - length), end: beforeEnd, sprint: null };
+    }
+  } else {
+    start = windowStart;
+    end = today;
+    before = {
+      start: addDays(start, -PERIOD_DAYS),
+      end: addDays(start, -1),
+      sprint: null,
+    };
+  }
+  return {
+    sprint: sprint?.name ?? null,
+    start,
+    end,
+    before,
+    comparable: before.start >= addDays(today, 1 - s.settings.historyDays),
+  };
+}
+
+/** One team's figures: every count and hour summed, and the median taken over all the answers, not of the medians. */
+export function teamFigures(rows: ReviewFigures[]): ReviewTotals {
+  const sum = (f: (r: ReviewFigures) => number) => rows.reduce((n, r) => n + f(r), 0);
+  const responseHours = rows.flatMap((r) => r.responseHours);
+  return {
+    reviewsGiven: sum((r) => r.reviewsGiven),
+    response: dist(responseHours),
+    responseHours,
+    commentsGiven: sum((r) => r.commentsGiven),
+    commentsReceived: sum((r) => r.commentsReceived),
+    unanswered: sum((r) => r.unanswered),
+    closed: sum((r) => r.closed),
+    hours: {
+      reviewer: sum((r) => r.hours.reviewer),
+      author: sum((r) => r.hours.author),
+      checks: sum((r) => r.hours.checks),
+    },
+    checksKnown: sum((r) => r.checksKnown),
+    rounds: sum((r) => r.rounds),
+    pullsWithChanges: sum((r) => r.pullsWithChanges),
+  };
 }

@@ -274,6 +274,8 @@ export interface ReviewFigures {
   reviewsGiven: number;
   /** Hours from a request to the reviewer's first review. */
   response: Dist;
+  /** The answered requests behind `response`, in hours. */
+  responseHours: number[];
   commentsGiven: number;
   commentsReceived: number;
   /** Requests in the range that were never answered on a merged or closed pull request. */
@@ -288,6 +290,8 @@ export interface ReviewFigures {
   rounds: number;
   pullsWithChanges: number;
 }
+/** Review figures of a team: the same numbers summed over its people, without who they belong to. */
+export type ReviewTotals = Omit<ReviewFigures, "memberId" | "githubLogin">;
 
 export interface PresenceCount {
   memberId: number;
