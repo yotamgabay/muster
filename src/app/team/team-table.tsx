@@ -11,7 +11,7 @@ export type TeamRowView = {
   name: string;
   role: string;
   status: PresenceStatus | null;
-  doing: string[];
+  doing: { key: string; summary: string }[];
   usual: string;
   notes: number;
 };
@@ -56,7 +56,7 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
                 </td>
                 {hasWork && (
                   <td className="max-w-[18rem] px-4 py-3">
-                    <span className="block truncate">{r.doing[0] ?? "Nothing in progress"}</span>
+                    <span className="block truncate">{r.doing[0]?.summary ?? "Nothing in progress"}</span>
                   </td>
                 )}
                 {hasWork && <td className="px-4 py-3 text-sm">{r.usual}</td>}
@@ -79,7 +79,7 @@ export function PersonSummary({ row, hasWork }: { row: TeamRowView; hasWork: boo
       <div className="flex min-w-0 items-center gap-3">
         <Initials name={row.name} />
         <div className="min-w-0">
-          <p className="break-words font-medium">{row.name}</p>
+          <p className="break-words font-medium"><bdi>{row.name}</bdi></p>
           <p className="text-sm text-dim">{row.role || "No role set"}</p>
         </div>
       </div>
@@ -92,8 +92,8 @@ export function PersonSummary({ row, hasWork }: { row: TeamRowView; hasWork: boo
           {row.doing.length ? (
             <ul className="divide-y divide-line">
               {row.doing.map((d) => (
-                <li key={d} className="break-words py-2">
-                  {d}
+                <li key={d.key} className="break-words py-2">
+                  {d.summary}
                 </li>
               ))}
             </ul>

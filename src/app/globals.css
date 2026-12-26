@@ -109,8 +109,9 @@
   }
 }
 
-/* The header bar is the only child of main that spans the full width; the rest is capped (see layout.tsx). */
-main > :not(header) {
+/* The header bar is the only child of main that spans the full width; the rest is capped (see layout.tsx).
+   Dialogs set their own width, so they are left out here. */
+main > :not(header, dialog) {
   width: 100%;
   max-width: 1320px;
 }

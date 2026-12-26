@@ -27,9 +27,24 @@ const dana: TeamRowView = {
   name: "Dana Cohen",
   role: "Backend",
   status: "office",
-  doing: ["Fix login", "Write docs"],
+  doing: [
+    { key: "ENG-1", summary: "Fix login" },
+    { key: "ENG-2", summary: "Write docs" },
+  ],
   usual: "A task usually takes 2 days",
   notes: 2,
+};
+const twins: TeamRowView = {
+  id: 3,
+  name: "Noa Biton",
+  role: "QA",
+  status: null,
+  doing: [
+    { key: "ENG-5", summary: "Fix tests" },
+    { key: "ENG-6", summary: "Fix tests" },
+  ],
+  usual: "",
+  notes: 0,
 };
 const omer: TeamRowView = {
   id: 2,
@@ -75,6 +90,16 @@ describe("PersonSummary", () => {
     expect(out).toContain("Open their page");
     expect(out).toContain("Fix login");
     expect(out).toContain("Write docs");
+  });
+
+  it("lists both tasks when two share a title", () => {
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: twins, hasWork: true }));
+    expect(count(out, "Fix tests")).toBe(2);
+  });
+
+  it("wraps the name in bdi", () => {
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: dana, hasWork: true }));
+    expect(out).toContain("<bdi>Dana Cohen</bdi>");
   });
 
   it("says No role set when the role is missing", () => {
@@ -161,6 +186,10 @@ describe("stage E source", () => {
     for (const path of ["../src/app/standup/page.tsx", "../src/app/planner/page.tsx", "../src/app/flow/page.tsx"]) {
       expect(read(path)).toContain("<Initials");
     }
+  });
+
+  it("leaves dialogs out of the main column width rule", () => {
+    expect(read("../src/app/globals.css")).toContain("main > :not(header, dialog)");
   });
 
   it("describes the team image as a table", () => {

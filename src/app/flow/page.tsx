@@ -45,7 +45,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
     <>
       <PageHead
         title="Delivery times"
-        sub={`How long work took, ${formatDay(start)} to ${formatDay(end)}. All durations are working days.`}
+        sub={`${formatDay(start)} to ${formatDay(end)}, in working days`}
         actions={
           <>
             <RangeSwitch base="/flow" days={days} />
@@ -60,6 +60,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               )}
             </DialogButton>
             <DialogButton label="How this is measured" title="How this is measured" variant="drawer">
+              <p className="mb-3 max-w-[70ch]">How long work took. All durations are working days.</p>
               <ul className="max-w-[70ch] list-disc space-y-1 pl-5">
                 <li>Working days exclude weekends, holidays and the person’s days off.</li>
                 <li>
