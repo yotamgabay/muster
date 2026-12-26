@@ -99,6 +99,9 @@
   aside :focus-visible {
     outline-color: var(--c-side-ink);
   }
+  aside dialog :focus-visible {
+    outline-color: var(--c-brand);
+  }
   h1,
   h2,
   h3 {

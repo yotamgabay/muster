@@ -36,11 +36,11 @@ export function paletteItems(
   meetings: { id: number; title: string; day: string }[],
   recordingId: number,
 ): Item[] {
-  const items: Item[] = [{ id: "standup", label: "Start standup", hint: "Sprint", href: "/standup" }];
+  const items: Item[] = [{ id: "standup", label: "Start standup", hint: "Action", href: "/standup" }];
   if (recordingId) {
     items.push({ id: "recording", label: "Go to recording", hint: "Recording now", href: `/meetings/${recordingId}` });
   } else {
-    items.push({ id: "new", label: "New recording", hint: "Meetings", href: "/meetings?new=1" });
+    items.push({ id: "new", label: "New recording", hint: "Action", href: "/meetings?new=1" });
   }
   for (const [href, label] of PAGES) items.push({ id: `page:${href}`, label, hint: "Page", href });
   for (const m of members) {
@@ -85,7 +85,18 @@ export function moveIndex(i: number, key: string, n: number): number | null {
   }
 }
 
-/** Ctrl+K or Cmd+K, without Alt. */
-export function isPaletteKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): boolean {
-  return (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k";
+/**
+ * Ctrl+K or Cmd+K, without Alt. With a non-Latin layout (Hebrew) the key is not "k",
+ * so the physical key (code "KeyK") counts too, unless the layout types a Latin letter there (Dvorak).
+ */
+export function isPaletteKey(e: {
+  key: string;
+  code?: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+}): boolean {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return false;
+  if (e.key.toLowerCase() === "k") return true;
+  return e.code === "KeyK" && !/^[a-z]$/i.test(e.key);
 }

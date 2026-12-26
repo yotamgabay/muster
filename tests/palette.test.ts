@@ -72,6 +72,11 @@ describe("filterItems", () => {
     expect(pages.indexOf("page:/presence")).toBeLessThan(pages.indexOf("page:/planner"));
   });
 
+  it("puts a page's exact name first, not an action that shares its hint", () => {
+    expect(filterItems(items, "sprint")[0]?.id).toBe("page:/planner");
+    expect(filterItems(items, "meetings")[0]?.id).toBe("page:/meetings");
+  });
+
   it("shows at most 50 items", () => {
     const many = Array.from({ length: 120 }, (_, i) => ({ id: 100 + i, title: `Meeting ${i}`, day: "2026-01-01" }));
     expect(filterItems(paletteItems([], many, 0), "meeting")).toHaveLength(50);
@@ -110,6 +115,12 @@ describe("isPaletteKey", () => {
     expect(isPaletteKey(press({}))).toBe(false);
     expect(isPaletteKey(press({ altKey: true }))).toBe(false);
     expect(isPaletteKey(press({ ctrlKey: true, altKey: true }))).toBe(false);
+  });
+  it("is true for the K key on a Hebrew layout, by its physical code", () => {
+    expect(isPaletteKey({ key: "ל", code: "KeyK", ctrlKey: true, metaKey: false, altKey: false })).toBe(true);
+  });
+  it("is false for a Latin letter on the K key (Dvorak keeps its own shortcuts)", () => {
+    expect(isPaletteKey({ key: "t", code: "KeyK", ctrlKey: true, metaKey: false, altKey: false })).toBe(false);
   });
 });
 

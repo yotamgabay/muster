@@ -57,9 +57,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                       <li key={m.id}>
                         <Link
                           href={`/meetings/${m.id}`}
-                          className="block truncate rounded-lg px-3 py-1 text-left text-sm text-side-dim hover:bg-side-raised hover:text-side-ink"
+                          className="block rounded-lg px-3 py-1 text-left text-sm text-side-dim hover:bg-side-raised hover:text-side-ink"
                         >
-                          <bdi>{m.title}</bdi>
+                          <bdi className="block truncate text-left">{m.title}</bdi>
                         </Link>
                       </li>
                     ))}
