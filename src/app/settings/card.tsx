@@ -43,7 +43,7 @@ export function ConnectionCard({
         )}
         <Button onClick={() => setOpen(true)}>{connected ? `Manage ${name}` : `Set up ${name}`}</Button>
       </Panel>
-      <Dialog open={open} onClose={() => setOpen(false)} title={name}>
+      <Dialog open={open} onClose={() => setOpen(false)} title={name} keepMounted>
         {children}
       </Dialog>
     </div>

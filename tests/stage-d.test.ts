@@ -9,6 +9,7 @@ import { Board } from "@/app/presence/board";
 import type { Day, Person } from "@/app/presence/cells";
 import { RangeForm } from "@/app/presence/range-form";
 import { Totals } from "@/app/presence/totals";
+import { ConnectionCard } from "@/app/settings/card";
 import { Dialog } from "@/components/dialog";
 
 const env = vi.hoisted(() => ({ params: new URLSearchParams() }));
@@ -70,6 +71,15 @@ describe("Dialog", () => {
   it("leaves its children out while closed, unless keepMounted keeps them", () => {
     expect(html()).not.toContain("Inside");
     expect(html(true)).toContain("Inside");
+  });
+});
+
+describe("ConnectionCard", () => {
+  it("keeps its form mounted while closed, so a sync still running is not lost", () => {
+    const html = renderToStaticMarkup(
+      createElement(ConnectionCard, { name: "Jira", connected: true }, createElement("p", null, "INSIDE")),
+    );
+    expect(html).toContain("INSIDE");
   });
 });
 
