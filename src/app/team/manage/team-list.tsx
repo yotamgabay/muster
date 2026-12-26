@@ -24,7 +24,16 @@ function shown(source: DirectoryUser["source"], id: string | null, directory: Di
   return u ? label(u, directory) : (id ?? "");
 }
 
-export function TeamList({ members, directory }: { members: Member[]; directory: DirectoryUser[] }) {
+/** `embedded` drops the page header, for use inside a dialog. The subtitle and Add member stay in a row. */
+export function TeamList({
+  members,
+  directory,
+  embedded = false,
+}: {
+  members: Member[];
+  directory: DirectoryUser[];
+  embedded?: boolean;
+}) {
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,23 +127,32 @@ export function TeamList({ members, directory }: { members: Member[]; directory:
     </li>
   );
 
+  const addButton = (
+    <Button
+      kind="primary"
+      onClick={() => {
+        setEditing("new");
+        setError(null);
+      }}
+    >
+      Add member
+    </Button>
+  );
+
   return (
     <>
-      <PageHead
-        title="Manage team"
-        sub="Who is on the team, and which Jira and GitHub accounts are theirs."
-        actions={
-          <Button
-            kind="primary"
-            onClick={() => {
-              setEditing("new");
-              setError(null);
-            }}
-          >
-            Add member
-          </Button>
-        }
-      />
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-dim">Who is on the team, and which Jira and GitHub accounts are theirs.</p>
+          {addButton}
+        </div>
+      ) : (
+        <PageHead
+          title="Manage team"
+          sub="Who is on the team, and which Jira and GitHub accounts are theirs."
+          actions={addButton}
+        />
+      )}
       <div className="space-y-4">
         {error && editing === null && (
           <p role="alert" className="rounded-md border-2 border-accent bg-panel px-3 py-2 font-medium">

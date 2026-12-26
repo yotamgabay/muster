@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bar, FinishedTable, Legend, RangeSwitch, SizeChart, TextLink, WeeklyTrend } from "@/components/charts";
-import { Empty, Fold, PageHead, Panel } from "@/components/ui";
+import { DialogButton } from "@/components/dialog-button";
+import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats, sizeTable, weeklyTrend } from "@/lib/metrics";
@@ -45,7 +46,39 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
       <PageHead
         title="Delivery times"
         sub={`How long work took, ${formatDay(start)} to ${formatDay(end)}. All durations are working days.`}
-        actions={<RangeSwitch base="/flow" days={days} />}
+        actions={
+          <>
+            <RangeSwitch base="/flow" days={days} />
+            <DialogButton
+              label="Recently finished"
+              title="Recently finished"
+              variant="wide"
+            >
+              <p className="mb-3 text-sm text-dim">
+                {finished.length > 20 ? `Latest 20 of ${finished.length}` : `${finished.length} in this range`}
+              </p>
+              {finished.length ? (
+                <FinishedTable flows={finished.slice(0, 20)} names={names} />
+              ) : (
+                <p className="text-dim">Nothing finished in this range.</p>
+              )}
+            </DialogButton>
+            <DialogButton label="How this is measured" title="How this is measured" variant="drawer">
+              <ul className="max-w-[70ch] list-disc space-y-1 pl-5">
+                <li>Working days exclude weekends, holidays and the person’s days off.</li>
+                <li>
+                  Dev runs from the In progress status to the pull request being opened. Review runs from the pull
+                  request being opened to merge.
+                </li>
+                <li>
+                  Medians add up differently from totals, so median dev plus median review need not equal median cycle.
+                </li>
+                <li>"85% within" means 85% of finished issues took that long or less. The median is the middle one.</li>
+                <li>These numbers describe the work, not a person’s worth.</li>
+              </ul>
+            </DialogButton>
+          </>
+        }
       />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel
@@ -59,17 +92,20 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               ["size-3 rounded-sm bg-review", "Review"],
             ]}
           />
-          <ul className="grid gap-4">
+          <ul className="divide-y divide-line">
             {rows.map(({ m, st }) => {
               const text = `${m.name}: median dev ${formatDays(st.dev.median)}, median review ${formatDays(st.review.median)}`;
               return (
                 <li
                   key={m.id}
-                  className="grid gap-x-4 gap-y-1 md:grid-cols-[10rem_minmax(0,1fr)_21rem] md:items-center"
+                  className="grid gap-x-4 gap-y-1 py-3 md:grid-cols-[10rem_minmax(0,1fr)_21rem] md:items-center"
                 >
-                  <Link href={`/people/${m.id}?days=${days}`} className="font-medium hover:underline">
-                    {m.name}
-                  </Link>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Initials name={m.name} />
+                    <Link href={`/people/${m.id}?days=${days}`} className="min-w-0 font-medium hover:underline">
+                      {m.name}
+                    </Link>
+                  </div>
                   <Bar
                     className="h-6"
                     max={max}
@@ -108,30 +144,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
             <p className="text-dim">No estimated issues finished in this range.</p>
           )}
         </Panel>
-        <Fold
-          title="Recently finished"
-          note={finished.length > 20 ? `Latest 20 of ${finished.length}` : `${finished.length} in this range`}
-          className="xl:col-span-2"
-        >
-          {finished.length ? (
-            <FinishedTable flows={finished.slice(0, 20)} names={names} />
-          ) : (
-            <p className="text-dim">Nothing finished in this range.</p>
-          )}
-        </Fold>
       </div>
-      <Fold title="How this is measured" className="mt-4">
-        <ul className="mt-2 max-w-[70ch] list-disc space-y-1 pl-5">
-          <li>Working days exclude weekends, holidays and the person’s days off.</li>
-          <li>
-            Dev runs from the In progress status to the pull request being opened. Review runs from the pull request
-            being opened to merge.
-          </li>
-          <li>Medians add up differently from totals, so median dev plus median review need not equal median cycle.</li>
-          <li>"85% within" means 85% of finished issues took that long or less. The median is the middle one.</li>
-          <li>These numbers describe the work, not a person’s worth.</li>
-        </ul>
-      </Fold>
     </>
   );
 }

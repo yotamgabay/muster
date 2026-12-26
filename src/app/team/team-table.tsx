@@ -1,0 +1,126 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { Dialog } from "@/components/dialog";
+import { Initials, PresenceTag } from "@/components/ui";
+import { plural } from "@/lib/brief";
+import type { PresenceStatus } from "@/lib/types";
+
+export type TeamRowView = {
+  id: number;
+  name: string;
+  role: string;
+  status: PresenceStatus | null;
+  doing: string[];
+  usual: string;
+  notes: number;
+};
+
+/** One row per person. Clicking a row or a name opens their summary in a drawer. */
+export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boolean }) {
+  const [openId, setOpenId] = useState<number | null>(null);
+  const shown = rows.find((r) => r.id === openId);
+  return (
+    <>
+      <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel">
+        <table className="w-full min-w-[36rem] text-left">
+          <thead className="border-b border-line text-sm text-dim">
+            <tr>
+              <th className="px-4 py-3 font-medium sm:px-5">Person</th>
+              <th className="px-4 py-3 font-medium">Role</th>
+              <th className="px-4 py-3 font-medium">Today</th>
+              {hasWork && <th className="px-4 py-3 font-medium">Doing</th>}
+              {hasWork && <th className="px-4 py-3 font-medium">Usual task time</th>}
+              <th className="px-4 py-3 font-medium">1:1 notes</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r) => (
+              <tr
+                key={r.id}
+                onClick={() => setOpenId(r.id)}
+                className="cursor-pointer align-top hover:bg-ground"
+              >
+                <td className="px-4 py-3 sm:px-5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenId(r.id);
+                    }}
+                    className="flex min-w-0 items-center gap-3 text-left font-medium hover:underline"
+                  >
+                    <Initials name={r.name} />
+                    <bdi className="min-w-0 break-words">{r.name}</bdi>
+                  </button>
+                </td>
+                <td className="px-4 py-3 break-words text-dim">{r.role}</td>
+                <td className="px-4 py-3">
+                  <PresenceTag status={r.status} />
+                </td>
+                {hasWork && (
+                  <td className="max-w-[18rem] px-4 py-3">
+                    <span className="block truncate">{r.doing[0] ?? "Nothing in progress"}</span>
+                  </td>
+                )}
+                {hasWork && <td className="px-4 py-3 text-sm">{r.usual}</td>}
+                <td className="px-4 py-3 text-sm tabular-nums">{r.notes ? plural(r.notes, "note") : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Dialog
+        open={shown !== undefined}
+        onClose={() => setOpenId(null)}
+        title={shown?.name ?? ""}
+        variant="drawer"
+      >
+        {shown && <PersonSummary row={shown} hasWork={hasWork} />}
+      </Dialog>
+    </>
+  );
+}
+
+export function PersonSummary({ row, hasWork }: { row: TeamRowView; hasWork: boolean }) {
+  return (
+    <div className="grid gap-5">
+      <div className="flex min-w-0 items-center gap-3">
+        <Initials name={row.name} />
+        <div className="min-w-0">
+          <p className="break-words font-medium">{row.name}</p>
+          <p className="text-sm text-dim">{row.role || "No role set"}</p>
+        </div>
+      </div>
+      <div className="text-sm">
+        <PresenceTag status={row.status} />
+      </div>
+      {hasWork && (
+        <section>
+          <h3 className="mb-2 text-xs font-semibold text-dim">In progress</h3>
+          {row.doing.length ? (
+            <ul className="divide-y divide-line">
+              {row.doing.map((d) => (
+                <li key={d} className="break-words py-2">
+                  {d}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-dim">Nothing in progress</p>
+          )}
+        </section>
+      )}
+      {hasWork && (
+        <section>
+          <h3 className="mb-2 text-xs font-semibold text-dim">Usual task time</h3>
+          <p>{row.usual}</p>
+        </section>
+      )}
+      <p className="text-sm text-dim">{row.notes ? `${plural(row.notes, "note")} for 1:1` : "No notes for 1:1"}</p>
+      <Link href={`/people/${row.id}`} className="font-medium underline underline-offset-2">
+        Open their page
+      </Link>
+    </div>
+  );
+}

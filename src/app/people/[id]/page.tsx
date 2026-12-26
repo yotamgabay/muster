@@ -10,8 +10,9 @@ import {
   TextLink,
   WeeklyTrend,
 } from "@/components/charts";
+import { DialogButton } from "@/components/dialog-button";
 import { Trends } from "@/components/trends";
-import { Empty, Fold, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
+import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
 import { talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
@@ -130,7 +131,122 @@ export default async function PersonPage({ params, searchParams }: Props) {
             </span>
           </span>
         }
-        actions={<TextLink href="/team">Whole team</TextLink>}
+        actions={
+          <>
+            <TextLink href="/team">Whole team</TextLink>
+            <DialogButton label="All statistics" title="All statistics" variant="wide">
+              <p className="mb-3 text-sm text-dim">Last {days} days</p>
+              <div className="mb-4 flex">
+                <RangeSwitch base={`/people/${member.id}`} days={days} />
+              </div>
+              <div className="grid gap-8 xl:grid-cols-2 [&>section]:p-0 sm:[&>section]:p-0 [&>section]:border-0">
+                {hasWork && (
+                  <Panel title="Time taken" note={`${formatDay(start)} to ${formatDay(end)}, working days`}>
+                    <ul className="divide-y divide-line">
+                      {durations.map((x) => (
+                        <li key={x.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
+                          <span className="font-medium">{x.label}</span>
+                          <span className="text-3xl font-medium tabular-nums">{formatDays(x.d.median)}</span>
+                          <span className="col-span-2 text-sm text-dim">
+                            85% within {formatDays(x.d.p85)},{" "}
+                            {x.d.n < 5 ? (
+                              <strong className="font-medium text-ink">
+                                {x.d.n === 0 ? "None" : `Only ${x.d.n}`}{" "}
+                                {x.label === "First review" ? "reviewed" : "finished"}
+                              </strong>
+                            ) : (
+                              nText(x.d.n)
+                            )}
+                            . Team median {formatDays(x.team)}.
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Panel>
+                )}
+                {hasWork && (
+                  <Panel title="Output" note="Depends on the kind of work taken on">
+                    <dl className="divide-y divide-line">
+                      {counts.map(([label, value, team, unit]) => (
+                        <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
+                          <dt className="font-medium">{label}</dt>
+                          <dd className="text-3xl font-medium tabular-nums">{value}</dd>
+                          <dd className="col-span-2 text-sm text-dim">
+                            Team median {team}
+                            {unit && `, ${unit}`}
+                            {label.startsWith("Finished") || label.startsWith("Points")
+                              ? me.doneIssues === 0
+                                ? ". None finished"
+                                : me.doneIssues < 5
+                                  ? `. Only ${me.doneIssues} finished`
+                                  : ""
+                              : ""}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </Panel>
+                )}
+
+                <Panel
+                  title="Presence"
+                  note={`${total} working days, ${formatDay(start)} to ${formatDay(end)}`}
+                  actions={<TextLink href="/presence">Calendar</TextLink>}
+                  className="xl:col-span-2"
+                >
+                  <div
+                    role="img"
+                    aria-label={segments.map((x) => `${x.label} ${x.n}`).join(", ")}
+                    className="mb-3 flex h-8 gap-0.5 overflow-hidden rounded-sm"
+                  >
+                    {segments.map((x) => (
+                      <span
+                        key={x.label}
+                        title={`${x.label}: ${x.n} days`}
+                        className={x.color}
+                        style={{ flexGrow: x.n, flexBasis: 0 }}
+                      />
+                    ))}
+                  </div>
+                  <ul className="flex flex-wrap gap-x-6 gap-y-2">
+                    {segments.map((x) => (
+                      <li key={x.label} className="flex items-center gap-2">
+                        <span aria-hidden className={`size-3 rounded-sm ${x.color}`} />
+                        {x.label} <span className="font-medium tabular-nums">{x.n}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+
+                {hasWork && (
+                  <>
+                    <Panel title="Week by week">
+                      <WeeklyTrend points={weeklyTrend(s, start, end, member.id)} />
+                    </Panel>
+                    <Panel title="What each estimate takes them" note="Cycle time by story points, in working days">
+                      {sizes.length ? (
+                        <SizeChart rows={sizes} />
+                      ) : (
+                        <p className="text-dim">No estimated issues finished in this range.</p>
+                      )}
+                    </Panel>
+                    <Panel
+                      title="Recently finished"
+                      note={mine.length > 15 ? `Latest 15 of ${mine.length}` : `${mine.length} in this range`}
+                      className="xl:col-span-2"
+                    >
+                      {mine.length ? (
+                        <FinishedTable flows={mine.slice(0, 15)} />
+                      ) : (
+                        <p className="text-dim">Nothing finished in this range.</p>
+                      )}
+                    </Panel>
+                  </>
+                )}
+              </div>
+            </DialogButton>
+          </>
+        }
       />
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -172,22 +288,37 @@ export default async function PersonPage({ params, searchParams }: Props) {
             </Panel>
             <Panel title="In progress now">
               {me.inProgress.length ? (
-                <ul className="divide-y divide-line">
-                  {me.inProgress.map((f) => (
-                    <li key={f.issue.key} className="flex items-baseline gap-3 py-2">
-                      <IssueLink flow={f} />
-                      <span className="min-w-0 flex-1">
-                        {f.issue.summary}
-                        <span className="block text-sm text-dim">
-                          {f.issue.status}
-                          {f.issue.points !== null &&
-                            `, ${f.issue.points} ${f.issue.points === 1 ? "point" : "points"}`}
-                        </span>
-                      </span>
-                      <span className="whitespace-nowrap font-medium tabular-nums">{formatDays(f.ageDays)} so far</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead className="sr-only">
+                      <tr>
+                        <th>Issue</th>
+                        <th>Summary</th>
+                        <th>Age</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {me.inProgress.map((f) => (
+                        <tr key={f.issue.key} className="align-top">
+                          <td className="whitespace-nowrap py-2 pr-3">
+                            <IssueLink flow={f} />
+                          </td>
+                          <td className="min-w-0 py-2 pr-3">
+                            {f.issue.summary}
+                            <span className="block text-sm text-dim">
+                              {f.issue.status}
+                              {f.issue.points !== null &&
+                                `, ${f.issue.points} ${f.issue.points === 1 ? "point" : "points"}`}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap py-2 text-right font-medium tabular-nums">
+                            {formatDays(f.ageDays)} so far
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
                 <p className="text-dim">Nothing in progress.</p>
               )}
@@ -216,116 +347,6 @@ export default async function PersonPage({ params, searchParams }: Props) {
           />
         </section>
       )}
-      <Fold title="All statistics" note={`Last ${days} days`} className="mt-4">
-        <div className="mb-4 flex">
-          <RangeSwitch base={`/people/${member.id}`} days={days} />
-        </div>
-        <div className="grid gap-8 xl:grid-cols-2 [&>section]:p-0 sm:[&>section]:p-0 [&>section]:border-0">
-          {hasWork && (
-            <Panel title="Time taken" note={`${formatDay(start)} to ${formatDay(end)}, working days`}>
-              <ul className="divide-y divide-line">
-                {durations.map((x) => (
-                  <li key={x.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-                    <span className="font-medium">{x.label}</span>
-                    <span className="text-3xl font-medium tabular-nums">{formatDays(x.d.median)}</span>
-                    <span className="col-span-2 text-sm text-dim">
-                      85% within {formatDays(x.d.p85)},{" "}
-                      {x.d.n < 5 ? (
-                        <strong className="font-medium text-ink">
-                          {x.d.n === 0 ? "None" : `Only ${x.d.n}`}{" "}
-                          {x.label === "First review" ? "reviewed" : "finished"}
-                        </strong>
-                      ) : (
-                        nText(x.d.n)
-                      )}
-                      . Team median {formatDays(x.team)}.
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-          {hasWork && (
-            <Panel title="Output" note="Depends on the kind of work taken on">
-              <dl className="divide-y divide-line">
-                {counts.map(([label, value, team, unit]) => (
-                  <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-                    <dt className="font-medium">{label}</dt>
-                    <dd className="text-3xl font-medium tabular-nums">{value}</dd>
-                    <dd className="col-span-2 text-sm text-dim">
-                      Team median {team}
-                      {unit && `, ${unit}`}
-                      {label.startsWith("Finished") || label.startsWith("Points")
-                        ? me.doneIssues === 0
-                          ? ". None finished"
-                          : me.doneIssues < 5
-                            ? `. Only ${me.doneIssues} finished`
-                            : ""
-                        : ""}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </Panel>
-          )}
-
-          <Panel
-            title="Presence"
-            note={`${total} working days, ${formatDay(start)} to ${formatDay(end)}`}
-            actions={<TextLink href="/presence">Calendar</TextLink>}
-            className="xl:col-span-2"
-          >
-            <div
-              role="img"
-              aria-label={segments.map((x) => `${x.label} ${x.n}`).join(", ")}
-              className="mb-3 flex h-8 gap-0.5 overflow-hidden rounded-sm"
-            >
-              {segments.map((x) => (
-                <span
-                  key={x.label}
-                  title={`${x.label}: ${x.n} days`}
-                  className={x.color}
-                  style={{ flexGrow: x.n, flexBasis: 0 }}
-                />
-              ))}
-            </div>
-            <ul className="flex flex-wrap gap-x-6 gap-y-2">
-              {segments.map((x) => (
-                <li key={x.label} className="flex items-center gap-2">
-                  <span aria-hidden className={`size-3 rounded-sm ${x.color}`} />
-                  {x.label} <span className="font-medium tabular-nums">{x.n}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-
-          {hasWork && (
-            <>
-              <Panel title="Week by week">
-                <WeeklyTrend points={weeklyTrend(s, start, end, member.id)} />
-              </Panel>
-              <Panel title="What each estimate takes them" note="Cycle time by story points, in working days">
-                {sizes.length ? (
-                  <SizeChart rows={sizes} />
-                ) : (
-                  <p className="text-dim">No estimated issues finished in this range.</p>
-                )}
-              </Panel>
-              <Panel
-                title="Recently finished"
-                note={mine.length > 15 ? `Latest 15 of ${mine.length}` : `${mine.length} in this range`}
-                className="xl:col-span-2"
-              >
-                {mine.length ? (
-                  <FinishedTable flows={mine.slice(0, 15)} />
-                ) : (
-                  <p className="text-dim">Nothing finished in this range.</p>
-                )}
-              </Panel>
-            </>
-          )}
-        </div>
-      </Fold>
     </>
   );
 }
