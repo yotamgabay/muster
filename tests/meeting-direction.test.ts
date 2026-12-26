@@ -9,6 +9,13 @@ import type { OpenPoint } from "@/lib/meetings/store";
 const store = vi.hoisted(() => ({ openTodos: vi.fn(), openQuestions: vi.fn(), openChanges: vi.fn() }));
 vi.mock("@/lib/meetings/store", () => store);
 vi.mock("@/app/meetings/actions", () => ({ createPoint: vi.fn(), removePoint: vi.fn(), tickPoint: vi.fn() }));
+const copies = vi.hoisted(() => [] as string[]);
+vi.mock("@/app/standup/copy", () => ({
+  CopyButton: ({ text }: { text: string }) => {
+    copies.push(text);
+    return null;
+  },
+}));
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -114,5 +121,24 @@ describe("meeting direction", () => {
     const page = read("../src/app/meetings/[id]/page.tsx");
     expect(page).toContain("{shown(m.summary)}");
     expect(page).toContain("{shown(l.text)}");
+  });
+
+  it("copies open points as they are drawn, with the marks shown() adds", () => {
+    open({ todos: [point({ id: 1, meetingId: 1, text: "בדקנו את ה-staging. pull requests חיכו" })] });
+    render();
+    expect(copies.at(-1)).toContain("- בדקנו את ה-\u2060staging.\u200f pull requests חיכו");
+  });
+
+  it("marks the end of a Hebrew text before the name that follows it when copied", () => {
+    open({ todos: [point({ id: 1, meetingId: 1, text: "בדקנו את ה-staging.", who: "Dana" })] });
+    render();
+    expect(copies.at(-1)).toContain("- בדקנו את ה-\u2060staging.\u200f (Dana)");
+  });
+
+  it("copies the meeting's summary and points as they are drawn", () => {
+    const page = read("../src/app/meetings/[id]/page.tsx");
+    const asText = page.slice(page.indexOf("function asText"), page.indexOf("const POINT_LABEL"));
+    expect(asText).toContain("shown(m.summary)");
+    expect(asText).toContain("shown(p.text)");
   });
 });

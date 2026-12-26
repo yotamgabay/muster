@@ -52,13 +52,17 @@ function quotes(lines: MeetingLine[], voiceId: number) {
 }
 
 function asText(m: Meeting, points: MeetingPoint[], who: (p: MeetingPoint) => string) {
+  // Each text is marked as the screen marks it; a name after a Hebrew text gets the same mark as its full stop.
+  const line = (p: MeetingPoint) => {
+    const name = who(p);
+    const mark = name && dirOf(p.text) === "rtl" ? "\u200f" : "";
+    return `- ${shown(p.text)}${name ? `${mark} (${name})` : ""}`;
+  };
   const groups = GROUPS.flatMap((g) => {
     const rows = points.filter((p) => p.kind === g.kind);
-    return rows.length
-      ? [`${g.title}\n${rows.map((p) => `- ${p.text}${who(p) ? ` (${who(p)})` : ""}`).join("\n")}`]
-      : [];
+    return rows.length ? [`${g.title}\n${rows.map(line).join("\n")}`] : [];
   });
-  return [`${m.title}, ${formatDay(m.day)}`, m.summary, ...groups].filter(Boolean).join("\n\n");
+  return [`${m.title}, ${formatDay(m.day)}`, shown(m.summary), ...groups].filter(Boolean).join("\n\n");
 }
 
 const POINT_LABEL: Record<PointKind, string> = {

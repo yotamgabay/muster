@@ -5,7 +5,7 @@ import { Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { type OpenPoint, openChanges, openQuestions, openTodos } from "@/lib/meetings/store";
 import { Points } from "./points";
-import { dirOf } from "./shared";
+import { dirOf, shown } from "./shared";
 
 /** More than this would hide what the last meeting left behind. */
 const SHOWN = 8;
@@ -31,8 +31,13 @@ function ByMeeting({ points, dirs }: { points: OpenPoint[]; dirs: Map<number, "r
     );
   });
 }
+// A name after a Hebrew text gets the same mark as the screen's full stop, so the stop stays with its sentence.
+const line = (p: OpenPoint) => {
+  const mark = p.who && dirOf(p.text) === "rtl" ? "\u200f" : "";
+  return `- ${shown(p.text)}${p.who ? `${mark} (${p.who})` : ""}`;
+};
 const asText = (title: string, points: OpenPoint[]) =>
-  points.length ? [`${title}\n${points.map((p) => `- ${p.text}${p.who && ` (${p.who})`}`).join("\n")}`] : [];
+  points.length ? [`${title}\n${points.map(line).join("\n")}`] : [];
 
 /** What to come back to in the next meeting. Nothing when earlier meetings left nothing open, or `empty` when given. */
 export function FollowUp({
