@@ -22,26 +22,25 @@ vi.mock("@/app/team/actions", () => ({
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const count = (html: string, s: string) => html.split(s).length - 1;
 
-const rows: TeamRowView[] = [
-  {
-    id: 1,
-    name: "Dana Cohen",
-    role: "Backend",
-    status: "office",
-    doing: ["Fix login", "Write docs"],
-    usual: "A task usually takes 2 days",
-    notes: 2,
-  },
-  {
-    id: 2,
-    name: "Omer Levi",
-    role: "",
-    status: null,
-    doing: [],
-    usual: "No finished tasks in 30 days",
-    notes: 0,
-  },
-];
+const dana: TeamRowView = {
+  id: 1,
+  name: "Dana Cohen",
+  role: "Backend",
+  status: "office",
+  doing: ["Fix login", "Write docs"],
+  usual: "A task usually takes 2 days",
+  notes: 2,
+};
+const omer: TeamRowView = {
+  id: 2,
+  name: "Omer Levi",
+  role: "",
+  status: null,
+  doing: [],
+  usual: "No finished tasks in 30 days",
+  notes: 0,
+};
+const rows: TeamRowView[] = [dana, omer];
 
 describe("TeamTable", () => {
   it("renders one row per person with role, presence, doing, usual time and notes", () => {
@@ -71,7 +70,7 @@ describe("TeamTable", () => {
 
 describe("PersonSummary", () => {
   it("links to the person's page and lists every item in progress", () => {
-    const out = renderToStaticMarkup(createElement(PersonSummary, { row: rows[0], hasWork: true }));
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: dana, hasWork: true }));
     expect(out).toContain('href="/people/1"');
     expect(out).toContain("Open their page");
     expect(out).toContain("Fix login");
@@ -79,7 +78,7 @@ describe("PersonSummary", () => {
   });
 
   it("says No role set when the role is missing", () => {
-    const out = renderToStaticMarkup(createElement(PersonSummary, { row: rows[1], hasWork: false }));
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: false }));
     expect(out).toContain("No role set");
     expect(out).toContain("No notes for 1:1");
   });
