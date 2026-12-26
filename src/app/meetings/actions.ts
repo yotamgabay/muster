@@ -77,13 +77,13 @@ export async function importMeeting(about: unknown, transcript: unknown): Promis
 const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 30;
 
 /** Makes the meeting that the sound is then sent to, piece by piece; see api/sound. */
-export async function startRecording(about: unknown, people: unknown): Promise<Added> {
+export async function startRecording(about: unknown, people: unknown, listen: unknown = false): Promise<Added> {
   const a = checkAbout(about);
   if (typeof a === "string") return fail(a);
   if (!isCount(people)) return fail("Choose how many people spoke.");
   const id = store.addRecording(a, people);
   deleteSound(id); // left over from a deleted meeting with the same number
-  if (!store.transcribing()) follow(id, people);
+  if (listen === true && !store.transcribing()) follow(id, people);
   return { ...done(), id };
 }
 /** Also used to finish a recording whose browser went away, and to try again. */
@@ -92,7 +92,10 @@ export async function startTranscript(id: unknown, people: unknown): Promise<Res
   if (!rec) return fail(GONE);
   if (!isCount(people)) return fail("Choose how many people spoke.");
   if (rec.state === "working") return done();
-  if (!soundBytes(rec.meetingId)) return fail("Nothing was recorded.");
+  if (!soundBytes(rec.meetingId)) {
+    stopTranscribing(rec.meetingId);
+    return fail("Nothing was recorded.");
+  }
   if (store.transcribing()) {
     store.setRecording(getMode(), rec.meetingId, { state: "saved", people });
     revalidatePath("/", "layout");
