@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type PropsWithChildren, useContext } from "react";
 import { toneFor } from "@/lib/palette";
 
 /** What the shell knows about the data set: whether it is the sample team, and the team's names in order. */
 const ShellContext = createContext<{ demo: boolean; team: string[] }>({ demo: false, team: [] });
 
-export function ShellProvider({ demo, team, children }: { demo: boolean; team: string[]; children: ReactNode }) {
+export function ShellProvider({ demo, team, children }: PropsWithChildren<{ demo: boolean; team: string[] }>) {
   return <ShellContext.Provider value={{ demo, team }}>{children}</ShellContext.Provider>;
 }
 

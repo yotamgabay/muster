@@ -192,11 +192,11 @@ describe("PageHead", () => {
 
   it("shows the sample-team notice below the header on the sample team only", () => {
     const head = createElement(PageHead, { title: "T" });
-    const demo = renderToStaticMarkup(createElement(ShellProvider, { demo: true, team: [], children: head }));
+    const demo = renderToStaticMarkup(createElement(ShellProvider, { demo: true, team: [] }, head));
     expect(demo).toContain("You’re looking at a sample team.");
     expect(demo.indexOf("</header>")).toBeLessThan(demo.indexOf("sample team"));
 
-    const live = renderToStaticMarkup(createElement(ShellProvider, { demo: false, team: [], children: head }));
+    const live = renderToStaticMarkup(createElement(ShellProvider, { demo: false, team: [] }, head));
     expect(live).not.toContain("sample team");
     expect(renderToStaticMarkup(head)).not.toContain("sample team");
   });
