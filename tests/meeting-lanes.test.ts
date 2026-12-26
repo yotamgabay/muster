@@ -41,13 +41,13 @@ describe("lanes", () => {
         { n: 3, from: 20, to: 28 },
       ],
     });
-    expect(out.lanes[1].blocks).toEqual([{ n: 2, from: 3, to: 11 }]);
+    expect(out.lanes[1]?.blocks).toEqual([{ n: 2, from: 3, to: 11 }]);
   });
 
   it("caps a block after a pause at CAP seconds past its start", () => {
     expect(CAP).toBe(8);
     const out = lanes([line(1, 1, 0), line(2, 2, 100)], names, 120);
-    expect(out.lanes[0].blocks).toEqual([{ n: 1, from: 0, to: 8 }]);
+    expect(out.lanes[0]?.blocks).toEqual([{ n: 1, from: 0, to: 8 }]);
   });
 
   it("merges voices with the same name into one lane and takes shares from block lengths", () => {
@@ -62,14 +62,14 @@ describe("lanes", () => {
       ["Dana", 83],
       ["Omer", 17],
     ]);
-    expect(out.lanes[0].blocks).toHaveLength(2);
+    expect(out.lanes[0]?.blocks).toHaveLength(2);
     expect(out.talk).toBe(12);
   });
 
   it("gives an untimed line no block, and gives no lanes or NaN for no timed lines", () => {
     const untimed = lanes([line(1, 1, null), line(2, 2, 5), line(3, 1, null)], names, 60);
     expect(untimed.lanes.map((l) => l.name)).toEqual(["Omer"]);
-    expect(untimed.lanes[0].blocks).toEqual([{ n: 2, from: 5, to: 13 }]);
+    expect(untimed.lanes[0]?.blocks).toEqual([{ n: 2, from: 5, to: 13 }]);
 
     const none = lanes([], names, 0);
     expect(none).toEqual({ end: 0, lanes: [], talk: 0 });
@@ -79,8 +79,8 @@ describe("lanes", () => {
   });
 
   it("ends the last block at the recording's length when that falls inside the cap", () => {
-    expect(lanes([line(1, 1, 5)], names, 7).lanes[0].blocks).toEqual([{ n: 1, from: 5, to: 7 }]);
-    expect(lanes([line(1, 1, 5)], names, 20).lanes[0].blocks).toEqual([{ n: 1, from: 5, to: 13 }]);
+    expect(lanes([line(1, 1, 5)], names, 7).lanes[0]?.blocks).toEqual([{ n: 1, from: 5, to: 7 }]);
+    expect(lanes([line(1, 1, 5)], names, 20).lanes[0]?.blocks).toEqual([{ n: 1, from: 5, to: 13 }]);
   });
 
   it("takes the length of the meeting as the end when it runs longer than its lines", () => {
@@ -91,7 +91,7 @@ describe("lanes", () => {
 
   it("copes with equal and unsorted starts", () => {
     const out = lanes([line(1, 1, 5), line(2, 1, 5), line(3, 1, 2)], names, 0);
-    expect(out.lanes[0].blocks).toEqual([
+    expect(out.lanes[0]?.blocks).toEqual([
       { n: 3, from: 2, to: 5 },
       { n: 1, from: 5, to: 5 },
       { n: 2, from: 5, to: 13 },
