@@ -51,6 +51,27 @@ describe("full stop in Hebrew", () => {
   it("ends a Hebrew sentence after an English term in brackets", () => {
     expect(shown("ה-pull request (ORB-412). Staging נפל")).toBe("ה-\u2060pull request (ORB-412).\u200f Staging נפל");
   });
+  it("ends a Hebrew sentence before a digit or an opening quote", () => {
+    expect(shown("בדקנו את ה-pull request. 2 builds failed")).toBe(
+      "בדקנו את ה-\u2060pull request.\u200f \u200e2 builds failed",
+    );
+    expect(shown('בדקנו את ה-staging. "Then" test')).toBe('בדקנו את ה-\u2060staging.\u200f \u200e"Then" test');
+    expect(shown('עשינו deploy. "Then" test נפל')).toBe('עשינו deploy.\u200f \u200e"Then" test נפל');
+    expect(shown("עשינו deploy. 2 בדיקות נפלו")).toBe("עשינו deploy.\u200f 2 בדיקות נפלו");
+    expect(shown("עשינו deploy. 2 PRs נפלו")).toBe("עשינו deploy.\u200f 2 PRs נפלו");
+    expect(shown('עשינו deploy. "staging" נפל שוב')).toBe('עשינו deploy.\u200f "staging" נפל שוב');
+    expect(shown('בדקנו את ה-staging. "Done"')).toBe('בדקנו את ה-\u2060staging.\u200f "Done"');
+    expect(shown('בדקנו את ה-staging. "staging" and "prod" נפלו')).toBe(
+      'בדקנו את ה-\u2060staging.\u200f "staging" and "prod" נפלו',
+    );
+    expect(shown('בדקנו את ה-staging. "staging" and "prod" - נפלו')).toBe(
+      'בדקנו את ה-\u2060staging.\u200f "staging" and "prod" - נפלו',
+    );
+    expect(shown('בדקנו את ה-staging. "Then" run "test"')).toBe('בדקנו את ה-\u2060staging.\u200f "Then" run "test"');
+    expect(shown('בדקנו את ה-staging. "users\' data" נפל')).toBe('בדקנו את ה-\u2060staging.\u200f "users\' data" נפל');
+    const text = "בדקנו את ה-pull request. 2 builds failed";
+    expect(unmarked(shown(text))).toBe(text);
+  });
   it("leaves an English sentence quoted in Hebrew in its order", () => {
     const quoted = 'הוא אמר "Ship it. Then test." ואז הלכנו';
     expect(shown(quoted)).toBe(quoted);
