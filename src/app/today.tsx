@@ -39,8 +39,8 @@ function AttentionRow({ item }: { item: Attention }) {
       <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${DOT[item.kind]}`} />
       <div className="min-w-0 flex-1">
         <bdi className="block break-words font-semibold">
-          {from && <SourceMark from={from} />}
           {item.title}
+          {from && <SourceMark from={from} />}
         </bdi>
         <p className="text-sm text-dim">{item.detail}</p>
       </div>

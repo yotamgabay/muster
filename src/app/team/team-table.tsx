@@ -37,7 +37,7 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
                 </th>
               )}
               {hasWork && (
-                <th className="whitespace-nowrap px-4 py-3 font-medium">
+                <th className="px-4 py-3 font-medium">
                   Usual ticket time
                   <SourceMark from="jira" />
                 </th>
