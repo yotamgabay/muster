@@ -24,7 +24,7 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
   return (
     <>
       <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel">
-        <table className="w-full min-w-[36rem] text-left">
+        <table className={`w-full whitespace-nowrap text-left ${hasWork ? "min-w-[56rem]" : "min-w-[36rem]"}`}>
           <thead className="border-b border-line text-sm text-dim">
             <tr>
               <th className="px-4 py-3 font-medium sm:px-5">Person</th>
@@ -58,19 +58,25 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
                     className="flex min-w-0 items-center gap-3 text-left font-medium hover:underline"
                   >
                     <Initials name={r.name} />
-                    <bdi className="min-w-0 break-words">{r.name}</bdi>
+                    <bdi className="block max-w-[12rem] truncate" title={r.name}>
+                      {r.name}
+                    </bdi>
                   </button>
                 </td>
-                <td className="px-4 py-3 break-words text-dim">{r.role}</td>
+                <td className="px-4 py-3 text-dim">
+                  <span className="block max-w-[11rem] truncate" title={r.role}>
+                    {r.role}
+                  </span>
+                </td>
                 <td className="px-4 py-3">
                   <PresenceTag status={r.status} />
                 </td>
                 {hasWork && (
-                  <td className="max-w-[18rem] px-4 py-3">
+                  <td className="w-full max-w-0 px-4 py-3">
                     <span className="block truncate">{r.doing[0]?.summary ?? "Nothing in progress"}</span>
                   </td>
                 )}
-                {hasWork && <td className="px-4 py-3 text-sm">{r.usual}</td>}
+                {hasWork && <td className="px-4 py-3 text-sm">{r.usual.replace(/^A ticket usually takes /, "")}</td>}
                 <td className="px-4 py-3 text-sm tabular-nums">{r.notes ? plural(r.notes, "note") : ""}</td>
               </tr>
             ))}
