@@ -218,13 +218,6 @@ export default async function MeetingPage({ params }: Props) {
     if (p.voiceId !== null) return names.get(p.voiceId) || "";
     return members.find((m) => m.id === p.memberId)?.name || p.owner;
   };
-  // Who can be given a task: the voices' names, then active team members that no voice stands for.
-  const choices = [
-    ...owners.map((o) => ({ value: `v${o.id}`, name: o.name })),
-    ...members
-      .filter((m) => m.active && !voices.some((v) => v.memberId === m.id) && !owners.some((o) => o.name === m.name))
-      .map((m) => ({ value: `m${m.id}`, name: m.name })),
-  ];
   const row = (p: MeetingPoint): Row => {
     const time = p.line === null ? null : at.get(p.line);
     return {
@@ -240,6 +233,18 @@ export default async function MeetingPage({ params }: Props) {
   const running = job?.state === "running";
   const people = [...new Set(names.values())];
   const rec = getRecording(m.id);
+  const writing = rec?.state === "working";
+  // Who can be given a task: the voices' names, then active team members that no voice stands for.
+  // While the transcript is written again the voices are about to be replaced, so none of them is offered.
+  const choices = [
+    ...(writing ? [] : owners.map((o) => ({ value: `v${o.id}`, name: o.name }))),
+    ...members
+      .filter(
+        (m) =>
+          m.active && (writing || (!voices.some((v) => v.memberId === m.id) && !owners.some((o) => o.name === m.name))),
+      )
+      .map((m) => ({ value: `m${m.id}`, name: m.name })),
+  ];
   const warn = ownerWarning(m.id);
   const bytes = soundBytes(m.id);
   // A failed or stopped transcribing again keeps the old lines, and they still play.
@@ -247,7 +252,6 @@ export default async function MeetingPage({ params }: Props) {
   const sound = (rec?.state === "done" || kept) && bytes > 0;
   const dir = dirOf([m.summary, ...points.map((p) => p.text)].join(" ") || m.title);
 
-  const writing = rec?.state === "working";
   // While the transcript is written again its voices are replaced, so a name typed now would be lost.
   const naming = writing ? (
     <p className="text-dim">The transcript is being written. Name the voices when it is done.</p>

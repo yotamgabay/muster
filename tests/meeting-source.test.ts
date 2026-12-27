@@ -11,6 +11,7 @@ let db: typeof import("@/lib/db");
 let store: typeof import("@/lib/meetings/store");
 let Tabs: typeof import("@/components/tabs").Tabs;
 let Points: typeof import("@/app/meetings/points").Points;
+let AddPoint: typeof import("@/app/meetings/points").AddPoint;
 let recording: typeof import("@/lib/meetings/recording");
 let Sound: typeof import("@/app/meetings/[id]/sound").Sound;
 let RecordingPanel: typeof import("@/app/meetings/[id]/recording").RecordingPanel;
@@ -21,7 +22,7 @@ beforeAll(async () => {
   store = await import("@/lib/meetings/store");
   recording = await import("@/lib/meetings/recording");
   ({ Tabs } = await import("@/components/tabs"));
-  ({ Points } = await import("@/app/meetings/points"));
+  ({ Points, AddPoint } = await import("@/app/meetings/points"));
   ({ Sound } = await import("@/app/meetings/[id]/sound"));
   ({ RecordingPanel } = await import("@/app/meetings/[id]/recording"));
   db.setMode("live");
@@ -61,6 +62,47 @@ describe("naming while the transcript is written again", () => {
     store.setRecording("live", id, { state: "failed" });
     expect(holds(await MeetingPage({ params: Promise.resolve({ id: String(id) }) }), Voices)).toBe(true);
     store.deleteMeeting(id);
+  });
+  it("offers no old voice for a task while it is written, but every active member", async () => {
+    const id = store.addRecording(about, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [
+        { voice: 0, at: 0, text: "Ship the build on Friday." },
+        { voice: 1, at: 5, text: "Agreed." },
+      ],
+      seconds: 10,
+    });
+    const noor = db.saveMember({
+      name: "Noor",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    store.nameVoice(store.listVoices(id)[0]!.id, { member: db.listMembers().find((m) => m.id === noor)! });
+    store.setRecording("live", id, { state: "working" });
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    const add = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === AddPoint)!;
+    const values = (add.props.choices as { value: string }[]).map((c) => c.value);
+    expect(values.filter((v) => v.startsWith("v"))).toEqual([]);
+    expect(values).toEqual(
+      db
+        .listMembers()
+        .filter((m) => m.active)
+        .map((m) => `m${m.id}`),
+    );
+
+    store.deleteMeeting(id);
+    db.deleteMember(noor);
   });
 });
 

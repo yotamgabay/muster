@@ -177,6 +177,8 @@ export async function createPoint(
   const todo = kind === "todo";
   const owned = todo && voiceId !== null;
   if (owned && !store.listVoices(meetingId).some((v) => v.id === voiceId)) return fail("That voice no longer exists.");
+  if (owned && store.writingVoice(voiceId as number))
+    return fail("The transcript is being written. Give the task to a voice when it is done.");
   let member: Member | null = null;
   if (todo && !owned && memberId !== null) {
     member = listMembers().find((m) => m.id === memberId && m.active) ?? null;
