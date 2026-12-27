@@ -91,6 +91,34 @@ describe("moving lines by hand", () => {
     expect((await actions.mergeVoices(s2!, s3!, "live")).ok).toBe(true);
     expect(store.listVoices(id).find((v) => v.id === s3)).toMatchObject({ memberId: 1, name: "Ana", suggested: 0 });
   });
+  it("replaces a suggested name with a confirmed one or a typed one when it merges into that voice", async () => {
+    db.db()
+      .prepare(
+        "INSERT INTO member (id, name, role, focus, jiraAccountId, githubLogin, active) VALUES (2, 'Ben', 'Web', 60, 'j2', 'ben', 1)",
+      )
+      .run();
+    const id = (await actions.importMeeting(about, transcript())).id!;
+    const [s1, s2] = store.listVoices(id).map((v) => v.id);
+    db.db().prepare("UPDATE voice SET memberId=1, name='Ana', suggested=1 WHERE id=?").run(s2!);
+    db.db().prepare("UPDATE voice SET memberId=2, name='Ben', suggested=0 WHERE id=?").run(s1!);
+    expect((await actions.mergeVoices(s1!, s2!, "live")).ok).toBe(true);
+    expect(store.listVoices(id).find((v) => v.id === s2)).toMatchObject({ memberId: 2, name: "Ben", suggested: 0 });
+
+    const typed = (await actions.importMeeting(about, transcript())).id!;
+    const [t1, t2] = store.listVoices(typed).map((v) => v.id);
+    db.db().prepare("UPDATE voice SET memberId=1, name='Ana', suggested=1 WHERE id=?").run(t2!);
+    db.db().prepare("UPDATE voice SET memberId=NULL, name='Guest', suggested=0 WHERE id=?").run(t1!);
+    db.db()
+      .prepare("INSERT INTO voice_print (voiceId, model, print, seconds) VALUES (?,?,?,?)")
+      .run(t2!, "test", "[]", 10);
+    expect((await actions.mergeVoices(t1!, t2!, "live")).ok).toBe(true);
+    expect(store.listVoices(typed).find((v) => v.id === t2)).toMatchObject({
+      memberId: null,
+      name: "Guest",
+      suggested: 0,
+    });
+    expect(db.db().prepare("SELECT 1 AS found FROM voice_print WHERE voiceId=?").all(t2!)).toEqual([]);
+  });
   it("refuses a voice of another meeting, old data, a transcript being written, and a running summary", async () => {
     const other = (await actions.importMeeting(about, transcript())).id!;
     const elsewhere = store.listVoices(other)[0]!.id;

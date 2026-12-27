@@ -298,7 +298,8 @@ export function moveLines(meetingId: number, first: number, last: number, voiceI
 }
 /**
  * Every line and task of voice `fromId` goes to `intoId`, and `fromId` is removed. `intoId` takes the person and the
- * name of `fromId` when it has neither. False unless both voices are of the same meeting.
+ * name of `fromId` when it has neither, or when its own name is only suggested and `fromId`'s is confirmed.
+ * False unless both voices are of the same meeting.
  */
 export function mergeVoices(fromId: number, intoId: number): boolean {
   const d = db();
@@ -311,7 +312,10 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
     if (fromId === intoId || !from || !into || Number(from.meetingId) !== Number(into.meetingId)) return false;
     d.prepare("UPDATE meeting_line SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
     d.prepare("UPDATE meeting_point SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
-    if (into.memberId === null && into.name === "")
+    const blank = into.memberId === null && into.name === "";
+    const confirmed = !from.suggested && (from.memberId !== null || from.name !== "");
+    const takes = blank || (!!into.suggested && confirmed);
+    if (takes)
       d.prepare("UPDATE voice SET memberId=?, name=?, suggested=? WHERE id=?").run(
         from.memberId ?? null,
         from.name ?? "",
@@ -319,7 +323,7 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
         intoId,
       );
     // As in nameVoice: nothing is learnt of someone with a typed name.
-    if (into.memberId === null && into.name === "" && from.memberId === null && from.name)
+    if (takes && from.memberId === null && from.name)
       d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(intoId);
     // Notes of a stopped summary name the speakers as they were; the notes are written again. Corrections stay.
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(Number(from.meetingId), FIX_FROM);
