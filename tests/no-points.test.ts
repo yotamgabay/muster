@@ -101,7 +101,10 @@ describe("readEstimate", () => {
   });
 
   it("reads a rich-text paragraph, and reports lists and other objects as unread", () => {
-    const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    const doc = (text: string) => ({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
     expect(readEstimate(doc("2d"))).toEqual({ days: 2, unread: null });
     expect(readEstimate({ type: "doc", content: [] })).toEqual({ days: null, unread: null });
     expect(readEstimate([{ value: "2d" }])).toEqual({ days: null, unread: "2d" });
