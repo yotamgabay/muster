@@ -299,6 +299,15 @@ describe("following up", () => {
     expect(store.listPoints(id)).toEqual([]);
     await actions.removeMeeting(id);
   });
+  it("refuses a deleted meeting's voice id after another meeting is added", async () => {
+    const first = (await actions.importMeeting(about, long(2))).id!;
+    const old = store.listVoices(first)[0]!.id;
+    await actions.removeMeeting(first);
+    const next = (await actions.importMeeting(about, long(2))).id!;
+    expect((await actions.setVoice(old, null, "Noor")).ok).toBe(false);
+    expect(store.listVoices(next).map((v) => v.name)).toEqual(["", ""]);
+    await actions.removeMeeting(next);
+  });
   it("refuses a point id from before the point was replaced", async () => {
     const refuses = async (old: number, id: number, text: string) => {
       expect((await actions.tickPoint(old, true)).ok).toBe(false);
