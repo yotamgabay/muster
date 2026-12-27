@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ConnectionCard } from "@/app/settings/card";
+import { LastSyncLine } from "@/app/settings/connections";
 import { Dialog } from "@/components/dialog";
 import { Nav, SettingsLink } from "@/components/nav";
 import { ShellProvider } from "@/components/shell-context";
@@ -161,6 +162,44 @@ describe("ConnectionCard", () => {
     );
     expect(html).not.toContain("Last sync");
     expect(html).not.toContain("Not synced yet.");
+  });
+});
+
+describe("LastSyncLine", () => {
+  const failed = { ok: false, at: "5 Jan, 10:00", message: "Bad token" };
+  const done = { ok: true, at: "5 Jan, 10:00", message: "42 issues" };
+  const render = (last: { ok: boolean; at: string; message: string } | null, shown?: string) =>
+    renderToStaticMarkup(createElement(LastSyncLine, { last, shown }));
+  const text = (html: string) => html.replace(/<[^>]+>/g, "");
+
+  it("leaves the message out of a failed sync the status line already shows", () => {
+    const html = render(failed, "Bad token");
+    expect(text(html)).toBe("Last sync 5 Jan, 10:00: failed. ");
+    expect(html).toContain("failed.");
+    expect(html).not.toContain("Bad token");
+  });
+
+  it("shows the message of a failed sync when the status line shows nothing", () => {
+    const html = render(failed);
+    expect(html).toContain("failed.");
+    expect(text(html)).toBe("Last sync 5 Jan, 10:00: failed. Bad token");
+  });
+
+  it("keeps the message of a failed sync when the status line shows another", () => {
+    expect(text(render(failed, "Something else"))).toBe("Last sync 5 Jan, 10:00: failed. Bad token");
+  });
+
+  it("leaves the message out of a successful sync the status line already shows, with no stray colon", () => {
+    expect(text(render(done, "42 issues"))).toBe("Last sync 5 Jan, 10:00");
+  });
+
+  it("shows the message of a successful sync when the status line shows nothing", () => {
+    expect(text(render(done))).toBe("Last sync 5 Jan, 10:00: 42 issues");
+  });
+
+  it("says Not synced yet. with or without a status line", () => {
+    expect(text(render(null))).toBe("Not synced yet.");
+    expect(text(render(null, "42 issues"))).toBe("Not synced yet.");
   });
 });
 

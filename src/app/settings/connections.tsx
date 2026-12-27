@@ -14,6 +14,21 @@ type Source = "jira" | "github";
 
 const link = "underline underline-offset-2";
 
+/** The message is left out when the status line above already shows it, so it appears once. */
+export function LastSyncLine({ last, shown }: { last: LastSync | null; shown?: string }) {
+  if (!last) return <p className="mt-2 text-sm break-words text-dim">Not synced yet.</p>;
+  const repeated = last.message === shown;
+  return (
+    <p className="mt-2 text-sm break-words text-dim">
+      Last sync {last.at}
+      {last.ok ? "" : ": "}
+      {last.ok ? "" : <span className="font-medium text-accent">failed. </span>}
+      {last.ok && !repeated && ": "}
+      {!repeated && last.message}
+    </p>
+  );
+}
+
 function TokenField({
   source,
   label,
@@ -118,16 +133,7 @@ function Connection({
       <div>
         {busy("sync") && <p className="text-sm text-dim">This can take a few minutes. Keep this page open.</p>}
         <Status result={result} />
-        <p className="mt-2 text-sm break-words text-dim">
-          {last ? (
-            <>
-              Last sync {last.at}: {last.ok ? "" : <span className="font-medium text-accent">failed. </span>}
-              {last.message}
-            </>
-          ) : (
-            "Not synced yet."
-          )}
-        </p>
+        <LastSyncLine last={last} shown={result?.message} />
       </div>
     </form>
   );
