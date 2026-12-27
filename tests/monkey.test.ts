@@ -51,6 +51,10 @@ describe("the header, the lane and the one monkey", () => {
     expect(html).toContain("lg:right-[29px]");
     expect(html).toContain('class="monkey-lean');
     expect(html).toContain('class="monkey-bob');
+    // The wrapper carries the attribute the global width rule leaves out, so he keeps his own width.
+    expect(html).toContain('data-shlomi=""');
+    expect(read("../src/app/globals.css")).toContain("main > :not(header, dialog, [data-shlomi])");
+    expect(html).not.toContain("w-auto");
   });
 });
 

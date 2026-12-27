@@ -254,22 +254,23 @@ export function Monkey() {
     if (!el || !window.matchMedia("(min-width: 1024px)").matches) return;
     if (target === null && !away.current) return;
     away.current = target !== null;
+    // Where he is now, also in the middle of a flight.
+    const was = el.getBoundingClientRect().top;
     flight.current?.cancel();
     tilt.current?.cancel();
     flight.current = null;
     tilt.current = null;
-    // Measured with no transform, so `home` is where he rests; `fromDy` is where he was left.
-    const fromDy = Number.parseFloat(el.dataset.dy ?? "0") || 0;
+    // Measured with no transform, so `home` is where he rests.
+    el.style.transform = "";
     const home = el.getBoundingClientRect().top;
+    const fromDy = was - home;
     const top = target ? landingTop(target.getBoundingClientRect(), window.innerHeight, el.offsetHeight) : home;
     const toDy = top - home;
     setBelow(top < 240);
     if (instant || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.style.transform = toDy === 0 ? "" : `translateY(${toDy}px)`;
-      el.dataset.dy = String(toDy);
       return;
     }
-    el.dataset.dy = String(toDy);
     flight.current = el.animate(flightFrames(fromDy, toDy), {
       duration: 1300,
       easing: "cubic-bezier(.45,.05,.25,1)",
@@ -299,8 +300,12 @@ export function Monkey() {
     if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: "center" });
     el.setAttribute("data-tip-on", "");
     setMood("point");
+    // A scroll during the flight waits for it to land, then he settles on the target; otherwise he follows at once.
+    const onMove = () => {
+      if (flight.current?.playState !== "running") flyTo(el, true);
+    };
     flyTo(el);
-    const onMove = () => flyTo(el, true);
+    if (flight.current) flight.current.onfinish = onMove;
     document.addEventListener("scroll", onMove, { capture: true, passive: true });
     window.addEventListener("resize", onMove);
     return () => {
@@ -410,7 +415,7 @@ export function Monkey() {
     <div
       ref={wrap}
       data-shlomi=""
-      className="max-lg:relative max-lg:mt-auto max-lg:self-end w-auto shrink-0 lg:fixed lg:bottom-2 lg:right-[29px] lg:z-20"
+      className="max-lg:relative max-lg:mt-auto max-lg:self-end shrink-0 lg:fixed lg:bottom-2 lg:right-[29px] lg:z-20"
     >
       <button
         ref={button}
@@ -437,6 +442,7 @@ export function Monkey() {
       )}
       {talk !== null && current !== null && (
         <HeadsUpBubble
+          key={current.id}
           item={current}
           below={below}
           next={

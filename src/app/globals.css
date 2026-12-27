@@ -110,8 +110,8 @@
 }
 
 /* The header bar is the only child of main that spans the full width; the rest is capped (see layout.tsx).
-   Dialogs set their own width, so they are left out here. */
-main > :not(header, dialog) {
+   Dialogs and Shlomi set their own width, so they are left out here. */
+main > :not(header, dialog, [data-shlomi]) {
   width: 100%;
   max-width: 1320px;
 }
