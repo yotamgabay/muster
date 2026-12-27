@@ -126,6 +126,26 @@ function ItemLine({ item }: { item: Item }) {
   );
 }
 
+/** A key that tells an item apart from the others in its list. */
+function itemKey(item: Item): string {
+  switch (item.kind) {
+    case "ticket":
+      return `ticket-${item.key}`;
+    case "pull":
+      return `pull-${item.id}`;
+    case "presence":
+      return `presence-${item.memberId}-${item.day}-${item.status}`;
+    case "task":
+      return `task-${item.pointId}`;
+    case "meeting":
+      return `meeting-${item.meetingId}`;
+  }
+}
+
+function noteKey(n: Note): string {
+  return `${n.code}-${(n.memberIds ?? []).join(",")}-${n.count ?? ""}`;
+}
+
 const nameOf = (names: Names, id: number | null): string =>
   id === null ? "Nobody" : (names.get(id) ?? "Former member");
 
@@ -157,8 +177,8 @@ function Heading({ part, dates, names }: { part: Part; dates: string; names: Nam
       <p className="text-sm text-dim">{dates}</p>
       {part.answer.notes.length > 0 && (
         <ul className="mt-2 grid gap-1 text-sm text-dim">
-          {part.answer.notes.map((n, i) => (
-            <li key={`${n.code}-${i}`}>{noteSentence(n, part.source, names)}</li>
+          {part.answer.notes.map((n) => (
+            <li key={noteKey(n)}>{noteSentence(n, part.source, names)}</li>
           ))}
         </ul>
       )}
@@ -180,8 +200,8 @@ function ListBody({ answer, names }: { answer: Answer; names: Names }) {
         <section key={name || "nobody"} className="mt-3">
           <h4 className="text-sm font-medium">{name || "Nobody"}</h4>
           <ul className="mt-1 grid gap-1 text-sm">
-            {items.map((i, k) => (
-              <li key={`${i.kind}-${k}`}>
+            {items.map((i) => (
+              <li key={itemKey(i)}>
                 <ItemLine item={i} />
               </li>
             ))}
@@ -308,8 +328,8 @@ function SideBySide({ parts, names }: { parts: Part[]; names: Names }) {
                   !review && <p className="text-sm text-dim">Nothing here.</p>
                 ) : (
                   <ul className="grid gap-1 text-sm">
-                    {mine.map((i, k) => (
-                      <li key={`${i.kind}-${k}`}>
+                    {mine.map((i) => (
+                      <li key={itemKey(i)}>
                         <ItemLine item={i} />
                       </li>
                     ))}
@@ -333,8 +353,8 @@ function Timeline({ parts, names }: { parts: Part[]; names: Names }) {
   return (
     <>
       <ol className="mt-3 grid gap-1 text-sm">
-        {rows.map(({ item, source }, k) => (
-          <li key={`${source}-${item.kind}-${k}`} className="flex flex-wrap gap-x-3">
+        {rows.map(({ item, source }) => (
+          <li key={`${source}-${itemKey(item)}`} className="flex flex-wrap gap-x-3">
             <span className="whitespace-nowrap tabular-nums text-dim">
               {item.day ? formatDay(item.day) : "No date"}
             </span>

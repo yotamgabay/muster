@@ -113,7 +113,8 @@ export function AskPanel({
     if (!open) return;
     let live = true;
     setLoad({ status: "loading" });
-    fetch(`/api/ask?q=${encodeURIComponent(chipsKey)}`, { cache: "no-store" })
+    // `try` changes on Retry, so a retry is a new request. The server ignores it.
+    fetch(`/api/ask?q=${encodeURIComponent(chipsKey)}&try=${attempt}`, { cache: "no-store" })
       .then(async (r) => {
         const body = (await r.json()) as Response;
         if (!live) return;
@@ -243,7 +244,7 @@ export function AskPanel({
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="What to ask about">
+      <fieldset className="mt-4 flex flex-wrap gap-2" aria-label="What to ask about">
         <label className="grid gap-1 text-xs text-dim">
           Person
           <select value={person} onChange={(e) => setWho(e.target.value, "")} className={selectClass}>
@@ -322,7 +323,7 @@ export function AskPanel({
             ))}
           </select>
         </label>
-      </div>
+      </fieldset>
 
       <div className="mt-5">
         {load.status === "loading" && <p className="text-dim">Looking…</p>}
