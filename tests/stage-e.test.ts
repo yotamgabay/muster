@@ -235,6 +235,49 @@ describe("TeamList embedded", () => {
     expect(out).toContain("Manage team");
     expect(out).toContain("Add member");
   });
+
+  it("shows Inactive without a note", () => {
+    for (const embedded of [true, false]) {
+      const out = renderToStaticMarkup(createElement(TeamList, { members, directory, mode: "live", embedded }));
+      expect(out).toContain("Inactive");
+      expect(out).toContain("Omer Levi");
+      expect(out).not.toContain("Hidden from presence and planning");
+      expect(out).not.toContain("Their history is kept");
+    }
+  });
+
+  it("shows an empty team with a link and no sentence", () => {
+    for (const embedded of [true, false]) {
+      const out = renderToStaticMarkup(
+        createElement(TeamList, { members: [], directory: [], mode: "live", embedded }),
+      );
+      expect(out).toContain("No one on the team yet");
+      expect(out).toContain('href="/settings"');
+      expect(out).toContain("Connect Jira in Settings");
+      expect(out).toContain("Add member");
+      expect(out).not.toContain("to add people from it");
+      expect(out).not.toContain("by hand");
+    }
+  });
+
+  it("shows no active members with a link and no sentence", () => {
+    const out = renderToStaticMarkup(
+      createElement(TeamList, { members: [members[1]], directory: [], mode: "live" }),
+    );
+    expect(out).toContain("No active members");
+    expect(out).toContain('href="/settings"');
+    expect(out).not.toContain("to add people from it");
+    expect(out).not.toContain("by hand");
+    expect(out).not.toContain("Hidden from presence and planning");
+    expect(out).not.toContain("Their history is kept");
+  });
+
+  it("leaves out the Settings link when Jira accounts exist", () => {
+    const out = renderToStaticMarkup(createElement(TeamList, { members: [], directory, mode: "live" }));
+    expect(out).toContain("No one on the team yet");
+    expect(out).toContain("Add from Jira");
+    expect(out).not.toContain('href="/settings"');
+  });
 });
 
 describe("MemberForm", () => {

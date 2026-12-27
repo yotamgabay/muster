@@ -176,10 +176,11 @@ export function TeamList({
             <ul className="divide-y divide-line">{active.map(row)}</ul>
           ) : (
             <Empty title={inactive.length ? "No active members" : "No one on the team yet"}>
-              <Link href="/settings" className="font-medium underline underline-offset-2">
-                Connect Jira in Settings
-              </Link>{" "}
-              to add people from it, or use Add member to add them by hand.
+              {!directory.some((u) => u.source === "jira") && (
+                <Link href="/settings" className="font-medium underline underline-offset-2">
+                  Connect Jira in Settings
+                </Link>
+              )}
             </Empty>
           )}
         </Panel>
@@ -192,7 +193,7 @@ export function TeamList({
           />
         )}
         {inactive.length > 0 && (
-          <Panel title="Inactive" note="Hidden from presence and planning. Their history is kept.">
+          <Panel title="Inactive">
             <ul className="divide-y divide-line">{inactive.map(row)}</ul>
           </Panel>
         )}
