@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { standup, teamRows } from "@/lib/brief";
 import {
   dist,
   issueFlows,
@@ -213,5 +214,43 @@ describe("aggregates", () => {
       [3, 1],
       [5, 1],
     ]);
+  });
+});
+
+describe("work that never had a move into In progress", () => {
+  const now = new Date(at(9, 12));
+  const s = snap({
+    issues: [
+      issue("A-1", { status: "In Progress", statusCategory: "doing", createdAt: at(5) }),
+      issue("A-2", { status: "In Review", statusCategory: "doing" }),
+    ],
+    transitions: [move("A-2", 7, "In Review")],
+  });
+  it("shows on the person page, the team table and the standup", () => {
+    const [m] = memberStats(s, d(5), d(11), now);
+    expect(m!.inProgress.map((f) => f.issue.key)).toEqual(["A-1", "A-2"]);
+    const row = teamRows(s, now)[0]!;
+    expect([row.task?.issue.key, ...row.others.map((f) => f.issue.key)]).toEqual(["A-1", "A-2"]);
+    expect(standup(s, now).rows[0]!.now.map((f) => f.issue.key)).toEqual(["A-1", "A-2"]);
+  });
+  it("ages from creation when the start was never recorded, and has no development time", () => {
+    const [a1, a2] = memberStats(s, d(5), d(11), now)[0]!.inProgress;
+    expect(a1!.devStartedAt).toBe(at(5));
+    expect(a1!.ageDays).toBeCloseTo(4.5);
+    expect(a2!.ageDays).toBeCloseTo(2);
+    expect([a2!.devStartedAt, a2!.devDays, a2!.cycleDays]).toEqual([null, null, null]);
+  });
+  it("ages from creation for a ticket created In progress and moved to In review", () => {
+    const created = snap({
+      issues: [issue("A-3", { status: "In Review", statusCategory: "doing", createdAt: at(5) })],
+      transitions: [move("A-3", 7, "In Review", "In Progress")],
+    });
+    const [f] = issueFlows(created, now);
+    expect(f!.devStartedAt).toBe(at(5));
+    expect(f!.ageDays).toBeCloseTo(4.5);
+  });
+  it("leaves out a ticket in To Do with no moves", () => {
+    const todo = snap({ issues: [issue("A-4", { status: "To Do", statusCategory: "todo" })] });
+    expect(issueFlows(todo, now)).toEqual([]);
   });
 });

@@ -212,20 +212,30 @@ function blockedRunStart(moves: Transition[], blocked: Set<string>, createdAt: s
   return since;
 }
 
-/** null for issues that never entered a dev status, are not finished, and are not blocked. */
+/** null for issues never started or under way, that are not finished, and are not blocked. */
 function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
   const moves = [...(ix.history.get(issue.key) ?? [])].sort((a, b) => byTime(a.at, b.at));
   const isDone = isDoneIssue(s, issue);
   const status = norm(issue.status);
-  const devStartedAt = moves.find((t) => ix.dev.has(norm(t.to)))?.at ?? null;
+  const works = (name: string) => ix.dev.has(norm(name)) || ix.review.has(norm(name));
+  const first = moves[0];
+  // Jira records no move for the status a ticket was created in.
+  const devStartedAt = ix.dev.has(first ? norm(first.from) : status)
+    ? issue.createdAt
+    : (moves.find((t) => ix.dev.has(norm(t.to)))?.at ?? null);
+  // Review is work too, also when development was skipped. The last fallback covers a renamed or created-in status.
+  const startedAt =
+    devStartedAt ??
+    (first && works(first.from) ? issue.createdAt : (moves.find((t) => works(t.to))?.at ?? null)) ??
+    (works(status) ? (moves.at(-1)?.at ?? issue.createdAt) : null);
   const doneAt = isDone ? finishedAt(moves, ix.done, issue.resolvedAt) : null;
   // Waiting counts as work only when it was started or sits in a running sprint: a never-started backlog ticket does not.
   const inRunningSprint = issue.sprintId !== null && ix.running.has(issue.sprintId);
   const blockedSince =
-    !isDone && ix.blocked.has(status) && (devStartedAt !== null || inRunningSprint)
+    !isDone && ix.blocked.has(status) && (startedAt !== null || inRunningSprint)
       ? blockedRunStart(moves, ix.blocked, issue.createdAt)
       : null;
-  if (!devStartedAt && !doneAt && !blockedSince) return null;
+  if (!startedAt && !doneAt && !blockedSince) return null;
 
   const memberId = (issue.assigneeId ? ix.members.get(issue.assigneeId) : null) ?? null;
   const days = (from: string, to: string) => (byTime(from, to) > 0 ? null : workingDaysBetween(s, memberId, from, to));
@@ -242,8 +252,8 @@ function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
 
   // Blocked wins over dev and review, so a status listed in two of them still shows as blocked.
   let underWaySince: string | null = null;
-  if (blockedSince) underWaySince = devStartedAt ?? blockedSince;
-  else if (!isDone && (ix.dev.has(status) || ix.review.has(status))) underWaySince = devStartedAt;
+  if (blockedSince) underWaySince = startedAt ?? blockedSince;
+  else if (!isDone && (ix.dev.has(status) || ix.review.has(status))) underWaySince = startedAt;
   return {
     flow: {
       issue,
@@ -262,7 +272,7 @@ function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
 
 const settledFlows = new WeakMap<Snapshot, Settled[]>();
 
-/** One entry per issue that ever entered a dev status, or finished. */
+/** One entry per issue that was ever started or under way, or finished. */
 export function issueFlows(s: Snapshot, now: Date = new Date()): IssueFlow[] {
   let settled = settledFlows.get(s);
   if (!settled) {
