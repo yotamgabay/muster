@@ -18,7 +18,16 @@ export type TeamRowView = {
 };
 
 /** One row per person. Clicking a row or a name opens their summary in a drawer. */
-export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boolean }) {
+/** `showToday` is off on a day off with nobody marked, so no column says "Not marked". */
+export function TeamTable({
+  rows,
+  hasWork,
+  showToday = true,
+}: {
+  rows: TeamRowView[];
+  hasWork: boolean;
+  showToday?: boolean;
+}) {
   const [openId, setOpenId] = useState<number | null>(null);
   const shown = rows.find((r) => r.id === openId);
   return (
@@ -29,7 +38,7 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
             <tr>
               <th className="px-4 py-3 font-medium sm:px-5">Person</th>
               <th className="px-4 py-3 font-medium">Role</th>
-              <th className="px-4 py-3 font-medium">Today</th>
+              {showToday && <th className="px-4 py-3 font-medium">Today</th>}
               {hasWork && (
                 <th className="whitespace-nowrap px-4 py-3 font-medium">
                   Doing
@@ -68,9 +77,11 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
                     {r.role}
                   </span>
                 </td>
-                <td className="px-4 py-3">
-                  <PresenceTag status={r.status} />
-                </td>
+                {showToday && (
+                  <td className="px-4 py-3">
+                    <PresenceTag status={r.status} />
+                  </td>
+                )}
                 {hasWork && (
                   <td className="w-full max-w-0 px-4 py-3">
                     <span className="block truncate">{r.doing[0]?.summary ?? "Nothing in progress"}</span>
@@ -84,13 +95,21 @@ export function TeamTable({ rows, hasWork }: { rows: TeamRowView[]; hasWork: boo
         </table>
       </div>
       <Dialog open={shown !== undefined} onClose={() => setOpenId(null)} title={shown?.name ?? ""} variant="drawer">
-        {shown && <PersonSummary row={shown} hasWork={hasWork} />}
+        {shown && <PersonSummary row={shown} hasWork={hasWork} showToday={showToday} />}
       </Dialog>
     </>
   );
 }
 
-export function PersonSummary({ row, hasWork }: { row: TeamRowView; hasWork: boolean }) {
+export function PersonSummary({
+  row,
+  hasWork,
+  showToday = true,
+}: {
+  row: TeamRowView;
+  hasWork: boolean;
+  showToday?: boolean;
+}) {
   return (
     <div className="grid gap-5">
       <div className="flex min-w-0 items-center gap-3">
@@ -102,9 +121,11 @@ export function PersonSummary({ row, hasWork }: { row: TeamRowView; hasWork: boo
           <p className="text-sm text-dim">{row.role || "No role set"}</p>
         </div>
       </div>
-      <div className="text-sm">
-        <PresenceTag status={row.status} />
-      </div>
+      {showToday && (
+        <div className="text-sm">
+          <PresenceTag status={row.status} />
+        </div>
+      )}
       {hasWork && (
         <section>
           <h3 className="mb-2 text-xs font-semibold text-dim">

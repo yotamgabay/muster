@@ -7,6 +7,7 @@ import {
   burndown,
   headcount,
   inDays,
+  isCount,
   needsYou,
   plural,
   sprintHealth,
@@ -119,7 +120,13 @@ export default function TodayPage() {
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-4">
           <AttentionList items={items} hidden={all.length > items.length} />
-          <TeamTable rows={rows} groups={groups} work={hasWork} mark={all.some((x) => x.kind === "unmarked")} />
+          <TeamTable
+            rows={rows}
+            groups={groups}
+            work={hasWork}
+            where={isCount(count)}
+            mark={all.some((x) => x.kind === "unmarked")}
+          />
         </div>
 
         <div className="min-w-0 space-y-4">

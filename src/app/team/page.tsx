@@ -5,7 +5,7 @@ import { DialogButton } from "@/components/dialog-button";
 import { reviewFrom } from "@/components/source";
 import { Trends } from "@/components/trends";
 import { PageHead } from "@/components/ui";
-import { reviewStat } from "@/lib/brief";
+import { headcount, isCount, reviewStat } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats } from "@/lib/metrics";
@@ -77,7 +77,7 @@ export default function TeamPage() {
           />
         </section>
       )}
-      <TeamTable rows={rows} hasWork={hasWork} />
+      <TeamTable rows={rows} hasWork={hasWork} showToday={isCount(headcount(s, now))} />
     </>
   );
 }

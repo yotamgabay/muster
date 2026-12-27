@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   headcount,
+  isCount,
   needsYou,
   sprintWords,
   standup,
@@ -433,6 +434,21 @@ it("gives the page title on a non-working day with no marks", () => {
   expect(todayText(day(8), headcount(holidays, day(8)), null, [])).toBe(
     [dateLine(8), "", "Today is Company Day."].join("\n"),
   );
+});
+
+it("counts the day only when it is a working day or someone active is marked", () => {
+  const s = base();
+  expect(isCount(headcount(s, day(7)))).toBe(true);
+  expect(isCount(headcount(s, day(10)))).toBe(false);
+  const holiday = base({ holidays: [{ day: day(8), name: "Company Day" }] });
+  expect(isCount(headcount(holiday, day(8)))).toBe(false);
+  const vacation = base({ presence: [{ memberId: 1, day: day(10), status: "vacation" }] });
+  expect(isCount(headcount(vacation, day(10)))).toBe(true);
+  const inactiveOnly = base({
+    members: [member(1, "Ana Lee"), member(2, "Bo Ek"), { ...member(3, "Cy Fox"), active: false }],
+    presence: [{ memberId: 3, day: day(10), status: "office" }],
+  });
+  expect(isCount(headcount(inactiveOnly, day(10)))).toBe(false);
 });
 
 it("words the sprint line for a plan with no basis, and for no working days left", () => {

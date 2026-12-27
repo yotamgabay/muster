@@ -133,6 +133,18 @@ describe("PersonSummary", () => {
     expect(count(out, "Fix tests")).toBe(2);
   });
 
+  it("drops the Today column and the drawer's presence when showToday is off", () => {
+    const table = renderToStaticMarkup(createElement(TeamTable, { rows: [omer], hasWork: false, showToday: false }));
+    expect(table).not.toContain(">Today</th>");
+    expect(table).not.toContain("Not marked");
+    expect(table).toContain("Omer Levi");
+    expect(table).toContain("1:1 notes");
+    const drawer = renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: false, showToday: false }));
+    expect(drawer).not.toContain("Not marked");
+    expect(drawer).toContain("Omer Levi");
+    expect(renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: false }))).toContain("Not marked");
+  });
+
   it("wraps the name in bdi", () => {
     const out = renderToStaticMarkup(createElement(PersonSummary, { row: dana, hasWork: true }));
     expect(out).toContain("<bdi>Dana Cohen</bdi>");

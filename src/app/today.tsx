@@ -117,21 +117,23 @@ function TimeOnIt({
   );
 }
 
-/** Who is where, and what each person has under way. Without Jira there are only the first two columns. `mark` offers the presence page. */
+/** Who is where, and what each person has under way. Without Jira there are only the first two columns. `where` is off on a day off with nobody marked. `mark` offers the presence page. */
 export function TeamTable({
   rows,
   groups = [],
   work,
+  where = true,
   mark,
 }: {
   rows: TeamRow[];
   groups?: TeamGroup[];
   work: boolean;
+  where?: boolean;
   mark?: boolean;
 }) {
   const scale = Math.max(1, ...rows.flatMap((r) => (r.task ? [r.task.ageDays, r.usual ?? 0] : []))) * 1.05;
   const ticks = rows.some((r) => r.usual !== null);
-  const cols = work ? 5 : 2;
+  const cols = (work ? 4 : 1) + (where ? 1 : 0);
   const bodies = groups.length
     ? groups.map((g) => ({
         key: g.name,
@@ -154,7 +156,7 @@ export function TeamTable({
           <thead className="text-left text-dim">
             <tr className="border-b border-line">
               <th className="py-2 pr-3 font-medium">Person</th>
-              <th className="py-2 pr-3 font-medium">Where</th>
+              {where && <th className="py-2 pr-3 font-medium">Where</th>}
               {work && (
                 <>
                   <th className="whitespace-nowrap py-2 pr-3 font-medium">
@@ -187,9 +189,11 @@ export function TeamTable({
                       <bdi>{r.member.name}</bdi>
                     </Link>
                   </td>
-                  <td className="py-2 pr-3">
-                    <PresenceTag status={r.status} />
-                  </td>
+                  {where && (
+                    <td className="py-2 pr-3">
+                      <PresenceTag status={r.status} />
+                    </td>
+                  )}
                   {work &&
                     (r.task ? (
                       <>

@@ -236,6 +236,23 @@ it("shows only the first two columns, and no task, without Jira", () => {
   expect(html).not.toContain("Time on it");
 });
 
+it("drops the Where column on a day off, and the group headers span the columns that are left", () => {
+  const rows = [row({ task: task(), usual: 4, n: 12 })];
+  const groups = [{ name: "Web", members: [member(1, "Ana Lee")], here: 0, total: 1, title: "Web: 1 person" }];
+  const off = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: true, where: false }));
+  expect(off).not.toContain("Where</th>");
+  expect(off).not.toContain("Not marked");
+  expect(off).toContain("Ana Lee");
+  expect(off).toContain("A-1");
+  expect(off).toContain('colSpan="4"');
+  const on = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: true }));
+  expect(on).toContain("Where</th>");
+  expect(on).toContain('colSpan="5"');
+  const plain = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: false, where: false }));
+  expect(plain).toContain('colSpan="1"');
+  expect(plain).not.toContain("Where</th>");
+});
+
 it("leaves out a slow task the Team table already marks as over, and keeps the rest in order", () => {
   const item = (kind: Attention["kind"], title: string): Attention => ({ kind, title, detail: "", href: "x" });
   const items = [
