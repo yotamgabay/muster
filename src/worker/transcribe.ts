@@ -26,8 +26,8 @@ import { open, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import type { WordsModel } from "../lib/types.ts";
-import { cluster, type Local, type Turn, toTurns, windows } from "./voices.ts";
+import type { VoicePrint, WordsModel } from "../lib/types.ts";
+import { cluster, type Local, type Turn, tell, windows } from "./voices.ts";
 
 const RATE = 16_000;
 const HOST = "https://huggingface.co";
@@ -130,7 +130,8 @@ export type Report =
   | { words: string[] }
   /** What was said into Ask Shlomi's button. */
   | { said: string }
-  | { segments: Spoken[]; seconds: number }
+  /** `prints`: what each speaker sounds like, by speaker number; absent when there is nobody to tell apart. */
+  | { segments: Spoken[]; seconds: number; prints?: (VoicePrint | null)[] }
   | { error: string };
 
 class Told extends Error {}
@@ -742,7 +743,9 @@ async function main([file, dir, people, threadCount, model]: string[], live: boo
   report({ stage: "voices", share: share() });
   const locals = await found;
   const talked = Number(live ? readFileSync(doneFile(file), "utf8") : people) || 0;
-  await report({ segments: weave(words, talked === 1 ? [] : toTurns(locals, talked)), seconds: seconds() });
+  // One person talking has no one to tell apart, so no voice is learnt from it.
+  const told = talked === 1 ? null : tell(locals, talked);
+  await report({ segments: weave(words, told?.turns ?? []), seconds: seconds(), prints: told?.prints });
 }
 /** A helper process; see shared(). */
 async function help(job: keyof typeof JOBS, [file, dir, first, step, live, model]: string[]) {

@@ -12,6 +12,7 @@ import {
   type RawPull,
   toActivity,
 } from "../src/lib/sync/github";
+import { request } from "../src/lib/sync/http";
 import {
   buildJql,
   closedClean,
@@ -230,7 +231,7 @@ describe("jira", () => {
     expect(d.transitions.map((t) => t.to)).toEqual(["In Progress", "Done"]);
     expect(d.sprints.map((s) => s.id)).toEqual([1, 2]);
     expect(d.users.map((u) => u.id).sort()).toEqual(["a1", "b2"]);
-    expect(calls.every((c) => c.url.host === "acme.atlassian.net" && c.init.redirect === "error")).toBe(true);
+    expect(calls.every((c) => c.url.host === "acme.atlassian.net" && c.init.redirect === "manual")).toBe(true);
   });
 
   it("keeps when Jira last changed a ticket, and null when the answer does not say", () => {
@@ -272,6 +273,42 @@ describe("jira", () => {
     expect(calls).toHaveLength(1);
     await expect(fetchJira({ ...cfg, site: "evil.com" }, net)).rejects.toThrow(/atlassian\.net/);
     expect(calls).toHaveLength(1);
+  });
+
+  it("does not resend a timed-out read", async () => {
+    const { net, calls } = fake(() => {
+      throw new DOMException("timeout", "TimeoutError");
+    });
+    await expect(fetchJira(cfg, net)).rejects.toThrow(/Could not reach Jira/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("says when a 200 reply is a sign-in page, and does not retry it", async () => {
+    const { net, calls } = fake(() => new Response("<html>Sign in</html>", { status: 200 }));
+    const e = (await fetchJira(cfg, net).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/page instead of data/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(e.message).not.toContain("<html>");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("says when Jira sends the request somewhere else, once and without following it", async () => {
+    const { net, calls } = fake(
+      () => new Response(null, { status: 302, headers: { location: "https://sso.example.com/login" } }),
+    );
+    // Like real fetch: a redirect that is not allowed to be followed is a network error.
+    const strict = {
+      ...net,
+      fetch: (async (input: string, init: RequestInit) => {
+        if (init.redirect === "error") throw new TypeError("fetch failed");
+        return net.fetch(input, init);
+      }) as typeof fetch,
+    };
+    const e = (await fetchJira(cfg, strict).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/sent the request somewhere else/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.init.redirect).toBe("manual");
   });
 
   it("fails the sync when the assignable list cannot be read in full", async () => {
@@ -619,6 +656,8 @@ describe("github", () => {
       {
         pullId: "acme/web#1",
         readyAt: "2026-12-02T00:00:00.000Z",
+        firstReadyAt: "2026-12-02T00:00:00.000Z",
+        redrafts: [],
         requests: [{ reviewer: "bo", at: "2026-12-03T00:00:00.000Z", removedAt: "2026-12-04T00:00:00.000Z" }],
         reviews: [{ author: "bo", state: "approved", at: "2026-12-02T00:00:00.000Z" }],
         comments: [
@@ -834,6 +873,8 @@ describe("github", () => {
     expect(a).toEqual({
       pullId: "acme/web#9",
       readyAt: null,
+      firstReadyAt: null,
+      redrafts: [],
       requests: [],
       reviews: [],
       comments: [],
@@ -910,6 +951,48 @@ describe("github hosts", () => {
     ).rejects.toThrow(/single sign-on/);
   });
 
+  it("does not resend a timed-out GitHub read with a token", async () => {
+    const { net, calls } = fake(() => {
+      throw new DOMException("timeout", "TimeoutError");
+    });
+    await expect(fetchGithub(gh, net, NOW)).rejects.toThrow(/Could not reach GitHub/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("says when a 200 reply is a sign-in page, and does not retry it", async () => {
+    const { net, calls } = fake(() => new Response("<html>Sign in</html>", { status: 200 }));
+    const e = (await fetchGithub(gh, net, NOW).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/page instead of data/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(e.message).not.toContain("<html>");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("says when GitHub sends the request somewhere else, once and without following it", async () => {
+    const { net, calls } = fake(
+      () => new Response(null, { status: 302, headers: { location: "https://sso.example.com/login" } }),
+    );
+    // Like real fetch: a redirect that is not allowed to be followed is a network error.
+    const strict = {
+      ...net,
+      fetch: (async (input: string, init: RequestInit) => {
+        if (init.redirect === "error") throw new TypeError("fetch failed");
+        return net.fetch(input, init);
+      }) as typeof fetch,
+    };
+    const e = (await fetchGithub(gh, strict, NOW).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/sent the request somewhere else/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.init.redirect).toBe("manual");
+  });
+
+  it("retries an empty 200 reply, since a dropped gh connection gives one", async () => {
+    const { net, calls } = fake(() => new Response("", { status: 200 }));
+    await expect(fetchGithub(gh, net, NOW)).rejects.toThrow(/Could not reach GitHub/);
+    expect(calls).toHaveLength(4);
+  });
+
   it("reads a secondary rate limit in a 403 body as a rate limit, once, without repeating the text", async () => {
     for (const message of [
       "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
@@ -977,6 +1060,18 @@ process.stdout.write(${JSON.stringify(stdout)}, () => process.exit(${code}));
     const e = (await checkGithub(cli, net()).catch((x: Error) => x)) as Error;
     expect(e.message).toContain("gh auth login --hostname github.acme.com");
     expect(e.message).not.toContain("private");
+  });
+
+  it("does not resend a timed-out request through the CLI", async () => {
+    // A gh that never answers: each start leaves a line in the log, and the request is cut off after 1 s.
+    const starts = join(dir, "starts.txt");
+    writeFileSync(join(dir, "gh"), `#!/bin/sh\necho started >> ${starts}\nexec sleep 60\n`);
+    chmodSync(join(dir, "gh"), 0o755);
+    process.env.PATH = `${dir}${delimiter}${path}`;
+    await expect(
+      request(net(), "https://github.acme.com/api/graphql", { method: "POST" }, "GitHub", "your account", 1000),
+    ).rejects.toThrow(/Could not reach GitHub/);
+    expect(readFileSync(starts, "utf8").match(/started/g)).toHaveLength(1);
   });
 
   it("reads the body when gh fails on a GraphQL error", async () => {

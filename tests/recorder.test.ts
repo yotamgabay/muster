@@ -1,0 +1,138 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pause, record, stop } from "@/app/meetings/recorder";
+
+const actions = vi.hoisted(() => ({
+  startRecording: vi.fn(),
+  startTranscript: vi.fn(),
+}));
+vi.mock("@/app/meetings/actions", () => actions);
+
+// Stand-ins for the browser pieces a recording touches, so the test can drive the worklet by hand.
+let worklet: FakeWorkletNode | undefined;
+// What the worklet answers when it is asked to hand over its part-filled block.
+let lastBlock = new Int16Array(128);
+
+class FakeWorkletNode {
+  port = { onmessage: null as ((e: { data: unknown }) => void) | null, postMessage: vi.fn() };
+  constructor() {
+    worklet = this;
+    this.port.postMessage.mockImplementation(() => {
+      queueMicrotask(() => this.port.onmessage?.({ data: { samples: lastBlock, peak: 0, last: true } }));
+    });
+  }
+}
+
+class FakeAudioContext {
+  audioWorklet = { addModule: vi.fn(async () => {}) };
+  suspend = vi.fn(async () => {});
+  resume = vi.fn(async () => {});
+  close = vi.fn(async () => {});
+  createMediaStreamSource = () => ({ connect: () => {} });
+}
+
+class FakeWorkletProcessor {
+  port = { onmessage: null as ((e: { data: unknown }) => void) | null, postMessage: vi.fn() };
+  process(_inputs: Float32Array[][]): boolean {
+    return true;
+  }
+}
+
+const track = { stop: vi.fn(), addEventListener: vi.fn() };
+const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }));
+
+describe("recorder", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    lastBlock = new Int16Array(128);
+    actions.startRecording.mockResolvedValue({ ok: true, id: 1 });
+    actions.startTranscript.mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: vi.fn(async () => stream) } });
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal("AudioWorkletNode", FakeWorkletNode);
+    vi.stubGlobal("document", { hidden: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal("addEventListener", vi.fn());
+    vi.stubGlobal("removeEventListener", vi.fn());
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps sending after a pause with nothing queued, and finishes the stop", async () => {
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+
+    await pause(true);
+    await vi.advanceTimersByTimeAsync(1000); // the timer runs on an empty queue
+    await pause(false);
+
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/sound/1?at=0", expect.objectContaining({ method: "POST" }));
+
+    let stopped = false;
+    const stopping = stop().then(() => {
+      stopped = true;
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(stopped).toBe(true);
+    expect(actions.startTranscript).toHaveBeenCalledWith(1, 3);
+    await stopping;
+  });
+
+  it("sends the part-filled block the worklet hands over when stopped while paused", async () => {
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
+    await pause(true);
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+
+    const sent = fetchMock.mock.calls.reduce((total, [, init]) => total + ((init as RequestInit).body as Blob).size, 0);
+    expect(sent).toBe(8256);
+  });
+
+  it("does not send an empty block when the worklet hands over nothing", async () => {
+    lastBlock = new Int16Array(0);
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
+    await vi.advanceTimersByTimeAsync(1000); // the full block is sent, so an empty one would go by itself
+    await pause(true);
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(actions.startTranscript).toHaveBeenCalledWith(1, 3);
+  });
+});
+
+describe("recorder worklet", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("posts the part-filled block when asked to hand over, so no sound is lost", async () => {
+    const registered: { Recorder?: new () => FakeWorkletProcessor } = {};
+    vi.stubGlobal("AudioWorkletProcessor", FakeWorkletProcessor);
+    vi.stubGlobal("registerProcessor", (_name: string, Recorder: new () => FakeWorkletProcessor) => {
+      registered.Recorder = Recorder;
+    });
+    vi.resetModules();
+    await import("../public/recorder-worklet.js");
+    if (!registered.Recorder) throw new Error("the worklet was not registered");
+    const processor = new registered.Recorder();
+
+    processor.process([[new Float32Array(4128)]]);
+    processor.port.onmessage?.({ data: "hand over" });
+
+    const posted = processor.port.postMessage.mock.calls.reduce((sum, [message]) => sum + message.samples.length, 0);
+    expect(posted).toBe(4128);
+  });
+});

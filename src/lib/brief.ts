@@ -41,7 +41,7 @@ export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; d
     .filter((p) => !p.closedAt && !p.mergedAt && !p.firstReviewAt && !p.draft)
     .flatMap((pull) => {
       // Reviewers are the rest of the team, so the author's own days off do not stop the clock.
-      const days = workingDaysBetween(s, null, pull.createdAt, now.toISOString());
+      const days = workingDaysBetween(s, null, pull.readyAt ?? pull.createdAt, now.toISOString());
       return people.has(loginKey(pull.author)) && days >= 1 ? [{ pull, days }] : [];
     })
     .sort((a, b) => b.days - a.days);

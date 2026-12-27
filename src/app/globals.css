@@ -161,183 +161,112 @@ main > :not(header, dialog, [data-shlomi]) {
   border-radius: 10px;
 }
 
-/* The monkey helper (components/monkey.tsx). Its colours are inside the drawing, so none are set here.
-   Poses are always on; every animation needs the .moving class and no reduced-motion request. */
+/* The monkey helper (components/monkey.tsx): four pictures stacked, one shown at a time and cross-faded. Only
+   transforms move him. Poses are always on; every animation needs the .moving class and no reduced-motion request. */
 .monkey {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
 }
-.monkey svg {
-  display: block;
+.monkey-tilt,
+.monkey-float,
+.monkey-breath {
+  position: absolute;
+  inset: 0;
+}
+.monkey-breath {
+  transform-origin: 50% 100%;
+}
+.monkey img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  overflow: visible;
+  object-fit: contain;
+  object-position: bottom;
+  opacity: 0;
+  pointer-events: none;
 }
-.monkey * {
-  transform-box: view-box;
+.monkey img[data-on] {
+  opacity: 1;
 }
-.monkey .all {
-  transform-origin: 60px 130px;
+/* A soft ground shadow under his feet. */
+.monkey-shadow {
+  position: absolute;
+  bottom: -3px;
+  left: 22%;
+  width: 56%;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.28), transparent);
 }
-.monkey .tail {
-  transform-origin: 78px 104px;
+/* The '!' when he is alert. */
+.monkey-bang {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 800;
+  line-height: 1;
 }
-.monkey .head {
-  transform-origin: 60px 68px;
+/* What a pointer can hit: his middle and the '!', so the transparent corners let clicks through. Only the bubble's
+   page can reach him; elsewhere (the Ask panel) it stays out of the way. */
+.monkey-hit {
+  position: absolute;
+  inset: 6% 10% 2% 8%;
+  border-radius: 50%;
+  pointer-events: none;
 }
-.monkey .eyes {
-  transform-origin: 60px 46px;
+[data-shlomi] .monkey-hit,
+[data-shlomi] .monkey-bang {
+  pointer-events: auto;
 }
-.monkey .armR {
-  transform-origin: 78px 82px;
-}
-.monkey .armL {
-  transform-origin: 42px 82px;
-}
-.monkey .o,
-.monkey .grin,
-.monkey .shut,
-.monkey .z,
-.monkey .banana,
-.monkey .bang,
-.monkey .confetti {
-  display: none;
-}
-.monkey.alert .smile {
-  display: none;
-}
-.monkey.alert .o,
-.monkey.alert .bang {
-  display: inline;
-}
-.monkey.alert .bang {
-  transform-origin: 100px 20px;
-}
-.monkey.point .head {
-  transform: rotate(-9deg);
-}
-.monkey.party .smile {
-  display: none;
-}
-.monkey.party .grin,
-.monkey.party .banana,
-.monkey.party .confetti {
-  display: inline;
-}
-.monkey.sleep .head {
-  transform: rotate(14deg);
-}
-.monkey.sleep .eyes {
-  display: none;
-}
-.monkey.sleep .shut {
-  display: inline;
-}
-.monkey.sleep .z {
-  display: inline;
-}
-/* The idle antics: a banana held up, or a scratch (animated below). */
-.monkey.antic-banana .banana {
-  display: inline;
-}
-.monkey.antic-banana .armR {
-  transform: rotate(-100deg);
-}
-/* Talking to Shlomi: his hand by his ear. Static, so it holds with reduced motion too. */
-.monkey.listening .head {
-  transform: rotate(10deg);
-}
-.monkey.listening .armR {
-  transform: rotate(-135deg);
+/* Hand by his ear, while talking to Shlomi. `rotate` adds to the breathing instead of replacing it. */
+.monkey.listening .monkey-breath {
+  rotate: 6deg;
 }
 .monkey-lean {
   transform-origin: 50% 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .monkey-bob.moving {
-    animation: monkey-bob 2.8s ease-in-out infinite;
+  .monkey img {
+    transition: opacity 0.35s;
   }
-  .monkey.moving.antic-scratch .armR {
-    animation: monkey-scratch 0.5s ease-in-out infinite alternate;
+  .monkey-tilt {
+    transition: transform 0.2s;
   }
-  .monkey.moving .all {
+  .monkey.moving .monkey-float {
+    animation: monkey-float 2.8s ease-in-out infinite;
+  }
+  .monkey.moving .monkey-breath {
     animation: monkey-breathe 3s ease-in-out infinite;
   }
-  .monkey.moving .tail {
-    animation: monkey-tail 2.6s ease-in-out infinite;
-  }
-  .monkey.moving .head {
-    animation: monkey-tilt 6s ease-in-out infinite;
-  }
-  .monkey.moving .eyes {
-    animation: monkey-blink 4s infinite;
-  }
-  .monkey.moving.alert .all {
-    animation: monkey-hop 0.9s ease-in-out infinite;
-  }
-  .monkey.moving.alert .armR {
-    animation: monkey-wave 0.55s ease-in-out infinite alternate;
-  }
-  .monkey.moving.alert .bang {
-    animation: monkey-hop 0.9s ease-in-out infinite;
-  }
-  .monkey.moving.point .armL {
-    animation: monkey-point 1.2s ease-in-out infinite alternate;
-  }
-  .monkey.moving.point .head {
-    animation: none;
-  }
-  .monkey.moving.listening .head {
-    animation: none;
-  }
-  .monkey.moving.party .all {
-    animation: monkey-jump 0.7s cubic-bezier(0.3, 0, 0.5, 1) infinite;
-  }
-  .monkey.moving.party .armR {
-    animation: monkey-cheerR 0.35s ease-in-out infinite alternate;
-  }
-  .monkey.moving.party .armL {
-    animation: monkey-cheerL 0.35s ease-in-out infinite alternate;
-  }
-  .monkey.moving.party .confetti rect {
-    animation: monkey-fall 1.1s linear infinite;
-  }
-  .monkey.moving.party .confetti rect:nth-child(2n) {
-    animation-delay: 0.4s;
-  }
-  .monkey.moving.party .confetti rect:nth-child(3n) {
-    animation-delay: 0.75s;
-  }
-  .monkey.moving.sleep .all {
+  .monkey.moving.sleep .monkey-breath {
     animation: monkey-breathe 4.5s ease-in-out infinite;
   }
-  .monkey.moving.sleep .head {
-    animation: none;
+  .monkey.moving .monkey-shadow {
+    animation: monkey-shadow 2.8s ease-in-out infinite;
   }
-  .monkey.moving.sleep .tail {
-    animation-duration: 6s;
+  .monkey.moving.alert .monkey-bang {
+    animation: monkey-hop 0.9s ease-in-out infinite;
   }
-  .monkey.moving.sleep .z {
-    animation: monkey-zz 2.4s ease-in-out infinite;
-  }
-  .monkey.moving.sleep .z2 {
-    animation-delay: 1.2s;
+  .monkey.moving.party .monkey-breath {
+    animation: monkey-jump 0.7s cubic-bezier(0.3, 0, 0.5, 1) infinite;
   }
 }
 
-@keyframes monkey-bob {
+@keyframes monkey-float {
   50% {
-    transform: translateY(-9px);
-  }
-}
-@keyframes monkey-scratch {
-  from {
-    transform: rotate(-140deg);
-  }
-  to {
-    transform: rotate(-160deg);
+    transform: translateY(-6px);
   }
 }
 @keyframes monkey-breathe {
@@ -345,66 +274,9 @@ main > :not(header, dialog, [data-shlomi]) {
     transform: scale(1.015, 0.985);
   }
 }
-@keyframes monkey-tail {
-  0%,
-  100% {
-    transform: rotate(-8deg);
-  }
+@keyframes monkey-shadow {
   50% {
-    transform: rotate(12deg);
-  }
-}
-@keyframes monkey-tilt {
-  0%,
-  70%,
-  100% {
-    transform: rotate(0);
-  }
-  78%,
-  90% {
-    transform: rotate(7deg);
-  }
-}
-@keyframes monkey-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  95% {
-    transform: scaleY(0.1);
-  }
-}
-@keyframes monkey-wave {
-  from {
-    transform: rotate(-85deg);
-  }
-  to {
-    transform: rotate(-115deg);
-  }
-}
-@keyframes monkey-point {
-  from {
-    transform: rotate(70deg);
-  }
-  to {
-    transform: rotate(86deg);
-  }
-}
-@keyframes monkey-cheerR {
-  from {
-    transform: rotate(-85deg);
-  }
-  to {
-    transform: rotate(-112deg);
-  }
-}
-@keyframes monkey-cheerL {
-  from {
-    transform: rotate(85deg);
-  }
-  to {
-    transform: rotate(112deg);
+    transform: scale(0.85);
   }
 }
 @keyframes monkey-hop {
@@ -419,28 +291,5 @@ main > :not(header, dialog, [data-shlomi]) {
   }
   50% {
     transform: translateY(-18px) scale(0.97, 1.04);
-  }
-}
-@keyframes monkey-fall {
-  from {
-    transform: translateY(-10px);
-    opacity: 1;
-  }
-  to {
-    transform: translateY(70px);
-    opacity: 0;
-  }
-}
-@keyframes monkey-zz {
-  0% {
-    opacity: 0;
-    transform: translate(0, 6px);
-  }
-  40% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(10px, -18px);
   }
 }

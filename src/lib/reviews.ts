@@ -1,5 +1,5 @@
 import { addDays, dayRange, toDay, weekStart } from "./dates";
-import { dist, isAuthor, loginKey, workingDaysBetween } from "./metrics";
+import { clockStart, dist, isAuthor, loginKey, reviewClock, workingDaysBetween } from "./metrics";
 import type {
   Dist,
   Issue,
@@ -194,13 +194,15 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
 function addHours(s: Snapshot, item: Item, hours: ReviewFigures["hours"], memberId: number) {
   const { a, p, key } = item;
   if (item.closed === null) return;
-  const from = ms(a.readyAt ?? p.createdAt);
+  const from = ms(clockStart(p, a));
   const to = item.closed;
   if (!(to > from)) return;
 
   const events: Event[] = [
     ...a.requests.map((r) => ({ at: ms(r.at), type: "request" as const })),
-    ...a.reviews.filter((r) => loginKey(r.author) !== key).map((r) => ({ at: ms(r.at), type: r.state })),
+    ...a.reviews
+      .filter((r) => loginKey(r.author) !== key && ms(r.at) >= from)
+      .map((r) => ({ at: ms(r.at), type: r.state })),
     ...a.commits.map((c) => ({ at: ms(c.at), type: "commit" as const })),
     ...a.comments.filter((c) => loginKey(c.author) === key).map((c) => ({ at: ms(c.at), type: "comment" as const })),
   ].sort((x, y) => x.at - y.at);
@@ -215,8 +217,13 @@ function addHours(s: Snapshot, item: Item, hours: ReviewFigures["hours"], member
     failing.push([ms(c.checkedAt), next]);
   });
 
+  // Draft stretches: the author's time, as long as no check is failing.
+  const drafting = (a.redrafts ?? []).map((d): [number, number] => [ms(d.from), d.to ? ms(d.to) : to]);
+
   const inside = (t: number) => t >= from && t <= to;
-  const points = [from, to, ...events.map((e) => e.at), ...failing.flat()].filter(inside).sort((x, y) => x - y);
+  const points = [from, to, ...events.map((e) => e.at), ...failing.flat(), ...drafting.flat()]
+    .filter(inside)
+    .sort((x, y) => x - y);
   const cuts = [...new Set(points)];
 
   let state: "reviewer" | "author" = "reviewer";
@@ -242,7 +249,8 @@ function addHours(s: Snapshot, item: Item, hours: ReviewFigures["hours"], member
       e = events[ei];
     }
     const checking = failing.some(([a0, b0]) => a0 <= x && y <= b0);
-    const bucket = checking ? "checks" : state;
+    const drafted = drafting.some(([a0, b0]) => a0 <= x && y <= b0);
+    const bucket = checking ? "checks" : drafted ? "author" : state;
     hours[bucket] += workingDaysBetween(s, memberId, iso(x), iso(y)) * 24;
   }
 }
@@ -527,12 +535,7 @@ export function reviewPage(
   const team: TeamPull[] = itemsOf(s, activity).flatMap((item) => {
     const m = byLogin.get(item.key);
     if (!m || !item.counted) return [];
-    const from = item.a.readyAt ?? item.p.createdAt;
-    let firstAt: string | null = null;
-    for (const r of item.a.reviews) {
-      if (loginKey(r.author) === item.key || ms(r.at) < ms(from)) continue;
-      if (firstAt === null || ms(r.at) < ms(firstAt)) firstAt = r.at;
-    }
+    const { from, firstAt } = reviewClock(item.p, item.a);
     return [
       {
         item,

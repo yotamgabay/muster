@@ -14,13 +14,13 @@ it("orders the meeting tabs Summary, Tasks, Replay, Transcript", () => {
 
 it("words the Replay summary link by what is left: writing, naming, or getting the summary", () => {
   const page = read("../src/app/meetings/[id]/page.tsx");
-  const start = page.indexOf("m.summary ? null");
+  const start = page.indexOf("function replayWording(");
   expect(start).toBeGreaterThan(-1);
-  const link = page.slice(start);
-  const at = (text: string) => link.indexOf(text);
-  expect(at('running ? "Writing the summary"')).toBeGreaterThan(-1);
-  expect(at('running ? "Writing the summary"')).toBeLessThan(at('unnamed > 0 ? "Name the voices and get the summary"'));
-  expect(at('unnamed > 0 ? "Name the voices and get the summary"')).toBeLessThan(at('"Get the summary"'));
+  const helper = page.slice(start, page.indexOf("\n}", start));
+  const at = (text: string) => helper.indexOf(text);
+  expect(at('return "Writing the summary"')).toBeGreaterThan(-1);
+  expect(at('return "Writing the summary"')).toBeLessThan(at('return "Name the voices and get the summary"'));
+  expect(at('return "Name the voices and get the summary"')).toBeLessThan(at('"Get the summary"'));
 });
 
 it("offers no summary while the transcript is being written again", () => {

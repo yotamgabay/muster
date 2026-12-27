@@ -155,7 +155,7 @@ describe("understand", () => {
         [],
       ),
     });
-    expect(u).toEqual({ kind: "ask", chips: { who: [4], what: "work", filter: "all" } });
+    expect(u).toEqual({ kind: "ask", chips: { who: [4], what: "work", filter: "all", period: "today" } });
   });
 
   it("never goes or records for verbs that change data", () => {
@@ -196,6 +196,36 @@ describe("understand", () => {
     expect(u("what Dana Cohen and Ben did")).toEqual({
       kind: "ask",
       chips: { who: [2, 3], what: "work", filter: "all", view: "sideBySide" },
+    });
+  });
+
+  it("still answers a question in the past tense", () => {
+    expect(understood("what was Ana working on")).toEqual({
+      kind: "ask",
+      chips: { who: [1], what: "work", filter: "all" },
+    });
+  });
+
+  it("still answers a blocked question that says tickets", () => {
+    const chips = { what: "tickets", filter: "blocked", period: "today", view: "list" };
+    for (const text of ["blocked tickets", "which tickets are blocked"]) {
+      expect(understood(text), text).toEqual({ kind: "ask", chips: { ...chips, who: "team" } });
+    }
+    expect(understood("Ana blocked tickets")).toEqual({ kind: "ask", chips: { ...chips, who: [1] } });
+  });
+
+  it("passes on a sentence about a named person that says something else", () => {
+    for (const text of ["Ana reviews last 30 days", "Ana meetings", "show Ana tasks", "Ben blocked pull requests"]) {
+      expect(understood(text), text).toEqual({ kind: "unknown" });
+    }
+  });
+
+  it("does not show finished work for a question about what is open", () => {
+    expect(understood("what does Ana have open")).toEqual({ kind: "unknown" });
+    expect(understood("open Levi")).toMatchObject({ kind: "go", item: { href: "/people/1" } });
+    expect(understood("what open tickets are blocked")).toEqual({
+      kind: "ask",
+      chips: { what: "tickets", filter: "blocked", period: "today", view: "list", who: "team" },
     });
   });
 });

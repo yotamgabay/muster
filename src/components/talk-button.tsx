@@ -2,6 +2,7 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { MICROPHONE_DENIED, NO_MICROPHONE } from "@/app/meetings/recorder";
 import { MonkeyArt } from "@/components/monkey";
+import type { Mood } from "@/lib/monkey";
 import { join, MAX_SECONDS, RECORDING } from "@/lib/talk";
 
 /** The speech model listens at this rate. */
@@ -74,7 +75,18 @@ async function open(h: Hold): Promise<string | null> {
  * Hold to talk, beside Ask Shlomi's box. While the button is held the microphone listens; on release the words are
  * heard on this computer and put in the box. Nothing is saved, and Shlomi listens with his hand by his ear.
  */
-export function TalkButton({ recording, onText }: { recording: boolean; onText: (text: string) => void }) {
+export function TalkButton({
+  recording,
+  onText,
+  mood = "idle",
+  moving = false,
+}: {
+  recording: boolean;
+  onText: (text: string) => void;
+  /** Shlomi's picture beside the button, from the Ask panel. */
+  mood?: Mood;
+  moving?: boolean;
+}) {
   const [held, setHeld] = useState(false);
   const [status, setStatus] = useState("");
   const hold = useRef<Hold | null>(null);
@@ -209,8 +221,8 @@ export function TalkButton({ recording, onText }: { recording: boolean; onText: 
         </svg>
         Hold to talk
       </button>
-      <span className="block h-[52px] w-[44px] shrink-0">
-        <MonkeyArt mood={held ? "listening" : "idle"} moving={held} />
+      <span className="block h-[52px] w-[50px] shrink-0">
+        <MonkeyArt mood={held ? "listening" : mood} moving={held || moving} />
       </span>
       {recording && <span className="text-sm text-dim">{RECORDING}</span>}
       <p role="status" className="w-full text-sm text-dim">

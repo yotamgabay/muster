@@ -10,7 +10,7 @@ import {
   weeklyTrend,
   workingDaysBetween,
 } from "@/lib/metrics";
-import type { Issue, PullRequest, Snapshot, Transition } from "@/lib/types";
+import type { Issue, PullActivity, PullRequest, Snapshot, Transition } from "@/lib/types";
 
 /** Local time in January 2026. The 5th is a Monday. */
 const at = (day: number, hour = 0) => new Date(2026, 0, day, hour).toISOString();
@@ -101,6 +101,20 @@ const pull = (
   url: "",
   ...over,
 });
+const activity = (pullId: string, over: Partial<PullActivity> = {}): PullActivity => ({
+  pullId,
+  readyAt: null,
+  requests: [],
+  reviews: [],
+  comments: [],
+  commits: [],
+  ...over,
+});
+const review = (author: string, day: number, hour = 12): PullActivity["reviews"][number] => ({
+  author,
+  state: "commented",
+  at: at(day, hour),
+});
 
 describe("workingDaysBetween", () => {
   it("skips weekends and counts fractions", () => {
@@ -183,7 +197,9 @@ describe("aggregates", () => {
     expect(dist([null])).toEqual({ n: 0, median: null, p85: null });
   });
   it("computes member stats up to today", () => {
-    const [m] = memberStats(s, d(5), d(30), new Date(at(16, 18)));
+    const [m] = memberStats(s, d(5), d(30), new Date(at(16, 18)), [
+      activity("a/b#1", { reviews: [review("bob", 5, 18)] }),
+    ]);
     expect([
       m!.doneIssues,
       m!.donePoints,
@@ -216,6 +232,32 @@ describe("aggregates", () => {
       [3, 1],
       [5, 1],
     ]);
+  });
+});
+
+describe("first review", () => {
+  const now = new Date(at(16, 18));
+  // Opened Mon 5th 12:00, reviewed as a draft Mon 18:00, ready Tue 6th 12:00, reviewed Wed 7th 12:00.
+  const s = snap({ pulls: [pull(1, 5, 8, { firstReviewAt: at(5, 18) })] });
+  const first = (acts: PullActivity[]) => memberStats(s, d(5), d(30), now, acts)[0]!.firstReview;
+
+  it("counts from ready for review, not from a review on the draft", () => {
+    const acts = [activity("a/b#1", { readyAt: at(6, 12), reviews: [review("bob", 5, 18), review("bob", 7)] })];
+    expect(first(acts)).toMatchObject({ n: 1, median: 1 });
+  });
+  it("has none when the only review came on the draft", () => {
+    const acts = [activity("a/b#1", { readyAt: at(6, 12), reviews: [review("bob", 5, 18)] })];
+    expect(first(acts)).toMatchObject({ n: 0, median: null });
+  });
+  it("ignores the author's own review", () => {
+    const acts = [activity("a/b#1", { readyAt: at(6, 12), reviews: [review("ana", 7)] })];
+    expect(first(acts)).toMatchObject({ n: 0 });
+  });
+  it("counts from creation when there was no ready time", () => {
+    expect(first([activity("a/b#1", { reviews: [review("bob", 5, 18)] })]).median).toBeCloseTo(0.25);
+  });
+  it("has none without activity", () => {
+    expect(first([])).toMatchObject({ n: 0, median: null });
   });
 });
 

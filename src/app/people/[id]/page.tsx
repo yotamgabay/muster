@@ -53,7 +53,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const s = { ...loaded, members: loaded.members.map((m) => (m === member ? { ...m, active: true } : m)) };
   const { start, end } = lastDays(days);
   const partial = partialNote(days, s.settings);
-  const all = memberStats(s, start, end);
+  const activity = listPullActivity();
+  const all = memberStats(s, start, end, new Date(), activity);
   const me = all.find((x) => x.memberId === member.id);
   const teamIds = new Set(all.map((x) => x.memberId));
   const flows = issueFlows(s);
@@ -76,6 +77,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
+  // Nothing read at all, or this person's merged pull requests are all unread: either way there is no review data.
+  const noReviewData = activity.length === 0 || (me.mergedPulls > 0 && me.readPulls === 0);
   const durations: { label: string; d: Dist; team: number | null; from: From }[] = (
     [
       ["Dev time", "devDays", me.dev, reviewFrom(teamDone, "devDays")],
@@ -114,7 +117,6 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const points = talkingPoints(s, member.id);
   const links = ticketLinks(s.issues);
   // GitHub review figures: the period against the earlier one. Activity is read once; each period is counted once.
-  const activity = listPullActivity();
   const periods = reviewPeriods(s, new Date());
   const reviewNow = activity.length ? reviewFigures(s, activity, periods.start, periods.end) : [];
   const reviewBefore =
@@ -198,8 +200,14 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             85% within {formatDays(x.d.p85)},{" "}
                             {x.d.n < 5 ? (
                               <strong className="font-medium text-ink">
-                                {x.d.n === 0 ? "None" : `Only ${x.d.n}`}{" "}
-                                {x.label === "First review" ? "reviewed" : "finished"}
+                                {x.label === "First review" && noReviewData ? (
+                                  "No review data"
+                                ) : (
+                                  <>
+                                    {x.d.n === 0 ? "None" : `Only ${x.d.n}`}{" "}
+                                    {x.label === "First review" ? "reviewed" : "finished"}
+                                  </>
+                                )}
                               </strong>
                             ) : (
                               nText(x.d.n)

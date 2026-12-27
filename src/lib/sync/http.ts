@@ -131,12 +131,28 @@ async function liteJson<T>(res: Response, url: string, net: Net): Promise<T> {
   }
 }
 
+/** A Jira or GitHub 2xx answer that is not JSON (a sign-in page) fails at once, without the page's text. */
+async function serviceJson<T>(res: Response, service: string, what: string): Promise<T> {
+  const text = await res.text();
+  // Nothing is not a page: gh prints only the headers when the connection drops, so request() tries again.
+  if (!text.trim()) throw new Error("empty reply");
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new SyncError(
+      `${service} answered with a page instead of data while reading ${what}. Check the address or sign-in.`,
+      res.status,
+    );
+  }
+}
+
 /**
  * Fetches JSON with a timeout, retrying 429, 5xx, rate-limit 403 and network failures a few times.
  * A secondary-limit 403 (named only in its body, with no retry-after) is not retried: GitHub asks for a minute or more.
- * A LiteLLM request that timed out is not retried either: a server that stops answering would hold the caller for every try.
+ * A request that timed out is not retried either: a server that stops answering would hold the caller for every try.
  * `what` names the thing being read, for error messages. `tries` caps the attempts (default 4).
- * LiteLLM errors say the address, the status, the server's text and what to try; redirects are reported, never followed.
+ * Redirects are reported, never followed, for every service. LiteLLM errors say the address, the status, the server's
+ * text and what to try.
  */
 export async function request<T>(
   net: Net,
@@ -153,13 +169,13 @@ export async function request<T>(
     const backoff = 500 * 2 ** (attempt - 1);
     let res: Response;
     try {
-      // redirect "error": credentials are only ever sent to the host we validated. LiteLLM reports a redirect instead.
+      // redirect "manual": credentials go only to the validated host; a redirect is reported, never followed.
       res = await net.fetch(url, {
         ...init,
-        redirect: lite ? "manual" : "error",
+        redirect: "manual",
         signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(init.signal ? [init.signal] : [])]),
       });
-      if (res.ok) return lite ? await liteJson<T>(res, url, net) : ((await res.json()) as T);
+      if (res.ok) return lite ? await liteJson<T>(res, url, net) : await serviceJson<T>(res, service, what);
     } catch (e) {
       if (e instanceof SyncError) throw e;
       init.signal?.throwIfAborted();
@@ -168,8 +184,14 @@ export async function request<T>(
         throw lite
           ? liteError("Could not reach LiteLLM.", { address: url, status: NO_STATUS, tip: net.hints.certificate })
           : new SyncError(net.hints.certificate);
-      const timedOut = lite && (e as { name?: unknown } | null)?.name === "TimeoutError";
+      const timedOut = (e as { name?: unknown } | null)?.name === "TimeoutError";
       if (timedOut || attempt >= tries) {
+        if (timedOut && url.endsWith("/chat/completions"))
+          throw liteError("The model took too long to answer.", {
+            address: url,
+            status: NO_STATUS,
+            tip: "Try again, or choose a faster model. If it keeps happening, ask whoever runs the LiteLLM server.",
+          });
         if (lite)
           throw liteError("Could not reach LiteLLM.", {
             address: url,
@@ -195,6 +217,11 @@ export async function request<T>(
       continue;
     }
     if (lite) throw liteStatus(res, url, net, await bodyText(), limited && !secondary);
+    if (res.status >= 300 && res.status < 400)
+      throw new SyncError(
+        `${service} sent the request somewhere else while reading ${what}. Check the address or sign-in.`,
+        res.status,
+      );
     if (limited) throw new SyncError(`${service} rate limit reached while reading ${what}. Try again later.`, 429);
     if (res.status === 403 && net.hints?.sso && res.headers.get("x-github-sso")?.startsWith("required"))
       throw new SyncError(net.hints.sso, 403);

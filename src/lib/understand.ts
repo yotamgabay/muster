@@ -66,7 +66,7 @@ export function namedPeople(text: string, members: Person[]): { named: Person[];
 
 /** The period a sentence asks for, if it says one. */
 export function periodIn(text: string): Period | undefined {
-  if (/\btoday\b/.test(text)) return "today";
+  if (/\btoday\b/.test(text) || hasWords(` ${words(text)} `, "היום")) return "today";
   if (/\blast\s+5\s+(working\s+)?days\b/.test(text)) return "d5";
   if (/\blast\s+10\s+(working\s+)?days\b/.test(text)) return "d10";
   if (/\blast\s+30\s+days\b/.test(text)) return "d30";
@@ -74,6 +74,39 @@ export function periodIn(text: string): Period | undefined {
   if (/\bsprint\b/.test(text)) return "sprint";
   return undefined;
 }
+
+const PERIOD_PHRASES = /\btoday\b|\blast\s+(5|10)\s+(working\s+)?days\b|\blast\s+(30|90)\s+days\b|\bsprint\b/g;
+/** Plain words that add no subject, filter or period, in the name rule. */
+const PLAIN_WORDS = new Set(
+  "what did do does is are was were has have been working worked work on doing the a in for of and with this s show me מה עשה עשתה עשו היום".split(
+    " ",
+  ),
+);
+/** The `blocked` rule also allows its own words and the plain words of a team question. */
+const BLOCKED_WORDS = new Set([
+  ...PLAIN_WORDS,
+  "blocked",
+  "open",
+  "ticket",
+  "tickets",
+  "which",
+  "team",
+  "our",
+  "who",
+  "anything",
+]);
+
+/**
+ * Does every word of the sentence belong to a named person, a period phrase, or the allowed words? If not, the rule
+ * would be answering a different question, so the sentence is left "unknown" for the model.
+ */
+const wholeSentence = (t: string, people: Person[], allowed: Set<string>): boolean => {
+  const names = new Set(people.flatMap((m) => words(m.name).split(" ")));
+  return words(t.replace(PERIOD_PHRASES, " "))
+    .split(" ")
+    .filter((w) => w !== "" && !names.has(w))
+    .every((w) => allowed.has(w));
+};
 
 /** Works out what a sentence means. `items` are the palette items: pages, people, meetings and tickets. */
 export function understand(text: string, { members, items }: { members: Person[]; items: Item[] }): Understood {
@@ -100,6 +133,7 @@ export function understand(text: string, { members, items }: { members: Person[]
   };
 
   if (/\bblocked\b/.test(t)) {
+    if (!wholeSentence(t, [...named, ...ambiguous], BLOCKED_WORDS)) return { kind: "unknown" };
     if (ambiguous.length > 0) return chooseAmbiguous();
     return {
       kind: "ask",
@@ -128,6 +162,9 @@ export function understand(text: string, { members, items }: { members: Person[]
   }
 
   // Someone's work. Two or more names compare side by side. The filter is reset, so an old one does not carry over.
+  if (named.length + ambiguous.length > 0 && !wholeSentence(t, [...named, ...ambiguous], PLAIN_WORDS)) {
+    return { kind: "unknown" };
+  }
   if (ambiguous.length > 0) return chooseAmbiguous();
   if (named.length > 0) {
     const period = periodIn(t);

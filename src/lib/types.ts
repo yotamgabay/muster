@@ -68,6 +68,8 @@ export interface PullRequest {
   author: string;
   createdAt: string;
   firstReviewAt: string | null;
+  /** Last time it was marked ready for review. Filled when the snapshot loads, never stored in the pull table. */
+  readyAt?: string | null;
   mergedAt: string | null;
   closedAt: string | null;
   additions: number;
@@ -84,6 +86,13 @@ export interface PullActivity {
   pullId: string;
   /** Last time the pull request was marked ready for review. */
   readyAt: string | null;
+  /**
+   * First time it was ready for review, when the first draft or ready event was a ready. Null when it was opened
+   * ready, so the clock starts at creation. Absent in activity stored before this field.
+   */
+  firstReadyAt?: string | null;
+  /** Draft stretches after the clock starts: from the change to draft until the next ready, or null while still a draft. */
+  redrafts?: { from: string; to: string | null }[];
   requests: { reviewer: string; at: string; removedAt: string | null }[];
   reviews: { author: string; state: ReviewState; at: string }[];
   comments: { author: string; at: string; kind: "review" | "issue" }[];
@@ -182,6 +191,14 @@ export interface Voice {
   memberId: number | null;
   /** Typed name for someone outside the team; also kept when a linked person is deleted. */
   name: string;
+  /** Named by Muster from the voice, not yet checked by the lead. 0 or 1 in the database. */
+  suggested: boolean | number;
+}
+/** What a voice sounds like: a vector from the voice model, kept on this computer only. Never sent anywhere. */
+export interface VoicePrint {
+  print: number[];
+  /** How long the voice was heard, in seconds. */
+  seconds: number;
 }
 export interface MeetingLine {
   n: number;
@@ -227,6 +244,8 @@ export interface Transcript {
   voices: string[];
   lines: { voice: number; at: number | null; text: string }[];
   seconds: number;
+  /** Per voice, in the same order as `voices`. Only from the transcription, never from a file. */
+  prints?: (VoicePrint | null)[];
 }
 
 /** Everything the pure metrics code needs. */
@@ -275,9 +294,11 @@ export interface MemberStats {
   dev: Dist;
   review: Dist;
   cycle: Dist;
-  /** PR opened -> first review */
+  /** PR ready for review (else opened) -> first review by someone else at or after that */
   firstReview: Dist;
   mergedPulls: number;
+  /** Merged pull requests in the range that have activity read from GitHub. */
+  readPulls: number;
   medianPullSize: number | null;
   availableDays: number;
   /** donePoints / availableDays; null when there is not enough data */

@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { seedDemo, seedReviewActivity } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
 import { seedMeeting } from "./meetings/sample";
+import { reviewClock } from "./metrics";
 import { SAMPLE_HREF } from "./sample-link";
 import type {
   DirectoryUser,
@@ -61,6 +62,7 @@ CREATE TABLE IF NOT EXISTS voice (id INTEGER PRIMARY KEY, meetingId INTEGER NOT 
 CREATE INDEX IF NOT EXISTS voice_meeting ON voice (meetingId);
 CREATE TABLE IF NOT EXISTS voice_gone (id INTEGER PRIMARY KEY);
 CREATE TRIGGER IF NOT EXISTS voice_deleted AFTER DELETE ON voice BEGIN INSERT OR IGNORE INTO voice_gone VALUES (OLD.id); END;
+CREATE TABLE IF NOT EXISTS voice_print (voiceId INTEGER PRIMARY KEY REFERENCES voice(id) ON DELETE CASCADE, model TEXT NOT NULL, print TEXT NOT NULL, seconds REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS meeting_line (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, voiceId INTEGER NOT NULL REFERENCES voice(id) ON DELETE CASCADE, at REAL, text TEXT NOT NULL, PRIMARY KEY (meetingId, n));
 CREATE TABLE IF NOT EXISTS meeting_point (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, kind TEXT NOT NULL, text TEXT NOT NULL, voiceId INTEGER REFERENCES voice(id) ON DELETE SET NULL, line INTEGER, auto INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS point_meeting ON meeting_point (meetingId);
@@ -77,7 +79,8 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     mkdirSync(DIR, { recursive: true, mode: 0o700 });
     d = new DatabaseSync(file);
     chmodSync(file, 0o600); // holds API tokens and personal absence data
-    d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
+    // Deleted voice prints are overwritten on disk, so they cannot be read back from the file.
+    d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;");
     const hadMeetings = !!d.prepare("SELECT 1 FROM sqlite_master WHERE name='meeting'").get();
     d.exec(SCHEMA);
     addGroupColumn(d);
@@ -86,6 +89,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addSprintCompletedColumn(d);
     addSprintCleanColumn(d);
     addIssueUpdatedColumn(d);
+    addVoiceSuggestedColumn(d);
     open.set(file, d);
     if (mode === "demo") {
       // A const keeps the narrowed type inside the closure below.
@@ -159,6 +163,15 @@ function addIssueUpdatedColumn(d: DatabaseSync) {
   tx(d, () => {
     const cols = d.prepare("PRAGMA table_info(issue)").all();
     if (!cols.some((c) => c.name === "updatedAt")) d.exec("ALTER TABLE issue ADD COLUMN updatedAt TEXT");
+  });
+}
+
+/** Voices made before suggestions existed get the column; none of them is a suggestion. */
+function addVoiceSuggestedColumn(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(voice)").all();
+    if (!cols.some((c) => c.name === "suggested"))
+      d.exec("ALTER TABLE voice ADD COLUMN suggested INTEGER NOT NULL DEFAULT 0");
   });
 }
 
@@ -236,8 +249,17 @@ export function saveMember(m: Omit<Member, "id"> & { id?: number }): number {
     return Number(d.prepare(sql).run(top + 1, ...v).lastInsertRowid);
   });
 }
+/**
+ * Their voice prints go with them, and names Muster suggested for them are taken back. A name the lead confirmed stays
+ * as text, as it does for any deleted person.
+ */
 export function deleteMember(id: number) {
-  db().prepare("DELETE FROM member WHERE id=?").run(id);
+  const d = db();
+  tx(d, () => {
+    d.prepare("DELETE FROM voice_print WHERE voiceId IN (SELECT id FROM voice WHERE memberId=?)").run(id);
+    d.prepare("UPDATE voice SET name='', memberId=NULL, suggested=0 WHERE memberId=? AND suggested=1").run(id);
+    d.prepare("DELETE FROM member WHERE id=?").run(id);
+  });
 }
 
 /* notes */
@@ -414,7 +436,13 @@ export function saveGithub(data: {
   const d = db();
   tx(d, () => {
     d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';"); // pull_activity cascades
-    upsert(d, "pull", ["id"], data.pulls);
+    // readyAt comes from the activity, not the pull table, so it is left out here.
+    upsert(
+      d,
+      "pull",
+      ["id"],
+      data.pulls.map(({ readyAt: _readyAt, ...p }) => p),
+    );
     upsert(d, "directory", ["source", "id"], data.users);
     upsert(
       d,
@@ -431,13 +459,19 @@ export function listPullActivity(): PullActivity[] {
 export function loadSnapshot(): Snapshot {
   const settings = getSettings();
   const manual = listHolidays();
+  const activity = new Map(listPullActivity().map((a) => [a.pullId, a]));
   return {
     members: listMembers(),
     presence: all("SELECT * FROM presence"),
     holidays: settings.hebrewHolidays ? withHebrewHolidays(manual) : manual,
     issues: sampled(all<Issue>("SELECT * FROM issue")),
     transitions: all("SELECT * FROM transition ORDER BY at"),
-    pulls: sampled(all<PullRequest>("SELECT * FROM pull")).map((p) => ({ ...p, draft: !!p.draft })),
+    pulls: sampled(all<PullRequest>("SELECT * FROM pull")).map((p) => {
+      const a = activity.get(p.id);
+      // Without activity there is no ready time, so the stored first review stands.
+      if (!a) return { ...p, draft: !!p.draft };
+      return { ...p, draft: !!p.draft, readyAt: a.readyAt, firstReviewAt: reviewClock(p, a).firstAt };
+    }),
     sprints: listSprints(),
     settings,
   };
