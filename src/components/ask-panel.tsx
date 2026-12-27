@@ -2,7 +2,9 @@
 import { useRouter } from "next/navigation";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
+import { CopyButton } from "@/app/standup/copy";
 import { AskAnswer } from "@/components/ask-answer";
+import { AskTiles, toggleClass } from "@/components/ask-tiles";
 import { Dialog } from "@/components/dialog";
 import { Explain } from "@/components/explain";
 import { useShlomi } from "@/components/monkey";
@@ -23,6 +25,7 @@ import {
   TOUR_EVENT,
   viewsFor,
 } from "@/lib/ask-panel";
+import { asText, filterResponse, followUps, summary, tiles } from "@/lib/ask-summary";
 import { panelMood } from "@/lib/monkey";
 import { type Item, paletteItems } from "@/lib/palette";
 import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
@@ -63,6 +66,16 @@ const WHATS: Chips["what"][] = ["work", "tickets", "pulls", "reviews", "presence
 const PERIODS = Object.keys(PERIOD_LABEL) as Period[];
 
 const selectClass = "min-h-9 rounded-md border border-line bg-panel px-2 text-sm";
+/** How long Shlomi talks after an answer arrives. */
+const TALK_MS = 2400;
+
+/** The tile and the open row. They belong to one question (`scope`), so a new question leaves them behind. */
+interface Picked {
+  scope: string;
+  tile: string | null;
+  openId: string | null;
+}
+const NO_PICK: Picked = { scope: "", tile: null, openId: null };
 
 type Load =
   | { status: "loading" }
@@ -108,18 +121,32 @@ export function AskPanel({
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [said, setSaid] = useState<Said>(null);
+  const [pick, setPick] = useState<Picked>(NO_PICK);
+  const [talking, setTalking] = useState(false);
   // Counts each Enter, open, close and chip change. A LiteLLM reply applies only if the count has not moved.
   const round = useRef(0);
   const field = useRef<HTMLInputElement>(null);
   const items = paletteItems(members, meetings, recordingId, tickets, demo, status);
   const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
   const chipsKey = JSON.stringify(chips);
+  // A new person, subject, period or filter is a new question: the tile and open row are cleared. The view is not.
+  const scope = JSON.stringify([chips.who, chips.what, chips.period, chips.filter]);
+  const sameQuestion = pick.scope === scope;
+  const tile = sameQuestion ? pick.tile : null;
+  const openId = sameQuestion ? pick.openId : null;
+  const choose = (next: { tile?: string | null; openId?: string | null }) =>
+    setPick({
+      scope,
+      tile: next.tile !== undefined ? next.tile : tile,
+      openId: next.openId !== undefined ? next.openId : openId,
+    });
 
   useEffect(() => {
     const show = () => {
       round.current++;
       setText("");
       setSaid(null);
+      setPick(NO_PICK);
       setOpen(true);
     };
     window.addEventListener(ASK_EVENT, show);
@@ -147,6 +174,23 @@ export function AskPanel({
       live = false;
     };
   }, [open, chipsKey, attempt]);
+
+  // Shlomi talks for a moment after each new answer. Muted, he stays asleep (see panelMood).
+  useEffect(() => {
+    if (load.status !== "ok") {
+      setTalking(false);
+      return;
+    }
+    setTalking(true);
+    const timer = window.setTimeout(() => setTalking(false), TALK_MS);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  // A row a follow-up opened is brought into view at once (no smooth scroll).
+  useEffect(() => {
+    if (openId === null || load.status !== "ok") return;
+    document.querySelector(`[data-row="${CSS.escape(openId)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [openId, load]);
 
   const change = (next: Partial<Chips>) => {
     round.current++;
@@ -236,6 +280,16 @@ export function AskPanel({
   };
   const recording = items.find((i) => i.id === "recording");
 
+  // The sentence, tiles and follow-ups are about the whole answer. The rows follow the tile, and tiles are not in chart view.
+  const loaded = load.status === "ok" ? load.response : null;
+  const sentence = loaded ? summary(loaded, chips.who, activeMembers) : null;
+  const countTiles = loaded && chips.view !== "chart" ? tiles(loaded) : [];
+  const shown = loaded ? filterResponse(loaded, chips.view === "chart" ? null : tile) : null;
+  const hasRows =
+    shown !== null && shown.parts.some((p) => p.answer.items.length > 0 || (p.answer.reviews?.rows.length ?? 0) > 0);
+  const copyText = shown && hasRows ? asText(summary(shown, chips.who, activeMembers), shown, activeMembers) : "";
+  const follow = loaded ? followUps(chips, loaded, activeMembers).slice(0, 2) : [];
+
   return (
     <Dialog variant="wide" open={open} onClose={close} title="Ask Shlomi">
       <div className="flex flex-wrap items-center gap-3">
@@ -261,7 +315,7 @@ export function AskPanel({
           mood={panelMood({
             muted,
             thinking: said?.kind === "thinking" || load.status === "loading",
-            answered: said !== null || load.status === "ok",
+            answered: said !== null || talking,
           })}
           moving={moving}
           onText={(heard) => {
@@ -349,6 +403,12 @@ export function AskPanel({
         </div>
       )}
 
+      {(load.status === "loading" || sentence !== null) && (
+        <p className={`mt-3 text-sm ${load.status === "loading" ? "text-dim" : ""}`} role="status">
+          {load.status === "loading" ? "Looking…" : sentence}
+        </p>
+      )}
+
       <fieldset className="mt-4 flex flex-wrap gap-2" aria-label="What to ask about">
         <label className="grid gap-1 text-xs text-dim">
           Person
@@ -433,21 +493,31 @@ export function AskPanel({
             ))}
           </select>
         </label>
-        <label className="grid gap-1 text-xs text-dim">
-          View
-          <select value={chips.view} onChange={(e) => change({ view: e.target.value as View })} className={selectClass}>
-            {viewsFor(chips.what).map((v) => (
-              <option key={v} value={v}>
-                {VIEW_LABEL[v]}
-              </option>
-            ))}
-          </select>
-        </label>
       </fieldset>
 
+      {countTiles.length > 0 && (
+        <div className="mt-4">
+          <AskTiles tiles={countTiles} selected={tile} onSelect={(id) => choose({ tile: id })} />
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="View">
+        {viewsFor(chips.what).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={chips.view === v}
+            onClick={() => change({ view: v })}
+            className={toggleClass}
+          >
+            {VIEW_LABEL[v]}
+          </button>
+        ))}
+      </div>
+
       <div className="mt-5">
-        {load.status === "loading" && <p className="text-dim">Looking…</p>}
-        {load.status === "ok" && <AskAnswer response={load.response} members={activeMembers} view={chips.view} />}
+        {shown && (
+          <AskAnswer response={shown} members={activeMembers} view={chips.view} openId={openId ?? undefined} />
+        )}
         {load.status === "error" && <p className="text-dim">{load.message}</p>}
         {load.status === "failed" && (
           <p className="flex flex-wrap items-center gap-3 text-dim">
@@ -458,6 +528,31 @@ export function AskPanel({
           </p>
         )}
       </div>
+
+      {follow.length > 0 || hasRows ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {follow.map((f) =>
+            f.kind === "stuck" ? (
+              <button
+                key={f.label}
+                type="button"
+                className={toggleClass}
+                onClick={() => {
+                  choose({ tile: "tickets-blocked", openId: f.id });
+                  if (chips.view === "chart") change({ view: "list" });
+                }}
+              >
+                {f.label}
+              </button>
+            ) : (
+              <button key={f.label} type="button" className={toggleClass} onClick={() => change(f.chips)}>
+                {f.label}
+              </button>
+            ),
+          )}
+          {hasRows && <CopyButton key={copyText} text={copyText} />}
+        </div>
+      ) : null}
 
       <footer className="mt-6 flex flex-wrap gap-4 border-t border-line pt-3 text-sm">
         <button type="button" onClick={() => setMuted(!muted)} className="underline underline-offset-2">

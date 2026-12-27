@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -440,5 +442,98 @@ describe("AskAnswer", () => {
     // Finished work and meetings are bounded by the period, so they keep the plain range.
     expect(render({ ...DEFAULT_CHIPS, filter: "finished" })).toContain(">7 Jan to 14 Jan<");
     expect(render({ ...DEFAULT_CHIPS, what: "meetings" })).toContain(">7 Jan to 14 Jan<");
+  });
+});
+
+describe("rows open to their facts and actions", () => {
+  const period = { start: "2026-01-07", end: "2026-01-14" };
+  const page = (items: AskItem[], what: Answer["query"]["what"], openId?: string) => {
+    const answer: Answer = {
+      query: { who: "team", what, period, states: [], quietDays: null, view: "list" },
+      items,
+      groups: [],
+      reviews: null,
+      notes: [],
+    };
+    const response: Response = { period, parts: [{ source: what === "tickets" ? "Jira" : "GitHub", answer }] };
+    return renderToStaticMarkup(
+      createElement(AskAnswer, {
+        response,
+        members: members.map((m) => ({ id: m.id, name: m.name })),
+        view: "list",
+        openId,
+      }),
+    );
+  };
+  const open: AskItem = {
+    kind: "ticket",
+    memberId: 1,
+    day: "2026-01-12",
+    key: "ORB-20",
+    title: "Search",
+    url: "https://jira.example/ORB-20",
+    status: "In Progress",
+    state: "inProgress",
+  };
+  const blocked: AskItem = {
+    kind: "ticket",
+    memberId: 1,
+    day: "2026-01-09",
+    key: "ORB-12",
+    title: "Login bug",
+    url: "https://jira.example/ORB-12",
+    status: "Blocked",
+    state: "blocked",
+    updated: at(12),
+    pull: { title: "Fix login redirect", url: "https://github.example/a/b/pull/9" },
+  };
+
+  it("gives a ticket Open in Jira and Copy link, and a pull request Open in GitHub", () => {
+    const ticketHtml = page([open], "tickets");
+    expect(ticketHtml).toContain("<details");
+    expect(ticketHtml).toContain("Open in Jira");
+    expect(ticketHtml).toContain("Copy link");
+
+    const pullItem: AskItem = {
+      kind: "pull",
+      memberId: 1,
+      day: "2026-01-12",
+      id: "a/b#9",
+      title: "Fix login",
+      url: "https://github.example/a/b/pull/9",
+      state: "inProgress",
+    };
+    const pullHtml = page([pullItem], "pulls");
+    expect(pullHtml).toContain("<details");
+    expect(pullHtml).toContain("Open in GitHub");
+  });
+
+  it("gives no Copy link for a sample address", () => {
+    const sample = page([{ ...open, url: "#sample-data" }], "tickets");
+    expect(sample).toContain("Open in Jira");
+    expect(sample).not.toContain("Copy link");
+  });
+
+  it("shows a blocked ticket's dates, last update and pull request, and opens the row a follow-up names", () => {
+    const html = page([blocked], "tickets");
+    expect(html).toContain("Blocked since 9 Jan");
+    expect(html).toContain("Last updated 12 Jan");
+    expect(html).toContain("Fix login redirect");
+    expect(html).not.toMatch(/data-row="ticket-ORB-12"[^>]*open=""/);
+
+    const opened = page([blocked], "tickets", "ticket-ORB-12");
+    expect(opened).toMatch(/<details[^>]*data-row="ticket-ORB-12"[^>]*open=""/);
+  });
+
+  it("animates rows only inside the no-preference media query", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+    const rule = css.indexOf(".ask-row {");
+    expect(rule).toBeGreaterThan(-1);
+    expect(css.split(".ask-row {").length - 1).toBe(1);
+    const start = css.lastIndexOf("@media", rule);
+    const between = css.slice(start, rule);
+    expect(between).toContain("(prefers-reduced-motion: no-preference)");
+    expect(between).not.toContain("}");
+    expect(css.slice(rule, rule + 200)).toContain("animation-fill-mode: backwards");
   });
 });
