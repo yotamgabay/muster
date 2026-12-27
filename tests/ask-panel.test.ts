@@ -199,6 +199,13 @@ describe("understand", () => {
     });
   });
 
+  it("still answers a question in the past tense", () => {
+    expect(understood("what was Ana working on")).toEqual({
+      kind: "ask",
+      chips: { who: [1], what: "work", filter: "all" },
+    });
+  });
+
   it("passes on a sentence about a named person that says something else", () => {
     for (const text of ["Ana reviews last 30 days", "Ana meetings", "show Ana tasks", "Ben blocked pull requests"]) {
       expect(understood(text), text).toEqual({ kind: "unknown" });
