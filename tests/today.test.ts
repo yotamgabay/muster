@@ -84,10 +84,10 @@ it("gives the usual limit that overdue uses, and how many finished tasks it rest
   });
   const flows = issueFlows(s, now);
   const limit = usualDays(s, flows, day(7));
-  const one = limit(1);
+  const one = limit(issue("A-1", { points: 1 }));
   expect(one.n).toBe(3);
   expect(one.usual).not.toBeNull();
-  expect(limit(null)).toEqual({ usual: null, n: 0 });
+  expect(limit(issue("A-1", { points: null }))).toEqual({ usual: null, n: 0 });
   const [slow] = overdue(s, flows, day(7));
   expect(slow?.usual).toBe(one.usual);
 });

@@ -50,6 +50,7 @@ function jiraConfig() {
     projects: s.jiraProjects,
     boardId: s.jiraBoardId,
     historyDays: s.historyDays,
+    estimateField: s.estimateField?.id ?? null,
   };
 }
 

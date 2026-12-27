@@ -1,6 +1,6 @@
 /** How pace and delivery times move over time. Pure: Snapshot in, points out. */
 import { addDays, dayRange, toDay } from "./dates";
-import { dist, firstSeen, isWorkingDay, jiraDays } from "./metrics";
+import { dist, firstSeen, isWorkingDay, jiraDays, sizing } from "./metrics";
 import type { IssueFlow, Snapshot } from "./types";
 
 /**
@@ -38,6 +38,7 @@ export function trend(s: Snapshot, flows: IssueFlow[], now: Date, memberId?: num
     .filter((m) => (memberId === undefined ? m.active : m.id === memberId))
     .map((m) => ({ id: m.id, since: firstSeen(s, m.id, flows) }));
   const ids = new Set(people.map((p) => p.id));
+  const sz = sizing(s);
   const done = flows.flatMap((flow) =>
     flow.doneAt && flow.memberId !== null && ids.has(flow.memberId)
       ? [{ flow, day: toDay(new Date(flow.doneAt)) }]
@@ -53,7 +54,7 @@ export function trend(s: Snapshot, flows: IssueFlow[], now: Date, memberId?: num
       (n, p) => n + days.filter((d) => p.since !== null && d >= p.since && isWorkingDay(s, p.id, d)).length,
       0,
     );
-    const finished = window.reduce((n, f) => n + (f.issue.points ?? 0), 0);
+    const finished = window.reduce((n, f) => n + (sz.of(f.issue) ?? 0), 0);
     const review = median(window.map((f) => f.reviewDays));
     points.push({
       day: end,

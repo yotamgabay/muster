@@ -8,7 +8,7 @@ import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
-import { jiraDays, sizeTable } from "@/lib/metrics";
+import { amount, jiraDays, sizeTable, sizing } from "@/lib/metrics";
 import { loadFacts, loadWords, planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
 import { lastDays, nText, type Search, syncNote } from "../flow/shared";
@@ -45,11 +45,12 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const sizes = sizeTable(s, history.start, history.end);
   const hasHistory = plan.members.some((m) => m.basis !== "none");
   const load = plan.assigned + plan.unassigned;
+  const unit = sizing(s).unit;
   const verdict = !hasHistory
     ? "Not enough history to suggest a number yet"
     : sel.sprintId === null
-      ? `Plan for about ${plan.likely} points`
-      : loadWords(sel.name, load, plan).verdict;
+      ? `Plan for about ${amount(plan.likely, unit)}`
+      : loadWords(sel.name, load, plan, unit).verdict;
   const running = openSprints(s).some((x) => x.active && x.sprintId === sel.sprintId);
 
   return (
@@ -175,7 +176,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                     <div className="order-last col-span-2 sm:order-none sm:col-span-1">
                       <LoadBar load={m.assigned} likely={m.likely} high={m.high} scale={max} over={false} />
                     </div>
-                    <span className="text-right font-medium tabular-nums">{loadFacts(m, sel.sprintId !== null)}</span>
+                    <span className="text-right font-medium tabular-nums">
+                      {loadFacts(m, sel.sprintId !== null, unit)}
+                    </span>
                   </li>
                 );
               })}

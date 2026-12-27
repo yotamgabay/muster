@@ -21,7 +21,7 @@ import {
 import { addDays, dayRange, formatDay, toDay, today } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
-import { isWorkingDay } from "@/lib/metrics";
+import { isWorkingDay, sizing } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
 import { WORKING_STATUSES } from "@/lib/types";
@@ -62,7 +62,7 @@ export default function TodayPage() {
   const left = plan ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
   const load = plan ? plan.assigned + plan.unassigned : 0;
   const health = plan ? sprintHealth(plan) : "unknown";
-  const sprint = plan && active ? sprintWords(active.name, plan, left) : null;
+  const sprint = plan && active ? sprintWords(active.name, plan, left, sizing(s).unit) : null;
   const over = Math.max(0, load - (plan?.likely ?? 0));
 
   const next = select(s);

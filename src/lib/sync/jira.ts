@@ -1,3 +1,4 @@
+import { readEstimate } from "../estimate";
 import type { DirectoryUser, Issue, Sprint, Transition } from "../types";
 import { isToken, type Net, request, SyncError } from "./http";
 import { normalizeJiraSite, PROJECT_KEY } from "./validate";
@@ -15,12 +16,18 @@ export interface JiraConfig {
   projects: string[];
   boardId: number | null;
   historyDays: number;
+  /** The custom field id the team writes its estimate in. */
+  estimateField?: string | null;
 }
 export interface JiraData {
   issues: Issue[];
   transitions: Transition[];
   sprints: Sprint[];
   users: DirectoryUser[];
+  /** Custom fields of the site, for the estimate field picker. */
+  fields: { id: string; name: string }[];
+  /** The estimate field the issues' estimates were read from. */
+  estimateReadId: string | null;
 }
 
 export interface RawUser {
@@ -66,6 +73,8 @@ export interface RawHistory {
 export interface Fields {
   points: string[];
   sprint: string | null;
+  /** The team's own estimate field, when one is picked. */
+  estimate?: string | null;
 }
 
 /** ISO UTC from Jira's "2024-01-01T10:00:00.000+0200". Bulk changelogs can also send epoch numbers. */
@@ -122,6 +131,7 @@ export function toIssue(raw: RawIssue, fields: Fields, site: string): Issue {
   const f = raw.fields;
   const category = f.status?.statusCategory?.key;
   const points = fields.points.map((id) => f[id]).find((v): v is number => typeof v === "number");
+  const est = readEstimate(fields.estimate ? f[fields.estimate] : null);
   return {
     key: raw.key,
     summary: f.summary ?? "",
@@ -135,6 +145,8 @@ export function toIssue(raw: RawIssue, fields: Fields, site: string): Issue {
     sprintId: currentSprint(sprintsOf(raw, fields))?.id ?? null,
     url: `https://${site}/browse/${raw.key}`,
     updatedAt: toIso(f.updated),
+    estimate: est.days,
+    estimateText: est.unread,
   };
 }
 
@@ -316,7 +328,11 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
 
   // Jira answers 401 on a bad token for this call, but some endpoints silently treat it as anonymous.
   await call("/rest/api/3/myself", "your account");
-  const fields = findFields(await call("/rest/api/3/field", "the field list"));
+  const allFields = await call<{ id: string; name?: string; schema?: { custom?: string } }[]>(
+    "/rest/api/3/field",
+    "the field list",
+  );
+  const fields: Fields = { ...findFields(allFields), estimate: cfg.estimateField ?? null };
   const jql = buildJql(cfg.projects, cfg.historyDays, !!fields.sprint);
   const want = [
     "summary",
@@ -328,6 +344,7 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
     "updated",
     ...fields.points,
     ...(fields.sprint ? [fields.sprint] : []),
+    ...(fields.estimate ? [fields.estimate] : []),
   ];
 
   const raw = await searchIssues(call, jql, want, projectsLabel);
@@ -341,6 +358,10 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
     // Every sprint gets the flag: the rows are saved with the columns of the first one.
     sprints: sprints.map((s) => ({ ...s, clean: closedClean(s, raw, histories, fields) })),
     users: toUsers([...raw.map((r) => r.fields.assignee), ...assignable]),
+    fields: allFields
+      .filter((f) => f.id.startsWith("customfield_") && f.name)
+      .map((f) => ({ id: f.id, name: f.name ?? f.id })),
+    estimateReadId: fields.estimate ?? null,
   };
 }
 

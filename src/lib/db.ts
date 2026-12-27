@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS note (id INTEGER PRIMARY KEY, memberId INTEGER NOT NU
 CREATE TABLE IF NOT EXISTS note_gone (id INTEGER PRIMARY KEY);
 CREATE TRIGGER IF NOT EXISTS note_deleted AFTER DELETE ON note BEGIN INSERT OR IGNORE INTO note_gone VALUES (OLD.id); END;
 CREATE TABLE IF NOT EXISTS holiday (day TEXT PRIMARY KEY, name TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT, updatedAt TEXT);
+CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT, updatedAt TEXT, estimate REAL, estimateText TEXT);
 CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
 CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, draft INTEGER NOT NULL DEFAULT 0, issueKey TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS pull_activity (pullId TEXT PRIMARY KEY REFERENCES pull(id) ON DELETE CASCADE, data TEXT NOT NULL);
@@ -89,6 +89,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addSprintCompletedColumn(d);
     addSprintCleanColumn(d);
     addIssueUpdatedColumn(d);
+    addIssueEstimateColumns(d);
     addVoiceSuggestedColumn(d);
     open.set(file, d);
     if (mode === "demo") {
@@ -163,6 +164,15 @@ function addIssueUpdatedColumn(d: DatabaseSync) {
   tx(d, () => {
     const cols = d.prepare("PRAGMA table_info(issue)").all();
     if (!cols.some((c) => c.name === "updatedAt")) d.exec("ALTER TABLE issue ADD COLUMN updatedAt TEXT");
+  });
+}
+
+/** Tickets synced before the team's estimate field was read get the columns; the next sync fills them. */
+function addIssueEstimateColumns(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(issue)").all();
+    if (!cols.some((c) => c.name === "estimate")) d.exec("ALTER TABLE issue ADD COLUMN estimate REAL");
+    if (!cols.some((c) => c.name === "estimateText")) d.exec("ALTER TABLE issue ADD COLUMN estimateText TEXT");
   });
 }
 
@@ -330,6 +340,9 @@ export const DEFAULT_SETTINGS: Settings = {
   jiraEmail: "",
   jiraProjects: [],
   jiraBoardId: null,
+  estimateField: null,
+  jiraFields: [],
+  estimateReadId: null,
   githubHost: "github.com",
   githubAuth: "cli",
   githubRepos: [],
@@ -414,6 +427,10 @@ export function saveJira(data: {
   users: DirectoryUser[];
   /** The history window the issues were fetched for. */
   historyDays?: number;
+  /** Custom fields found at the sync, for the estimate field picker. */
+  fields?: { id: string; name: string }[];
+  /** The estimate field the issues' estimates were read from. */
+  estimateReadId?: string | null;
 }) {
   const d = db();
   tx(d, () => {
@@ -423,7 +440,13 @@ export function saveJira(data: {
     upsert(d, "sprint", ["id"], data.sprints);
     upsert(d, "directory", ["source", "id"], data.users);
     if (data.historyDays !== undefined) saveSettings({ jiraSyncedDays: data.historyDays });
+    if (data.fields !== undefined) saveSettings({ jiraFields: data.fields });
+    if (data.estimateReadId !== undefined) saveSettings({ estimateReadId: data.estimateReadId });
   });
+}
+/** Forgets every stored estimate, e.g. after the team picks another estimate field. */
+export function clearEstimates() {
+  db().prepare("UPDATE issue SET estimate=NULL, estimateText=NULL").run();
 }
 /** Review activity is kept as JSON: it is read whole, and only for the review figures. Deleting a pull removes its activity. */
 export function saveGithub(data: {
