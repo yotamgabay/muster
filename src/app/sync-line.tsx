@@ -4,14 +4,14 @@ import { requestSync, useAction } from "./settings/form";
 
 /** One quiet line on Today: how old the data is, and one button that syncs everything connected. */
 export function SyncLine({ updated, failed }: { updated: string; failed: string | null }) {
-  const { pending, result, runSync } = useAction();
+  const { syncing, result, runSync } = useAction();
   // A failure from this press is shown once, even before the page reloads with the same news.
   const problem = failed ?? (result && !result.ok ? result.message : null);
   return (
     <div className="-mt-4 mb-4 flex flex-wrap items-center gap-x-3 text-sm text-dim">
       <p role="status">
         {updated}.
-        {pending
+        {syncing
           ? " This can take a few minutes."
           : problem && (
               <>
@@ -25,11 +25,11 @@ export function SyncLine({ updated, failed }: { updated: string; failed: string 
       </p>
       <button
         type="button"
-        disabled={pending}
+        disabled={syncing}
         onClick={() => runSync(() => requestSync("all"))}
         className="min-h-8 font-medium text-ink underline underline-offset-2"
       >
-        {pending ? "Syncing…" : "Sync now"}
+        {syncing ? "Syncing…" : "Sync now"}
       </button>
     </div>
   );

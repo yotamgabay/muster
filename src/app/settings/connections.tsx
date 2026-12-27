@@ -55,7 +55,7 @@ function Connection({
   last: LastSync | null;
   children: ReactNode;
 }) {
-  const { pending, result, run, runSync, busy } = useAction();
+  const { pending, syncing, result, run, runSync, busy } = useAction();
   const formRef = useRef<HTMLFormElement>(null);
   const clearToken = () => {
     const field = formRef.current?.elements.namedItem("token") as HTMLInputElement | null;
@@ -103,11 +103,11 @@ function Connection({
         <Button type="submit" kind="primary" disabled={pending}>
           {busy("save") ? "Saving…" : "Save"}
         </Button>
-        <Button disabled={pending} onClick={sync}>
+        <Button disabled={pending || syncing} onClick={sync}>
           {busy("sync") ? "Syncing…" : "Sync now"}
         </Button>
         {check && (
-          <Button disabled={pending} onClick={() => withForm((form) => run("check", () => check(form)))}>
+          <Button disabled={pending || syncing} onClick={() => withForm((form) => run("check", () => check(form)))}>
             {busy("check") ? "Checking…" : "Check connection"}
           </Button>
         )}

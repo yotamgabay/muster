@@ -47,8 +47,14 @@ export function useAction() {
     router.refresh();
     return r;
   };
-  const active = pending || syncing;
-  return { pending: active, result, run, runSync, busy: (name: string) => active && which === name };
+  return {
+    pending,
+    syncing,
+    result,
+    run,
+    runSync,
+    busy: (name: string) => (name === "sync" ? syncing : pending && which === name),
+  };
 }
 
 /** Asks Muster to sync one service, or all connected ones. A plain request: see api/sync. */
