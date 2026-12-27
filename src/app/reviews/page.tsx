@@ -141,8 +141,8 @@ export default async function ReviewsPage({
     );
   }
 
-  const figures = reviewFigures(s, activity, period.start, period.end, now);
-  const before = period.comparable ? reviewFigures(s, activity, period.before.start, period.before.end, now) : null;
+  const figures = reviewFigures(s, activity, period.start, period.end);
+  const before = period.comparable ? reviewFigures(s, activity, period.before.start, period.before.end) : null;
   const totals = teamFigures(figures);
   const beforeTotals = before ? teamFigures(before) : null;
   const page: ReviewPage = reviewPage(s, activity, period.start, period.end, now);
@@ -445,7 +445,7 @@ function Slowest({ page }: { page: ReviewPage }) {
               <bdi>{x.pull.title}</bdi>
             </a>
             <p className="text-sm text-dim">
-              {x.issue && x.issue.url ? (
+              {x.issue?.url ? (
                 <a
                   href={x.issue.url}
                   target="_blank"
