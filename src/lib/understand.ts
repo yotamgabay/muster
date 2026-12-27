@@ -83,7 +83,17 @@ const PLAIN_WORDS = new Set(
   ),
 );
 /** The `blocked` rule also allows its own words and the plain words of a team question. */
-const BLOCKED_WORDS = new Set([...PLAIN_WORDS, "blocked", "ticket", "tickets", "which", "team", "our", "who", "anything"]);
+const BLOCKED_WORDS = new Set([
+  ...PLAIN_WORDS,
+  "blocked",
+  "ticket",
+  "tickets",
+  "which",
+  "team",
+  "our",
+  "who",
+  "anything",
+]);
 
 /**
  * Does every word of the sentence belong to a named person, a period phrase, or the allowed words? If not, the rule
