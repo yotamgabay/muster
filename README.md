@@ -125,7 +125,7 @@ The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/par
 
 | Number | Meaning |
 | --- | --- |
-| Development time | From the first move into a development status until the pull request opens |
+| Development time | From the first move into a development status until the pull request opens. Without a linked pull request, until the first move into a review status |
 | Review time | From the pull request opening until it merges. Without a linked pull request, Jira's review status is used |
 | Ticket time | From the first move into a development status until done |
 | Capacity | Points finished per available day, times the days that person is in during the sprint |
