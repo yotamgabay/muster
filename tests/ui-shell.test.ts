@@ -208,7 +208,7 @@ describe("Nav", () => {
     nav.path = "/";
     const html = renderToStaticMarkup(createElement(Nav));
     const links = html.split("<a ").slice(1);
-    expect(links).toHaveLength(5);
+    expect(links).toHaveLength(6);
     for (const link of links) {
       expect(link).toMatch(/<svg[^>]*aria-hidden="true"/);
     }
