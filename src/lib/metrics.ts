@@ -625,8 +625,11 @@ export function weeklyTrend(s: Snapshot, start: string, end: string, memberId?: 
   const finished = finishedIn(issueFlows(s), start, end, memberId);
   const weeks = groupBy(finished, (f) => weekStart(f.doneDay, first));
   const sz = sizing(s);
+  // Every caller's range ends today. Weeks wholly before the Jira history are unknown, not empty.
+  const oldest = addDays(end, 1 - jiraDays(s.settings));
   const out: WeekPoint[] = [];
   for (let w = weekStart(start, first); w <= end; w = addDays(w, 7)) {
+    if (addDays(w, 6) < oldest) continue;
     const flows = weeks.get(w) ?? [];
     out.push({
       weekStart: w,

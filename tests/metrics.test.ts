@@ -274,6 +274,12 @@ describe("aggregates", () => {
       [5, 1],
     ]);
   });
+  it("gives weeks wholly before the Jira history no column", () => {
+    const short = { ...s, settings: { ...s.settings, jiraSyncedDays: 21 } }; // kept: 5 to 25 Jan
+    expect(weeklyTrend(short, "2025-12-22", d(25)).map((w) => w.weekStart)).toEqual([d(5), d(12), d(19)]);
+    const cut = { ...s, settings: { ...s.settings, jiraSyncedDays: 13 } }; // kept: from 13 Jan, inside the week of the 12th
+    expect(weeklyTrend(cut, d(5), d(25)).map((w) => w.weekStart)).toEqual([d(12), d(19)]);
+  });
 });
 
 describe("first review", () => {
