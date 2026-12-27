@@ -59,12 +59,13 @@ describe("work rows", () => {
     expect(rowCount(r)).toBe(1);
   });
 
-  it("marks a finished ticket with an open pull request as in progress", () => {
+  it("marks a finished ticket with an open pull request as in progress, with the pull request's days and date", () => {
     const r = responseOf(
-      jira([ticketItem("ORB-7", "finished")]),
-      github([pullItem("a/b#10", "inProgress", { issueKey: "ORB-7" })]),
+      jira([ticketItem("ORB-7", "finished", { day: "2026-01-05", days: 5 })]),
+      github([pullItem("a/b#10", "inProgress", { issueKey: "ORB-7", day: "2026-01-13", days: 2 })]),
     );
-    expect(workRows(r, names).map((x) => x.state)).toEqual(["inProgress"]);
+    const [row] = workRows(r, names);
+    expect(row).toMatchObject({ state: "inProgress", day: "2026-01-13", days: 2 });
   });
 
   it("gives a pull request with no ticket in the answer a row of its own, from GitHub", () => {

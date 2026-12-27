@@ -135,7 +135,6 @@ function Facts({ item, names }: { item: Item; names: Names }) {
   if (item.kind === "meeting") {
     return (
       <div className="grid gap-1">
-        {item.day && <p>{formatDay(item.day)}</p>}
         {item.tasks.length > 0 && (
           <ul className="grid gap-1">
             {item.tasks.map((t) => (
@@ -149,7 +148,6 @@ function Facts({ item, names }: { item: Item; names: Names }) {
   if (item.kind === "task") {
     return (
       <>
-        {item.day && <p>{`Meeting day: ${formatDay(item.day)}`}</p>}
         <p>{`Status: ${item.done ? "done" : "open"}${item.who ? ` · Owner: ${item.who}` : ""}`}</p>
       </>
     );
@@ -172,8 +170,8 @@ function Facts({ item, names }: { item: Item; names: Names }) {
       : null;
   return (
     <div className="grid gap-1">
-      <p>{`Status: ${item.kind === "ticket" ? item.status : STATE_LABEL[item.state]}`}</p>
-      {person && <p>{`Person: ${person}`}</p>}
+      <p>{item.kind === "ticket" ? `${item.key} · ${item.status}` : STATE_LABEL[item.state]}</p>
+      {person && <p>{person}</p>}
       {item.day && <p>{`${verb} ${formatDay(item.day)}`}</p>}
       {item.quiet !== undefined && <p>{quietText(item.quiet)}</p>}
       {updated && <p>{`Last updated ${updated}`}</p>}
@@ -231,6 +229,11 @@ const dateRight = (day: string | null): Entry["right"] =>
 /** Working days in the state, whole: "3d", "<1d", and nothing when the start is unknown. */
 function daysRight(days: number | null, state: State): Entry["right"] {
   if (days === null) return null;
+  // Finished work took its days; it did not finish that many days ago.
+  if (state === "finished") {
+    if (days < 1) return { text: "<1d", title: "took less than a working day" };
+    return { text: `${days}d`, title: `took ${days} working ${days === 1 ? "day" : "days"}` };
+  }
   if (days < 1) return { text: "<1d", title: `${STATE_LABEL[state]} less than a working day` };
   return { text: `${days}d`, title: `${STATE_LABEL[state]} ${days} working ${days === 1 ? "day" : "days"}` };
 }
@@ -239,7 +242,11 @@ function daysRight(days: number | null, state: State): Entry["right"] {
 function WorkBody({ row, names }: { row: Row; names: Names }) {
   const own = row.ticket ?? row.pulls[0];
   if (!own) return null;
-  const extras = row.ticket ? row.pulls : row.pulls.slice(1);
+  const ticketPull = row.ticket?.pull;
+  // The ticket's own pull request is already in the facts: list it here only when it is not that one.
+  const extras = (row.ticket ? row.pulls : row.pulls.slice(1)).filter(
+    (p) => !(ticketPull && p.title === ticketPull.title && p.url === ticketPull.url),
+  );
   return (
     <>
       <Facts item={own} names={names} />
@@ -348,7 +355,7 @@ function Line({ e, showInitials, byDate }: { e: Entry; showInitials: boolean; by
         />
       )}
       {showInitials && e.memberId !== null && <Initials name={e.name} small />}
-      <bdi className="min-w-0 flex-1 truncate" title={e.title}>
+      <bdi className="min-w-0 flex-1 truncate group-open:whitespace-normal group-open:break-words" title={e.title}>
         {e.title}
       </bdi>
       {e.from && <SourceMark from={e.from} />}
@@ -384,14 +391,11 @@ function EntryRow({
   }
   return (
     <li>
-      <details data-row={e.key} open={e.key === openId} className="ask-row min-w-0" style={rowStyle(place)}>
-        <summary className="flex h-8 min-w-0 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
+      <details data-row={e.key} open={e.key === openId} className="group ask-row min-w-0" style={rowStyle(place)}>
+        <summary className="flex min-h-8 min-w-0 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
           <Line e={e} showInitials={showInitials} byDate={byDate} />
         </summary>
         <div className="mb-1 grid gap-2 pl-5 text-sm text-dim">
-          <p className="break-words text-ink">
-            <bdi>{e.title}</bdi>
-          </p>
           {e.body}
         </div>
       </details>
@@ -579,10 +583,14 @@ function workBars(rows: Row[], parts: Part[], names: Names): Bars {
   return sideColumns(parts, names).map((col) => {
     const counts: Record<State, number> = { finished: 0, inProgress: 0, blocked: 0 };
     for (const r of rows) if (r.memberId === col.id) counts[r.state] += 1;
+    // No rows, and the engine could not count them (an account not linked): unknown, not none.
+    const groups = parts.filter(isWorkPart).flatMap((p) => p.answer.groups.filter((g) => g.memberId === col.id));
+    const unknown =
+      !rows.some((r) => r.memberId === col.id) && groups.length > 0 && groups.every((g) => g.counts === null);
     return {
       key: col.id === null ? "nobody" : `member-${col.id}`,
       name: col.id === null ? "Nobody" : nameOf(names, col.id),
-      counts,
+      counts: unknown ? null : counts,
     };
   });
 }

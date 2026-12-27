@@ -587,7 +587,22 @@ describe("rows open to their facts and actions", () => {
     expect(opened).toMatch(/<details[^>]*data-row="ticket-ORB-12"[^>]*open=""/);
   });
 
-  it("gives a meeting its day and open task, and a task its meeting day", () => {
+  it("shows a ticket's own pull request once when a joined pull request is the same one", () => {
+    const joined: AskItem = {
+      kind: "pull",
+      memberId: 1,
+      day: "2026-01-12",
+      id: "a/b#9",
+      title: "Fix login redirect",
+      url: "https://github.example/a/b/pull/9",
+      state: "inProgress",
+      issueKey: "ORB-12",
+    };
+    const html = page([blocked, joined], "tickets");
+    expect(html.split("Fix login redirect").length - 1).toBe(1);
+  });
+
+  it("gives a meeting its open tasks", () => {
     const todo: AskItem = {
       kind: "task",
       memberId: 1,
@@ -613,8 +628,6 @@ describe("rows open to their facts and actions", () => {
     expect(meetingHtml).toContain("Write the demo");
     expect(meetingHtml).toContain("Open meeting");
 
-    const taskHtml = page([todo], "tasks");
-    expect(taskHtml).toContain(`Meeting day: ${formatDay("2026-01-13")}`);
   });
 
   it("animates rows only inside the no-preference media query", () => {

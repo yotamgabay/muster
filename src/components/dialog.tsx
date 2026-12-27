@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 const VARIANT = {
   center: "m-auto w-[min(34rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
   wide: "m-auto w-[min(60rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
-  card: "m-auto w-[min(44rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
+  card: "m-auto w-[min(44rem,calc(100%-2rem))] min-h-[min(28rem,85dvh)] max-h-[85dvh] rounded-[10px] dialog",
   drawer: "ml-auto mr-0 my-0 h-dvh max-h-dvh max-w-none w-[min(28rem,100%)] drawer",
 };
 

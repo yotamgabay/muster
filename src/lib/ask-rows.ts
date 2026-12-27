@@ -59,12 +59,11 @@ export function workRows(response: Response, names: Names): Row[] {
   const rows: Row[] = [];
   for (const t of tickets) {
     const linked = joined.get(t.key.toUpperCase()) ?? [];
+    const openPull = linked.find((p) => p.state === "inProgress");
     const state: State =
-      t.state === "blocked"
-        ? "blocked"
-        : t.state === "inProgress" || linked.some((p) => p.state === "inProgress")
-          ? "inProgress"
-          : "finished";
+      t.state === "blocked" ? "blocked" : t.state === "inProgress" || openPull ? "inProgress" : "finished";
+    // A finished ticket with an open pull request is in progress: its days and date are the pull request's.
+    const inOpenPull = t.state === "finished" && openPull !== undefined;
     rows.push({
       id: `ticket-${t.key}`,
       state,
@@ -72,8 +71,8 @@ export function workRows(response: Response, names: Names): Row[] {
       pulls: linked,
       memberId: t.memberId,
       title: t.title,
-      day: t.day,
-      days: t.days ?? null,
+      day: inOpenPull ? openPull.day : t.day,
+      days: inOpenPull ? (openPull.days ?? null) : (t.days ?? null),
       from: linked.length > 0 || t.pull ? "both" : "jira",
     });
   }

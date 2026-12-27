@@ -172,22 +172,24 @@ function ChipMenu({ value, children }: { value: string; children: (close: () => 
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, []);
+  // Closing hides the menu's button that had focus, so focus goes back to the chip itself.
   const close = () => {
-    if (ref.current) ref.current.open = false;
+    if (!ref.current) return;
+    ref.current.open = false;
+    ref.current.querySelector("summary")?.focus();
   };
   const onKey = (e: KeyboardEvent<HTMLDetailsElement>) => {
     if (e.key !== "Escape" || !ref.current?.open) return;
     e.preventDefault();
     e.stopPropagation();
     close();
-    ref.current.querySelector("summary")?.focus();
   };
   return (
     <details ref={ref} onKeyDown={onKey} className="relative">
       <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full border border-line bg-panel px-3 text-sm hover:border-ink [&::-webkit-details-marker]:hidden">
         {value}
       </summary>
-      <div className="absolute left-0 top-full z-20 mt-1 grid min-w-52 gap-1 rounded-[10px] border border-line bg-panel p-1 shadow-card">
+      <div className="absolute left-0 top-full z-20 mt-1 grid max-h-64 min-w-52 gap-1 overflow-y-auto rounded-[10px] border border-line bg-panel p-1 shadow-card">
         {children(close)}
       </div>
     </details>
@@ -378,7 +380,8 @@ export function AskPanel({
   const copyText = loaded && hasRows ? asText(summary(loaded, chips.who, activeMembers), loaded, activeMembers) : "";
   const follow = loaded ? followUps(chips, loaded, activeMembers).slice(0, 2) : [];
   const notes = loaded ? notesOf(loaded, activeMembers) : [];
-  const showViews = choices.length > 1 && !(view === "list" && rows < 2);
+  // While the answer loads there are no rows yet; the switch still shows, so the pressed button does not vanish.
+  const showViews = choices.length > 1 && !(loaded !== null && view === "list" && rows < 2);
 
   return (
     <Dialog variant="card" bare open={open} onClose={close} title="Ask Shlomi">
