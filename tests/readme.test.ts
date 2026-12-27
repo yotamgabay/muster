@@ -9,3 +9,15 @@ it("names only buttons the Jira form really shows in the Jira Cloud section", ()
   const form = readFileSync(new URL("../src/app/settings/connections.tsx", import.meta.url), "utf8");
   expect(form).toContain('"Save"');
 });
+
+it("tells the GitHub lead to choose Save after Check connection", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const section = readme.split("### GitHub and GitHub Enterprise")[1]?.split("\n### ")[0] ?? "";
+  const step = section.split("\n").find((line) => line.startsWith("2. ")) ?? "";
+  expect(step).toContain("**Check connection**");
+  expect(step).toContain("**Save**");
+  expect(step.indexOf("**Save**")).toBeGreaterThan(step.indexOf("**Check connection**"));
+  const form = readFileSync(new URL("../src/app/settings/connections.tsx", import.meta.url), "utf8");
+  expect(form).toContain('"Save"');
+  expect(form).toContain('"Check connection"');
+});
