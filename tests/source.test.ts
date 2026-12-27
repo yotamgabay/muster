@@ -8,7 +8,7 @@ import { Trends } from "@/components/trends";
 import { type Attention, type TeamRow, talkingPoints } from "@/lib/brief";
 import { type ActiveFlow, issueFlows } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
-import { trend, type TrendPoint } from "@/lib/trends";
+import { type TrendPoint, trend } from "@/lib/trends";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
 
 /** January 2026: the 5th is a Monday. */
