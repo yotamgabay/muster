@@ -22,7 +22,7 @@ export async function startSummary(id: unknown, model: unknown, fresh: unknown):
   if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
   if (store.runningJob() !== null) return fail("Another summary is still running. Try again when it is finished.");
   const mode = getMode();
-  const { models, problem } = await listModels();
+  const { models, problem } = await listModels(model);
   const meeting = store.getMeeting(id);
   if (!meeting || getMode() !== mode) return fail(GONE);
   if (typeof model !== "string" || !models.some((m) => m.id === model))

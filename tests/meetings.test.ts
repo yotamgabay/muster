@@ -662,6 +662,23 @@ describe("LiteLLM", () => {
     await settled(id);
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
+  it("starts a local summary without waiting for LiteLLM", async () => {
+    db.saveSettings({ llmUrl: server() });
+    const id = await add();
+    const never = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", never);
+    let timer!: ReturnType<typeof setTimeout>;
+    const late = new Promise<string>((ok) => (timer = setTimeout(() => ok("still waiting"), 1000)));
+    try {
+      const started = summaries.startSummary(id, "ollama:small:4b", true);
+      expect(await Promise.race([started, late])).toMatchObject({ ok: true });
+      expect(never).not.toHaveBeenCalled();
+      await settled(id);
+    } finally {
+      clearTimeout(timer);
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("sound", () => {
