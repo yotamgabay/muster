@@ -133,11 +133,13 @@ describe("ticket keys", () => {
     expect(shown("Close ORB-412 today")).toBe("Close ORB-\u2060412 today");
     expect(shown("סגרנו ב-ORB-412")).toBe("סגרנו ב-\u2060ORB-\u2060412");
     expect(unmarked(shown("המשימה ORB-412 הייתה"))).toBe("המשימה ORB-412 הייתה");
+    expect(shown("המשימה MY_APP-412 הייתה")).toBe("המשימה MY_APP-\u2060412 הייתה");
   });
   it("copies a ticket key with no mark inside it", () => {
     expect(copied("המשימה ORB-412 הייתה")).toBe("המשימה ORB-412 הייתה");
     expect(copied("Close ORB-412 today")).toBe("Close ORB-412 today");
     expect(copied("סגרנו ב-ORB-412")).toBe("סגרנו ב-\u2060ORB-412");
+    expect(copied("המשימה MY_APP-412 הייתה")).toBe("המשימה MY_APP-412 הייתה");
   });
 });
 
