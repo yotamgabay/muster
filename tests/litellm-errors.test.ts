@@ -228,7 +228,7 @@ describe("the model list says which case it is", () => {
     db.saveSettings({ summaryModel: "" });
     routes["/v1/models"] = { status: 200, body: '{"data":[]}' };
     const r = await free.freeQuery("how is the team", team);
-    expect(r).toEqual({ kind: "failed", message: expect.stringContaining("This key has no models assigned.") });
+    expect(r).toMatchObject({ kind: "failed", message: expect.stringContaining("This key has no models assigned.") });
     expect(hits).toEqual(["/model/info", "/v1/models", "/model/info", "/v1/models"]);
   });
 

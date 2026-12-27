@@ -16,7 +16,7 @@ import {
   WHATS,
   type What,
 } from "./ask";
-import { addDays, toDay } from "./dates";
+import { addDays, isDay, toDay } from "./dates";
 import { isWorkingDay } from "./metrics";
 import type { Snapshot } from "./types";
 
@@ -26,10 +26,21 @@ export const ASK_EVENT = "muster:ask";
 export const TOUR_EVENT = "muster:tour";
 
 export const PERIODS = ["today", "d5", "d10", "d30", "d90", "sprint"] as const;
-export type Period = (typeof PERIODS)[number];
+/** A period from one day to another, both inclusive. `to` null means until now. */
+export interface PeriodRange {
+  from: string;
+  to: string | null;
+}
+export type Period = (typeof PERIODS)[number] | PeriodRange;
 export const FILTERS = ["all", ...STATES, "quiet"] as const;
 export type Filter = (typeof FILTERS)[number];
 export const CHIP_WHATS = ["work", ...WHATS] as const;
+/** The order of the rows: the longest or slowest work, the oldest start, or the most recent. */
+export const SORTS = ["longest", "oldest", "recent"] as const;
+export type Sort = (typeof SORTS)[number];
+/** The subjects that can be sorted: work, tickets and pull requests. */
+const SORT_WHATS: readonly string[] = ["work", "tickets", "pulls"];
+const LIMIT_MAX = 100;
 
 export interface Chips {
   /** "team" = every active member, and work nobody owns. Otherwise the chosen active members. */
@@ -38,6 +49,10 @@ export interface Chips {
   period: Period;
   filter: Filter;
   view: View;
+  /** Sorted work only. null or unset = not sorted. */
+  sort?: Sort | null;
+  /** How many rows a sort keeps, 1 to 100. null or unset = all of them. */
+  limit?: number | null;
 }
 
 export const DEFAULT_CHIPS: Chips = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
@@ -63,6 +78,8 @@ export function viewsFor(what: Chips["what"]): View[] {
  * two or more people (never one person alone).
  */
 export function viewChoices(chips: Chips): View[] {
+  // A sorted answer is a list: side by side and the chart would not show the order.
+  if (chips.sort) return ["list"];
   const several = Array.isArray(chips.who) && chips.who.length >= 2;
   return viewsFor(chips.what).filter((v) => {
     if (v === "sideBySide") return several;
@@ -71,20 +88,31 @@ export function viewChoices(chips: Chips): View[] {
   });
 }
 
-/** Resets a filter or view that the subject does not have to "all" or "list". */
+/**
+ * Resets a filter or view that the subject does not have to "all" or "list". A sort and a limit only stay for work,
+ * tickets and pull requests; a sorted answer is always a list.
+ */
 export function fix(chips: Chips): Chips {
   const filter = filtersFor(chips.what).includes(chips.filter) ? chips.filter : "all";
   const view = viewsFor(chips.what).includes(chips.view) ? chips.view : "list";
-  return { ...chips, filter, view };
+  const sortable = SORT_WHATS.includes(chips.what);
+  const sort = sortable ? chips.sort : undefined;
+  const limit = sortable ? chips.limit : undefined;
+  return { ...chips, filter, view: sort ? "list" : view, sort, limit };
 }
 
 /**
  * The start and end (inclusive) of a period. The working-day periods count today if it is a working day.
- * Never reaches back past 366 days.
+ * Never reaches back past 366 days. A range that ends in the future ends today.
  */
 export function periodFor(period: Period, snapshot: Snapshot, now: Date): { start: string; end: string } {
   const today = toDay(now);
   const floor = addDays(today, -MAX_BACK);
+  if (typeof period !== "string") {
+    const end = period.to === null || period.to > today ? today : period.to;
+    const start = period.from > floor ? period.from : floor;
+    return { start: start > end ? end : start, end };
+  }
   const calendar = (n: number) => addDays(today, -(n - 1));
   const working = (n: number): string => {
     let found = 0;
@@ -127,6 +155,12 @@ export interface Part {
 export interface Response {
   period: { start: string; end: string };
   parts: Part[];
+  /** The sort asked for, or null. */
+  sort?: Sort | null;
+  /** The limit asked for, or null for all. */
+  limit?: number | null;
+  /** The day from which the answer is complete, when the period reaches further back than the history kept. */
+  since?: string | null;
 }
 
 const SOURCE: Record<What, Part["source"]> = {
@@ -153,6 +187,9 @@ export function respond(input: Chips, data: AnswerData, now: Date): Response | {
   const chips = fix(input);
   const members = data.snapshot.members;
   const period = periodFor(chips.period, data.snapshot, now);
+  // A start earlier than the floor is cut to the floor: the answer then starts there, and says so.
+  const requested = typeof chips.period === "string" ? null : chips.period.from;
+  const clamped = requested !== null && requested < period.start;
   const { states, quiet } = filterInput(chips.filter);
   const wanted: { what: What; states: State[]; quiet: boolean }[] = [];
   if (chips.what === "work") {
@@ -178,18 +215,42 @@ export function respond(input: Chips, data: AnswerData, now: Date): Response | {
     if (!checked.ok) return { error: checked.error };
     parts.push({ source: SOURCE[w.what], answer: answer(checked.query, data, now) });
   }
-  return { period, parts };
+
+  // The start of history Muster has kept, for every part that is missing earlier days; a clamped start is one too.
+  const kept = parts.flatMap((p) =>
+    p.answer.notes.flatMap((n) => (n.code === "partialHistory" && n.since ? [n.since] : [])),
+  );
+  if (clamped) kept.push(period.start);
+  const since = kept.length > 0 ? kept.reduce((latest, d) => (d > latest ? d : latest)) : null;
+  return { period, parts, sort: chips.sort ?? null, limit: chips.limit ?? null, since };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const KEYS = ["who", "what", "period", "filter", "view"];
+const KEYS = ["who", "what", "period", "filter", "view", "sort", "limit"];
+
+/** A period from the chips: a preset, or a range of two days (to may be null: until now). */
+function periodIn(period: unknown): { period: Period } | { error: string } {
+  if (typeof period === "string") {
+    return (PERIODS as readonly unknown[]).includes(period)
+      ? { period: period as Period }
+      : { error: "Unknown period." };
+  }
+  if (!isObject(period)) return { error: "Unknown period." };
+  const extra = Object.keys(period).find((k) => k !== "from" && k !== "to");
+  if (extra !== undefined) return { error: `Unknown field "${extra}" in the period.` };
+  const { from, to } = period;
+  if (!isDay(from)) return { error: "The period start must be a day, as YYYY-MM-DD." };
+  if (to !== null && !isDay(to)) return { error: "The period end must be a day, as YYYY-MM-DD, or null for now." };
+  if (typeof to === "string" && from > to) return { error: "The period starts after it ends." };
+  return { period: { from, to: typeof to === "string" ? to : null } };
+}
 
 /** Checks the chips from the URL or a form. Values only: who must still be active team members (see respond). */
 export function parseChips(input: unknown): { chips: Chips } | { error: string } {
   if (!isObject(input)) return { error: "The question must be an object." };
   const extra = Object.keys(input).find((k) => !KEYS.includes(k));
   if (extra !== undefined) return { error: `Unknown field "${extra}".` };
-  const { who, what, period, filter, view } = input;
+  const { who, what, period: rawPeriod, filter, view, sort, limit } = input;
 
   let whoOut: Chips["who"];
   if (who === "team") whoOut = "team";
@@ -202,17 +263,27 @@ export function parseChips(input: unknown): { chips: Chips } | { error: string }
   } else return { error: "Choose the team or one or more people." };
 
   if (!(CHIP_WHATS as readonly unknown[]).includes(what)) return { error: "Unknown subject." };
-  if (!(PERIODS as readonly unknown[]).includes(period)) return { error: "Unknown period." };
+  const checkedPeriod = periodIn(rawPeriod);
+  if ("error" in checkedPeriod) return checkedPeriod;
   if (!(FILTERS as readonly unknown[]).includes(filter)) return { error: "Unknown filter." };
   if (!(VIEWS as readonly unknown[]).includes(view)) return { error: "Unknown view." };
 
-  return {
-    chips: {
-      who: whoOut,
-      what: what as Chips["what"],
-      period: period as Period,
-      filter: filter as Filter,
-      view: view as View,
-    },
+  const out: Chips = {
+    who: whoOut,
+    what: what as Chips["what"],
+    period: checkedPeriod.period,
+    filter: filter as Filter,
+    view: view as View,
   };
+  if (sort !== undefined) {
+    if (sort !== null && !(SORTS as readonly unknown[]).includes(sort)) return { error: "Unknown sort." };
+    out.sort = sort as Sort | null;
+  }
+  if (limit !== undefined) {
+    if (limit !== null && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > LIMIT_MAX)) {
+      return { error: `The limit must be a whole number from 1 to ${LIMIT_MAX}.` };
+    }
+    out.limit = limit as number | null;
+  }
+  return { chips: out };
 }

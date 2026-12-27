@@ -103,7 +103,7 @@ describe("the answer is checked strictly", () => {
     ["the cannot answer", '{"cannot":true}'],
   ])("refuses %s", async (_, content) => {
     says(content);
-    expect(await ask("something")).toEqual({ kind: "cannot" });
+    expect(await ask("something")).toMatchObject({ kind: "cannot", part: "something" });
   });
 
   it("refuses a name that two active members share", async () => {
@@ -112,7 +112,106 @@ describe("the answer is checked strictly", () => {
       { id: 2, name: "Dana Cohen", active: true },
     ];
     says(JSON.stringify({ ...ok, who: ["Dana Cohen"] }));
-    expect(await ask("what did Dana do", twins)).toEqual({ kind: "cannot" });
+    expect(await ask("what did Dana do", twins)).toMatchObject({ kind: "cannot" });
+  });
+});
+
+describe("ranges, sorts and what the model cannot answer", () => {
+  const range = { from: "2026-09-01", to: null };
+
+  it("accepts a range and a sort, and a reply without them", async () => {
+    says(
+      JSON.stringify({
+        who: ["Ana Levi"],
+        what: "work",
+        period: range,
+        filter: "all",
+        view: "list",
+        sort: "longest",
+        limit: 1,
+      }),
+    );
+    expect(await ask("what is Ana's longest task from September until now")).toEqual({
+      kind: "chips",
+      chips: { who: [1], what: "work", period: range, filter: "all", view: "list", sort: "longest", limit: 1 },
+    });
+    says(JSON.stringify({ ...ok, period: { from: "2026-09-01", to: "2026-10-31" } }));
+    expect(await ask("from September to October")).toEqual({
+      kind: "chips",
+      chips: { ...ok, who: "team", period: { from: "2026-09-01", to: "2026-10-31" } },
+    });
+  });
+
+  it("reads someone's as the team", async () => {
+    says(
+      JSON.stringify({
+        who: "team",
+        what: "work",
+        period: range,
+        filter: "all",
+        view: "list",
+        sort: "longest",
+        limit: 1,
+      }),
+    );
+    expect(await ask("what is someone's longest task from September until now")).toMatchObject({
+      kind: "chips",
+      chips: { who: "team", sort: "longest", limit: 1, period: range },
+    });
+  });
+
+  it.each([
+    ["a day that does not exist", { ...ok, period: { from: "2026-02-30", to: null } }],
+    ["a start after its end", { ...ok, period: { from: "2026-09-02", to: "2026-09-01" } }],
+    ["an unknown sort", { ...ok, sort: "fastest" }],
+    ["a limit of 0", { ...ok, sort: "longest", limit: 0 }],
+    ["a sort for presence", { ...ok, what: "presence", view: "list", sort: "longest" }],
+  ])("refuses %s", async (_, content) => {
+    says(JSON.stringify(content));
+    expect(await ask("something")).toMatchObject({ kind: "cannot" });
+  });
+
+  it("reads the range and sort directly, and null for the bad ones", () => {
+    const good = { who: "team", what: "work", period: range, filter: "all", view: "list", sort: "oldest", limit: 5 };
+    expect(free.readFree(JSON.stringify(good), team)).toEqual({ ...good, who: "team" });
+    expect(free.readFree(JSON.stringify({ ...good, limit: null, sort: null }), team)).toEqual({
+      ...good,
+      who: "team",
+      sort: null,
+      limit: null,
+    });
+    expect(free.readFree(JSON.stringify({ ...good, sort: "fastest" }), team)).toBeNull();
+    expect(free.readFree(JSON.stringify({ ...good, limit: 0 }), team)).toBeNull();
+    expect(free.readFree(JSON.stringify({ ...good, period: { from: "2026-02-30", to: null } }), team)).toBeNull();
+    const backwards = { ...good, period: { from: "2026-09-02", to: "2026-09-01" } };
+    expect(free.readFree(JSON.stringify(backwards), team)).toBeNull();
+  });
+
+  it("gives the part and a question the rules understand, when the model gives them", async () => {
+    says(JSON.stringify({ cannot: true, part: "quarterly", try: "what is the longest task" }));
+    expect(await ask("Ana reviews quarterly")).toEqual({
+      kind: "cannot",
+      part: "quarterly",
+      suggestion: "what is the longest task",
+    });
+  });
+
+  it("keeps the plain rules' part and question when the model's question is not one they understand", async () => {
+    says(JSON.stringify({ cannot: true, part: "quarterly", try: "tell me a joke" }));
+    expect(await ask("Ana reviews quarterly")).toEqual({
+      kind: "cannot",
+      part: "reviews quarterly",
+      suggestion: "what did Ana Levi do",
+    });
+  });
+
+  it("names ranking people as the part, with the longest task as the question", async () => {
+    says('{"cannot":true}');
+    expect(await ask("who is the slowest")).toEqual({
+      kind: "cannot",
+      part: "who",
+      suggestion: "the longest task",
+    });
   });
 });
 
@@ -126,7 +225,11 @@ describe("what is sent", () => {
     const messages = (call?.body?.messages ?? []) as { role: string; content: string }[];
     expect(messages.map((m) => m.role)).toEqual(["system", "user"]);
     const user = JSON.parse(messages[1]?.content ?? "");
-    expect(user).toEqual({ sentence: "מה חסום", members: ["Ana Levi", "Dana Cohen"] });
+    expect(user).toEqual({
+      sentence: "מה חסום",
+      members: ["Ana Levi", "Dana Cohen"],
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
     expect(JSON.stringify(call?.body)).not.toContain("Old One");
   });
 
@@ -147,6 +250,8 @@ describe("what is sent", () => {
     expect(system).toContain('"all" includes finished work');
     expect(system).toContain('asks for open or unfinished work: if what is pulls or tasks use filter "inProgress"');
     expect(system).toContain('for any other subject reply {"cannot":true}');
+    // Every period in the list is allowed now: the prompt does not refuse a period for being outside it.
+    expect(system).not.toContain("not in the list");
   });
 
   it("uses a saved LiteLLM model without listing the models", async () => {
@@ -169,7 +274,7 @@ describe("what is sent", () => {
     db.saveSettings({ summaryModel: "" });
     models = ["text-embedding-3"];
     const r = await ask("how is the team");
-    expect(r).toEqual({ kind: "failed", message: expect.stringContaining("none of them writes text.") });
+    expect(r).toMatchObject({ kind: "failed", message: expect.stringContaining("none of them writes text.") });
     expect(chatCalls()).toHaveLength(0);
   });
 });
@@ -177,13 +282,13 @@ describe("what is sent", () => {
 describe("no model", () => {
   it("says so without a LiteLLM address, and sends nothing", async () => {
     db.saveSettings({ llmUrl: "" });
-    expect(await ask("how is the team")).toEqual({ kind: "noModel" });
+    expect(await ask("how is the team")).toMatchObject({ kind: "noModel" });
     expect(seen).toHaveLength(0);
   });
 
   it("says so in sample mode, and sends nothing", async () => {
     db.setMode("demo");
-    expect(await ask("how is the team")).toEqual({ kind: "noModel" });
+    expect(await ask("how is the team")).toMatchObject({ kind: "noModel" });
     expect(seen).toHaveLength(0);
   });
 });
@@ -192,13 +297,16 @@ describe("failures say what happened, never the key or the answer", () => {
   it("reports a refused key", async () => {
     reply = { status: 401, content: "" };
     const r = await ask("how is the team");
-    expect(r).toEqual({ kind: "failed", message: expect.stringMatching(/^LiteLLM rejected the key\.\n\nAddress: /) });
+    expect(r).toMatchObject({
+      kind: "failed",
+      message: expect.stringMatching(/^LiteLLM rejected the key\.\n\nAddress: /),
+    });
     expect(JSON.stringify(r)).not.toContain("secret-key");
   });
 
   it("reports a server error", { timeout: 15_000 }, async () => {
     reply = { status: 500, content: "" };
-    expect(await ask("how is the team")).toEqual({
+    expect(await ask("how is the team")).toMatchObject({
       kind: "failed",
       message: expect.stringContaining("LiteLLM failed on its side.\n\nAddress: "),
     });
@@ -207,7 +315,7 @@ describe("failures say what happened, never the key or the answer", () => {
   it("reports a server that never answers", async () => {
     hang = true;
     try {
-      expect(await ask("how is the team", team, 300)).toEqual({
+      expect(await ask("how is the team", team, 300)).toMatchObject({
         kind: "failed",
         message: expect.stringMatching(/^LiteLLM took too long to answer\.\n\nAddress: /),
       });
@@ -276,5 +384,11 @@ describe("the POST route", () => {
     });
     const messages = (chatCalls()[0]?.body?.messages ?? []) as { content: string }[];
     expect(JSON.parse(messages[1]?.content ?? "").sentence).toBe("what is Ana doing");
+  });
+
+  it("answers a refusal with the part and the question that works", async () => {
+    says('{"cannot":true}');
+    const r = await post({ sentence: "who is the slowest" });
+    expect(r).toEqual({ status: 200, body: { kind: "cannot", part: "who", suggestion: "the longest task" } });
   });
 });

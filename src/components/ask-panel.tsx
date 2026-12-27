@@ -21,17 +21,20 @@ import {
   filtersFor,
   fix,
   type Period,
+  type PeriodRange,
   type Response,
+  type Sort,
   TOUR_EVENT,
   viewChoices,
 } from "@/lib/ask-panel";
 import { rowCount } from "@/lib/ask-rows";
 import { asText, followUps, summary } from "@/lib/ask-summary";
+import { formatDay } from "@/lib/dates";
 import { panelMood } from "@/lib/monkey";
 import { type Item, paletteItems } from "@/lib/palette";
 import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
 import type { Ticket } from "@/lib/tickets";
-import { understand } from "@/lib/understand";
+import { notUnderstood, understand } from "@/lib/understand";
 
 const WHAT_LABEL: Record<Chips["what"], string> = {
   work: "Tickets and pull requests",
@@ -52,7 +55,8 @@ const WHAT_SHORT: Record<Chips["what"], string> = {
   meetings: "Meetings",
   tasks: "Tasks",
 };
-const PERIOD_LABEL: Record<Period, string> = {
+type Preset = Exclude<Period, PeriodRange>;
+const PERIOD_LABEL: Record<Preset, string> = {
   today: "Today",
   d5: "Last 5 working days",
   d10: "Last 10 working days",
@@ -60,6 +64,17 @@ const PERIOD_LABEL: Record<Period, string> = {
   d90: "Last 90 days",
   sprint: "Sprint so far",
 };
+/** A period's chip text: the preset's name, or its days ("1 Sep – now", "1–31 Oct"). */
+function periodLabel(period: Period): string {
+  if (typeof period === "string") return PERIOD_LABEL[period];
+  if (period.to === null) return `${formatDay(period.from)} – now`;
+  const sameMonth = period.from.slice(0, 7) === period.to.slice(0, 7);
+  if (sameMonth) return `${formatDay(period.from, { day: "numeric" })}–${formatDay(period.to)}`;
+  return `${formatDay(period.from)} – ${formatDay(period.to)}`;
+}
+const SORT_LABEL: Record<Sort, string> = { longest: "Longest", oldest: "Oldest", recent: "Most recent" };
+/** The subjects a sort can apply to. A sort with any other subject sets the subject to work (see change). */
+const SORTABLE_WHATS: Chips["what"][] = ["work", "tickets", "pulls"];
 const FILTER_LABEL: Record<Filter, string> = {
   all: "All",
   finished: "Finished",
@@ -74,7 +89,7 @@ const VIEW_LABEL: Record<View, string> = {
   chart: "Chart",
 };
 const WHATS: Chips["what"][] = ["work", "tickets", "pulls", "reviews", "presence", "meetings", "tasks"];
-const PERIODS = Object.keys(PERIOD_LABEL) as Period[];
+const PERIODS = Object.keys(PERIOD_LABEL) as Preset[];
 
 /** How long Shlomi talks after an answer arrives. */
 const TALK_MS = 2400;
@@ -96,18 +111,18 @@ type Load =
   | { status: "error"; message: string }
   | { status: "failed" };
 
-/** What the panel says after a sentence that does not lead to a page, a ticket, or a chip change. */
+/**
+ * What the panel says after a sentence that does not lead to a page, a ticket, or a chip change. "unheard" names the
+ * part not understood and one question that works (it runs when pressed). `detail` is the model's error, if any.
+ */
 type Said =
-  | { kind: "unknown" }
+  | { kind: "unheard"; part: string; suggestion: string; detail?: string; model?: boolean }
   | { kind: "record" }
   | { kind: "choose"; items: Item[] }
   | { kind: "thinking" }
   | { kind: "note"; text: string }
   | null;
 
-const STILL_WORKS = "These still work: open Sprint, find ORB-12, what is blocked, start a recording.";
-const CANNOT =
-  "I can't show that. I can show tickets, pull requests, reviews, presence, meetings or tasks, for the team or people on it, for today, the last 5 or 10 working days, 30 or 90 days, or the sprint. I can't change data.";
 const TICKET_KEY = /^[a-z][a-z0-9]*-\d+$/i;
 
 /** The icon of a view: list, two columns, a day line, bars. */
@@ -205,10 +220,13 @@ export function AskPanel({
   members,
   meetings,
   tickets,
+  reach,
 }: {
   members: { id: number; name: string; role: string; active: boolean }[];
   meetings: { id: number; title: string; day: string }[];
   tickets: Ticket[];
+  /** How far back Muster keeps history (historyDays), and how far the last sync reached (synced). */
+  reach: { historyDays: number; synced: number };
 }) {
   const router = useRouter();
   const { id: recordingId, status } = useRecorder();
@@ -291,7 +309,18 @@ export function AskPanel({
   const change = (next: Partial<Chips>) => {
     round.current++;
     setSaid(null);
-    setChips((c) => fix({ ...c, ...next }));
+    setChips((c) => {
+      const merged: Chips = { ...c, ...next };
+      // A sort is about work. A subject that cannot be sorted, chosen now, drops the sort, so the choice sticks; a sort
+      // alone ("the longest one") with such a subject asks for work.
+      if (merged.sort && !SORTABLE_WHATS.includes(merged.what)) {
+        if (next.what !== undefined) {
+          merged.sort = null;
+          merged.limit = null;
+        } else merged.what = "work";
+      }
+      return fix(merged);
+    });
   };
   const close = () => {
     round.current++;
@@ -300,9 +329,10 @@ export function AskPanel({
 
   /** Asks LiteLLM what a sentence the plain rules missed means. Only a reply from the same round is shown. */
   const askFree = (sentence: string, mine: number) => {
-    const say = (line: string) => {
-      if (mine === round.current) setSaid({ kind: "note", text: line });
+    const say = (line: Said) => {
+      if (mine === round.current) setSaid(line);
     };
+    const note = { kind: "note" as const, text: "Muster did not answer." };
     fetch("/api/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -315,18 +345,14 @@ export function AskPanel({
         if (free?.kind === "chips") {
           setChips(fix(free.chips));
           setSaid(null);
-        } else if (free?.kind === "cannot") say(CANNOT);
+        } else if (free?.kind === "cannot") say({ kind: "unheard", part: free.part, suggestion: free.suggestion });
         else if (free?.kind === "noModel")
-          say(
-            `I didn't understand that. Free sentences need a model: ${demo ? "switch to your own data and connect LiteLLM" : "connect LiteLLM under Settings"}. ${STILL_WORKS}`,
-          );
-        else if (free?.kind === "failed") {
-          // The sentence first, with the note that the rest still works; the facts after it, under Details.
-          const [sentence, ...facts] = free.message.split("\n\n");
-          say(`${sentence} ${STILL_WORKS}${facts.length ? `\n\n${facts.join("\n\n")}` : ""}`);
-        } else say(`Muster did not answer. ${STILL_WORKS}`);
+          say({ kind: "unheard", part: free.part, suggestion: free.suggestion, model: true });
+        else if (free?.kind === "failed")
+          say({ kind: "unheard", part: free.part, suggestion: free.suggestion, detail: free.message });
+        else say(note);
       })
-      .catch(() => say(`Muster did not answer. ${STILL_WORKS}`));
+      .catch(() => say(note));
   };
 
   const go = (it: Item) => {
@@ -342,23 +368,31 @@ export function AskPanel({
     router.push(it.href);
   };
 
-  const run = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
+  /** Runs one sentence: a page, a ticket, a choice, a chip change, or the free sentence (LiteLLM) when the rules miss it. */
+  const runText = (raw: string) => {
     round.current++;
     const mine = round.current;
-    const u = understand(text, { members: activeMembers, items });
+    const u = understand(raw, { members: activeMembers, items });
     setSaid(null);
-    const sentence = text.trim();
+    const sentence = raw.trim();
     if (u.kind === "go") go(u.item);
     else if (u.kind === "choose") setSaid({ kind: "choose", items: u.items });
     else if (u.kind === "ask") change(u.chips);
     else if (u.kind === "record") setSaid({ kind: "record" });
-    else if (sentence === "" || TICKET_KEY.test(sentence)) setSaid({ kind: "unknown" });
-    else {
+    else if (sentence === "") return;
+    else if (TICKET_KEY.test(sentence)) {
+      // The whole key is the part: "ORB-999" is not a thing the rules could read.
+      const { suggestion } = notUnderstood(sentence, activeMembers, items);
+      setSaid({ kind: "unheard", part: sentence, suggestion });
+    } else {
       setSaid({ kind: "thinking" });
       askFree(sentence, mine);
     }
+  };
+  const run = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    runText(text);
   };
 
   const recording = items.find((i) => i.id === "recording");
@@ -380,6 +414,13 @@ export function AskPanel({
   const copyText = loaded && hasRows ? asText(summary(loaded, chips.who, activeMembers), loaded, activeMembers) : "";
   const follow = loaded ? followUps(chips, loaded, activeMembers).slice(0, 2) : [];
   const notes = loaded ? notesOf(loaded, activeMembers) : [];
+  // Under "Since": widen the history in Settings. Not when 180 days are kept and synced; "Sync" when the widening is not synced.
+  const reachLabel: string | null =
+    reach.historyDays === 180 && reach.synced >= 180
+      ? null
+      : reach.synced < reach.historyDays
+        ? "Sync in Settings"
+        : "Look further back";
   // While the answer loads there are no rows yet; the switch still shows, so the pressed button does not vanish.
   const showViews = choices.length > 1 && !(loaded !== null && view === "list" && rows < 2);
 
@@ -431,11 +472,35 @@ export function AskPanel({
           <Explain text={said.text} />
         </div>
       )}
-      {said?.kind === "unknown" && (
-        <p className="mt-3 text-sm">
-          I didn&apos;t understand that. Try: open Sprint, find ORB-12, what is blocked, start a recording. I can&apos;t
-          change data.
-        </p>
+      {said?.kind === "unheard" && (
+        <div className="mt-3 grid gap-2 text-sm">
+          {said.part !== "" && <p>{`Not understood: “${said.part}”`}</p>}
+          {said.detail && <Explain text={said.detail} />}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className={toggleClass}
+              onClick={() => {
+                setText(said.suggestion);
+                runText(said.suggestion);
+              }}
+            >
+              {said.suggestion}
+            </button>
+            {said.model && (
+              <button
+                type="button"
+                className="text-dim underline underline-offset-2"
+                onClick={() => {
+                  close();
+                  router.push("/settings#llm");
+                }}
+              >
+                Connect LiteLLM
+              </button>
+            )}
+          </div>
+        </div>
       )}
       {said?.kind === "choose" && (
         <ul className="mt-3 grid gap-1">
@@ -575,7 +640,7 @@ export function AskPanel({
           )}
         </ChipMenu>
 
-        <ChipMenu value={PERIOD_LABEL[chips.period]}>
+        <ChipMenu value={periodLabel(chips.period)}>
           {(close) =>
             PERIODS.map((p) => (
               <button
@@ -593,6 +658,21 @@ export function AskPanel({
             ))
           }
         </ChipMenu>
+
+        {chips.sort && (
+          <span className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line bg-panel pl-3 pr-1 text-sm">
+            {`${SORT_LABEL[chips.sort]}${chips.limit ? ` · ${chips.limit}` : ""}`}
+            <button
+              type="button"
+              aria-label="Remove sort"
+              title="Remove sort"
+              onClick={() => change({ sort: null, limit: null })}
+              className="grid size-7 place-items-center rounded-full text-dim hover:bg-sunk hover:text-ink"
+            >
+              ×
+            </button>
+          </span>
+        )}
 
         <ChipMenu value={whatValue}>
           {(close) => (
@@ -650,6 +730,28 @@ export function AskPanel({
       </div>
 
       <div className="mt-4">
+        {loaded?.since && (
+          <p className="mb-3 flex flex-wrap items-center gap-3 text-sm text-dim">
+            {`Since ${formatDay(loaded.since)}`}
+            {reachLabel !== null && (
+              <button
+                type="button"
+                className="text-ink underline underline-offset-2"
+                onClick={() => {
+                  close();
+                  // Syncing is on the Connections tab; the history window is on the Workflow tab.
+                  router.push(
+                    reachLabel === "Sync in Settings"
+                      ? "/settings?tab=connections"
+                      : "/settings?tab=workflow#historyDays",
+                  );
+                }}
+              >
+                {reachLabel}
+              </button>
+            )}
+          </p>
+        )}
         {loaded && <AskAnswer response={loaded} members={activeMembers} view={view} openId={openId ?? undefined} />}
         {load.status === "error" && <p className="text-dim">{load.message}</p>}
         {load.status === "failed" && (

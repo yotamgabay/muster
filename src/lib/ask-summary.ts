@@ -3,8 +3,8 @@
  * copy. Pure and client-safe. Every figure comes from the answer; nothing is ranked or scored.
  */
 import type { Answer, State, TaskItem, TicketItem } from "./ask";
-import { type Chips, type Part, type Response, viewsFor } from "./ask-panel";
-import { workRows } from "./ask-rows";
+import { type Chips, type Part, type Response, type Sort, viewsFor } from "./ask-panel";
+import { type Row, workRows } from "./ask-rows";
 import { formatDay } from "./dates";
 import { PRESENCE } from "./types";
 
@@ -60,6 +60,24 @@ export function openOnly(answer: Answer): boolean {
 }
 
 /**
+ * The sentence for a sorted answer: the one row with its figure ("Dana Cohen: longest ORB-12, 14 working days."), or how
+ * many rows there are ("Team: 5 longest."). With no row that can be measured, it says so.
+ */
+function sortedSentence(rows: Row[], sort: Sort, head: string): string {
+  const word = sort === "longest" ? "longest" : sort === "oldest" ? "oldest" : "most recent";
+  if (rows.length === 0) {
+    return sort === "recent" ? "Nothing found for this period." : "No work with a known start date.";
+  }
+  if (rows.length > 1) return `${head}: ${rows.length} ${word}.`;
+  const [row] = rows;
+  if (!row) return "Nothing found for this period.";
+  const name = row.ticket ? row.ticket.key : row.title;
+  if (sort === "longest") return `${head}: ${word} ${name}, ${plural(row.worked ?? 0, "working day")}.`;
+  if (sort === "oldest") return `${head}: ${word} ${name}${row.started ? `, started ${formatDay(row.started)}` : ""}.`;
+  return `${head}: ${word} ${name}${row.day ? `, ${formatDay(row.day)}` : ""}.`;
+}
+
+/**
  * The one sentence that opens an answer: "Ana Levi: 2 finished, 1 blocked." Work is counted in rows, so a ticket and
  * its pull requests count once. A part with no data says so; a part whose account is not linked for everyone chosen
  * says that, never zero. With nothing to count, the sentence says nothing was found (or nothing is open now).
@@ -93,8 +111,17 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
   }
   sentences.unshift(...noDataParts.map((p) => `${p.source} has no data for this question yet.`));
 
-  const phrases: string[] = [];
   const work = counted.filter(isWork);
+  if (response.sort && work.length > 0) {
+    const rows = workRows({ ...response, parts: work }, members);
+    // Only a sort with no work at all says nothing was found; a sort with work that cannot be measured says why.
+    if (rows.length === 0 && workRows({ ...response, parts: work, sort: null, limit: null }, members).length === 0) {
+      return [...sentences, "Nothing found for this period."].join(" ");
+    }
+    return [...sentences, sortedSentence(rows, response.sort, head)].join(" ");
+  }
+
+  const phrases: string[] = [];
   if (work.length > 0) {
     const rows = workRows({ ...response, parts: work }, members);
     const count = (st: State) => rows.filter((r) => r.state === st).length;
@@ -118,9 +145,12 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
  */
 export function followUps(chips: Chips, response: Response, members: Names): FollowUp[] {
   const out: FollowUp[] = [];
-  const blocked = response.parts
-    .flatMap((p) => p.answer.items)
-    .filter((i): i is TicketItem => i.kind === "ticket" && i.state === "blocked");
+  // A sorted answer offers only a ticket that its rows show, so the button always finds it on screen.
+  const blocked: TicketItem[] = response.sort
+    ? workRows(response, members).flatMap((r) => (r.ticket?.state === "blocked" ? [r.ticket] : []))
+    : response.parts
+        .flatMap((p) => p.answer.items)
+        .filter((i): i is TicketItem => i.kind === "ticket" && i.state === "blocked");
   const stuck = blocked.reduce<TicketItem | null>(
     (best, i) => (best === null || (i.day ?? "9999") < (best.day ?? "9999") ? i : best),
     null,
@@ -135,10 +165,13 @@ export function followUps(chips: Chips, response: Response, members: Names): Fol
     if (me !== undefined && next && next.id !== me) {
       out.push({
         kind: "compare",
+        // Two people side by side: not sorted, so each person's rows show, not one row of one of them.
         chips: {
           ...chips,
           who: [me, next.id],
           view: viewsFor(chips.what).includes("sideBySide") ? "sideBySide" : "list",
+          sort: null,
+          limit: null,
         },
         label: `Compare with ${next.name}`,
       });
@@ -156,6 +189,16 @@ export function asText(sentence: string, response: Response, members: Names): st
   const link = (url: string): string => (/^https:\/\//.test(url) ? ` ${url}` : "");
   const on = (day: string | null): string => (day ? `, ${formatDay(day)}` : "");
   const lines: string[] = [sentence];
+  if (response.sort) {
+    // A sorted answer copies its shown rows only, in their order, each with its working days.
+    for (const r of workRows(response, members)) {
+      const title = r.ticket ? `${r.ticket.key} ${r.title}` : r.title;
+      const days = r.worked === null ? "" : `, ${plural(r.worked, "working day")}`;
+      const url = r.ticket?.url ?? r.pulls[0]?.url ?? "";
+      lines.push(`- ${title}: ${who(r.memberId)}, ${STATE_TEXT[r.state]}${days}${link(url)}`);
+    }
+    return lines.join("\n");
+  }
   for (const part of response.parts) {
     for (const i of part.answer.items) {
       if (i.kind === "ticket") {
