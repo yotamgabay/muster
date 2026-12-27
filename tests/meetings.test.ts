@@ -73,6 +73,14 @@ const PART = JSON.stringify({
   problems: [{ text: "Slow reviews", line: 1 }],
 });
 const FINAL = JSON.stringify({ summary: "All in all, reviews.", changes: [{ text: "Name a reviewer", line: 1 }] });
+/** A part whose one to-do goes to the speaker of line 1, as the request names that speaker. */
+const echoLine1 = (a: Ask) =>
+  JSON.stringify({
+    notes: "Reviews are slow.",
+    decisions: [],
+    todos: [{ text: "Follow up", who: a.text.match(/^\[1\] ([^:]*):/)?.[1] ?? "", line: 2 }],
+    problems: [],
+  });
 
 const about = { title: "Retro", day: "2026-01-05", kind: "retro" };
 const words = "a".repeat(400);
@@ -596,6 +604,59 @@ describe("the summary", () => {
     await settled(id);
     expect(asked.some((a) => a.text.startsWith("[1] "))).toBe(false);
     expect(store.getMeeting(id)?.summary).not.toBe("");
+  });
+  it("Go on gives a task to the right voice after a member is renamed", async () => {
+    const id = await add();
+    const noor = db.saveMember({
+      name: "Noor",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const voice = store.listVoices(id)[0]!;
+    await actions.setVoice(voice.id, noor, "", "live");
+    let failFinal = true;
+    reply = (a) => (a.text.startsWith("Notes:") ? (failFinal ? 500 : FINAL) : echoLine1(a));
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    db.saveMember({
+      id: noor,
+      name: "Noor K.",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    failFinal = false;
+    await summaries.startSummary(id, "ollama:small:4b", false, "live");
+    await settled(id);
+    const todo = store.listPoints(id).find((p) => p.kind === "todo" && p.text === "Follow up");
+    expect(todo?.voiceId).toBe(voice.id);
+  });
+  it("Go on gives a task to the right voice when a voice was named while the summary ran", async () => {
+    const id = (await actions.importMeeting(about, long(2))).id!;
+    const voice = store.listVoices(id)[0]!;
+    let release = () => {};
+    const gate = new Promise<void>((ok) => (release = ok));
+    let failFinal = true;
+    reply = (a) => (a.text.startsWith("Notes:") ? (failFinal ? 500 : FINAL) : gate.then(() => echoLine1(a)));
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    store.nameVoice(voice.id, { name: "Dana" });
+    release();
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    failFinal = false;
+    await summaries.startSummary(id, "ollama:small:4b", false, "live");
+    await settled(id);
+    const todo = store.listPoints(id).find((p) => p.kind === "todo" && p.text === "Follow up");
+    expect(todo?.voiceId).toBe(voice.id);
   });
   it("runs one at a time and stops when asked", async () => {
     const [a, b] = [await add(), await add()];
