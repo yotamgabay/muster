@@ -201,7 +201,7 @@ describe("ranges, sorts and what the model cannot answer", () => {
     expect(await ask("Ana reviews quarterly")).toEqual({
       kind: "cannot",
       part: "reviews quarterly",
-      suggestion: "what is Ana Levi's work",
+      suggestion: "what did Ana Levi do",
     });
   });
 

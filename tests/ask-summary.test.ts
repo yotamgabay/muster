@@ -311,7 +311,7 @@ describe("follow-ups", () => {
       {
         kind: "compare",
         label: "Compare with Ben Katz",
-        chips: { ...ana, who: [1, 2], view: "sideBySide" },
+        chips: { ...ana, who: [1, 2], view: "sideBySide", sort: null, limit: null },
       },
     ]);
     const dana = chipsFor({ who: [3], what: "tickets", view: "list" });
