@@ -87,6 +87,7 @@ function closingEffect(talk: unknown, headsUp: HeadsUp | null, muted: boolean, r
   hooks.effects.length = 0;
   Monkey();
   const closing = hooks.effects[3];
+  if (closing === undefined) throw new Error("Monkey renders no closing effect");
   closing();
   return hooks.slots[0];
 }
