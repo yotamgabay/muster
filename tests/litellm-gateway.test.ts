@@ -9,7 +9,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 // A fake company gateway: LiteLLM sits behind it, reached through a path that carries the real address.
 const PREFIX = "/forward/https://litellm.example.com";
-type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse";
+type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse" | "bearerRefuse";
 type Seen = { url: string; key: string | string[] | undefined; auth: string | undefined };
 const dir = mkdtempSync(join(tmpdir(), "muster-litellm-gateway-"));
 const ANSWER = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
@@ -50,6 +50,14 @@ function gateway(req: IncomingMessage, res: ServerResponse) {
   if (mode === "refuse" && path === "/v1/chat/completions") {
     if (xkey === key) return res.writeHead(403).end('{"error":"team may not use this model"}');
     return res.writeHead(401).end('{"error":"gateway sign-in"}');
+  }
+  if (mode === "bearerRefuse" && path === "/v1/chat/completions") {
+    if (auth === `Bearer ${key}`) return res.writeHead(403).end('{"error":"team may not use this model"}');
+    return res.writeHead(401).end('{"error":"no api key"}');
+  }
+  if (mode === "bearerRefuse" && (path === "/model/info" || path === "/v1/models")) {
+    if (auth === `Bearer ${key}`) return res.writeHead(403).end('{"error":"team may not use this model"}');
+    return res.writeHead(401).end('{"error":"no api key"}');
   }
   const allowed =
     mode === "bearer" ? auth === `Bearer ${key}` : mode === "key" ? xkey === key && auth === undefined : xkey === key;
@@ -168,6 +176,15 @@ describe("a refused chat request", () => {
     expect(r.message).toContain("Status: 403");
     expect(r.message).not.toContain("gateway sign-in");
   });
+
+  it("shows the 403 of a Bearer-only server, not the first 401", async () => {
+    mode = "bearerRefuse";
+    const r = await check.checkLlmModel(form({ model: "team/chat" }));
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("team may not use this model");
+    expect(r.message).toContain("Status: 403");
+    expect(r.message).not.toContain("rejected the key");
+  });
 });
 
 describe("the model list", () => {
@@ -214,6 +231,14 @@ describe("the model list", () => {
     ];
     v1 = { data: [...kept, ...skipped].map((id) => ({ id })) };
     expect(await litellm.chatModels(access())).toEqual(kept);
+  });
+
+  it("shows the 403 of a Bearer-only server on the list paths, not the first 401", async () => {
+    mode = "bearerRefuse";
+    const err = await litellm.chatModels(access()).catch((e: unknown) => e);
+    expect(String(err)).toContain("team may not use this model");
+    expect(String(err)).toContain("Status: 403");
+    expect(String(err)).not.toContain("rejected the key");
   });
 
   it("keeps the address exactly, including the // inside its path", async () => {
