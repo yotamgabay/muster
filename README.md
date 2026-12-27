@@ -77,7 +77,7 @@ Muster can use the [GitHub CLI](https://cli.github.com) you are already signed i
    gh auth login --hostname github.yourcompany.com
    ```
 
-2. In **Settings**, enter the same host and the repositories to follow, then choose **Check connection**.
+2. In **Settings**, enter the same host and the repositories to follow. Choose **Check connection** to try the sign-in, then choose **Save**: checking alone does not keep what you entered.
 
 This is built for github.com, `*.ghe.com` and self-hosted servers. You can also paste a read-only token instead; a fine-grained token also needs read access to pull requests, checks and commit statuses. Without checks the rest is still read. If your company uses a VPN, connect to it before you sync.
 
