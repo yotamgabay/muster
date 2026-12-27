@@ -1,11 +1,10 @@
 "use client";
 import Link from "next/link";
-import { syncConnected } from "./settings/actions";
-import { useAction } from "./settings/form";
+import { requestSync, useAction } from "./settings/form";
 
 /** One quiet line on Today: how old the data is, and one button that syncs everything connected. */
 export function SyncLine({ updated, failed }: { updated: string; failed: string | null }) {
-  const { pending, result, run } = useAction();
+  const { pending, result, runSync } = useAction();
   // A failure from this press is shown once, even before the page reloads with the same news.
   const problem = failed ?? (result && !result.ok ? result.message : null);
   return (
@@ -27,7 +26,7 @@ export function SyncLine({ updated, failed }: { updated: string; failed: string 
       <button
         type="button"
         disabled={pending}
-        onClick={() => run("sync", syncConnected)}
+        onClick={() => runSync(() => requestSync("all"))}
         className="min-h-8 font-medium text-ink underline underline-offset-2"
       >
         {pending ? "Syncing…" : "Sync now"}
