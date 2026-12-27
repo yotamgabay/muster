@@ -149,9 +149,7 @@ describe("nothing shows words before a click", () => {
     };
     const cheer = cheerFor([sprint], new Date());
     expect(cheer).not.toBeNull();
-    const html = renderToStaticMarkup(
-      createElement(MonkeyProvider, { muted: false, cheer }, createElement(Monkey)),
-    );
+    const html = renderToStaticMarkup(createElement(MonkeyProvider, { muted: false, cheer }, createElement(Monkey)));
     expect(html).not.toContain('role="status"');
     expect(html).not.toContain("closed with nothing left over");
     expect(html).not.toContain("Got it");
@@ -319,7 +317,9 @@ function node(tag: string, o: { href?: string; text?: string; parent?: FakeNode;
 }
 const page = (...all: FakeNode[]) => ({
   querySelectorAll: (selector: string) =>
-    all.filter((n) => (selector === "a[href]" ? n.tag === "a" && n.href !== undefined : selector.split(", ").includes(n.tag))),
+    all.filter((n) =>
+      selector === "a[href]" ? n.tag === "a" && n.href !== undefined : selector.split(", ").includes(n.tag),
+    ),
 });
 
 describe("findTarget", () => {

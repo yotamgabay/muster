@@ -120,9 +120,7 @@ export function findTarget<T extends PageHit>(
   }
   if (want.ref === "") return null;
   const name = new RegExp(`${want.ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d)`);
-  const row = Array.from(root.querySelectorAll("li, tr")).find(
-    (el) => outside(el) && name.test(el.textContent ?? ""),
-  );
+  const row = Array.from(root.querySelectorAll("li, tr")).find((el) => outside(el) && name.test(el.textContent ?? ""));
   if (!row) return null;
   return (row.closest("li, tr") ?? row) as T;
 }

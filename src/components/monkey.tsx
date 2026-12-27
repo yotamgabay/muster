@@ -1,15 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  createContext,
-  type PropsWithChildren,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { toDay } from "@/lib/dates";
 import {
@@ -250,7 +242,8 @@ export function Monkey() {
   const tilt = useRef<Animation | null>(null);
   // True while he is away from home, so that he only flies home when he has left it.
   const away = useRef(false);
-  const current: HeadsUp | null = talk === null ? null : talk.kind === "heads" ? talk.item : (talk.items[talk.at] ?? null);
+  const current: HeadsUp | null =
+    talk === null ? null : talk.kind === "heads" ? talk.item : (talk.items[talk.at] ?? null);
   const aimHref = current?.href ?? null;
   const aimName = current?.ref ?? "";
 
@@ -284,7 +277,11 @@ export function Monkey() {
     });
     tilt.current =
       lean.current?.animate(
-        [{ transform: "rotate(0deg)" }, { transform: `rotate(${toDy < fromDy ? -12 : 12}deg)` }, { transform: "rotate(0deg)" }],
+        [
+          { transform: "rotate(0deg)" },
+          { transform: `rotate(${toDy < fromDy ? -12 : 12}deg)` },
+          { transform: "rotate(0deg)" },
+        ],
         { duration: 1300, easing: "ease-in-out" },
       ) ?? null;
   }, []);
