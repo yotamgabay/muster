@@ -148,6 +148,9 @@ describe("adding a meeting", () => {
       expect((await actions.tickPoint(points[0]!.id, true, "live")).ok).toBe(false);
       expect((await actions.removePoint(points[0]!.id, "live")).ok).toBe(false);
       expect((await summaries.startSummary(1, "ollama:small:4b", true, "live")).ok).toBe(false);
+      expect((await actions.stopSummary(1, "live")).ok).toBe(false);
+      expect((await actions.stopTranscript(1, "live")).ok).toBe(false);
+      expect((await actions.removeSound(1, "live")).ok).toBe(false);
       expect(store.listVoices(1)).toEqual(voices);
       expect(store.listPoints(1)).toEqual(points);
       expect((await actions.removeMeeting(1, "live")).ok).toBe(false);
