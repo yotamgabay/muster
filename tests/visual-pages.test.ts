@@ -23,9 +23,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
 
 const count = (html: string, s: string) => html.split(s).length - 1;
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** True when `text` sits inside an "i" popover, so the page itself does not show it. */
-const inPopover = (html: string, text: string) => new RegExp(`popover="auto"[^>]*>[^<]*${escape(text)}`).test(html);
+const inPopover = (html: string, text: string) => new RegExp(`popover="auto"[^>]*>[^<]*${escapeRegExp(text)}`).test(html);
 
 // Review panel: the figures lead, the explaining sentences sit behind the "i" mark.
 const period: ReviewPeriods = {
