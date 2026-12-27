@@ -194,6 +194,10 @@ describe("the model list", () => {
       "rerank-english-v3.0",
       "omni-moderation-latest",
       "team/embed",
+      "gemini/gemini-embedding-001",
+      "gemini-2.5-flash-image",
+      "chatgpt-image-latest",
+      "jina-reranker-v2-base-multilingual",
     ];
     v1 = { data: [...kept, ...skipped].map((id) => ({ id })) };
     expect(await litellm.chatModels(access())).toEqual(kept);
