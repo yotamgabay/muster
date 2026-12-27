@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type TeamRowView, TeamTable } from "@/app/team/team-table";
 import { toggleClass } from "@/components/ask-tiles";
 import { Tabs } from "@/components/tabs";
-import { Figure, Panel } from "@/components/ui";
+import { Figure, Info, Panel } from "@/components/ui";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
@@ -57,6 +57,13 @@ describe("Troop look: section labels and figures", () => {
     const html = renderToStaticMarkup(createElement(Figure, { value: "3", label: "Open" }));
     expect(html).toContain("font-extrabold");
     expect(html).not.toContain("font-medium tabular-nums");
+  });
+
+  it("keeps the note behind an Info mark out of uppercase, even inside a label", () => {
+    const html = renderToStaticMarkup(createElement(Info, { children: "x" }));
+    const popover = html.match(/<span[^>]*popover="auto"[^>]*>/)?.[0] ?? "";
+    expect(popover).toContain("normal-case");
+    expect(popover).toContain("tracking-normal");
   });
 
   it("keeps the words typed in the meetings search out of uppercase", () => {

@@ -108,7 +108,7 @@ export default function TodayPage() {
             <Panel
               title={
                 <>
-                  {active.name}
+                  <bdi className="normal-case tracking-normal">{active.name}</bdi>
                   <SourceMark from="jira" />
                 </>
               }
