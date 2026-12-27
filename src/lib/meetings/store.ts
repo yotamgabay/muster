@@ -473,7 +473,7 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first.
     d.prepare(
       `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
-       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND meeting_point.auto = 0 AND v.name <> ''`,
+       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND meeting_point.auto = 0 AND v.name <> '' AND v.suggested = 0`,
     ).run(meetingId);
     // Read before the voices are replaced, so that writing again can still match this meeting's own names.
     const matches = match(t.prints ?? [], remembered(learnt(d)));
@@ -500,22 +500,18 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
   });
 }
-/** What transcribing again would take away: tasks added by hand to voices nobody has named. "" when nothing. */
+/** What transcribing again would take away: tasks added by hand to voices without a confirmed name. "" when nothing. */
 export function ownerWarning(meetingId: number): string {
   const rows = all<{ label: string }>(
-    `SELECT COALESCE(NULLIF(v.label, ''), 'Unknown voice') AS label FROM meeting_point p JOIN voice v ON v.id = p.voiceId
-     WHERE p.meetingId = ? AND p.kind = 'todo' AND p.auto = 0 AND v.name = '' ORDER BY v.id, p.id`,
+    `SELECT COALESCE(NULLIF(v.name, ''), NULLIF(v.label, ''), 'Unknown voice') AS label FROM meeting_point p JOIN voice v ON v.id = p.voiceId
+     WHERE p.meetingId = ? AND p.kind = 'todo' AND p.auto = 0 AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
     meetingId,
   );
   if (!rows.length) return "";
   const n = rows.length;
   const labels = [...new Set(rows.map((r) => r.label))];
   const many = labels.length > 1;
-  return [
-    `${n === 1 ? "1 task you added is" : `${n} tasks you added are`} for ${many ? "voices" : "a voice"} with no name (${labels.join(", ")}).`,
-    `Transcribing again leaves ${n === 1 ? "it without an owner" : "them without an owner"}.`,
-    `To keep the ${n === 1 ? "owner" : "owners"}, name ${many ? "those voices" : "that voice"} under Who is who? on the Summary tab first.`,
-  ].join(" ");
+  return `${n === 1 ? "1 task loses its owner" : `${n} tasks lose their owner`}. Name or confirm ${many ? "these voices" : "this voice"} on the Summary tab first: ${labels.join(", ")}.`;
 }
 /** Changes words of lines. A note whose part holds a changed line was made from the old words, so it goes too. */
 export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text: string }[]): number[] {

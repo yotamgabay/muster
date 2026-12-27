@@ -460,8 +460,8 @@ describe("warning before a task's owner is lost", () => {
     store.addPoint(id, "todo", "Write docs", voice(id, "S2").id);
     const warn = store.ownerWarning(id);
     expect(warn).toContain("1 task");
-    expect(warn).toContain("(S2)");
-    expect(warn).toContain("Who is who?");
+    expect(warn).toContain(": S2.");
+    expect(warn).toContain("Summary tab");
     store.nameVoice(voice(id, "S2").id, { name: "Noor" });
     expect(store.ownerWarning(id)).toBe("");
     store.deleteMeeting(id);
@@ -498,14 +498,14 @@ describe("warning before a task's owner is lost", () => {
     store.addPoint(id, "todo", "Two", voice(id, "S2").id);
     const one = store.ownerWarning(id);
     expect(one).toContain("2 tasks");
-    expect(one.split("(S2)")).toHaveLength(2);
-    expect(one).toContain("that voice");
-    expect(one).toContain("owners");
+    expect(one.split("S2")).toHaveLength(2);
+    expect(one).toContain("this voice");
+    expect(one).toContain("lose their owner");
     store.addPoint(id, "todo", "Three", voice(id, "S1").id);
     const two = store.ownerWarning(id);
     expect(two).toContain("3 tasks");
-    expect(two).toContain("(S1, S2)");
-    expect(two).toContain("those voices");
+    expect(two).toContain(": S1, S2.");
+    expect(two).toContain("these voices");
     store.deleteMeeting(id);
   });
   it("still warns about a task that is done", () => {
@@ -533,6 +533,28 @@ describe("warning before a task's owner is lost", () => {
     expect(task).toMatchObject({ text: "Write docs", voiceId: null, owner: "" });
     expect(store.ownerWarning(id)).toBe("");
     store.deleteMeeting(id);
+  });
+  it("does not give a task to a suggested name, and warns about it until the lead confirms", () => {
+    const id = meeting();
+    const noor = member("Noor");
+    store.addPoint(id, "todo", "Write docs", voice(id, "S2").id);
+    db.db("live")
+      .prepare("UPDATE voice SET memberId=?, name=?, suggested=1 WHERE id=?")
+      .run(noor.id, "Noor", voice(id, "S2").id);
+    expect(store.ownerWarning(id)).toContain("1 task");
+    store.saveTranscript("live", id, transcript);
+    expect(store.listPoints(id)[0]).toMatchObject({ voiceId: null, memberId: null, owner: "" });
+    store.addPoint(id, "todo", "Second", voice(id, "S2").id);
+    db.db("live")
+      .prepare("UPDATE voice SET memberId=?, name=?, suggested=1 WHERE id=?")
+      .run(noor.id, "Noor", voice(id, "S2").id);
+    expect(store.ownerWarning(id)).toContain("Noor");
+    store.confirmVoice(voice(id, "S2").id);
+    expect(store.ownerWarning(id)).toBe("");
+    store.saveTranscript("live", id, transcript);
+    expect(store.listPoints(id)[1]).toMatchObject({ memberId: noor.id, owner: "Noor" });
+    store.deleteMeeting(id);
+    db.deleteMember(noor.id);
   });
 });
 
