@@ -30,10 +30,9 @@ export function Palette({
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const base = useId();
-  const saving = status === "saving";
   const items = useMemo(
-    () => paletteItems(members, meetings, recordingId, tickets, demo, saving),
-    [members, meetings, recordingId, tickets, demo, saving],
+    () => paletteItems(members, meetings, recordingId, tickets, demo, status),
+    [members, meetings, recordingId, tickets, demo, status],
   );
   const shown = filterItems(items, query);
 

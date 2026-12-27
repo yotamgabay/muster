@@ -1,4 +1,5 @@
 /** Pure helpers for the Ctrl/Cmd+K palette and for avatar colours. No database imports, so client code can use them. */
+import type { RecorderState } from "@/app/meetings/recorder";
 import type { Ticket } from "./tickets";
 
 export interface Item {
@@ -88,18 +89,19 @@ export function paletteItems(
   recordingId: number,
   tickets: Ticket[] = [],
   demo = false,
-  saving = false,
+  status: RecorderState["status"] = "on",
 ): Item[] {
   const items: Item[] = [{ id: "standup", label: "Start standup", hint: "Action", href: "/standup" }];
   if (recordingId && demo) {
     items.push({
       id: "recording",
       label: "Go to recording",
-      hint: saving ? "Saving" : "Switch to your own data to stop",
+      hint: status === "saving" ? "Saving" : "Switch to your own data to stop",
       href: "/settings",
     });
   } else if (recordingId) {
-    items.push({ id: "recording", label: "Go to recording", hint: "Recording now", href: `/meetings/${recordingId}` });
+    const hint = status === "saving" ? "Saving" : status === "paused" ? "Paused" : "Recording now";
+    items.push({ id: "recording", label: "Go to recording", hint, href: `/meetings/${recordingId}` });
   } else {
     items.push({ id: "new", label: "New recording", hint: "Action", href: "/meetings?new=1" });
   }

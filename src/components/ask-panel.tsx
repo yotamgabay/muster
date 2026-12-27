@@ -109,8 +109,7 @@ export function AskPanel({
   // Counts each Enter, open, close and chip change. A LiteLLM reply applies only if the count has not moved.
   const round = useRef(0);
   const field = useRef<HTMLInputElement>(null);
-  const saving = status === "saving";
-  const items = paletteItems(members, meetings, recordingId, tickets, demo, saving);
+  const items = paletteItems(members, meetings, recordingId, tickets, demo, status);
   const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
   const chipsKey = JSON.stringify(chips);
 

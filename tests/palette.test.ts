@@ -62,8 +62,17 @@ describe("paletteItems", () => {
   });
 
   it("does not ask to switch to stop on the sample team while the recording is saving", () => {
-    const item = paletteItems([], [], 42, [], true, true).find((i) => i.label === "Go to recording");
+    const item = paletteItems([], [], 42, [], true, "saving").find((i) => i.label === "Go to recording");
     expect(item).toMatchObject({ href: "/settings", hint: "Saving" });
+  });
+
+  it.each([
+    ["on", "Recording now"],
+    ["saving", "Saving"],
+    ["paused", "Paused"],
+  ] as const)("on your own data, a %s recording reads %s", (status, hint) => {
+    const item = paletteItems([], [], 42, [], false, status).find((i) => i.label === "Go to recording");
+    expect(item).toMatchObject({ href: "/meetings/42", hint });
   });
 
   it("still offers the actions and pages with no members or meetings", () => {
