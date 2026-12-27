@@ -22,8 +22,12 @@ async function askUpdate(force = false): Promise<UpdateCheck> {
   return (await res.json()) as UpdateCheck;
 }
 
-/** Starts the update, then waits for the new version to answer and reloads the page. `tone` is the text colour of the notes. */
-function Install({ tone }: { tone: string }) {
+/**
+ * Starts the update, then waits for the new version to answer and reloads the page. `tone` is the text colour of the notes.
+ * `bar` is the top bar's version: the recording hint becomes the button's title, and the notes float below the button
+ * so the bar keeps its height.
+ */
+function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
   const recorder = useRecorder();
   const [phase, setPhase] = useState<"idle" | "working" | "restarting" | "late">("idle");
   const [problem, setProblem] = useState("");
@@ -72,27 +76,30 @@ function Install({ tone }: { tone: string }) {
   }
 
   const busy = phase === "working" || phase === "restarting";
+  const recording = recorder.status !== "idle";
+  const note = bar
+    ? `absolute right-0 top-full z-40 mt-2 w-64 rounded-lg bg-side-raised px-3 py-2 text-sm ${tone}`
+    : `mt-1 text-sm ${tone}`;
   return (
-    <div>
+    <div className={bar ? "relative" : undefined}>
       <Button
         kind="primary"
-        disabled={recorder.status !== "idle" || phase !== "idle"}
+        disabled={recording || phase !== "idle"}
         onClick={start}
         className="w-full"
+        title={bar && recording ? "Finish the recording first." : undefined}
       >
         {phase === "working" ? "Updating…" : "Update"}
       </Button>
-      {recorder.status !== "idle" && <p className={`mt-1 text-sm ${tone}`}>Finish the recording first.</p>}
-      {phase === "restarting" && <p className={`mt-1 text-sm ${tone}`}>Restarting…</p>}
-      {phase === "late" && (
-        <p className={`mt-1 text-sm ${tone}`}>Muster is taking long to start. Run the start file again.</p>
-      )}
-      {!busy && problem && <p className={`mt-1 text-sm ${tone}`}>{problem}</p>}
+      {!bar && recording && <p className={note}>Finish the recording first.</p>}
+      {phase === "restarting" && <p className={note}>Restarting…</p>}
+      {phase === "late" && <p className={note}>Muster is taking long to start. Run the start file again.</p>}
+      {!busy && problem && <p className={note}>{problem}</p>}
     </div>
   );
 }
 
-/** The sidebar's quiet notice. Shows nothing unless a newer build is out and it has not just failed to start. */
+/** The top bar's quiet notice. Shows nothing unless a newer build is out and it has not just failed to start. */
 export function UpdateNotice() {
   const [info, setInfo] = useState<UpdateCheck | null>(null);
   useEffect(() => {
@@ -114,9 +121,8 @@ export function UpdateNotice() {
   const latest = info?.latest;
   if (!info || info.build === null || latest == null || latest <= info.build || latest === info.failed) return null;
   return (
-    <div className="mt-3 px-3 text-sm lg:mt-0 lg:mb-3">
-      <p className="mb-1 text-side-dim">Update available</p>
-      <Install tone="text-side-dim" />
+    <div className="flex items-center text-sm">
+      <Install tone="text-side-dim" bar />
     </div>
   );
 }

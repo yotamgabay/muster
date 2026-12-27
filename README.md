@@ -38,7 +38,7 @@ Download the archive for your system from the [latest release](https://github.co
 
 Open <http://localhost:4747>. Muster starts with an invented sample team, so you can look around before connecting anything.
 
-Muster checks for new releases a few times a day. When one is out, the sidebar shows **Update**; **Settings > Updates** shows the version in use and checks on demand. An update never touches your data, and a new version that does not start brings the previous one back.
+Muster checks for new releases a few times a day. When one is out, the top bar shows **Update**; **Settings > Updates** shows the version in use and checks on demand. An update never touches your data, and a new version that does not start brings the previous one back.
 
 If you already used Muster from source, copy your `data` folder into the `muster` folder before the first start, so your meetings and connections come with you.
 
@@ -56,7 +56,7 @@ npm start
 
 Updates are for the installed version; a source checkout is updated with `git pull`.
 
-Press Ctrl+K (Cmd+K on a Mac) to jump to any page, person or meeting, or to start a standup or a recording.
+Press Ctrl+K (Cmd+K on a Mac) to open Ask Shlomi: jump to any page, person or meeting, start a standup or a recording, or type a question.
 
 ## Connect your own data
 

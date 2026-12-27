@@ -42,7 +42,7 @@ const most = (values: (number | null)[]): number | null => {
 /** The earliest of some days, or null when there are none. */
 const first = (values: (string | null)[]): string | null => {
   const known = values.filter((v): v is string => v !== null);
-  return known.length > 0 ? known.reduce((a, b) => (b < a ? b : a)) : null;
+  return known.sort()[0] ?? null; // days are YYYY-MM-DD, so the text order is the date order
 };
 
 /**

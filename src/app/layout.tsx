@@ -51,40 +51,29 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <ShellProvider demo={getMode() === "demo"} team={team}>
             <SampleLinkDialog />
             <AskPanel members={members} meetings={palette} tickets={tickets} reach={reach} />
-            <div className="lg:grid lg:min-h-screen lg:grid-cols-[224px_minmax(0,1fr)]">
-              <aside className="bg-side text-side-ink">
-                <div className="flex flex-wrap items-center justify-between gap-y-2 p-4 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-y-0 lg:overflow-y-auto">
-                  <Link href="/" className="flex items-center gap-2 px-3 text-xl font-medium tracking-tight lg:mb-6">
-                    <svg aria-hidden viewBox="0 0 64 64" className="size-7">
-                      <path
-                        d="M10 54V20L32 40L54 20V54"
-                        fill="none"
-                        strokeWidth="9"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="stroke-side-ink"
-                      />
-                      <circle cx="32" cy="14" r="7.5" className="fill-spark" />
-                    </svg>
-                    Muster
-                  </Link>
-                  <div className="w-full lg:mb-4">
-                    <Palette members={members} meetings={palette} tickets={tickets} />
-                  </div>
-                  <Nav />
-                  <div className="contents lg:mt-auto lg:block">
-                    <RecorderBadge />
-                    <UpdateNotice />
-                    <SettingsLink />
-                    <ThemeSwitch initial={theme} />
-                  </div>
+            <header data-topbar className="bg-side text-side-ink lg:sticky lg:top-0 z-30">
+              <div className="flex flex-wrap items-center gap-x-3 min-h-14 px-4 sm:px-6">
+                <Link
+                  href="/"
+                  aria-label="troop, Today"
+                  className="py-2 text-[19px] font-extrabold tracking-tight text-side-ink lg:py-0"
+                >
+                  troop<span className="text-spark">.</span>
+                </Link>
+                <Nav />
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 sm:gap-x-3">
+                  <RecorderBadge />
+                  <UpdateNotice />
+                  <Palette members={members} meetings={palette} tickets={tickets} />
+                  <SettingsLink />
+                  <ThemeSwitch initial={theme} />
                 </div>
-              </aside>
-              <main className="flex min-w-0 flex-col px-4 pb-36 sm:px-6">
-                {children}
-                <Monkey />
-              </main>
-            </div>
+              </div>
+            </header>
+            <main className="flex min-w-0 flex-col px-4 pb-36 sm:px-6">
+              {children}
+              <Monkey />
+            </main>
           </ShellProvider>
         </MonkeyProvider>
       </body>

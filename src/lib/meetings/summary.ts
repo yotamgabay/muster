@@ -245,7 +245,9 @@ function sameLines(old: Saved | null, lines: Said[]): boolean {
 }
 /** The lines from line i to the end of the answer saved under line i, if that answer was for exactly these lines. */
 function savedBlock(lines: Said[], i: number, saved: Map<number, string>): Said[] | null {
-  const raw = saved.get(lines[i]!.n);
+  const start = lines[i];
+  if (!start) return null;
+  const raw = saved.get(start.n);
   if (raw === undefined) return null;
   const old = JSON.parse(raw) as Saved | null;
   if (!old) return null;
@@ -269,7 +271,8 @@ function cut(lines: Said[], saved: Map<number, string>, max: number): Said[][] {
       stretch = [];
       i += block.length;
     } else {
-      stretch.push(lines[i]!);
+      const line = lines[i];
+      if (line) stretch.push(line);
       i++;
     }
   }
@@ -347,7 +350,7 @@ async function readPartOf(job: Job, lines: Said[]): Promise<Part | null> {
 }
 
 /** Cuts every entry to an equal share, so none is lost off the end. */
-function fit(list: string[], room: number): string[] {
+function fitEach(list: string[], room: number): string[] {
   if (list.join("\n").length <= room) return list;
   const each = Math.floor(room / list.length) - 1;
   return list.map((s) => s.slice(0, each));
@@ -361,11 +364,11 @@ async function conclude({ m, ask, signal }: Job, good: Part[]) {
   const room = (isRemote(m.model) ? REMOTE_PART_CHARS * 1.5 : PART_CHARS) - 30;
   const notes = good.map((p) => `- ${p.notes}`);
   const notesLength = notes.join("\n").length;
-  const problems = fit(
+  const problems = fitEach(
     all.map((p) => `[${p.line ?? 0}] ${p.text}`),
     Math.max((room * 2) / 3, room - notesLength),
   );
-  const shortNotes = fit(notes, room - problems.join("\n").length);
+  const shortNotes = fitEach(notes, room - problems.join("\n").length);
   const text = `Notes:\n${shortNotes.join("\n")}\n\n${raised === "problems" ? "Problems" : "Questions"}:\n${
     problems.join("\n") || "none"
   }`;

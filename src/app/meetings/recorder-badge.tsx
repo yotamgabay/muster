@@ -13,15 +13,16 @@ export function RecorderBadge() {
   return (
     <Link
       href={demo ? "/settings" : `/meetings/${id}`}
-      className="flex min-h-10 flex-wrap items-center gap-x-2 rounded-md bg-side-raised px-3 text-side-ink max-lg:order-last max-lg:w-full lg:mb-3"
+      title={demo && status !== "saving" ? "Switch to your own data to stop" : undefined}
+      className="flex min-h-9 items-center gap-2 rounded-lg bg-side-raised px-3 text-side-ink"
     >
       <span
         aria-hidden
         className={`size-2.5 shrink-0 rounded-full bg-accent ${status === "on" ? "animate-pulse motion-reduce:animate-none" : ""}`}
       />
       <span className="font-medium">{words}</span>
-      <span className="ml-auto tabular-nums">{stamp(seconds)}</span>
-      {demo && status !== "saving" && <span className="basis-full text-sm">Switch to your own data to stop</span>}
+      <span className="tabular-nums">{stamp(seconds)}</span>
+      {demo && status !== "saving" && <span className="sr-only">Switch to your own data to stop</span>}
       {problem && <span className="sr-only">{problem}</span>}
     </Link>
   );

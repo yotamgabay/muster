@@ -219,60 +219,74 @@ describe("LastSyncLine", () => {
 });
 
 describe("Nav", () => {
-  it("gives every link an icon hidden from screen readers", () => {
+  const links = (html: string) => html.split("<a ").slice(1);
+  const hrefs = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  /** The hrefs of the links that carry aria-current, so the lit tabs. */
+  const lit = (html: string) =>
+    links(html)
+      .filter((l) => l.includes("aria-current="))
+      .map((l) => l.match(/href="([^"]+)"/)?.[1]);
+
+  it("renders six plain tabs in order, with no icons and no sub-item", () => {
     nav.path = "/";
     const html = renderToStaticMarkup(createElement(Nav));
-    const links = html.split("<a ").slice(1);
-    expect(links).toHaveLength(7);
-    for (const link of links) {
-      expect(link).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(links(html)).toHaveLength(6);
+    expect(html).not.toContain("<svg");
+    expect(html).not.toContain("Delivery times");
+    expect(html).not.toContain("max-lg:hidden");
+    expect(hrefs(html)).toEqual(["/", "/presence", "/planner", "/reviews", "/meetings", "/team"]);
+    expect([...html.matchAll(/>([A-Za-z ]+)<\/a>/g)].map((m) => m[1])).toEqual([
+      "Today",
+      "Presence",
+      "Sprint",
+      "Reviews",
+      "Meetings",
+      "Team",
+    ]);
+  });
+
+  it("lights the right tab on each page", () => {
+    const expected: Record<string, string[]> = {
+      "/": ["/"],
+      "/standup": ["/"],
+      "/team": ["/team"],
+      "/people/1": ["/team"],
+      "/flow": ["/team"],
+      "/presence": ["/presence"],
+    };
+    for (const [path, tabs] of Object.entries(expected)) {
+      nav.path = path;
+      expect(lit(renderToStaticMarkup(createElement(Nav))), path).toEqual(tabs);
     }
   });
 
-  const hrefs = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
-  const tagTo = (html: string, href: string) => html.match(new RegExp(`<a [^>]*href="${href}"[^>]*>`))?.[0] ?? "";
-
-  it("puts Delivery times right after Team, with an icon hidden from screen readers", () => {
-    nav.path = "/";
-    const html = renderToStaticMarkup(createElement(Nav));
-    const list = hrefs(html);
-    expect(list.indexOf("/flow")).toBe(list.indexOf("/team") + 1);
-    const sub = html.slice(html.indexOf('href="/flow"')).split("</a>")[0];
-    expect(sub).toContain("Delivery times");
-    expect(sub).toMatch(/<svg[^>]*aria-hidden="true"/);
-  });
-
-  it("marks only Delivery times as the page on /flow, and keeps Team highlighted as a section", () => {
+  it("marks Team as a section, not the page, on /flow", () => {
     nav.path = "/flow";
     const html = renderToStaticMarkup(createElement(Nav));
-    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(tagTo(html, "/flow")).toContain('aria-current="page"');
-    expect(tagTo(html, "/team")).toContain('aria-current="true"');
-    expect(tagTo(html, "/team")).toContain("bg-panel");
+    expect(html).not.toContain('aria-current="page"');
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
   });
 
-  it("marks Team as the page on /team and on a person page, and Delivery times not at all", () => {
+  it("marks Team as the page on /team and on a person page", () => {
     for (const path of ["/team", "/people/1"]) {
       nav.path = path;
       const html = renderToStaticMarkup(createElement(Nav));
-      expect(tagTo(html, "/team")).toContain('aria-current="page"');
-      expect(tagTo(html, "/flow")).not.toContain("aria-current");
+      expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+      expect(lit(html)).toEqual(["/team"]);
     }
   });
 
-  it("hides the Delivery times sub-item below the large breakpoint", () => {
-    nav.path = "/team";
-    const html = renderToStaticMarkup(createElement(Nav));
-    expect(tagTo(html, "/flow")).toContain("max-lg:hidden");
-    expect(tagTo(html, "/team")).not.toContain("max-lg:hidden");
-  });
-
-  it("renders Settings as its own link with an icon, at the foot of the sidebar", () => {
+  it("renders Settings as an icon-only link, labelled and titled, marked on /settings only", () => {
     nav.path = "/settings";
     const html = renderToStaticMarkup(createElement(SettingsLink));
     expect(html.split("<a ")).toHaveLength(2);
     expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(html).toContain('aria-label="Settings"');
+    expect(html).toContain('title="Settings"');
+    expect(html).toContain("bg-side-raised text-side-ink");
     expect(html).toContain('aria-current="page"');
+    nav.path = "/";
+    expect(renderToStaticMarkup(createElement(SettingsLink))).not.toContain("aria-current");
   });
 });
 
@@ -371,26 +385,33 @@ describe("settings and shell source", () => {
     expect(src).toContain('<p className="whitespace-nowrap text-sm text-dim">');
   });
 
-  it("keeps the sidebar full height while it scrolls", () => {
+  it("keeps the purple top bar sticky on large screens, and has no sidebar left", () => {
     const layout = read("../src/app/layout.tsx");
-    for (const cls of ["lg:sticky", "lg:top-0", "lg:h-screen", "lg:overflow-y-auto", "lg:flex-nowrap"]) {
-      expect(layout).toContain(cls);
-    }
-    expect(layout).toContain('bg-side text-side-ink">');
+    expect(layout).toContain('<header data-topbar className="bg-side text-side-ink lg:sticky lg:top-0 z-30">');
+    expect(layout).not.toContain("<aside");
+    expect(layout).not.toContain("224px");
+    expect(layout).not.toContain("lg:grid");
   });
 
-  it("builds the sidebar in the agreed order: palette, nav, then the foot, with no meeting list", () => {
+  it("builds the top bar in the agreed order: wordmark, tabs, then the right group, each once, with no meeting list", () => {
     const layout = read("../src/app/layout.tsx");
-    expect(layout).toContain("224px");
+    expect(layout).toContain("troop<span");
+    expect(layout).toContain('aria-label="troop, Today"');
     expect(layout).not.toContain("Recent meetings");
     expect(layout).not.toContain("slice(0, 3)");
     expect(layout).not.toContain("href={`/meetings/");
     expect(layout).not.toContain("./meetings/shared");
     expect(layout).toContain("meetings={palette}");
+    for (const part of ["<Nav", "<RecorderBadge", "<UpdateNotice", "<Palette", "<SettingsLink", "<ThemeSwitch"]) {
+      expect(layout.split(part)).toHaveLength(2);
+    }
     const at = (s: string) => layout.indexOf(s);
-    expect(at("<Palette")).toBeLessThan(at("<Nav"));
+    expect(at("troop<span")).toBeLessThan(at("<Nav"));
     expect(at("<Nav")).toBeLessThan(at("<RecorderBadge"));
-    expect(at("<RecorderBadge")).toBeLessThan(at("<SettingsLink"));
+    expect(at("<RecorderBadge")).toBeLessThan(at("<UpdateNotice"));
+    expect(at("<UpdateNotice")).toBeLessThan(at("<Palette"));
+    expect(at("<Palette")).toBeLessThan(at("<SettingsLink"));
     expect(at("<SettingsLink")).toBeLessThan(at("<ThemeSwitch"));
+    expect(at("<ThemeSwitch")).toBeLessThan(at("<main"));
   });
 });

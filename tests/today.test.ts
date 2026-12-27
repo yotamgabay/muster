@@ -206,7 +206,8 @@ it("counts Today's sprint card without story points", () => {
 
 it("says what the Team page's review median counts, in words that match the number", () => {
   const source = readFileSync(new URL("../src/app/team/page.tsx", import.meta.url), "utf8");
-  expect(source).toContain('`Median of ${plural(review.n, "ticket")} in the last 4 weeks`');
+  // The "$" and "{" are joined so this test string is not itself a template placeholder.
+  expect(source).toContain("`Median of $" + '{plural(review.n, "ticket")} in the last 4 weeks`');
   expect(plural(34, "ticket")).toBe("34 tickets");
   expect(plural(1, "ticket")).toBe("1 ticket");
 });
@@ -247,12 +248,12 @@ it("draws the time-on-task bar in the review colour only when over", () => {
   const over = renderToStaticMarkup(
     createElement(TeamTable, { rows: [row({ task: task(), usual: 4, n: 12, over: true })], work: true }),
   );
-  expect(over).toContain("bg-review");
+  expect(over).toContain("bg-accent");
   expect(over).toContain("similar work usually takes up to 4.0 days (12 finished)");
   const fine = renderToStaticMarkup(
     createElement(TeamTable, { rows: [row({ task: task({ ageDays: 1 }), usual: 4, n: 12 })], work: true }),
   );
-  expect(fine).not.toContain("bg-review");
+  expect(fine).not.toContain("bg-accent");
   expect(fine).toContain("The tick: 85%");
 });
 
