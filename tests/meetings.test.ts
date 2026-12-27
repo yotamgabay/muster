@@ -764,7 +764,7 @@ describe("LiteLLM", () => {
     try {
       await expect(
         askLite({ url: "https://llm.example.com", key: "" }, { model: "m", system: "", text: "", schema: {} }),
-      ).rejects.toThrow("Could not reach LiteLLM");
+      ).rejects.toThrow("The model took too long to answer.");
       expect(never).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();

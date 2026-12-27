@@ -170,6 +170,12 @@ export async function request<T>(
           : new SyncError(net.hints.certificate);
       const timedOut = lite && (e as { name?: unknown } | null)?.name === "TimeoutError";
       if (timedOut || attempt >= tries) {
+        if (timedOut && url.endsWith("/chat/completions"))
+          throw liteError("The model took too long to answer.", {
+            address: url,
+            status: NO_STATUS,
+            tip: "Try again, or choose a faster model. If it keeps happening, ask whoever runs the LiteLLM server.",
+          });
         if (lite)
           throw liteError("Could not reach LiteLLM.", {
             address: url,
