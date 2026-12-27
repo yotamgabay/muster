@@ -9,6 +9,8 @@ let store: typeof import("@/lib/meetings/store");
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   store = await import("@/lib/meetings/store");
+  // A new data folder starts on the sample data, and the notes below are saved to the real one.
+  (await import("@/lib/db")).setMode("live");
 });
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
