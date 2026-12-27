@@ -292,7 +292,8 @@ export default async function ReviewsPage({
     .filter((w) => addDays(w.weekStart, 6) >= jiraOldest)
     .map((w) => {
       const end = addDays(w.weekStart, 6);
-      const last = end < period.end ? end : period.end;
+      let last = period.end;
+      if (end < last) last = end;
       return { weekStart: w.weekStart, d: ticketHours(finishedIn(flows, w.weekStart, last)) };
     });
 
