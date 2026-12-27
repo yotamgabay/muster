@@ -119,3 +119,19 @@ it("says too few to judge under five, and a dash with no NaN when there is nothi
   expect(empty).toContain("–");
   expect(empty).not.toMatch(/NaN|Infinity/);
 });
+
+it("says None closed in the two tiles that count pull requests, when none closed", () => {
+  const html = render(totals({ closed: 0 }), totals({ closed: 0 }));
+  expect(count(html, "None closed")).toBe(2);
+  expect(count(html, "PRs")).toBe(0);
+  expect(html).toMatch(/Time to close \(average\)(?:(?!<\/li>)[\s\S])*None closed/);
+});
+
+it("shows ＝ for a response time that reads the same in words, even when the raw hours differ", () => {
+  const now = totals({ response: dist([3.1]), responseHours: [3.1] });
+  const before = totals({ response: dist([3.2]), responseHours: [3.2] });
+  const html = render(now, before);
+  expect(html).toContain("3 hours");
+  expect(html).toMatch(/Response time \(median\)(?:(?!<\/li>)[\s\S])*＝/);
+  expect(html).not.toMatch(/Response time \(median\)(?:(?!<\/li>)[\s\S])*[▲▼]/);
+});

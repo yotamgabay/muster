@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { TeamTabs } from "@/components/team-tabs";
 import { Trends } from "@/components/trends";
-import { PageHead } from "@/components/ui";
+import { Note, PageHead } from "@/components/ui";
 import { headcount, isCount, reviewStat } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { getMode, listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
@@ -44,9 +45,11 @@ export default function TeamPage() {
         : x.cycle.median === null
           ? "No finished tickets in 30 days"
           : `A ticket usually takes ${formatDays(x.cycle.median)}${x.cycle.n < 5 ? ` (only ${x.cycle.n} finished)` : ""}`,
+      days: x ? x.cycle.median : null,
       notes: open.get(m.id) ?? 0,
     };
   });
+  const sync = syncNote(s.settings);
 
   return (
     <>
@@ -67,7 +70,12 @@ export default function TeamPage() {
             points={trend(s, flows, clock)}
             counts={review ? { review: `Median of ${review.n} in the last 4 weeks` } : undefined}
           />
-          {syncNote(s.settings) && <p className="mt-3 text-sm text-dim">{syncNote(s.settings)}</p>}
+          {sync && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <Note label="Sync needed">{sync}</Note>
+              <TextLink href="/settings">Settings</TextLink>
+            </div>
+          )}
         </section>
       )}
       <TeamTable rows={rows} hasWork={hasWork} showToday={isCount(headcount(s, now))} />

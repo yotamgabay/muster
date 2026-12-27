@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SourceMark } from "@/components/source";
-import { Panel } from "@/components/ui";
+import { Chip, Info, Note, Panel } from "@/components/ui";
 import { dayRange, formatDay, formatDays } from "@/lib/dates";
 import type { ReviewPeriods } from "@/lib/reviews";
 import type { ReviewTotals } from "@/lib/types";
@@ -37,15 +37,18 @@ const checksPerPull = (r: ReviewTotals) => (r.checksKnown === 0 ? null : perPull
 /** The three averages in words, for the earlier period. */
 const timeText = (r: ReviewTotals) =>
   `reviewer ${daysOnly(perPull(r.hours.reviewer, r.closed))} days, author ${daysOnly(perPull(r.hours.author, r.closed))} days, checks ${formatDays(checksPerPull(r))}, from ${r.closed} pull requests`;
-/** Time to close says what it counts, and what is missing from it. */
+/** Time to close says what is missing from it: the check results not known. */
 function closeExtra(now: ReviewTotals): string | undefined {
-  if (now.closed === 0) return undefined;
-  const notes = [
-    now.closed < FEW ? few(now.closed) : undefined,
-    now.checksKnown < now.closed ? `Check results known for ${now.checksKnown} of ${now.closed}` : undefined,
-  ].filter((x): x is string => x !== undefined);
-  return notes.length ? notes.join(". ") : undefined;
+  if (now.closed === 0 || now.checksKnown >= now.closed) return undefined;
+  return `Check results known for ${now.checksKnown} of ${now.closed}`;
 }
+/** The arrow for one part in days, compared to one decimal; null when either side is missing. */
+function dayArrow(now: number | null, before: number | null): string | null {
+  if (now === null || before === null) return null;
+  const diff = Math.round(now * 10) - Math.round(before * 10);
+  return diff > 0 ? "▲" : diff < 0 ? "▼" : "＝";
+}
+const prs = (n: number) => `${n} PR${n === 1 ? "" : "s"}`;
 
 function earlierLabel(p: ReviewPeriods): string {
   if (p.before.sprint) return "Sprint before";
@@ -59,36 +62,58 @@ function periodNote(p: ReviewPeriods): string {
   return `${name}, ${dates}`;
 }
 
+/** One figure as a tile: its name, the figure, a small sample, and how it stood before. Words sit behind the "i" mark. */
 function Row({
   label,
   value,
+  sample,
+  thin,
   what,
-  extra,
   earlier,
+  trend,
+  wide = false,
   children,
 }: {
   label: string;
   value?: string;
+  /** The sample in words, under the figure. */
+  sample?: string;
+  /** The "Too few" chip's title, when the sample is too small to judge. */
+  thin?: string;
   what: string;
-  extra?: string;
   /** The earlier period's figure, already worded; null when there is none to show. */
   earlier: string | null;
+  /** This period's and the earlier period's raw figures, compared for the arrow. */
+  trend?: readonly [number | null, number | null] | null;
+  wide?: boolean;
   children?: ReactNode;
 }) {
+  const [now, before] = trend ?? [null, null];
+  const step = now === null || before === null ? null : Math.sign(now - before);
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-      <span className="font-medium">{label}</span>
-      {value !== undefined && <span className="text-3xl font-medium tabular-nums">{value}</span>}
-      <span className="col-span-2 text-sm text-dim">
-        {what}
-        {extra && (
-          <>
-            . <strong className="font-medium text-ink">{extra}</strong>
-          </>
-        )}
-      </span>
+    <li className={`grid content-start gap-1 rounded-lg bg-sunk p-3 ${wide ? "sm:col-span-2 xl:col-span-3" : ""}`}>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-sm text-dim">{label}</span>
+        <Info>{what}</Info>
+      </div>
+      {(value !== undefined || earlier) && (
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          {value !== undefined && <span className="text-3xl font-medium tabular-nums">{value}</span>}
+          {earlier && (
+            <span title={earlier} className="text-lg font-medium text-dim">
+              {step !== null && <span aria-hidden>{step > 0 ? "▲" : step < 0 ? "▼" : "＝"}</span>}
+              <span className="sr-only">{earlier}</span>
+            </span>
+          )}
+        </div>
+      )}
+      {(sample || thin) && (
+        <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
+          {sample}
+          {thin && <Chip title={thin}>Too few</Chip>}
+        </p>
+      )}
       {children}
-      {earlier && <span className="col-span-2 text-sm text-dim">{earlier}</span>}
     </li>
   );
 }
@@ -114,13 +139,32 @@ export function ReviewPanel({
 }) {
   const label = earlierLabel(period);
   const e = (text: (r: ReviewTotals) => string): string | null => (before ? `${label}: ${text(before)}` : null);
+  /** This period's and the earlier period's raw figure, for the arrow; null without an earlier period. */
+  const pair = (get: (r: ReviewTotals) => number | null) => (before ? ([get(now), get(before)] as const) : null);
   const answered = now.response.n;
   const closed = now.closed;
+  const closeWhat = [
+    closed === 0 ? "No pull requests closed" : `From ready to merged or closed, ${closed} pull requests`,
+    closeExtra(now),
+  ]
+    .filter(Boolean)
+    .join(". ");
   const parts = [
-    ["Waiting for reviewer", perPull(now.hours.reviewer, closed)],
-    ["Waiting for author", perPull(now.hours.author, closed)],
-    ["Failing checks", checksPerPull(now)],
+    [
+      "Waiting for reviewer",
+      perPull(now.hours.reviewer, closed),
+      before && perPull(before.hours.reviewer, before.closed),
+    ],
+    ["Waiting for author", perPull(now.hours.author, closed), before && perPull(before.hours.author, before.closed)],
+    ["Failing checks", checksPerPull(now), before && checksPerPull(before)],
   ] as const;
+  // Hours to the earlier period's median: a figure that rounds the same to words reads as "＝".
+  const responseMedian = pair((r) => r.response.median);
+  const sameHours =
+    responseMedian !== null &&
+    responseMedian[0] !== null &&
+    responseMedian[1] !== null &&
+    formatHours(responseMedian[0]) === formatHours(responseMedian[1]);
 
   return (
     <Panel
@@ -131,29 +175,37 @@ export function ReviewPanel({
         </>
       }
       note={periodNote(period)}
-      actions={actions}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {period.partial ? (
+            <Note label="Partial data">{period.resync ? PARTIAL_RESYNC : PARTIAL}</Note>
+          ) : (
+            !before && <Note label="No comparison">{period.resync ? NO_COMPARISON_RESYNC : NO_COMPARISON}</Note>
+          )}
+          <Info>Working time: weekends, holidays and days off are left out.</Info>
+          {actions}
+        </div>
+      }
     >
-      {period.partial ? (
-        <p className="mb-2 text-sm text-dim">{period.resync ? PARTIAL_RESYNC : PARTIAL}</p>
-      ) : (
-        !before && <p className="mb-2 text-sm text-dim">{period.resync ? NO_COMPARISON_RESYNC : NO_COMPARISON}</p>
-      )}
-      <ul className="divide-y divide-line">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Row
           label="Reviews given"
           value={String(now.reviewsGiven)}
           what={
             team ? "Pull requests reviewed, counted once for each reviewer" : "Other people’s pull requests reviewed"
           }
+          trend={pair((r) => r.reviewsGiven)}
           earlier={e((r) => String(r.reviewsGiven))}
         />
         <Row
           label="Response time (median)"
           value={formatHours(now.response.median)}
+          sample={answered === 0 ? "None answered" : `${answered} answered`}
+          thin={few(answered)}
           what={
             answered === 0 ? "No requests answered" : `From a review request to the first review, ${answered} answered`
           }
-          extra={few(answered)}
+          trend={sameHours ? [0, 0] : responseMedian}
           earlier={e((r) =>
             r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
           )}
@@ -163,6 +215,7 @@ export function ReviewPanel({
             label="Comments"
             value={String(now.commentsGiven)}
             what="On other people’s pull requests"
+            trend={pair((r) => r.commentsGiven)}
             earlier={e((r) => String(r.commentsGiven))}
           />
         ) : (
@@ -171,12 +224,14 @@ export function ReviewPanel({
               label="Comments given"
               value={String(now.commentsGiven)}
               what="On other people’s pull requests"
+              trend={pair((r) => r.commentsGiven)}
               earlier={e((r) => String(r.commentsGiven))}
             />
             <Row
               label="Comments received"
               value={String(now.commentsReceived)}
               what="From others, on their own pull requests"
+              trend={pair((r) => r.commentsReceived)}
               earlier={e((r) => String(r.commentsReceived))}
             />
           </>
@@ -185,20 +240,30 @@ export function ReviewPanel({
           label="Never answered"
           value={String(now.unanswered)}
           what="Requests in this period with no review, on pull requests now merged or closed"
+          trend={pair((r) => r.unanswered)}
           earlier={e((r) => String(r.unanswered))}
         />
         <Row
           label="Time to close (average)"
-          what={closed === 0 ? "No pull requests closed" : `From ready to merged or closed, ${closed} pull requests`}
-          extra={closeExtra(now)}
+          sample={closed === 0 ? "None closed" : prs(closed)}
+          thin={few(closed)}
+          what={closeWhat}
           earlier={e((r) => (r.closed === 0 ? "no data" : timeText(r)))}
+          wide
         >
           {closed > 0 && (
-            <dl className="col-span-2 grid gap-3 sm:grid-cols-3">
-              {parts.map(([name, days]) => (
+            <dl className="mt-2 grid gap-3 sm:grid-cols-3">
+              {parts.map(([name, days, earlierDays]) => (
                 <div key={name}>
                   <dt className="text-sm text-dim">{name}</dt>
-                  <dd className="text-2xl font-medium tabular-nums">{formatDays(days)}</dd>
+                  <dd className="text-2xl font-medium tabular-nums">
+                    {formatDays(days)}
+                    {dayArrow(days, earlierDays) && (
+                      <span aria-hidden className="ml-2 text-lg text-dim">
+                        {dayArrow(days, earlierDays)}
+                      </span>
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -207,16 +272,17 @@ export function ReviewPanel({
         <Row
           label="Rounds of changes requested"
           value={String(now.rounds)}
+          sample={closed === 0 ? "None closed" : prs(closed)}
+          thin={few(closed)}
           what={
             closed === 0
               ? "No pull requests closed"
               : `On ${now.pullsWithChanges} of ${closed} closed pull requests. A new round needs a new commit in between`
           }
-          extra={few(closed)}
+          trend={pair((r) => r.rounds)}
           earlier={e((r) => String(r.rounds))}
         />
       </ul>
-      <p className="mt-3 text-sm text-dim">Working time: weekends, holidays and days off are left out.</p>
     </Panel>
   );
 }

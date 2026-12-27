@@ -1,5 +1,5 @@
 import { type From, SourceMark } from "@/components/source";
-import { Panel } from "@/components/ui";
+import { Chip, Info, Panel } from "@/components/ui";
 import type { Unit } from "@/lib/metrics";
 import { type Change, change, type TrendKey, type TrendPoint } from "@/lib/trends";
 import { type Series, TrendChart } from "./trend-chart";
@@ -69,8 +69,16 @@ export function Trends({
         const series: Series[] = [{ name, tone: "main", values: points.map((p) => p[m.key]) }];
         if (team) series.unshift({ name: "Team", tone: "context", values: team.map((p) => p[m.key]) });
         const base = m.key === "review" && review === "jira" ? "Time in review status" : m.note;
-        const note = counts?.[m.key] ? `${base}. ${counts[m.key]}` : base;
         const from: From = m.key === "review" ? review : "jira";
+        const sentence = c ? inWords(c, m.up, m.down) : "";
+        const tone =
+          c?.direction === "steady"
+            ? "text-dim"
+            : m.key === "pace"
+              ? "text-ink"
+              : c?.direction === "up"
+                ? "text-accent"
+                : "text-brand";
         return (
           <Panel
             key={m.key}
@@ -81,7 +89,8 @@ export function Trends({
                 <SourceMark from={from} />
               </>
             }
-            note={note}
+            actions={<Info>{base}</Info>}
+            note={counts?.[m.key]}
           >
             <div>
               {c ? (
@@ -90,10 +99,23 @@ export function Trends({
                     {c.now.toFixed(1)}
                     <span className="ml-2 text-base font-normal text-dim">{m.unit}</span>
                   </p>
-                  <p className="mb-4 text-sm">{inWords(c, m.up, m.down)}</p>
+                  {c.before === null || c.direction === "unknown" ? (
+                    <p className="mb-4">
+                      <Chip title={sentence}>No comparison</Chip>
+                    </p>
+                  ) : (
+                    <p className={`mb-4 text-lg font-medium tabular-nums ${tone}`} title={sentence}>
+                      <span aria-hidden>
+                        {c.direction === "up" ? "▲" : c.direction === "down" ? "▼" : "＝"} from {c.before.toFixed(1)}
+                      </span>
+                      <span className="sr-only">{sentence}</span>
+                    </p>
+                  )}
                 </>
               ) : (
-                <p className="text-dim">Not enough finished work in the last four weeks.</p>
+                <p className="text-3xl font-medium text-dim" title="Not enough finished work in the last four weeks.">
+                  –<span className="sr-only">Not enough finished work in the last four weeks.</span>
+                </p>
               )}
             </div>
             <div>

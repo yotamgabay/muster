@@ -4,7 +4,7 @@ import { Bar, FinishedTable, Legend, RangeSwitch, SizeChart, TextLink, WeeklyTre
 import { DialogButton } from "@/components/dialog-button";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { TeamTabs } from "@/components/team-tabs";
-import { Empty, Initials, PageHead, Panel } from "@/components/ui";
+import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats, sizeTable, sizing, weeklyTrend } from "@/lib/metrics";
@@ -19,7 +19,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const partial = partialNote(days, s.settings);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
   const names = new Map(s.members.map((m) => [m.id, m.name]));
-  const reviewsLink = <TextLink href="/reviews">Code review figures are on the Reviews page</TextLink>;
+  const reviewsLink = <TextLink href="/reviews">Reviews →</TextLink>;
 
   if (!members.length || !s.issues.length) {
     return (
@@ -104,7 +104,12 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         }
       />
       <TeamTabs current="delivery" />
-      {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
+      {partial && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <Note label="Partial data">{partial}</Note>
+          <TextLink href="/settings">Settings</TextLink>
+        </div>
+      )}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel
           title={
@@ -113,7 +118,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               <SourceMark from={review} />
             </>
           }
-          note="Median dev plus median review. Listed by name."
+          actions={<Info>Median dev plus median review. Listed by name.</Info>}
           className="xl:col-span-2"
         >
           <Legend
@@ -153,12 +158,34 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                       },
                     ]}
                   />
-                  <p className="text-sm tabular-nums">
-                    Dev {formatDays(st.dev.median)}, review {formatDays(st.review.median)}
-                    <span className="block text-dim">
-                      In total {formatDays(st.cycle.median)}, 85% within {formatDays(st.cycle.p85)}, {nText(st.cycle.n)}
-                    </span>
-                  </p>
+                  <div className="grid gap-1 tabular-nums">
+                    <dl className="flex flex-wrap gap-x-5 gap-y-1">
+                      <div>
+                        <dt className="sr-only">Dev</dt>
+                        <dd className="flex items-center gap-1.5 text-lg font-medium">
+                          <span aria-hidden className="size-2.5 rounded-sm bg-brand" />
+                          {formatDays(st.dev.median)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="sr-only">Review</dt>
+                        <dd className="flex items-center gap-1.5 text-lg font-medium">
+                          <span aria-hidden className="size-2.5 rounded-sm bg-review" />
+                          {formatDays(st.review.median)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-dim">Total</dt>
+                        <dd className="text-lg font-medium">{formatDays(st.cycle.median)}</dd>
+                      </div>
+                    </dl>
+                    <p className="flex flex-wrap items-center gap-2 text-sm text-dim">
+                      85% ≤ {formatDays(st.cycle.p85)} · {st.cycle.n === 0 ? nText(0) : `${st.cycle.n} finished`}
+                      {st.cycle.n > 0 && st.cycle.n < 5 && (
+                        <Chip title={`Only ${st.cycle.n}, too few to judge`}>Too few</Chip>
+                      )}
+                    </p>
+                  </div>
                 </li>
               );
             })}

@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { Bar } from "@/components/charts";
 import { Dialog } from "@/components/dialog";
 import { SourceMark } from "@/components/source";
-import { Initials, PresenceTag } from "@/components/ui";
+import { Chip, Initials, PresenceTag } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import type { PresenceStatus } from "@/lib/types";
 
@@ -14,8 +15,12 @@ export type TeamRowView = {
   status: PresenceStatus | null;
   doing: { key: string; summary: string }[];
   usual: string;
+  /** The usual ticket time in days: null when there are no finished tickets to show. */
+  days?: number | null;
   notes: number;
 };
+
+const shortUsual = (usual: string) => usual.replace(/^A ticket usually takes /, "");
 
 /** One row per person. Clicking a row or a name opens their summary in a drawer. */
 /** `showToday` is off on a day off with nobody marked, so no column says "Not marked". */
@@ -30,11 +35,13 @@ export function TeamTable({
 }) {
   const [openId, setOpenId] = useState<number | null>(null);
   const shown = rows.find((r) => r.id === openId);
+  // The usual-time bars share one scale: the longest usual time fills its bar.
+  const most = Math.max(0, ...rows.flatMap((r) => (typeof r.days === "number" ? [r.days] : [])));
   return (
     <>
       <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
         <table className={`w-full whitespace-nowrap text-left ${hasWork ? "min-w-[56rem]" : "min-w-[36rem]"}`}>
-          <thead className="border-b border-line text-sm text-dim">
+          <thead className="border-b border-line bg-sunk text-sm text-dim">
             <tr>
               <th className="px-4 py-3 font-medium sm:px-5">Person</th>
               <th className="px-4 py-3 font-medium">Role</th>
@@ -87,8 +94,26 @@ export function TeamTable({
                     <span className="block truncate">{r.doing[0]?.summary ?? "Nothing in progress"}</span>
                   </td>
                 )}
-                {hasWork && <td className="px-4 py-3 text-sm">{r.usual.replace(/^A ticket usually takes /, "")}</td>}
-                <td className="px-4 py-3 text-sm tabular-nums">{r.notes ? plural(r.notes, "note") : ""}</td>
+                {hasWork && (
+                  <td className="px-4 py-3 text-sm">
+                    {r.days === null ? (
+                      <span title={r.usual}>–</span>
+                    ) : (
+                      <span className="flex items-center gap-3 tabular-nums">
+                        <span className="w-44">{shortUsual(r.usual)}</span>
+                        {typeof r.days === "number" && (
+                          <Bar
+                            className="h-1.5 w-24"
+                            max={most}
+                            label={shortUsual(r.usual)}
+                            segments={[{ value: r.days, color: "bg-brand", title: shortUsual(r.usual) }]}
+                          />
+                        )}
+                      </span>
+                    )}
+                  </td>
+                )}
+                <td className="px-4 py-3 text-sm">{r.notes ? <Chip>{plural(r.notes, "note")}</Chip> : ""}</td>
               </tr>
             ))}
           </tbody>

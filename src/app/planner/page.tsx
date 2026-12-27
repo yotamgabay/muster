@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LoadBar, TextLink } from "@/components/charts";
+import { Bar, Legend, LoadBar, TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
-import { Empty, Initials, PageHead, Panel } from "@/components/ui";
+import { Empty, Figure, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
 import { connectedSources, getMode, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { amount, jiraDays, memberStats, sizeTable, sizing } from "@/lib/metrics";
 import { loadFacts, loadWords, planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
+import type { Advice } from "@/lib/types";
 import { lastDays, nText, type Search, syncNote } from "../flow/shared";
 import { sprintGap } from "./gap";
 import { RangeForm } from "./range-form";
@@ -18,6 +19,13 @@ import { MAX_DAYS, openSprints, select } from "./select";
 import { TimeSpent } from "./time-spent";
 
 export const metadata: Metadata = { title: "Sprint" };
+
+/** The colour dot and the word for each kind of advice, so the tone never depends on colour alone. */
+const TONE: Record<Advice["tone"], { dot: string; word: string }> = {
+  warn: { dot: "bg-accent", word: "Warning" },
+  info: { dot: "bg-remote", word: "Note" },
+  good: { dot: "bg-brand", word: "Good" },
+};
 
 export default async function PlannerPage({ searchParams }: { searchParams: Promise<Search> }) {
   const q = await searchParams;
@@ -78,7 +86,22 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
       <PageHead
         title={verdict}
         mark={sel.sprintId !== null && <SourceMark from="jira" />}
-        sub={`${running ? "What is left: " : ""}${formatDay(sel.start)} to ${formatDay(sel.end)}, ${plural(workingDays, "working day")}.${sel.capped ? ` Shortened to ${MAX_DAYS} days.` : ""}${sel.estimated ? " Jira has no dates for this sprint, so these are a guess." : ""}`}
+        sub={
+          <>
+            {running ? "What is left: " : ""}
+            {formatDay(sel.start)} to {formatDay(sel.end)}, {plural(workingDays, "working day")}.
+            {sel.capped && (
+              <span className="ml-2">
+                <Note label="Shortened">Shortened to {MAX_DAYS} days.</Note>
+              </span>
+            )}
+            {sel.estimated && (
+              <span className="ml-2">
+                <Note label="Dates guessed">Jira has no dates for this sprint, so these are a guess.</Note>
+              </span>
+            )}
+          </>
+        }
         actions={
           <>
             <DialogButton label="Change dates" title="Choose another sprint or dates" mark={<SourceMark from="jira" />}>
@@ -153,12 +176,12 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         {missing}
         {hasHistory && sel.sprintId !== null && (
           <Panel>
+            <div className="mb-5 grid gap-3 sm:grid-cols-3">
+              <Figure value={amount(load, unit)} label={running ? "left" : "planned"} />
+              <Figure value={amount(plan.likely, unit)} label="usually" />
+              {plan.unassigned > 0 && <Figure value={amount(plan.unassigned, unit)} label="unassigned" />}
+            </div>
             <LoadBar load={load} likely={plan.likely} high={plan.high} over={load > plan.high} unit={unit} />
-            <p className="mt-3">
-              {amount(load, unit)} {running ? "left" : "planned"}. The team usually finishes about {plan.likely} in this
-              time{plan.unassigned > 0 && `. ${amount(plan.unassigned, unit)} not assigned to anyone yet`}.
-              <SourceMark from="jira" />
-            </p>
           </Panel>
         )}
         <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -170,6 +193,12 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               </>
             }
           >
+            <Legend
+              items={[
+                ["size-3 rounded-sm bg-brand", "Assigned"],
+                ["size-3 rounded-sm bg-dim", "Usual"],
+              ]}
+            />
             <ul className="-my-3 divide-y divide-line">
               {rows.map((m) => {
                 const usual = typical.get(m.memberId);
@@ -180,18 +209,28 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <Initials name={names.get(m.memberId) ?? ""} />
-                      <div className="min-w-0">
+                      <div className="min-w-0 tabular-nums">
                         <Link href={`/people/${m.memberId}`} className="font-medium hover:underline">
                           {names.get(m.memberId)}
                         </Link>
                         <p className="whitespace-nowrap text-sm text-dim">
-                          {m.availableDays === m.workingDays
-                            ? "Here throughout"
-                            : `In ${m.availableDays} of ${m.workingDays} days`}
+                          {m.availableDays} / {m.workingDays} days
                         </p>
+                        <Bar
+                          className="mt-1 h-1.5 w-24"
+                          max={m.workingDays}
+                          label={`${m.availableDays} of ${m.workingDays} days`}
+                          segments={[
+                            {
+                              value: m.availableDays,
+                              color: "bg-ink",
+                              title: `${m.availableDays} of ${m.workingDays} days`,
+                            },
+                          ]}
+                        />
                         {usual && usual.median !== null && (
-                          <p className="text-sm text-dim">
-                            typical {formatDays(usual.median)} ({usual.n})
+                          <p className="text-sm tabular-nums text-dim">
+                            {formatDays(usual.median)} · {usual.n} finished
                           </p>
                         )}
                       </div>
@@ -211,19 +250,22 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             {plan.advice.length ? (
               <ul className="-my-3 divide-y divide-line">
                 {plan.advice.slice(0, 4).map((a) => (
-                  <li key={a.title + a.detail} className="py-3">
-                    <p className="font-medium">
+                  <li key={a.title + a.detail} className="flex items-center gap-3 py-3">
+                    <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${TONE[a.tone].dot}`} />
+                    <span className="sr-only">{TONE[a.tone].word}</span>
+                    {a.memberId !== undefined && <Initials name={names.get(a.memberId) ?? ""} />}
+                    <p className="min-w-0 flex-1 font-medium">
                       <TicketText text={a.title} links={links} />
                       {a.from && <SourceMark from={a.from} />}
                     </p>
-                    <p className="text-sm text-dim">
+                    <Info label="Details">
                       <TicketText text={a.detail} links={links} />
-                    </p>
+                    </Info>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-dim">Nothing. This looks good.</p>
+              <p className="text-dim">✓ Nothing to change</p>
             )}
           </Panel>
         </div>
