@@ -88,9 +88,7 @@ export function Trends({
               )}
             </div>
             <div>
-              {c && (
-                <TrendChart days={points.map((p) => p.day)} series={series} unit={m.unit} label={m.title} />
-              )}
+              {c && <TrendChart days={points.map((p) => p.day)} series={series} unit={m.unit} label={m.title} />}
               {c && team && (
                 <ul className="mt-2 flex gap-4 text-sm text-dim">
                   {[...series].reverse().map((s) => (
