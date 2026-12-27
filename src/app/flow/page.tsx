@@ -17,7 +17,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const days = parseDays((await searchParams).days);
   const s = loadSnapshot();
   const { start, end } = lastDays(days);
-  const partial = partialNote(days, s.settings.historyDays);
+  const partial = partialNote(days, s.settings);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
   const names = new Map(s.members.map((m) => [m.id, m.name]));
 

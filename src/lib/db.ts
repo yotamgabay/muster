@@ -367,6 +367,8 @@ export function saveJira(data: {
   transitions: Transition[];
   sprints: Sprint[];
   users: DirectoryUser[];
+  /** The history window the issues were fetched for. */
+  historyDays?: number;
 }) {
   const d = db();
   tx(d, () => {
@@ -375,6 +377,7 @@ export function saveJira(data: {
     upsert(d, "transition", ["issueKey", "at", "from", "to"], data.transitions);
     upsert(d, "sprint", ["id"], data.sprints);
     upsert(d, "directory", ["source", "id"], data.users);
+    if (data.historyDays !== undefined) saveSettings({ jiraSyncedDays: data.historyDays });
   });
 }
 /** Review activity is kept as JSON: it is read whole, and only for the review figures. Deleting a pull removes its activity. */

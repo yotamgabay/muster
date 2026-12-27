@@ -82,7 +82,7 @@ export async function syncJira(): Promise<Result> {
     const config = jiraConfig();
     const data = await fetchJira(config, { fetch });
     assertStillLive(() => JSON.stringify(jiraConfig()) === JSON.stringify(config));
-    saveJira(data);
+    saveJira({ ...data, historyDays: config.historyDays });
     return `Synced ${count(data.issues.length, "ticket")}, ${count(data.transitions.length, "status change")} and ${count(data.sprints.length, "sprint")}.`;
   });
 }

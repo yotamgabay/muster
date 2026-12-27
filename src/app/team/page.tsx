@@ -9,7 +9,7 @@ import { formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats } from "@/lib/metrics";
 import { trend } from "@/lib/trends";
-import { lastDays } from "../flow/shared";
+import { lastDays, syncNote } from "../flow/shared";
 import { TeamList } from "./manage/team-list";
 import { type TeamRowView, TeamTable } from "./team-table";
 
@@ -73,6 +73,7 @@ export default function TeamPage() {
             points={trend(s, flows, clock)}
             counts={review ? { review: `Median of ${review.n} in the last 4 weeks` } : undefined}
           />
+          {syncNote(s.settings) && <p className="mt-3 text-sm text-dim">{syncNote(s.settings)}</p>}
         </section>
       )}
       <TeamTable rows={rows} hasWork={hasWork} showToday={isCount(headcount(s, now))} />

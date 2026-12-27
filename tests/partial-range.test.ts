@@ -19,21 +19,8 @@ let FlowPage: typeof import("@/app/flow/page").default;
 let PersonPage: typeof import("@/app/people/[id]/page").default;
 let ana: number;
 
-beforeAll(async () => {
-  process.env.MUSTER_DATA_DIR = dir;
-  db = await import("@/lib/db");
-  FlowPage = (await import("@/app/flow/page")).default;
-  PersonPage = (await import("@/app/people/[id]/page")).default;
-  db.setMode("live");
-  ana = db.saveMember({
-    name: "Ana",
-    role: "",
-    groupName: "",
-    focus: 100,
-    jiraAccountId: "j1",
-    githubLogin: null,
-    active: true,
-  });
+/** A Jira sync with one ticket for Ana. `historyDays` is the window the sync covered, as the real sync records it. */
+function syncJira(historyDays?: number) {
   db.saveJira({
     issues: [
       {
@@ -53,7 +40,26 @@ beforeAll(async () => {
     transitions: [],
     sprints: [],
     users: [],
+    historyDays,
   });
+}
+
+beforeAll(async () => {
+  process.env.MUSTER_DATA_DIR = dir;
+  db = await import("@/lib/db");
+  FlowPage = (await import("@/app/flow/page")).default;
+  PersonPage = (await import("@/app/people/[id]/page")).default;
+  db.setMode("live");
+  ana = db.saveMember({
+    name: "Ana",
+    role: "",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: "j1",
+    githubLogin: null,
+    active: true,
+  });
+  syncJira();
 });
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
@@ -93,5 +99,16 @@ describe("partial ranges: delivery times and person page", () => {
     expect(await person("60")).not.toContain(PARTIAL);
     expect(await flow("90")).toContain(PARTIAL);
     expect(await person("90")).toContain(PARTIAL);
+  });
+
+  it("says to sync again when Settings widened history after the last Jira sync", async () => {
+    db.saveSettings({ historyDays: 30 });
+    syncJira(30);
+    db.saveSettings({ historyDays: 90 });
+    for (const page of [await flow("60"), await person("60")]) {
+      expect(page).toContain(PARTIAL);
+      expect(page).toContain("Sync Jira again");
+    }
+    expect(await flow("30")).not.toContain(PARTIAL);
   });
 });

@@ -1,6 +1,6 @@
 /** How pace and delivery times move over time. Pure: Snapshot in, points out. */
 import { addDays, dayRange, toDay } from "./dates";
-import { dist, firstSeen, isWorkingDay } from "./metrics";
+import { dist, firstSeen, isWorkingDay, jiraDays } from "./metrics";
 import type { IssueFlow, Snapshot } from "./types";
 
 /**
@@ -33,7 +33,7 @@ const median = (values: (number | null)[]) => {
 /** Oldest first, ending today. Pass the flows of the same snapshot; leave memberId out for the whole team. */
 export function trend(s: Snapshot, flows: IssueFlow[], now: Date, memberId?: number): TrendPoint[] {
   const today = toDay(now);
-  const oldest = addDays(today, 1 - s.settings.historyDays);
+  const oldest = addDays(today, 1 - jiraDays(s.settings));
   const people = s.members
     .filter((m) => (memberId === undefined ? m.active : m.id === memberId))
     .map((m) => ({ id: m.id, since: firstSeen(s, m.id, flows) }));

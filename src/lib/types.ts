@@ -128,6 +128,8 @@ export interface Settings {
   historyDays: number;
   /** How far back the last GitHub sync looked. Unset until one has run; widening historyDays does not change it. */
   githubSyncedDays?: number;
+  /** How far back the last successful Jira sync looked. Unset until one has run; widening historyDays does not change it. */
+  jiraSyncedDays?: number;
   jiraSite: string; // "acme.atlassian.net"
   jiraEmail: string;
   jiraProjects: string[];

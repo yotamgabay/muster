@@ -1,12 +1,22 @@
 import { addDays, toDay, today } from "@/lib/dates";
-import { dist } from "@/lib/metrics";
-import type { IssueFlow } from "@/lib/types";
+import { dist, jiraDays } from "@/lib/metrics";
+import type { IssueFlow, Settings } from "@/lib/types";
 
 export type Search = Record<string, string | string[] | undefined>;
 export const parseDays = (v: Search[string]) => (v === "60" ? 60 : v === "90" ? 90 : 30);
-/** Warning for a range longer than the history Settings keeps. The range ends today, so it starts before the oldest kept day only when `days` is larger. */
-export const partialNote = (days: number, kept: number) =>
-  days > kept ? `These figures are partial: Settings keeps only ${kept} days of history.` : null;
+/** Widened in Settings since the last Jira sync, so the stored history is shorter than Settings says. */
+const needsSync = (s: Settings) => s.jiraSyncedDays !== undefined && s.jiraSyncedDays < s.historyDays;
+/** Warning for a range longer than the Jira history stored. The range ends today, so it starts before the oldest kept day only when `days` is larger. */
+export const partialNote = (days: number, s: Settings) => {
+  const kept = jiraDays(s);
+  if (days <= kept) return null;
+  return needsSync(s)
+    ? `These figures are partial: the last Jira sync covered only ${kept} days. Sync Jira again.`
+    : `These figures are partial: Settings keeps only ${kept} days of history.`;
+};
+/** Says to sync again where a widened window is shown but not yet synced. */
+export const syncNote = (s: Settings) =>
+  needsSync(s) ? `The last Jira sync covered only ${jiraDays(s)} days. Sync Jira again.` : null;
 /** Inclusive range of `days` calendar days ending today (or ending `back` days earlier). */
 export function lastDays(days: number, back = 0) {
   const end = addDays(today(), -back);

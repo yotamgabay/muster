@@ -8,10 +8,10 @@ import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
-import { sizeTable } from "@/lib/metrics";
+import { jiraDays, sizeTable } from "@/lib/metrics";
 import { loadFacts, loadWords, planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
-import { lastDays, nText, type Search } from "../flow/shared";
+import { lastDays, nText, type Search, syncNote } from "../flow/shared";
 import { RangeForm } from "./range-form";
 import { MAX_DAYS, openSprints, select } from "./select";
 
@@ -41,7 +41,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const rows = [...plan.members].sort((a, b) =>
     (names.get(a.memberId) ?? "").localeCompare(names.get(b.memberId) ?? ""),
   );
-  const history = lastDays(s.settings.historyDays);
+  const history = lastDays(jiraDays(s.settings));
   const sizes = sizeTable(s, history.start, history.end);
   const hasHistory = plan.members.some((m) => m.basis !== "none");
   const load = plan.assigned + plan.unassigned;
@@ -118,9 +118,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             >
               <p className="max-w-[70ch]">
                 {hasHistory
-                  ? `The team should finish ${plan.low} to ${plan.high} points, most likely ${plan.likely}. This uses each person’s finished work over the last ${s.settings.historyDays} days and the days they are in.`
+                  ? `The team should finish ${plan.low} to ${plan.high} points, most likely ${plan.likely}. This uses each person’s finished work over the last ${jiraDays(s.settings)} days and the days they are in.`
                   : "No one has enough finished, estimated work yet, so there is no team range."}
               </p>
+              {syncNote(s.settings) && <p className="mt-3 max-w-[70ch]">{syncNote(s.settings)}</p>}
             </DialogButton>
           </>
         }
