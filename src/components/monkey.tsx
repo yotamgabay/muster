@@ -149,6 +149,10 @@ export function MonkeyProvider({
         .then((r) => (r.ok ? (r.json() as Promise<{ recording?: unknown; items?: unknown }>) : null))
         .then((data) => {
           if (!live || !data || !Array.isArray(data.items)) return;
+          // Another tab may have shown, put off or dismissed something since.
+          const stored = readStored(memoryNow.current);
+          memoryNow.current = stored;
+          setMemory(stored);
           setItems(data.items as HeadsUp[]);
           setServerRecording(data.recording === true);
         })
@@ -282,6 +286,11 @@ export function Monkey() {
 
   // The heads-up bubble closes on Escape or on a click outside; the badge stays.
   const bubbleOpen = heads !== null && headsUp !== null && heads === headsUp.id;
+  // Forgets the open bubble once its item goes away, so it never opens again by itself.
+  const headsUpId = headsUp?.id ?? null;
+  useEffect(() => {
+    setHeads((h) => (h === headsUpId ? h : null));
+  }, [headsUpId]);
   useEffect(() => {
     if (!bubbleOpen) return;
     const onKey = (e: KeyboardEvent) => {
