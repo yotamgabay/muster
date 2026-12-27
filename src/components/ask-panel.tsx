@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { AskAnswer } from "@/components/ask-answer";
 import { Dialog } from "@/components/dialog";
@@ -8,6 +8,7 @@ import { useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
 import { inputClass } from "@/components/ui";
 import type { View } from "@/lib/ask";
+import type { Free } from "@/lib/ask-free";
 import {
   ASK_EVENT,
   type Chips,
@@ -67,7 +68,18 @@ type Load =
   | { status: "failed" };
 
 /** What the panel says after a sentence that does not lead to a page, a ticket, or a chip change. */
-type Said = { kind: "unknown" } | { kind: "record" } | { kind: "choose"; items: Item[] } | null;
+type Said =
+  | { kind: "unknown" }
+  | { kind: "record" }
+  | { kind: "choose"; items: Item[] }
+  | { kind: "thinking" }
+  | { kind: "note"; text: string }
+  | null;
+
+const STILL_WORKS = "These still work: open Sprint, find ORB-12, what is blocked, start a recording.";
+const CANNOT =
+  "I can't show that. I can show tickets, pull requests, reviews, presence, meetings or tasks, for the team or people on it, for today, the last 5 or 10 working days, 30 or 90 days, or the sprint. I can't change data.";
+const TICKET_KEY = /^[a-z][a-z0-9]*-\d+$/i;
 
 /**
  * Ask Shlomi: a text box and changeable chips. The answer comes from /api/ask (read only) and says where each part
@@ -93,6 +105,8 @@ export function AskPanel({
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [said, setSaid] = useState<Said>(null);
+  // Counts each Enter, open, close and chip change. A LiteLLM reply applies only if the count has not moved.
+  const round = useRef(0);
   const saving = status === "saving";
   const items = paletteItems(members, meetings, recordingId, tickets, demo, saving);
   const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
@@ -100,6 +114,7 @@ export function AskPanel({
 
   useEffect(() => {
     const show = () => {
+      round.current++;
       setText("");
       setSaid(null);
       setOpen(true);
@@ -130,10 +145,45 @@ export function AskPanel({
     };
   }, [open, chipsKey, attempt]);
 
-  const change = (next: Partial<Chips>) => setChips((c) => fix({ ...c, ...next }));
+  const change = (next: Partial<Chips>) => {
+    round.current++;
+    setSaid(null);
+    setChips((c) => fix({ ...c, ...next }));
+  };
+  const close = () => {
+    round.current++;
+    setOpen(false);
+  };
+
+  /** Asks LiteLLM what a sentence the plain rules missed means. Only a reply from the same round is shown. */
+  const askFree = (sentence: string, mine: number) => {
+    const say = (line: string) => {
+      if (mine === round.current) setSaid({ kind: "note", text: line });
+    };
+    fetch("/api/ask", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sentence }),
+    })
+      .then(async (r) => {
+        const free = r.ok ? ((await r.json()) as Free) : null;
+        if (mine !== round.current) return;
+        if (free?.kind === "chips") {
+          setChips(fix(free.chips));
+          say("Here is what I understood. Change anything below.");
+        } else if (free?.kind === "cannot") say(CANNOT);
+        else if (free?.kind === "noModel")
+          say(
+            `I didn't understand that. Free sentences need a model: ${demo ? "switch to your own data and connect LiteLLM" : "connect LiteLLM under Settings"}. ${STILL_WORKS}`,
+          );
+        else if (free?.kind === "failed") say(`${free.message} ${STILL_WORKS}`);
+        else say(`Muster did not answer. ${STILL_WORKS}`);
+      })
+      .catch(() => say(`Muster did not answer. ${STILL_WORKS}`));
+  };
 
   const go = (it: Item) => {
-    setOpen(false);
+    close();
     if (it.href === SAMPLE_HREF) {
       window.dispatchEvent(new Event(SAMPLE_EVENT));
       return;
@@ -148,13 +198,20 @@ export function AskPanel({
   const run = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
+    round.current++;
+    const mine = round.current;
     const u = understand(text, { members: activeMembers, items });
     setSaid(null);
+    const sentence = text.trim();
     if (u.kind === "go") go(u.item);
     else if (u.kind === "choose") setSaid({ kind: "choose", items: u.items });
     else if (u.kind === "ask") change(u.chips);
     else if (u.kind === "record") setSaid({ kind: "record" });
-    else setSaid({ kind: "unknown" });
+    else if (sentence === "" || TICKET_KEY.test(sentence)) setSaid({ kind: "unknown" });
+    else {
+      setSaid({ kind: "thinking" });
+      askFree(sentence, mine);
+    }
   };
 
   // The people chosen, in order. Select i changes or removes only person i; each select leaves out the others' people.
@@ -174,7 +231,7 @@ export function AskPanel({
   const recording = items.find((i) => i.id === "recording");
 
   return (
-    <Dialog variant="wide" open={open} onClose={() => setOpen(false)} title="Ask Shlomi">
+    <Dialog variant="wide" open={open} onClose={close} title="Ask Shlomi">
       <input
         ref={(el) => {
           // The dialog focuses the first element with autofocus when it opens.
@@ -186,11 +243,22 @@ export function AskPanel({
         autoComplete="off"
         placeholder="Ask about your team, or say open Sprint, find ORB-12, what is blocked"
         value={text}
+        maxLength={500}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={run}
         className={inputClass}
       />
 
+      {said?.kind === "thinking" && (
+        <p className="mt-3 text-sm text-dim" role="status">
+          Thinking…
+        </p>
+      )}
+      {said?.kind === "note" && (
+        <p className="mt-3 text-sm" role="status">
+          {said.text}
+        </p>
+      )}
       {said?.kind === "unknown" && (
         <p className="mt-3 text-sm">
           I didn&apos;t understand that. Try: open Sprint, find ORB-12, what is blocked, start a recording. I can&apos;t
@@ -240,7 +308,7 @@ export function AskPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    setOpen(false);
+                    close();
                     router.push(`/meetings?new=${Date.now()}`);
                   }}
                   className="rounded-md bg-ink px-3 py-1 text-panel"
@@ -374,7 +442,7 @@ export function AskPanel({
           <button
             type="button"
             onClick={() => {
-              setOpen(false);
+              close();
               window.dispatchEvent(new Event(TOUR_EVENT));
             }}
             className="underline underline-offset-2"

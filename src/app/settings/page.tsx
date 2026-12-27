@@ -130,7 +130,10 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
 function LanguageModel({ url, saved }: { url: string; saved: boolean }) {
   return (
     <ConnectionCard id="llm" name="LiteLLM" connected={!!url}>
-      <p className="mb-4 text-sm text-dim">Writes meeting summaries. Transcripts are sent to it, recordings are not.</p>
+      <p className="mb-4 text-sm text-dim">
+        Writes meeting summaries and reads Ask Shlomi sentences. It gets transcripts, and a sentence Shlomi&apos;s
+        simple rules miss with your team&apos;s names. Recordings are not sent.
+      </p>
       <SaveForm action={saveLlm} label="Save and check" check>
         <div className="grid gap-4 lg:grid-cols-2">
           <Field label="Address" htmlFor="llm-url">
