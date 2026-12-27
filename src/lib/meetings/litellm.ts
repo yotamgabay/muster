@@ -20,11 +20,11 @@ const headers = (a: LlmAccess) => ({
 /** Models that do something else than write. */
 const OTHER = /embed|whisper|transcri|tts|speech|rerank|image|dall-e|moderation/i;
 
-export async function chatModels(a: LlmAccess): Promise<string[]> {
+export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<string[]> {
   const r = await request<{ data?: { id?: unknown }[] }>(
     net,
     `${a.url}/v1/models`,
-    { headers: headers(a) },
+    { headers: headers(a), signal },
     "LiteLLM",
     "the list of models",
     8000,
@@ -35,7 +35,15 @@ export async function chatModels(a: LlmAccess): Promise<string[]> {
 /** Asks for JSON in words, because not every model behind a proxy can be forced into a shape. */
 export async function askLite(
   a: LlmAccess,
-  o: { model: string; system: string; text: string; schema: object; signal?: AbortSignal },
+  o: {
+    model: string;
+    system: string;
+    text: string;
+    schema: object;
+    signal?: AbortSignal;
+    /** Reads the reply text. Defaults to readJson. */
+    read?: (content: string) => unknown;
+  },
 ): Promise<unknown> {
   const system = `${o.system}\nAnswer with one JSON object and nothing else. It must fit this schema: ${JSON.stringify(o.schema)}`;
   const reply = await request<{ choices?: { message?: { content?: unknown } }[] }>(
@@ -58,7 +66,8 @@ export async function askLite(
     280_000,
   );
   const content = reply.choices?.[0]?.message?.content;
-  return readJson(typeof content === "string" ? content : "");
+  const text = typeof content === "string" ? content : "";
+  return o.read ? o.read(text) : readJson(text);
 }
 /** Models like to wrap their JSON in a code block or a friendly sentence. Throws SyntaxError when there is none. */
 export function readJson(text: string): unknown {

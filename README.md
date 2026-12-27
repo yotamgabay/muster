@@ -111,6 +111,7 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 | --- | --- |
 | The recording | Stays on your computer. Delete it from the meeting when you no longer need it. |
 | The transcript | Stays on your computer until you ask for a summary. Then its text goes to the LiteLLM server you connected. |
+| A sentence Ask Shlomi's plain rules miss | Only that sentence and your team's names go to the LiteLLM server you connected, and only when you ask. Recordings are not sent. |
 
 To keep the text on your computer too, install [Ollama](https://ollama.com/download) and run `ollama pull gemma3:4b`. Its models then show up in the same list.
 
