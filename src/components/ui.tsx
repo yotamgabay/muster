@@ -159,6 +159,32 @@ export function Info({ label = "How this is measured", children }: { label?: str
     </>
   );
 }
+/** A small grey label: a chip for a state or a small sample. */
+export function Chip({ children, title }: { children: ReactNode; title?: string }) {
+  return (
+    <span title={title} className="rounded-full bg-sunk px-2 py-0.5 text-xs font-medium text-ink">
+      {children}
+    </span>
+  );
+}
+/** A chip that names a note, with the note's words behind the "i" mark. */
+export function Note({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Chip>{label}</Chip>
+      <Info label={label}>{children}</Info>
+    </span>
+  );
+}
+/** One big figure with its name under it. */
+export function Figure({ value, label }: { value: ReactNode; label: string }) {
+  return (
+    <div className="grid content-start gap-1">
+      <p className="text-4xl font-medium tabular-nums">{value}</p>
+      <p className="text-sm text-dim">{label}</p>
+    </div>
+  );
+}
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="rounded-[10px] border border-dashed border-line p-6 text-center">

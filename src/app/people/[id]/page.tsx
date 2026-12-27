@@ -15,7 +15,18 @@ import { ReviewPanel } from "@/components/reviews";
 import { type From, reviewFrom, SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
 import { Trends } from "@/components/trends";
-import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
+import {
+  Chip,
+  Empty,
+  Figure,
+  Info,
+  Initials,
+  Note,
+  PageHead,
+  Panel,
+  PRESENCE_META,
+  PresenceTag,
+} from "@/components/ui";
 import { inDays, talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import { getMode, listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
@@ -130,6 +141,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
     { label: "Not marked", n: presence.unmarked, color: "border border-dim" },
   ].filter((x) => x.n > 0);
   const hasWork = s.issues.length > 0;
+  // The in-progress age bars share one scale: the longest time under way fills its bar. Blocked work has no bar.
+  const oldest = Math.max(0, ...me.inProgress.flatMap((f) => (f.blockedSince ? [] : [f.ageDays ?? 0])));
   const points = talkingPoints(s, member.id);
   const links = ticketLinks(s.issues);
   // GitHub review figures: the period against the earlier one. Activity is read once; each period is counted once.
@@ -156,8 +169,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
                 Today: <PresenceTag status={status} />
               </span>
             )}
-            <span>
-              Jira:{" "}
+            <span className="flex items-center gap-1">
+              <SourceMark from="jira" />
               {!member.jiraAccountId ? (
                 "not linked"
               ) : site && !sample ? (
@@ -173,8 +186,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
                 jiraName
               )}
             </span>
-            <span>
-              GitHub:{" "}
+            <span className="flex items-center gap-1">
+              <SourceMark from="github" />
               {!member.githubLogin ? (
                 "not linked"
               ) : sample ? (
@@ -345,7 +358,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
         }
       />
 
-      {hasWork && partial && <p className="mb-4 text-sm text-dim">{partial}</p>}
+      {hasWork && partial && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <Note label="Partial data">{partial}</Note>
+          <TextLink href="/settings">Settings</TextLink>
+        </div>
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
         {!hasWork ? (
           <Empty title="No Jira data synced yet">
@@ -356,35 +374,41 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <Panel
               title={
                 <>
-                  {me.cycle.median === null
-                    ? "No finished work yet"
-                    : `A ticket usually takes ${formatDays(me.cycle.median)}`}
+                  {me.cycle.median === null ? "No finished work yet" : "Ticket time"}
                   <SourceMark from={mineReview} />
                 </>
               }
-              note={
-                me.cycle.median === null
-                  ? undefined
-                  : `${formatDays(me.review.median)} of that in review. Team: ${formatDays(median(teamDone.map((f) => f.cycleDays)))}. Last ${days} days, ${nText(me.cycle.n)}.`
-              }
             >
-              <Bar
-                className="h-4"
-                max={(me.dev.median ?? 0) + (me.review.median ?? 0)}
-                label={`Development ${formatDays(me.dev.median)}, review ${formatDays(me.review.median)}`}
-                segments={[
-                  { value: me.dev.median ?? 0, color: "bg-brand", title: `Development ${formatDays(me.dev.median)}` },
-                  { value: me.review.median ?? 0, color: "bg-review", title: `Review ${formatDays(me.review.median)}` },
-                ]}
-              />
-              <div className="mt-3">
-                <Legend
-                  items={[
-                    ["size-3 rounded-sm bg-brand", "Development"],
-                    ["size-3 rounded-sm bg-review", "Review"],
-                  ]}
-                />
-              </div>
+              {me.cycle.median !== null && (
+                <>
+                  <div className="flex flex-wrap gap-x-10 gap-y-4">
+                    <Figure value={formatDays(me.cycle.median)} label="usual" />
+                    <Figure value={formatDays(me.review.median)} label="in review" />
+                    <Figure value={formatDays(median(teamDone.map((f) => f.cycleDays)))} label="team" />
+                  </div>
+                  <p className="mt-4 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
+                    Last {days} days · {nText(me.cycle.n)}
+                    {me.cycle.n < 5 && <Chip title={`Only ${me.cycle.n}, too few to judge`}>Too few</Chip>}
+                  </p>
+                  <Bar
+                    className="mt-4 h-4"
+                    max={(me.dev.median ?? 0) + (me.review.median ?? 0)}
+                    label={`Development ${formatDays(me.dev.median)}, review ${formatDays(me.review.median)}`}
+                    segments={[
+                      { value: me.dev.median ?? 0, color: "bg-brand", title: `Development ${formatDays(me.dev.median)}` },
+                      { value: me.review.median ?? 0, color: "bg-review", title: `Review ${formatDays(me.review.median)}` },
+                    ]}
+                  />
+                  <div className="mt-3">
+                    <Legend
+                      items={[
+                        ["size-3 rounded-sm bg-brand", "Development"],
+                        ["size-3 rounded-sm bg-review", "Review"],
+                      ]}
+                    />
+                  </div>
+                </>
+              )}
             </Panel>
             <Panel
               title={
@@ -425,7 +449,19 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             </span>
                           </td>
                           <td className="whitespace-nowrap py-2 text-right font-medium tabular-nums">
-                            {`${!f.blockedSince ? `${formatDays(f.ageDays)} so far` : ""}`}
+                            {!f.blockedSince && (
+                              <>
+                                {`${formatDays(f.ageDays)} so far`}
+                                <Bar
+                                  className="ml-auto mt-1 h-1.5 w-20"
+                                  max={oldest}
+                                  label={formatDays(f.ageDays)}
+                                  segments={[
+                                    { value: f.ageDays ?? 0, color: "bg-brand", title: formatDays(f.ageDays) },
+                                  ]}
+                                />
+                              </>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -438,7 +474,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             </Panel>
           </div>
         )}
-        <Panel title="For your next 1:1" note="Only you can see this.">
+        <Panel title="For your next 1:1" actions={<Info label="Privacy">Only you can see this.</Info>}>
           {points.length > 0 && (
             <ul className="mb-4 grid gap-2">
               {points.map((x) => (
@@ -473,7 +509,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
             points={trend(s, flows, new Date(), member.id)}
             team={trend(loaded, flows, new Date())}
           />
-          {syncNote(s.settings) && <p className="mt-3 text-sm text-dim">{syncNote(s.settings)}</p>}
+          {syncNote(s.settings) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <Note label="Sync needed">{syncNote(s.settings)}</Note>
+              <TextLink href="/settings">Settings</TextLink>
+            </div>
+          )}
         </section>
       )}
     </>

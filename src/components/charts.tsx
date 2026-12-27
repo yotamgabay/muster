@@ -5,6 +5,7 @@ import { formatDay, formatDays } from "@/lib/dates";
 import { amount, type Unit } from "@/lib/metrics";
 import type { IssueFlow, SizeRow, WeekPoint } from "@/lib/types";
 import { type From, reviewFrom, SourceMark } from "./source";
+import { Info } from "./ui";
 
 export function Legend({ items }: { items: [swatch: string, label: string][] }) {
   return (
@@ -119,7 +120,10 @@ export function WeeklyTrend({ points, unit }: { points: WeekPoint[]; unit: Unit 
         />
       </div>
       <div>
-        <h3 className="mb-2 text-sm font-medium">Median cycle time of that week’s work, in working days</h3>
+        <div className="mb-2 flex items-center gap-2">
+          <h3 className="text-sm font-medium">Cycle time, days</h3>
+          <Info>The first and last columns may be partial weeks.</Info>
+        </div>
         <Columns
           points={points}
           value={(p) => p.medianCycle}
@@ -129,7 +133,6 @@ export function WeeklyTrend({ points, unit }: { points: WeekPoint[]; unit: Unit 
           what="days median cycle"
         />
       </div>
-      <p className="text-sm text-dim">The first and last columns may be partial weeks.</p>
     </div>
   );
 }
