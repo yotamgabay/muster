@@ -95,6 +95,30 @@ describe("checkLlm says what the server answered", () => {
     expect(r.message).toContain(`Address: ${base}/v1/models`);
   });
 
+  it("says the server lists models, but none writes text, when /model/info has only other kinds", async () => {
+    routes["/model/info"] = {
+      status: 200,
+      body: JSON.stringify({ data: [{ model_name: "team/embed", model_info: { mode: "embedding" } }] }),
+    };
+    routes["/v1/models"] = { status: 200, body: '{"data":[]}' };
+    const r = await check.checkLlm();
+    expect(r.message).toContain("The server lists models, but none of them writes text.");
+    expect(r.message).toContain("Skipped as not writing text: team/embed");
+    expect(r.message).not.toContain("no models assigned");
+  });
+
+  it("does not offer a model that /model/info says is not a chat model", async () => {
+    routes["/model/info"] = {
+      status: 200,
+      body: JSON.stringify({ data: [{ model_name: "team/embed-small", model_info: { mode: "embedding" } }] }),
+    };
+    routes["/v1/models"] = { status: 200, body: JSON.stringify({ data: [{ id: "team/embed-small" }] }) };
+    const r = await check.checkLlm();
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("The server lists models, but none of them writes text.");
+    expect(r.message).toContain("Skipped as not writing text: team/embed-small");
+  });
+
   it("names the models that were skipped as not writing text", async () => {
     routes["/v1/models"] = {
       status: 200,
