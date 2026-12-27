@@ -152,6 +152,7 @@ describe("person page: first review when pull requests are unread", () => {
     expect(row(panel, "Time to close")).toContain("No review data");
     expect(row(panel, "Time to close")).not.toContain("None closed");
     expect(row(panel, "Rounds of changes requested")).toContain("No review data");
+    expect(panel).not.toContain("No pull requests closed");
   });
 
   it("says no review data for other people's figures when their pull requests are all unread", async () => {

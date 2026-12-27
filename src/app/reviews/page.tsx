@@ -310,12 +310,15 @@ export default async function ReviewsPage({
             }
             sample={teamGone ? "No review data" : <Sample n={page.speed.firstReview.n} unit="PRs" />}
             chart={
-              <WeekColumns
-                weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.firstReview }))}
-                what="to first review"
-                color="bg-brand"
-                noun="pull request"
-              />
+              // With the period unread, its weekly columns would read as "no pull requests".
+              teamGone ? null : (
+                <WeekColumns
+                  weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.firstReview }))}
+                  what="to first review"
+                  color="bg-brand"
+                  noun="pull request"
+                />
+              )
             }
           />
           <Tile
@@ -335,12 +338,14 @@ export default async function ReviewsPage({
             }
             sample={teamGone ? "No review data" : <Sample n={page.speed.merge.n} unit="PRs" />}
             chart={
-              <WeekColumns
-                weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.merge }))}
-                what="to merge"
-                color="bg-review"
-                noun="pull request"
-              />
+              teamGone ? null : (
+                <WeekColumns
+                  weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.merge }))}
+                  what="to merge"
+                  color="bg-review"
+                  noun="pull request"
+                />
+              )
             }
           />
           <Tile

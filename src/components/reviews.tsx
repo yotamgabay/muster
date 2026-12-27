@@ -110,7 +110,8 @@ function Row({
     <li className={`grid content-start gap-1 rounded-lg bg-sunk p-3 ${wide ? "sm:col-span-2 xl:col-span-3" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm text-dim">{label}</span>
-        <Info>{what}</Info>
+        {/* The words behind the mark can state a count, such as "No pull requests closed": not known when unread. */}
+        {!missing && <Info>{what}</Info>}
       </div>
       {(shownValue !== undefined || shownEarlier) && (
         <div className="flex flex-wrap items-baseline gap-x-2">
