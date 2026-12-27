@@ -12,6 +12,7 @@ import {
   type RawPull,
   toActivity,
 } from "../src/lib/sync/github";
+import { request } from "../src/lib/sync/http";
 import {
   buildJql,
   closedClean,
@@ -271,6 +272,14 @@ describe("jira", () => {
     expect((e as Error).message).not.toContain("secret");
     expect(calls).toHaveLength(1);
     await expect(fetchJira({ ...cfg, site: "evil.com" }, net)).rejects.toThrow(/atlassian\.net/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("does not resend a timed-out read", async () => {
+    const { net, calls } = fake(() => {
+      throw new DOMException("timeout", "TimeoutError");
+    });
+    await expect(fetchJira(cfg, net)).rejects.toThrow(/Could not reach Jira/);
     expect(calls).toHaveLength(1);
   });
 
@@ -910,6 +919,14 @@ describe("github hosts", () => {
     ).rejects.toThrow(/single sign-on/);
   });
 
+  it("does not resend a timed-out GitHub read with a token", async () => {
+    const { net, calls } = fake(() => {
+      throw new DOMException("timeout", "TimeoutError");
+    });
+    await expect(fetchGithub(gh, net, NOW)).rejects.toThrow(/Could not reach GitHub/);
+    expect(calls).toHaveLength(1);
+  });
+
   it("reads a secondary rate limit in a 403 body as a rate limit, once, without repeating the text", async () => {
     for (const message of [
       "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
@@ -977,6 +994,18 @@ process.stdout.write(${JSON.stringify(stdout)}, () => process.exit(${code}));
     const e = (await checkGithub(cli, net()).catch((x: Error) => x)) as Error;
     expect(e.message).toContain("gh auth login --hostname github.acme.com");
     expect(e.message).not.toContain("private");
+  });
+
+  it("does not resend a timed-out request through the CLI", async () => {
+    // A gh that never answers: each start leaves a line in the log, and the request is cut off after 1 s.
+    const starts = join(dir, "starts.txt");
+    writeFileSync(join(dir, "gh"), `#!/bin/sh\necho started >> ${starts}\nexec sleep 60\n`);
+    chmodSync(join(dir, "gh"), 0o755);
+    process.env.PATH = `${dir}${delimiter}${path}`;
+    await expect(
+      request(net(), "https://github.acme.com/api/graphql", { method: "POST" }, "GitHub", "your account", 1000),
+    ).rejects.toThrow(/Could not reach GitHub/);
+    expect(readFileSync(starts, "utf8").match(/started/g)).toHaveLength(1);
   });
 
   it("reads the body when gh fails on a GraphQL error", async () => {
