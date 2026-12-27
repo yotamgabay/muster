@@ -174,13 +174,11 @@ export async function createPoint(
 }
 export async function tickPoint(id: unknown, ticked: unknown): Promise<Result> {
   if (!isId(id) || typeof ticked !== "boolean") return fail("That no longer exists.");
-  store.setPointDone(id, ticked);
-  return done();
+  return store.setPointDone(id, ticked) ? done() : fail("That point no longer exists.");
 }
 export async function removePoint(id: unknown): Promise<Result> {
   if (!isId(id)) return fail("That no longer exists.");
-  store.deletePoint(id);
-  return done();
+  return store.deletePoint(id) ? done() : fail("That point no longer exists.");
 }
 
 /** What is finished so far is kept, so it can go on later. */
