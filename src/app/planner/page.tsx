@@ -141,10 +141,12 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                             <span className="ml-1 text-sm font-normal text-dim">d</span>
                           </span>
                           <span>
-                            <span className="font-medium">{n < 5 ? `${fit}, on little evidence` : fit}</span>
-                            <span className="block text-sm text-dim">
-                              Median {formatDays(median)}, 85% within {formatDays(p85)}, {nText(n)}
-                            </span>
+                            <span className="font-medium">{n > 0 && n < 5 ? `${fit}, on little evidence` : fit}</span>
+                            {n > 0 && (
+                              <span className="block text-sm text-dim">
+                                Median {formatDays(median)}, 85% within {formatDays(p85)}, {nText(n)}
+                              </span>
+                            )}
                           </span>
                         </li>
                       );
