@@ -135,3 +135,77 @@ it("shows ＝ for a response time that reads the same in words, even when the ra
   expect(html).toMatch(/Response time \(median\)(?:(?!<\/li>)[\s\S])*＝/);
   expect(html).not.toMatch(/Response time \(median\)(?:(?!<\/li>)[\s\S])*[▲▼]/);
 });
+
+/** One tile's HTML, from its label to the end of its list item. */
+const tile = (html: string, label: string) =>
+  html.slice(html.indexOf(label), html.indexOf("</li>", html.indexOf(label)));
+const read = { total: 1, unread: 0 };
+const unread = { total: 1, unread: 1 };
+
+it("gives no earlier figure to a group whose earlier pull requests are all unread, and the others still compare", () => {
+  const html = renderToStaticMarkup(
+    createElement(ReviewPanel, {
+      now: totals({ reviewsGiven: 2, commentsReceived: 4 }),
+      before: totals({ reviewsGiven: 1, commentsReceived: 1 }),
+      period,
+      mine: read,
+      mineClosed: read,
+      others: read,
+      earlierMine: unread,
+      earlierMineClosed: read,
+      earlierOthers: read,
+    }),
+  );
+  expect(tile(html, "Comments received")).not.toContain("Sprint before");
+  expect(tile(html, "Reviews given")).toContain("Sprint before: 1");
+  expect(html).not.toContain("No comparison");
+});
+
+it("says there is no review data for the earlier period when every group's earlier pull requests are unread", () => {
+  const html = renderToStaticMarkup(
+    createElement(ReviewPanel, {
+      now: totals({ reviewsGiven: 2, commentsReceived: 4 }),
+      before: totals({ reviewsGiven: 1, commentsReceived: 1 }),
+      period,
+      mine: read,
+      mineClosed: read,
+      others: read,
+      earlierMine: unread,
+      earlierMineClosed: unread,
+      earlierOthers: unread,
+    }),
+  );
+  expect(html).toContain("No comparison");
+  expect(html).toContain("No review data for the earlier period.");
+  expect(html).not.toContain("Sprint before:");
+  expect(html).not.toMatch(/[▲▼＝]/);
+});
+
+it("says None closed only when the closed pull requests are read, and no data when all are unread", () => {
+  const html = renderToStaticMarkup(
+    createElement(ReviewPanel, {
+      now: totals({ closed: 0 }),
+      before: totals({ closed: 0 }),
+      period,
+      mine: read,
+      mineClosed: unread,
+      others: read,
+    }),
+  );
+  expect(html).not.toContain("None closed");
+  expect(count(html, "No review data")).toBe(2);
+});
+
+it("says how many pull requests are unread once in the panel, over own and others together", () => {
+  const html = renderToStaticMarkup(
+    createElement(ReviewPanel, {
+      now: totals({ reviewsGiven: 2 }),
+      before: totals({ reviewsGiven: 1 }),
+      period,
+      mine: { total: 2, unread: 1 },
+      others: { total: 3, unread: 0 },
+    }),
+  );
+  expect(count(html, "No review data for 1 of 5 PRs")).toBe(1);
+  expect(count(html, "No review data")).toBe(1);
+});

@@ -33,6 +33,7 @@ import { getMode, listDirectory, listMembers, listNotes, listPullActivity, loadS
 import {
   amount,
   dist,
+  isAuthor,
   issueFlows,
   isWorkingDay,
   memberStats,
@@ -42,10 +43,10 @@ import {
   weeklyTrend,
   workingDaysBetween,
 } from "@/lib/metrics";
-import { reviewFigures, reviewPeriods } from "@/lib/reviews";
+import { closedCoverageOf, coverageOf, reviewFigures, reviewPeriods } from "@/lib/reviews";
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
-import { type Dist, PRESENCE } from "@/lib/types";
+import { type Dist, PRESENCE, type PullRequest } from "@/lib/types";
 import { finishedIn, lastDays, median, nText, parseDays, partialNote, type Search, syncNote } from "../../flow/shared";
 import { Notes } from "./notes";
 
@@ -154,6 +155,15 @@ export default async function PersonPage({ params, searchParams }: Props) {
     activity.length && periods.comparable ? reviewFigures(s, activity, periods.before.start, periods.before.end) : null;
   const reviewMine = reviewNow.find((x) => x.memberId === member.id);
   const reviewPrev = reviewBefore?.find((x) => x.memberId === member.id) ?? null;
+  // Each group of pull requests says where its own figures are unread, now and in the earlier period.
+  const own = (p: PullRequest) => isAuthor(member, p);
+  const others = (p: PullRequest) => !isAuthor(member, p);
+  const mineUnread = coverageOf(s, activity, periods.start, periods.end, own);
+  const mineClosedUnread = closedCoverageOf(s, activity, periods.start, periods.end, own);
+  const othersUnread = coverageOf(s, activity, periods.start, periods.end, others);
+  const earlierMineUnread = coverageOf(s, activity, periods.before.start, periods.before.end, own);
+  const earlierMineClosedUnread = closedCoverageOf(s, activity, periods.before.start, periods.before.end, own);
+  const earlierOthersUnread = coverageOf(s, activity, periods.before.start, periods.before.end, others);
 
   return (
     <>
@@ -512,7 +522,17 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <TextLink href="/team/manage">Link their GitHub login</TextLink> to see their reviews.
           </Empty>
         ) : (
-          <ReviewPanel now={reviewMine} before={reviewPrev} period={periods} />
+          <ReviewPanel
+            now={reviewMine}
+            before={reviewPrev}
+            period={periods}
+            mine={mineUnread}
+            mineClosed={mineClosedUnread}
+            others={othersUnread}
+            earlierMine={earlierMineUnread}
+            earlierMineClosed={earlierMineClosedUnread}
+            earlierOthers={earlierOthersUnread}
+          />
         )}
       </div>
       {hasWork && (

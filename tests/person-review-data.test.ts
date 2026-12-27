@@ -104,6 +104,9 @@ const render = async (id: number) => {
   // React puts comment markers between adjacent text pieces, such as "None" and "reviewed".
   return renderToStaticMarkup(page).replace(/<!-- -->/g, "");
 };
+/** The Reviews panel of the person page, and one of its rows by label. */
+const reviewsPanel = (html: string) => html.split("<section").find((x) => x.includes("Time to close")) ?? "";
+const row = (panel: string, label: string) => panel.split("<li ").find((x) => x.includes(label)) ?? "";
 
 describe("person page: first review when pull requests are unread", () => {
   it("says there is no review data when this person's merged pull requests have no activity", async () => {
@@ -141,5 +144,22 @@ describe("person page: first review when pull requests are unread", () => {
     const html = await render(cy);
     expect(html).toContain("No review data");
     expect(html).not.toContain("None reviewed");
+  });
+
+  it("says no review data in the Reviews panel, not None closed, when all of this person's pull requests are unread", async () => {
+    db.saveGithub({ pulls: [pull(1, "ana"), pull(2, "ben")], users: [], activity: [read(2)] });
+    const panel = reviewsPanel(await render(ana));
+    expect(row(panel, "Time to close")).toContain("No review data");
+    expect(row(panel, "Time to close")).not.toContain("None closed");
+    expect(row(panel, "Rounds of changes requested")).toContain("No review data");
+    expect(panel).not.toContain("No pull requests closed");
+  });
+
+  it("says no review data for other people's figures when their pull requests are all unread", async () => {
+    db.saveGithub({ pulls: [pull(1, "ana"), pull(2, "ben")], users: [], activity: [read(1)] });
+    const panel = reviewsPanel(await render(ana));
+    expect(row(panel, "Reviews given")).toContain("No review data");
+    expect(row(panel, "Never answered")).toContain("No review data");
+    expect(row(panel, "Time to close")).not.toContain("No review data");
   });
 });

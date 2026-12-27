@@ -4,13 +4,31 @@ import type { ReactNode } from "react";
 import { type DoneFlow, finishedIn } from "@/app/flow/shared";
 import { Bar, TextLink } from "@/components/charts";
 import { ReviewGridTable, WeekColumns } from "@/components/review-charts";
-import { formatHours, NO_COMPARISON, NO_COMPARISON_RESYNC, PARTIAL, PARTIAL_RESYNC } from "@/components/reviews";
+import {
+  formatHours,
+  NO_COMPARISON,
+  NO_COMPARISON_RESYNC,
+  NO_EARLIER_DATA,
+  PARTIAL,
+  PARTIAL_RESYNC,
+} from "@/components/reviews";
 import { type From, SourceMark } from "@/components/source";
 import { Empty, Info, Initials, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, formatDays, today } from "@/lib/dates";
 import { listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, jiraDays } from "@/lib/metrics";
-import { type PeriodKey, pickPeriod, type ReviewPage, reviewFigures, reviewPage, teamFigures } from "@/lib/reviews";
+import {
+  allUnread,
+  closedCoverageOf,
+  coverageOf,
+  type PeriodKey,
+  pickPeriod,
+  type ReviewPage,
+  reviewFigures,
+  reviewPage,
+  teamFigures,
+  teamPulls,
+} from "@/lib/reviews";
 import type { Dist, ReviewFigures, ReviewTotals, Snapshot } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Reviews" };
@@ -225,8 +243,18 @@ export default async function ReviewsPage({
     );
   }
 
+  // Team pull requests with no activity read: when all of them are, the GitHub figures say so instead of zeros.
+  const isTeam = teamPulls(s);
+  const teamUnread = coverageOf(s, activity, period.start, period.end, isTeam);
+  const teamGone = allUnread(teamUnread);
+  // The closing figures count only the pull requests closed (or merged) in the period, so those can be unread alone.
+  const closedGone = allUnread(closedCoverageOf(s, activity, period.start, period.end, isTeam));
+  const mergedGone = allUnread(closedCoverageOf(s, activity, period.start, period.end, isTeam, true));
+  // An earlier period with no activity read at all would compare against false zeros, so it is left out.
+  const earlierGone = allUnread(coverageOf(s, activity, period.before.start, period.before.end, isTeam));
   const figures = reviewFigures(s, activity, period.start, period.end);
-  const before = period.comparable ? reviewFigures(s, activity, period.before.start, period.before.end) : null;
+  const before =
+    period.comparable && !earlierGone ? reviewFigures(s, activity, period.before.start, period.before.end) : null;
   const totals = teamFigures(figures);
   const beforeTotals = before ? teamFigures(before) : null;
   const page: ReviewPage = reviewPage(s, activity, period.start, period.end, now);
@@ -237,9 +265,12 @@ export default async function ReviewsPage({
       : PARTIAL
     : before
       ? null
-      : period.resync
-        ? NO_COMPARISON_RESYNC
-        : NO_COMPARISON;
+      : earlierGone && period.comparable
+        ? NO_EARLIER_DATA
+        : period.resync
+          ? NO_COMPARISON_RESYNC
+          : NO_COMPARISON;
+  const noData = <p className="text-dim">No review data</p>;
 
   // Jira tickets: only active members' tickets count, and the history kept may not reach back far enough.
   const kept = jiraDays(s.settings);
@@ -268,47 +299,66 @@ export default async function ReviewsPage({
           {period.resync && <TextLink href="/settings">Sync GitHub again</TextLink>}
         </div>
       )}
+      {teamUnread.unread > 0 && !teamGone && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <Chip>{`No review data for ${teamUnread.unread} of ${teamUnread.total} PRs`}</Chip>
+        </div>
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="grid gap-4 md:grid-cols-3 xl:col-span-2">
           <Tile
             label="First review"
             from="github"
             info="Median working time from a pull request being ready to its first review by someone else. Self-reviews and reviews made while still a draft are not counted."
-            value={formatHours(page.speed.firstReview.median)}
+            value={teamGone ? "–" : formatHours(page.speed.firstReview.median)}
             change={
-              <Change
-                now={page.speed.firstReview.median}
-                prev={prevPage?.speed.firstReview.median ?? null}
-                step={1}
-                unit="hours"
-              />
+              teamGone ? null : (
+                <Change
+                  now={page.speed.firstReview.median}
+                  prev={prevPage?.speed.firstReview.median ?? null}
+                  step={1}
+                  unit="hours"
+                />
+              )
             }
-            sample={<Sample n={page.speed.firstReview.n} unit="PRs" />}
+            sample={teamGone ? "No review data" : <Sample n={page.speed.firstReview.n} unit="PRs" />}
             chart={
-              <WeekColumns
-                weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.firstReview }))}
-                what="to first review"
-                color="bg-brand"
-                noun="pull request"
-              />
+              // With the period unread, its weekly columns would read as "no pull requests".
+              teamGone ? null : (
+                <WeekColumns
+                  weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.firstReview }))}
+                  what="to first review"
+                  color="bg-brand"
+                  noun="pull request"
+                />
+              )
             }
           />
           <Tile
             label="In review"
             from="github"
             info="Median working time from a pull request being ready to its merge, for pull requests merged in this period."
-            value={formatHours(page.speed.merge.median)}
+            value={mergedGone ? "–" : formatHours(page.speed.merge.median)}
             change={
-              <Change now={page.speed.merge.median} prev={prevPage?.speed.merge.median ?? null} step={1} unit="hours" />
+              mergedGone ? null : (
+                <Change
+                  now={page.speed.merge.median}
+                  prev={prevPage?.speed.merge.median ?? null}
+                  step={1}
+                  unit="hours"
+                />
+              )
             }
-            sample={<Sample n={page.speed.merge.n} unit="PRs" />}
+            sample={mergedGone ? "No review data" : <Sample n={page.speed.merge.n} unit="PRs" />}
             chart={
-              <WeekColumns
-                weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.merge }))}
-                what="to merge"
-                color="bg-review"
-                noun="pull request"
-              />
+              mergedGone ? null : (
+                <WeekColumns
+                  weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.merge }))}
+                  what="to merge"
+                  color="bg-review"
+                  noun="pull request"
+                />
+              )
             }
           />
           <Tile
@@ -358,7 +408,7 @@ export default async function ReviewsPage({
           }
           className="xl:col-span-2"
         >
-          <WhereTime totals={totals} before={beforeTotals} />
+          {closedGone ? noData : <WhereTime totals={totals} before={beforeTotals} />}
         </Panel>
 
         <Panel
@@ -371,7 +421,11 @@ export default async function ReviewsPage({
           actions={<Info>Response: median from review request to first review, then how many were answered.</Info>}
           className="xl:col-span-2"
         >
-          <PeopleTable figures={figures} before={before} names={new Map(s.members.map((m) => [m.id, m.name]))} />
+          {teamGone ? (
+            noData
+          ) : (
+            <PeopleTable figures={figures} before={before} names={new Map(s.members.map((m) => [m.id, m.name]))} />
+          )}
         </Panel>
 
         <Panel
@@ -386,7 +440,13 @@ export default async function ReviewsPage({
           }
           className="xl:col-span-2"
         >
-          {page.grid.authors.length ? <ReviewGridTable grid={page.grid} /> : <p className="text-dim">None reviewed</p>}
+          {teamGone ? (
+            noData
+          ) : page.grid.authors.length ? (
+            <ReviewGridTable grid={page.grid} />
+          ) : (
+            <p className="text-dim">None reviewed</p>
+          )}
         </Panel>
 
         <Panel
@@ -399,7 +459,7 @@ export default async function ReviewsPage({
           actions={<Info>Median working time from ready to merge, by size of the change.</Info>}
           className="xl:col-span-2"
         >
-          <SizesChart page={page} />
+          {mergedGone ? noData : <SizesChart page={page} />}
         </Panel>
 
         <Panel
@@ -412,7 +472,7 @@ export default async function ReviewsPage({
           actions={<Info>Working time from ready to closed.</Info>}
           className="xl:col-span-2"
         >
-          <Slowest page={page} />
+          {closedGone ? noData : <Slowest page={page} />}
         </Panel>
       </div>
     </>

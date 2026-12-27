@@ -67,6 +67,72 @@ function itemsOf(s: Snapshot, activity: PullActivity[]): Item[] {
   });
 }
 
+/** Pull requests of a period, and how many of them have no activity stored, so the figures cannot see them. */
+export interface Coverage {
+  total: number;
+  unread: number;
+}
+
+/**
+ * Coverage of the pull requests that `keep` accepts and that belong to the period: created by `end`, and still open
+ * or merged or closed on or after `start`. Days are local "YYYY-MM-DD", inclusive.
+ */
+export function coverageOf(
+  s: Snapshot,
+  activity: PullActivity[],
+  start: string,
+  end: string,
+  keep: (p: PullRequest) => boolean = () => true,
+): Coverage {
+  const read = new Set(activity.map((a) => a.pullId));
+  const dayOf = (t: string) => toDay(new Date(t));
+  let total = 0;
+  let unread = 0;
+  for (const p of s.pulls) {
+    const closedAt = p.mergedAt ?? p.closedAt;
+    const inPeriod = dayOf(p.createdAt) <= end && (closedAt === null || dayOf(closedAt) >= start);
+    if (!inPeriod || !keep(p)) continue;
+    total++;
+    if (!read.has(p.id)) unread++;
+  }
+  return { total, unread };
+}
+
+/**
+ * Coverage of the pull requests that the closing figures count: those closed in the period (or, with `merged`, merged
+ * in it). Drafts closed unmerged are not counted, as in `itemsOf`. Days are local "YYYY-MM-DD", inclusive.
+ */
+export function closedCoverageOf(
+  s: Snapshot,
+  activity: PullActivity[],
+  start: string,
+  end: string,
+  keep: (p: PullRequest) => boolean = () => true,
+  merged = false,
+): Coverage {
+  const read = new Set(activity.map((a) => a.pullId));
+  const dayOf = (t: string) => toDay(new Date(t));
+  let total = 0;
+  let unread = 0;
+  for (const p of s.pulls) {
+    if (!merged && p.draft && !p.mergedAt) continue;
+    const at = merged ? p.mergedAt : (p.mergedAt ?? p.closedAt);
+    if (!at || dayOf(at) < start || dayOf(at) > end || !keep(p)) continue;
+    total++;
+    if (!read.has(p.id)) unread++;
+  }
+  return { total, unread };
+}
+
+/** Every pull request of the period has no activity stored: the figures say there is no review data. */
+export const allUnread = (c: Coverage) => c.total > 0 && c.unread === c.total;
+
+/** Team pull requests: those of an active member with a GitHub login. */
+export function teamPulls(s: Snapshot): (p: PullRequest) => boolean {
+  const logins = new Set(s.members.flatMap((m) => (m.active && m.githubLogin ? [loginKey(m.githubLogin)] : [])));
+  return (p) => logins.has(loginKey(p.author));
+}
+
 /**
  * Review figures per active member with a GitHub login, in name order. Days are local "YYYY-MM-DD", inclusive.
  * Pull requests without activity are ignored; members without a row still count for the others.

@@ -409,12 +409,14 @@ const dir = mkdtempSync(join(tmpdir(), "muster-reviews-page-"));
 let db: typeof import("@/lib/db");
 let ReviewsPage: typeof import("@/app/reviews/page").default;
 let FlowPage: typeof import("@/app/flow/page").default;
+let PersonPage: typeof import("@/app/people/[id]/page").default;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
   ReviewsPage = (await import("@/app/reviews/page")).default;
   FlowPage = (await import("@/app/flow/page")).default;
+  PersonPage = (await import("@/app/people/[id]/page")).default;
   db.setMode("live");
 });
 afterAll(() => {
@@ -520,6 +522,67 @@ describe("Reviews page", () => {
     expect(nav).not.toContain("Team reviews");
     expect(nav).not.toContain("By person");
     expect(nav).toContain('href="/reviews"');
+  });
+
+  it("says no review data, not None reviewed, when every team pull request in the period is unread", async () => {
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#7", { author: "ana", createdAt: ago(5), mergedAt: ago(3), closedAt: ago(3) }),
+        pull("acme/web#8", { author: "ana", createdAt: ago(70), mergedAt: ago(60), closedAt: ago(60) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#8", { readyAt: ago(70), reviews: [{ author: "ben", state: "approved", at: ago(69) }] }),
+      ],
+      historyDays: 90,
+    });
+    const html = await page();
+    expect(html).toContain("No review data");
+    expect(html).not.toContain("None reviewed");
+    expect(html).not.toContain("None merged");
+  });
+
+  it("says no review data, not None closed or None merged, when only the closed pull requests are unread", async () => {
+    db.saveSettings({ githubRepos: ["acme/web"], historyDays: 90 });
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#11", { author: "ben", createdAt: ago(5) }),
+        pull("acme/web#12", { author: "ben", createdAt: ago(6), mergedAt: ago(3), closedAt: ago(3) }),
+      ],
+      users: [],
+      activity: [activity("acme/web#11", { readyAt: ago(5) })],
+      historyDays: 90,
+    });
+    const html = await page();
+    expect(html).toContain("No review data for 1 of 2 PRs");
+    expect(html).not.toContain("None closed");
+    expect(html).not.toContain("None merged");
+
+    const person = renderToStaticMarkup(
+      await PersonPage({ params: Promise.resolve({ id: String(benId) }), searchParams: Promise.resolve({}) }),
+    );
+    expect(person).toContain("No review data");
+    expect(person).not.toContain("None closed");
+  });
+
+  it("says No comparison, and no change, when the whole earlier period is unread", async () => {
+    db.saveSettings({ githubRepos: ["acme/web"], historyDays: 90 });
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#21", { author: "ana", createdAt: ago(3), mergedAt: ago(2), closedAt: ago(2) }),
+        pull("acme/web#22", { author: "ana", createdAt: ago(42), mergedAt: ago(40), closedAt: ago(40) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#21", { readyAt: ago(3), reviews: [{ author: "ben", state: "approved", at: ago(2) }] }),
+      ],
+      historyDays: 90,
+    });
+    const html = await page();
+    expect(html).toContain("No comparison");
+    expect(html).toContain("No review data for the earlier period.");
+    expect(html).not.toContain("than before");
+    expect(html).not.toContain("same as before");
   });
 });
 
