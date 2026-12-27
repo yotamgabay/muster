@@ -189,12 +189,8 @@ export default async function ReviewsPage({
   const head = (
     <PageHead
       title="Reviews"
-      mark={
-        <>
-          <SourceMark from="both" large />
-          <Info>Working time leaves out weekends, holidays and days off.</Info>
-        </>
-      }
+      mark={<SourceMark from="both" large />}
+      info={<Info>Working time leaves out weekends, holidays and days off.</Info>}
       sub={`${periodName}, ${dates}`}
       actions={
         <nav aria-label="Period" className="flex flex-wrap gap-1 rounded-md bg-panel p-1">

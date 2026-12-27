@@ -511,6 +511,16 @@ describe("Reviews page", () => {
     expect(html.indexOf(">Ana</a>")).toBeLessThan(html.indexOf(">Ben</a>"));
   });
 
+  it("keeps the info button and its popover out of the page heading", async () => {
+    const heading = (await page()).match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
+    expect(heading).toContain('aria-label="From Jira"');
+    expect(heading).toContain('aria-label="From GitHub"');
+    expect(heading).not.toContain("<button");
+    expect(heading).not.toContain("popover");
+    expect(heading).not.toContain("Working time leaves out");
+    expect(await page()).toContain("Working time leaves out");
+  });
+
   it("shows failing checks as not known, not zero, when no commit reports checks", async () => {
     // acme/web#1 is closed in the period and has no commits, so no check result is known.
     const html = await page();

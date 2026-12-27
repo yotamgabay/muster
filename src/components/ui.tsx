@@ -10,12 +10,15 @@ export function PageHead({
   sub,
   actions,
   mark,
+  info,
 }: {
   title: string;
   sub?: ReactNode;
   actions?: ReactNode;
   /** Where the page's figures come from, shown after the title. */
   mark?: ReactNode;
+  /** A help button beside the title, kept out of the heading. */
+  info?: ReactNode;
 }) {
   return (
     <>
@@ -25,6 +28,7 @@ export function PageHead({
             <bdi>{title}</bdi>
             {mark}
           </h1>
+          {info}
           {sub && <p className="text-xs text-dim">{sub}</p>}
         </div>
         {actions && (
