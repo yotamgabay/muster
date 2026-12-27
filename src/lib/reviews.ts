@@ -246,6 +246,8 @@ export interface ReviewPeriods {
   comparable: boolean;
   /** True when the current period starts before the history kept, so its figures are cut off. */
   partial: boolean;
+  /** True when the last GitHub sync reached less far back than the setting, so a sync would fill the gap. */
+  resync?: boolean;
 }
 
 /** The earlier of two days (YYYY-MM-DD strings sort by date). */
@@ -301,7 +303,10 @@ export function reviewPeriods(s: Snapshot, now: Date): ReviewPeriods {
       sprint: null,
     };
   }
-  const oldest = addDays(today, 1 - s.settings.historyDays);
+  // The pull requests stored were fetched by the last GitHub sync, so that sync's window is what they cover.
+  const synced = s.settings.githubSyncedDays;
+  const resync = synced !== undefined && synced < s.settings.historyDays;
+  const oldest = addDays(today, 1 - Math.min(s.settings.historyDays, synced ?? s.settings.historyDays));
   return {
     sprint: sprint?.name ?? null,
     start,
@@ -309,6 +314,7 @@ export function reviewPeriods(s: Snapshot, now: Date): ReviewPeriods {
     before,
     comparable: before.start >= oldest,
     partial: start < oldest,
+    ...(resync ? { resync: true } : {}),
   };
 }
 

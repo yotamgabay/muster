@@ -10,6 +10,11 @@ import type { ReviewFigures, ReviewTotals } from "@/lib/types";
 const FEW = 5;
 const PARTIAL =
   "These figures are partial: this period starts before the history kept in Settings, so there is no comparison either.";
+/** When the last GitHub sync reached less far back than Settings now asks for. */
+const PARTIAL_RESYNC =
+  "These figures are partial: the last GitHub sync did not reach this far back, so there is no comparison either. Sync GitHub again.";
+const NO_COMPARISON_RESYNC =
+  "Not enough history to compare with the earlier period: the last GitHub sync did not reach that far back. Sync GitHub again.";
 
 /** Hours as words: "under 1 hour", "3 hours", "1 hour", or days from 24 hours up. */
 export function formatHours(h: number | null): string {
@@ -130,9 +135,13 @@ export function ReviewPanel({
       actions={actions}
     >
       {period.partial ? (
-        <p className="mb-2 text-sm text-dim">{PARTIAL}</p>
+        <p className="mb-2 text-sm text-dim">{period.resync ? PARTIAL_RESYNC : PARTIAL}</p>
       ) : (
-        !before && <p className="mb-2 text-sm text-dim">Not enough history to compare with the earlier period.</p>
+        !before && (
+          <p className="mb-2 text-sm text-dim">
+            {period.resync ? NO_COMPARISON_RESYNC : "Not enough history to compare with the earlier period."}
+          </p>
+        )
       )}
       <ul className="divide-y divide-line">
         <Row
@@ -234,7 +243,15 @@ const Cell = ({ value, sub, before }: { value: string; sub?: string; before: str
 );
 
 /** The team's review figures, one row per person in the order given. Nothing is ranked or totalled. */
-export function ReviewByPerson({ people, partial = false }: { people: PersonReviews[]; partial?: boolean }) {
+export function ReviewByPerson({
+  people,
+  partial = false,
+  resync = false,
+}: {
+  people: PersonReviews[];
+  partial?: boolean;
+  resync?: boolean;
+}) {
   const head = [
     "Reviews given",
     "Response time (median)",
@@ -246,7 +263,7 @@ export function ReviewByPerson({ people, partial = false }: { people: PersonRevi
   ];
   return (
     <div className="overflow-x-auto">
-      {partial && <p className="mb-3 text-sm text-dim">{PARTIAL}</p>}
+      {partial && <p className="mb-3 text-sm text-dim">{resync ? PARTIAL_RESYNC : PARTIAL}</p>}
       <table className="w-full min-w-[48rem] text-left">
         <thead className="text-sm text-dim">
           <tr>

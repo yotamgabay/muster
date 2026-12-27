@@ -92,7 +92,7 @@ export async function syncGithub(): Promise<Result> {
     const config = githubConfig();
     const data = await fetchGithub(config, githubNet(config.host, config.auth));
     assertStillLive(() => JSON.stringify(githubConfig()) === JSON.stringify(config));
-    saveGithub(data);
+    saveGithub({ ...data, historyDays: config.historyDays });
     const unread =
       data.unread > 0
         ? ` Review activity could not be read for ${count(data.unread, "pull request")}.${data.unreadReason ? ` ${data.unreadReason}` : ""}`
