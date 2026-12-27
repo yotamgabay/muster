@@ -571,7 +571,8 @@ describe("the summary", () => {
   it("a LiteLLM reply with no text is tried again, then skipped and counted, and the summary still finishes", async () => {
     db.setSecret("llmKey", "secret-key");
     db.saveSettings({ llmUrl: server() });
-    const id = await add(40);
+    // A remote model reads 24,000 characters a part, so 80 lines make two parts: one bad, one good.
+    const id = await add(80);
     const bad = "[1] ";
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : a.text.startsWith(bad) ? null : PART);
     await summaries.startSummary(id, "litellm:team/chat", true, "live");
