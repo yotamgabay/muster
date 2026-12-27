@@ -380,7 +380,7 @@ export interface StandupRow {
   member: Member;
   finished: IssueFlow[];
   opened: PullRequest[];
-  now: (IssueFlow & { late: boolean; inReview: boolean })[];
+  now: (IssueFlow & { late: boolean; inReview: boolean; blockedDays: number | null })[];
 }
 export interface Standup {
   since: string;
@@ -414,10 +414,24 @@ export function standup(s: Snapshot, now: Date = new Date()): Standup {
       now: mine
         .filter(isUnderWay)
         .sort((a, b) => b.ageDays - a.ageDays)
-        .map((f) => ({ ...f, late: late.has(f.issue.key), inReview: isReviewIssue(s, f.issue) })),
+        .map((f) => ({
+          ...f,
+          late: late.has(f.issue.key),
+          inReview: isReviewIssue(s, f.issue),
+          // Team calendar, not the person's days off, the same as Today.
+          blockedDays: f.blockedSince ? workingDaysBetween(s, null, f.blockedSince, now.toISOString()) : null,
+        })),
     });
   }
   return out;
+}
+
+/** The note after a Standup line: time blocked for a blocked ticket, otherwise time under way. */
+export function standupNote(f: StandupRow["now"][number]): string {
+  if (f.blockedDays !== null) return `${f.issue.key}, blocked for ${inDays(f.blockedDays)}`;
+  const review = f.late && f.inReview ? ", in review" : "";
+  const age = f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`;
+  return `${f.issue.key}${review}${age}${f.late ? " so far" : ""}`;
 }
 
 /** Plain text for pasting into a chat. */

@@ -4,7 +4,7 @@ import { TextLink } from "@/components/charts";
 import { type From, SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
 import { Empty, Initials, PageHead, Panel, PRESENCE_META } from "@/components/ui";
-import { inDays, standup, standupText } from "@/lib/brief";
+import { standup, standupNote, standupText } from "@/lib/brief";
 import { formatDay, today } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
 import { ticketLinks } from "@/lib/tickets";
@@ -105,7 +105,7 @@ export default function StandupPage() {
                         href={f.issue.url}
                         from="jira"
                         links={links}
-                        note={`${f.issue.key}${f.late && f.inReview ? ", in review" : ""}${f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`}${f.late ? " so far" : ""}`}
+                        note={standupNote(f)}
                       />
                     ))}
                     {!r.finished.length && !r.opened.length && !r.now.length && (
