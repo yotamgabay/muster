@@ -145,3 +145,9 @@ it("the update button uses a plain request and is usable again when it fails", a
   expect(text(update().props.children)).toBe("Update");
   expect(text(after)).toContain("did not work");
 });
+
+it("the panel says so when the check on page load fails", async () => {
+  fetched.mockRejectedValueOnce(new Error("Muster is not running"));
+  const panel = await openPanel([]);
+  expect(text(panel)).toContain("did not work");
+});

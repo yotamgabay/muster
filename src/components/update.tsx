@@ -127,7 +127,7 @@ export function UpdatePanel() {
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState("");
   useEffect(() => {
-    void askUpdate().then(setInfo);
+    void askUpdate().then(setInfo, () => setProblem(REQUEST_FAILED));
   }, []);
 
   async function check() {
@@ -142,7 +142,12 @@ export function UpdatePanel() {
     }
   }
 
-  if (!info) return null;
+  if (!info)
+    return problem ? (
+      <Panel title="Updates" className="mt-6">
+        <p className="text-dim">{problem}</p>
+      </Panel>
+    ) : null;
   const { build, latest, failed, error } = info;
   if (build === null)
     return (
