@@ -4,7 +4,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { AwayCard, TodayTable } from "@/app/today";
 import { Burndown } from "@/components/charts";
-import { type Attention, awayAhead, burndown, needsYou, plural, reviewStat, teamGroups, todayPeople } from "@/lib/brief";
+import {
+  type Attention,
+  awayAhead,
+  burndown,
+  needsYou,
+  plural,
+  reviewStat,
+  teamGroups,
+  todayPeople,
+} from "@/lib/brief";
 import { issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
 
