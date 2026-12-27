@@ -1104,6 +1104,78 @@ describe("LiteLLM", () => {
     expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
   });
+  it("Go on with a local model after a LiteLLM run asks only for what has no notes", async () => {
+    db.setSecret("llmKey", "secret-key");
+    db.saveSettings({ llmUrl: server() });
+    // A remote model reads 24,000 characters a part, so 80 lines make two parts; both are saved before the summary fails.
+    const id = await add(80);
+    reply = (a) => (a.text.startsWith("Notes:") ? 500 : PART);
+    await summaries.startSummary(id, "litellm:team/chat", true, "live");
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    asked = [];
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    await summaries.startSummary(id, "ollama:small:4b", false, "live");
+    await settled(id);
+    expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
+  it("Go on with LiteLLM after a local run asks only for what has no notes", async () => {
+    db.setSecret("llmKey", "secret-key");
+    db.saveSettings({ llmUrl: server() });
+    const id = await add(80);
+    reply = (a) => (a.text.startsWith("Notes:") ? 500 : PART);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    asked = [];
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    await summaries.startSummary(id, "litellm:team/chat", false, "live");
+    await settled(id);
+    expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
+  it("Go on with a local model keeps the saved parts and asks only for the lines between them", async () => {
+    const id = await add(80);
+    const speakers = Array.from({ length: 20 }, (_, i) => (i % 2 ? "Dana" : "S1"));
+    // Saved the way the summary saves a part: the notes read back, with each list in the app's shape.
+    const value = {
+      notes: "Reviews are slow.",
+      decisions: [],
+      todos: [{ text: "Add an alert", who: "Dana", line: 2 }],
+      raised: [{ text: "Slow reviews", line: 1, who: "" }],
+    };
+    store.savePart("live", id, 21, JSON.stringify({ to: 40, who: speakers, value }));
+    asked = [];
+    expect(await summaries.startSummary(id, "ollama:small:4b", false, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    const nums = asked
+      .filter((a) => !a.text.startsWith("Notes:"))
+      .flatMap((a) => [...a.text.matchAll(/^\[(\d+)\]/gm)].map((m) => Number(m[1])));
+    expect(nums).toEqual([
+      ...Array.from({ length: 20 }, (_, i) => i + 1),
+      ...Array.from({ length: 40 }, (_, i) => i + 41),
+    ]);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
+  it("Go on with another model asks again for parts that had no readable answer", async () => {
+    db.setSecret("llmKey", "secret-key");
+    db.saveSettings({ llmUrl: server() });
+    const id = await add(80);
+    reply = () => '{"notes": "cut o';
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    asked = [];
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    await summaries.startSummary(id, "litellm:team/chat", false, "live");
+    await settled(id);
+    const nums = asked
+      .filter((a) => !a.text.startsWith("Notes:"))
+      .flatMap((a) => [...a.text.matchAll(/^\[(\d+)\]/gm)].map((m) => Number(m[1])));
+    expect(nums).toEqual(Array.from({ length: 80 }, (_, i) => i + 1));
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
   it("starts a local summary without waiting for LiteLLM", async () => {
     db.saveSettings({ llmUrl: server() });
     const id = await add();
