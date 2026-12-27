@@ -80,6 +80,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
       ? `Plan for about ${amount(plan.likely, unit)}`
       : loadWords(sel.name, load, plan, unit).verdict;
   const running = openSprints(s).some((x) => x.active && x.sprintId === sel.sprintId);
+  const span = sel.start === sel.end ? formatDay(sel.start) : `${formatDay(sel.start)} to ${formatDay(sel.end)}`;
 
   return (
     <>
@@ -89,7 +90,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         sub={
           <>
             {running ? "What is left: " : ""}
-            {formatDay(sel.start)} to {formatDay(sel.end)}, {plural(workingDays, "working day")}.
+            {span}, {plural(workingDays, "working day")}.
             {sel.capped && (
               <span className="ml-2">
                 <Note label="Shortened">Shortened to {MAX_DAYS} days.</Note>
