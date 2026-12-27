@@ -236,6 +236,7 @@ export const DEFAULT_SETTINGS: Settings = {
   devStatuses: ["In Progress", "In Development"],
   reviewStatuses: ["In Review", "Code Review"],
   doneStatuses: ["Done", "Closed"],
+  blockedStatuses: ["Blocked"],
   historyDays: 90,
   jiraSite: "",
   jiraEmail: "",

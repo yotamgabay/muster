@@ -202,6 +202,7 @@ export function TeamTable({
                           >
                             {r.task.issue.key}
                           </a>
+                          {r.task.blockedSince && <span className="block font-medium text-accent">Blocked</span>}
                           {r.more > 0 && (
                             <Link href={`/people/${r.member.id}`} className="block text-dim hover:underline">
                               +{r.more} more

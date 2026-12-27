@@ -58,6 +58,7 @@ function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot 
       devStatuses: ["In Progress"],
       reviewStatuses: ["In Review"],
       doneStatuses: ["Done"],
+      blockedStatuses: ["Blocked"],
       historyDays: 57,
       jiraSite: "",
       jiraEmail: "",

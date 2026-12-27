@@ -163,6 +163,9 @@ interface FlowIndex {
   dev: Set<string>;
   review: Set<string>;
   done: Set<string>;
+  blocked: Set<string>;
+  /** Ids of the sprints running now. */
+  running: Set<number>;
   history: Map<string, Transition[]>;
   /** Pull requests per upper-cased issue key. Ones closed without merging are ignored. */
   pulls: Map<string, PullRequest[]>;
@@ -175,6 +178,8 @@ function indexFlows(s: Snapshot): FlowIndex {
     dev: statusSet(s.settings.devStatuses),
     review: statusSet(s.settings.reviewStatuses),
     done: statusSet(s.settings.doneStatuses),
+    blocked: statusSet(s.settings.blockedStatuses),
+    running: new Set(s.sprints.filter((x) => x.state === "active").map((x) => x.id)),
     history: groupBy(s.transitions, (t) => t.issueKey),
     pulls: groupBy(
       s.pulls.filter((p) => p.mergedAt || !p.closedAt),
@@ -193,17 +198,34 @@ function finishedAt(moves: Transition[], done: Set<string>, resolvedAt: string |
 /** The part of a flow that does not change with time. */
 interface Settled {
   flow: Omit<IssueFlow, "ageDays">;
-  /** Set while the work is under way: started, not done, and in a dev or review status. */
+  /** Set while the work is under way: blocked, or started, not done, and in a dev or review status. */
   underWaySince: string | null;
 }
 
-/** null for issues that never entered a dev status and are not finished. */
+/** The move into the trailing run of blocked statuses, or the creation time when no move says so. */
+function blockedRunStart(moves: Transition[], blocked: Set<string>, createdAt: string): string {
+  let since = createdAt;
+  for (const t of [...moves].reverse()) {
+    if (!blocked.has(norm(t.to))) break;
+    since = t.at;
+  }
+  return since;
+}
+
+/** null for issues that never entered a dev status, are not finished, and are not blocked. */
 function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
   const moves = [...(ix.history.get(issue.key) ?? [])].sort((a, b) => byTime(a.at, b.at));
   const isDone = isDoneIssue(s, issue);
+  const status = norm(issue.status);
   const devStartedAt = moves.find((t) => ix.dev.has(norm(t.to)))?.at ?? null;
   const doneAt = isDone ? finishedAt(moves, ix.done, issue.resolvedAt) : null;
-  if (!devStartedAt && !doneAt) return null;
+  // Waiting counts as work only when it was started or sits in a running sprint: a never-started backlog ticket does not.
+  const inRunningSprint = issue.sprintId !== null && ix.running.has(issue.sprintId);
+  const blockedSince =
+    !isDone && ix.blocked.has(status) && (devStartedAt !== null || inRunningSprint)
+      ? blockedRunStart(moves, ix.blocked, issue.createdAt)
+      : null;
+  if (!devStartedAt && !doneAt && !blockedSince) return null;
 
   const memberId = (issue.assigneeId ? ix.members.get(issue.assigneeId) : null) ?? null;
   const days = (from: string, to: string) => (byTime(from, to) > 0 ? null : workingDaysBetween(s, memberId, from, to));
@@ -218,8 +240,10 @@ function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
   // With pull requests linked they alone time the review; the Jira statuses are the fallback.
   const [reviewFrom, reviewTo] = pulls.length ? [merged[0]?.createdAt, lastMerged?.mergedAt] : [reviewAt, doneAt];
 
-  const status = norm(issue.status);
-  const underWay = !isDone && (ix.dev.has(status) || ix.review.has(status));
+  // Blocked wins over dev and review, so a status listed in two of them still shows as blocked.
+  let underWaySince: string | null = null;
+  if (blockedSince) underWaySince = devStartedAt ?? blockedSince;
+  else if (!isDone && (ix.dev.has(status) || ix.review.has(status))) underWaySince = devStartedAt;
   return {
     flow: {
       issue,
@@ -227,11 +251,12 @@ function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
       pull: lastMerged ?? pulls.at(-1) ?? null,
       devStartedAt,
       doneAt,
+      blockedSince,
       devDays: devStartedAt && opened ? days(devStartedAt, opened) : null,
       reviewDays: reviewFrom && reviewTo ? days(reviewFrom, reviewTo) : null,
       cycleDays: devStartedAt && doneAt ? days(devStartedAt, doneAt) : null,
     },
-    underWaySince: underWay ? devStartedAt : null,
+    underWaySince,
   };
 }
 
@@ -282,7 +307,7 @@ export function usualDays(
   };
 }
 
-/** Work that has been in progress longer than its usual limit. Furthest past the limit first. */
+/** Work that has been in progress longer than its usual limit. Furthest past the limit first. Blocked work is not slow. */
 export function overdue(
   s: Snapshot,
   flows: IssueFlow[],
@@ -292,6 +317,7 @@ export function overdue(
   const active = new Set(activeMembers(s).map((m) => m.id));
   return flows
     .filter(isUnderWay)
+    .filter((flow) => flow.blockedSince === null)
     .flatMap((flow) => {
       const { memberId } = flow;
       const usual = limit(flow.issue.points).usual;

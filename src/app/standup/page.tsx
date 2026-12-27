@@ -43,6 +43,7 @@ function Line({
 export default function StandupPage() {
   const s = loadSnapshot();
   const st = standup(s);
+  const anySlow = st.rows.some((r) => r.now.some((f) => f.late));
   return (
     <>
       <PageHead
@@ -86,8 +87,8 @@ export default function StandupPage() {
                     {r.now.map((f) => (
                       <Line
                         key={f.issue.key}
-                        tag={f.late ? "Slow" : f.inReview ? "In review" : "Doing"}
-                        strong={f.late}
+                        tag={f.blockedSince ? "Blocked" : f.late ? "Slow" : f.inReview ? "In review" : "Doing"}
+                        strong={f.late || f.blockedSince !== null}
                         name={f.issue.summary}
                         href={f.issue.url}
                         from="jira"
@@ -106,6 +107,7 @@ export default function StandupPage() {
               <TextLink href="/team/manage">Add your people</TextLink> to see their standup.
             </Empty>
           )}
+          {anySlow && <p className="mt-4 text-dim">Slow: under way longer than 85% of similar finished work took.</p>}
           {st.away.length > 0 && (
             <p className="mt-4 border-t border-line pt-4 text-dim">
               Away: {st.away.map((a) => `${a.member.name} (${PRESENCE_META[a.status].label.toLowerCase()})`).join(", ")}
