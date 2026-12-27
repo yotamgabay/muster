@@ -163,6 +163,21 @@ describe("ConnectionCard", () => {
     expect(html).not.toContain("Last sync");
     expect(html).not.toContain("Not synced yet.");
   });
+
+  it("fills the card height and pins the button to its bottom, so the buttons of a row line up", () => {
+    const cases = [
+      { name: "LiteLLM", props: { connected: false } },
+      { name: "Jira", props: { connected: false, last: null } },
+    ];
+    for (const { name, props } of cases) {
+      const html = renderToStaticMarkup(createElement(ConnectionCard, { name, ...props }));
+      const section = html.match(/<section class="([^"]*)"/);
+      expect((section?.[1] ?? "").split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col", "h-full"]));
+      expect(html).toMatch(
+        new RegExp(`<div class="mt-auto"><button[^>]*>[^<]*Set up ${name}</button></div></section>`),
+      );
+    }
+  });
 });
 
 describe("LastSyncLine", () => {
