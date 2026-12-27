@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
 import { getMode, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
 import { LITE } from "@/lib/meetings/models";
+import * as store from "@/lib/meetings/store";
 import { isToken } from "@/lib/sync/http";
 import { normalizeJiraSite, normalizeLlmUrl, PROJECT_KEY } from "@/lib/sync/validate";
 import { BAD_TOKEN, DEMO, githubAccess, list, repoList, text } from "./check";
@@ -158,6 +159,21 @@ export async function saveWordsModel(page: unknown, value: unknown): Promise<Res
   if (value !== "fast" && value !== "accurate") return fail("Choose the fast or the most accurate words model.");
   saveSettings({ wordsModel: value });
   return done("Saved.");
+}
+
+/** Forgets what was learnt of one person's voice. Their names in meetings stay. */
+export async function forgetVoice(page: unknown, memberId: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  if (typeof memberId !== "number" || !Number.isInteger(memberId) || memberId < 1) return fail("Unknown person.");
+  store.forgetVoice(memberId);
+  return done("Voice forgotten.");
+}
+
+/** Forgets every remembered voice, the unnamed ones too. */
+export async function forgetVoices(page: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  store.forgetVoices();
+  return done("All remembered voices forgotten.");
 }
 
 export async function addHoliday(page: unknown, form: FormData): Promise<Result> {

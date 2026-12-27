@@ -1,6 +1,7 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
 import type { DatabaseSync } from "node:sqlite";
 import { all, allIn, db, getMode, type Mode, tx, upsert } from "../db";
+import { MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints";
 import type {
   Meeting,
   MeetingKind,
@@ -25,7 +26,7 @@ export const meetingRows = () =>
        WHEN EXISTS (SELECT 1 FROM summary_job WHERE meetingId = m.id AND state = 'running' AND runner = ?1) THEN 'writing'
        WHEN m.summary <> '' THEN ''
        WHEN NOT EXISTS (SELECT 1 FROM meeting_line WHERE meetingId = m.id) THEN 'transcript'
-       WHEN EXISTS (SELECT 1 FROM voice WHERE meetingId = m.id AND memberId IS NULL AND name = '') THEN 'names'
+       WHEN EXISTS (SELECT 1 FROM voice WHERE meetingId = m.id AND (suggested = 1 OR (memberId IS NULL AND name = ''))) THEN 'names'
        ELSE 'summary' END AS next
      FROM meeting m ORDER BY m.day DESC, m.id DESC`,
     RUNNER,
@@ -108,7 +109,8 @@ const insertMeeting = (d: DatabaseSync, m: About) => {
   );
 };
 
-function writeTranscript(d: DatabaseSync, id: number, t: Transcript) {
+/** Returns the ids of the new voices, in the order of `t.voices`. */
+function writeTranscript(d: DatabaseSync, id: number, t: Transcript): number[] {
   // The new voices get ids above every voice now and every one deleted before, including those of deleted meetings,
   // so an old id on an open page never names a new voice.
   const top = Number(
@@ -121,6 +123,7 @@ function writeTranscript(d: DatabaseSync, id: number, t: Transcript) {
   d.prepare("DELETE FROM voice WHERE meetingId=? AND id<=?").run(id, top);
   const line = d.prepare("INSERT INTO meeting_line (meetingId, n, voiceId, at, text) VALUES (?,?,?,?,?)");
   for (const [n, l] of t.lines.entries()) line.run(id, n + 1, ids[l.voice] ?? null, l.at, l.text);
+  return ids;
 }
 export function addMeeting(m: About, t: Transcript): number {
   const d = db();
@@ -142,8 +145,10 @@ export function nameVoice(id: number, who: { member: Member } | { name: string }
   const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, who.name];
   const d = db();
   return tx(d, () => {
-    const updated = d.prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(memberId, name, id);
+    const updated = d.prepare("UPDATE voice SET memberId=?, name=?, suggested=0 WHERE id=?").run(memberId, name, id);
     const changed = Number(updated.changes) > 0;
+    // A typed name is someone outside the team, so nothing is learnt of their voice. Clearing a name keeps it.
+    if (changed && memberId === null && name) d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(id);
     // Notes from a summary that broke off still name the old voice. Word corrections stay: they do not depend on names.
     d.prepare("DELETE FROM summary_part WHERE meetingId = (SELECT meetingId FROM voice WHERE id=?) AND n < ?").run(
       id,
@@ -152,6 +157,49 @@ export function nameVoice(id: number, who: { member: Member } | { name: string }
     return changed;
   });
 }
+/** The lead has checked a suggested name: it stays, and the voice's print counts from now on. False when no voice has that id. */
+export function confirmVoice(id: number): boolean {
+  return Number(db().prepare("UPDATE voice SET suggested=0 WHERE id=?").run(id).changes) > 0;
+}
+
+/* Voice prints: kept on this computer only. Their rows never leave this file, except through the functions below. */
+
+/** The confirmed prints of active people in this data set, read in one query. */
+function learnt(d: DatabaseSync) {
+  return d
+    .prepare(
+      `SELECT v.memberId, p.print, p.seconds FROM voice_print p
+       JOIN voice v ON v.id = p.voiceId JOIN member m ON m.id = v.memberId
+       WHERE v.suggested = 0 AND m.active = 1 AND p.model = ? AND p.seconds >= ?`,
+    )
+    .all(PRINT_MODEL, MIN_SECONDS)
+    .map((r) => ({
+      memberId: Number(r.memberId),
+      print: JSON.parse(String(r.print)) as number[],
+      seconds: Number(r.seconds),
+    }));
+}
+/** The people whose voices are remembered, by name. Inactive people are listed too. */
+export function rememberedVoices(): { id: number; name: string; meetings: number }[] {
+  return all<{ id: number; name: string; meetings: number }>(
+    `SELECT m.id, m.name, COUNT(DISTINCT v.meetingId) AS meetings FROM voice_print p
+     JOIN voice v ON v.id = p.voiceId JOIN member m ON m.id = v.memberId
+     WHERE v.suggested = 0 AND p.model = ? AND p.seconds >= ?
+     GROUP BY m.id ORDER BY m.name`,
+    PRINT_MODEL,
+    MIN_SECONDS,
+  );
+}
+export const hasPrints = () => all<{ found: number }>("SELECT 1 AS found FROM voice_print LIMIT 1").length > 0;
+/** Forgets the voice of one person. Their names in meetings stay. */
+export function forgetVoice(memberId: number) {
+  db().prepare("DELETE FROM voice_print WHERE voiceId IN (SELECT id FROM voice WHERE memberId=?)").run(memberId);
+}
+/** Forgets every voice, the unnamed ones too. */
+export function forgetVoices() {
+  db().prepare("DELETE FROM voice_print").run();
+}
+
 /** True while the meeting of this voice is written again, so the voice is about to be replaced. */
 export function writingVoice(id: number): boolean {
   const row = all<{ meetingId: number }>("SELECT meetingId FROM voice WHERE id=?", id)[0];
@@ -310,7 +358,24 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
       `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
        FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND meeting_point.auto = 0 AND v.name <> ''`,
     ).run(meetingId);
-    writeTranscript(d, meetingId, t);
+    // Read before the voices are replaced, so that writing again can still match this meeting's own names.
+    const matches = match(t.prints ?? [], remembered(learnt(d)));
+    // Without a match the transcript is written exactly as it came.
+    const merged = matches.some((m) => m !== null) ? mergeSame(t, matches) : { transcript: t, matches };
+    const ids = writeTranscript(d, meetingId, merged.transcript);
+    const put = d.prepare("INSERT INTO voice_print (voiceId, model, print, seconds) VALUES (?,?,?,?)");
+    merged.transcript.prints?.forEach((p, i) => {
+      const voice = ids[i];
+      if (p && voice !== undefined) put.run(voice, PRINT_MODEL, JSON.stringify(p.print), p.seconds);
+    });
+    // Suggested, not confirmed: the lead checks the name with one click.
+    const suggest = d.prepare(
+      "UPDATE voice SET memberId=?, name=(SELECT name FROM member WHERE id=?), suggested=1 WHERE id=?",
+    );
+    merged.matches.forEach((m, i) => {
+      const voice = ids[i];
+      if (m !== null && voice !== undefined) suggest.run(m, m, voice);
+    });
     d.prepare("DELETE FROM meeting_point WHERE meetingId=? AND auto=1").run(meetingId);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);

@@ -35,11 +35,11 @@ export function windows(speech: { start: number; end: number }[]) {
 }
 
 /** Shorter voices are coughs and "yes"es: too little to tell who it was, so they join the closest real one. */
-const ENOUGH = 15;
+export const ENOUGH = 15;
 /** How alike two voices must be to count as one person when the number of people is not known. */
 const ALIKE = 0.65;
 
-const cosine = (a: number[], b: number[]) => {
+export const cosine = (a: number[], b: number[]) => {
   let [dot, aa, bb] = [0, 0, 0];
   for (const [i, x] of a.entries()) {
     const y = b[i] ?? 0;
@@ -53,6 +53,22 @@ const unit = (v: number[]) => {
   const size = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
   return v.map((x) => x / size);
 };
+
+/** One voice from several: each print counts as much as the time it was heard. Null when there is none. */
+export function blend(parts: { print: number[]; seconds: number }[]): { print: number[]; seconds: number } | null {
+  const first = parts[0];
+  if (!first) return null;
+  // Prints of another length come from another model, so they cannot be added to these.
+  const same = parts.filter((p) => p.print.length === first.print.length);
+  let sum = first.print.map(() => 0);
+  let seconds = 0;
+  for (const p of same) {
+    const u = unit(p.print);
+    sum = sum.map((x, k) => x + (u[k] ?? 0) * p.seconds);
+    seconds += p.seconds;
+  }
+  return { print: unit(sum), seconds };
+}
 
 /** The voices within one block. Joins the two most alike sets of windows until no two are alike enough. */
 export function cluster(prints: { from: number; to: number; print: number[] }[]): Local[] {
@@ -132,12 +148,23 @@ export function group(locals: Local[], people: number): number[] {
   });
 }
 
-/** Numbers voices in the order they are first heard. */
-export function toTurns(locals: Local[], people: number): Turn[] {
+export interface Tell {
+  turns: Turn[];
+  /** Per speaker number: what that voice sounds like, or null when it was heard for too little time. */
+  prints: ({ print: number[]; seconds: number } | null)[];
+}
+/** Who speaks when, and what each speaker sounds like. Speakers are numbered in the order they are first heard. */
+export function tell(locals: Local[], people: number): Tell {
   const groups = group(locals, people);
-  const turns = locals
+  const found = locals
     .flatMap((l, i) => l.turns.map((t) => ({ ...t, speaker: groups[i] ?? 0 })))
     .sort((a, b) => a.start - b.start);
-  const order = [...new Set(turns.map((t) => t.speaker))];
-  return turns.map((t) => ({ ...t, speaker: order.indexOf(t.speaker) }));
+  const order = [...new Set(found.map((t) => t.speaker))];
+  const prints = order.map((g) => blend(locals.filter((l, i) => groups[i] === g && l.seconds >= ENOUGH)));
+  return { turns: found.map((t) => ({ ...t, speaker: order.indexOf(t.speaker) })), prints };
+}
+
+/** Numbers voices in the order they are first heard. */
+export function toTurns(locals: Local[], people: number): Turn[] {
+  return tell(locals, people).turns;
 }

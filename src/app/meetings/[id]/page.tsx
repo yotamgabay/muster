@@ -212,6 +212,7 @@ export default async function MeetingPage({ params }: Props) {
   const names = new Map(voices.map((v) => [v.id, voiceName(v, members)]));
   const owners = [...new Map([...names].map(([id, name]) => [name, id] as const))].map(([name, id]) => ({ id, name }));
   const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
+  const suggested = voices.filter((v) => !!v.suggested).length;
   const at = new Map(lines.map((l) => [l.n, l.at]));
   const who = (p: MeetingPoint) => {
     if (p.kind !== "todo") return "";
@@ -262,6 +263,7 @@ export default async function MeetingPage({ params }: Props) {
         label: v.label || "Unknown voice",
         memberId: v.memberId,
         name: v.name,
+        suggested: !!v.suggested,
         quotes: quotes(lines, v.id),
       }))}
       sound={sound}
@@ -325,8 +327,8 @@ export default async function MeetingPage({ params }: Props) {
       {!m.summary && (
         <Panel>
           <ol className="divide-y divide-line">
-            {unnamed > 0 ? (
-              <Step n={1} title="Who is who?" note={namesNote}>
+            {unnamed > 0 || suggested > 0 ? (
+              <Step n={1} title={suggested > 0 ? "Check the suggested names" : "Who is who?"} note={namesNote}>
                 {naming}
               </Step>
             ) : (
@@ -371,8 +373,17 @@ export default async function MeetingPage({ params }: Props) {
           </p>
         </Panel>
       )}
-      {m.summary && unnamed > 0 && (
-        <Fold title="Who is who?" note={unnamed === 1 ? "1 voice has no name" : `${unnamed} voices have no name`}>
+      {m.summary && (unnamed > 0 || suggested > 0) && (
+        <Fold
+          title="Who is who?"
+          note={
+            suggested > 0
+              ? `${suggested} suggested ${suggested === 1 ? "name" : "names"} to check`
+              : unnamed === 1
+                ? "1 voice has no name"
+                : `${unnamed} voices have no name`
+          }
+        >
           {naming}
         </Fold>
       )}
@@ -426,7 +437,7 @@ export default async function MeetingPage({ params }: Props) {
       <Part title="Name and kind">
         <Rename key={m.title + m.kind} meetingId={m.id} title={m.title} kind={m.kind} from={from} />
       </Part>
-      {m.summary && !unnamed && <Part title="Who is who?">{naming}</Part>}
+      {m.summary && !unnamed && !suggested && <Part title="Who is who?">{naming}</Part>}
       {m.summary && <Part title="Write the summary again">{writer}</Part>}
       {sound && rec?.state === "done" && (
         <Part title="Transcribe again">
