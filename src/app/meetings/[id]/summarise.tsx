@@ -34,7 +34,8 @@ export function SummaryOffer({
     setOffer(null);
     fetchOffer().then((o) => setOffer(o));
   };
-  return <Summarise {...props} offer={offer} onCheck={check} />;
+  // Not asked (no transcript): show the no-model message, not a wait for a list that never comes.
+  return <Summarise {...props} offer={ask ? offer : { models: [], problem: "" }} onCheck={check} />;
 }
 
 export function Summarise({
