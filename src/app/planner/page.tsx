@@ -209,11 +209,11 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <Initials name={names.get(m.memberId) ?? ""} />
-                      <div className="min-w-0">
+                      <div className="min-w-0 tabular-nums">
                         <Link href={`/people/${m.memberId}`} className="font-medium hover:underline">
                           {names.get(m.memberId)}
                         </Link>
-                        <p className="whitespace-nowrap text-sm tabular-nums text-dim">
+                        <p className="whitespace-nowrap text-sm text-dim">
                           {m.availableDays} / {m.workingDays} days
                         </p>
                         <Bar
