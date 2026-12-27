@@ -283,11 +283,15 @@ export default async function ReviewsPage({
   const ticketHours = (xs: DoneFlow[]): Dist => dist(xs.map((f) => (f.cycleDays === null ? null : f.cycleDays * 24)));
   const tickets = ticketHours(finishedIn(flows, period.start, period.end));
   const ticketsPrev = ticketsComparable ? ticketHours(finishedIn(flows, period.before.start, period.before.end)) : null;
-  const ticketWeeks = page.weekly.map((w) => {
-    const end = addDays(w.weekStart, 6);
-    const last = end < period.end ? end : period.end;
-    return { weekStart: w.weekStart, d: ticketHours(finishedIn(flows, w.weekStart, last)) };
-  });
+  // Weeks older than the Jira history kept are unknown, not empty, so they get no column.
+  const jiraOldest = addDays(todayDay, 1 - kept);
+  const ticketWeeks = page.weekly
+    .filter((w) => addDays(w.weekStart, 6) >= jiraOldest)
+    .map((w) => {
+      const end = addDays(w.weekStart, 6);
+      const last = end < period.end ? end : period.end;
+      return { weekStart: w.weekStart, d: ticketHours(finishedIn(flows, w.weekStart, last)) };
+    });
 
   return (
     <>
