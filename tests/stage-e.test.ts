@@ -252,7 +252,7 @@ describe("stage E source", () => {
     const page = read("../src/app/planner/page.tsx");
     expect(page).not.toContain("<Fold");
     expect(page).toContain('label="Change dates"');
-    expect(page).toContain('"Point sizes"');
+    expect(page).toContain('"Ticket sizes"');
     expect(page).toContain('label="The numbers"');
     expect(page).toContain("Initials");
   });

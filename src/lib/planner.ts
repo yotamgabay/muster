@@ -19,16 +19,13 @@ import {
 } from "./metrics";
 import type { Advice, Issue, IssueFlow, Member, MemberPlan, MemberStats, Snapshot, SprintPlan } from "./types";
 
-/** Points keep their old plain wording; days and tickets always say what they count. */
-const sized = (n: number, unit: Unit) => (unit === "points" ? `${n}` : amount(n, unit));
-const pts = (n: number, unit: Unit = "points") => amount(n, unit);
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const days = (n: number) => `${n.toFixed(1)} working days`;
 const list = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /**
- * 25th and 75th percentile of a member's points per available day over rolling two-week windows;
+ * 25th and 75th percentile of a member's sized work per available day over rolling two-week windows;
  * null under 4 usable windows. Single weeks swing too much: one long task makes a week read as zero.
  */
 function pointsSpread(
@@ -61,7 +58,7 @@ interface Team {
   snapshot: Snapshot;
   flows: IssueFlow[];
   stats: Map<number, MemberStats>;
-  /** Points per available day across everyone with enough history; null when nobody has it. */
+  /** Sized work per available day across everyone with enough history; null when nobody has it. */
   rate: number | null;
   /** Open issues of the sprint being planned. */
   open: Issue[];
@@ -69,7 +66,7 @@ interface Team {
   teamDays: string[];
   from: string;
   todayDay: string;
-  /** Points, estimated days or tickets: what the load is counted in. */
+  /** Estimated days or tickets: what the load is counted in. */
   sz: Sizing;
 }
 
@@ -166,13 +163,13 @@ export function planSprint(
 }
 
 /** What the Sprint page states about one person: plain figures, the same wording for everyone. */
-export function loadFacts(m: MemberPlan, hasSprint: boolean, unit: Unit = "points"): string {
+export function loadFacts(m: MemberPlan, hasSprint: boolean, unit: Unit = "tickets"): string {
   if (m.basis === "none") {
-    return hasSprint && m.assigned > 0 ? `${sized(m.assigned, unit)} assigned, no history yet` : "No history yet";
+    return hasSprint && m.assigned > 0 ? `${amount(m.assigned, unit)} assigned, no history yet` : "No history yet";
   }
-  if (m.availableDays === 0) return m.assigned > 0 ? `Away, ${sized(m.assigned, unit)} assigned` : "Away";
+  if (m.availableDays === 0) return m.assigned > 0 ? `Away, ${amount(m.assigned, unit)} assigned` : "Away";
   const usual = m.basis === "own" ? `usually ${m.likely}` : `team average ${m.likely}`;
-  if (hasSprint) return `${sized(m.assigned, unit)} assigned, ${usual}`;
+  if (hasSprint) return `${amount(m.assigned, unit)} assigned, ${usual}`;
   return usual.charAt(0).toUpperCase() + usual.slice(1);
 }
 
@@ -189,14 +186,14 @@ export function loadWords(
   name: string,
   load: number,
   range: { low: number; likely: number; high: number },
-  unit: Unit = "points",
+  unit: Unit = "tickets",
 ): { verdict: string; tone: Advice["tone"]; title: string } {
   const { low, likely, high } = range;
   if (load > high)
     return {
-      verdict: `${name} has about ${pts(load - likely, unit)} too many`,
+      verdict: `${name} has about ${amount(load - likely, unit)} too many`,
       tone: "warn",
-      title: `Sprint load is ${pts(load - high, unit)} above the team's range`,
+      title: `Sprint load is ${amount(load - high, unit)} above the team's range`,
     };
   if (load > likely)
     return {
@@ -208,14 +205,14 @@ export function loadWords(
     return { verdict: `${name} is full`, tone: "good", title: "Sprint load matches the usual figure" };
   if (load >= low)
     return {
-      verdict: `${name} has room for about ${pts(likely - load, unit)}`,
+      verdict: `${name} has room for about ${amount(likely - load, unit)}`,
       tone: "good",
       title: "Sprint load is below the usual figure, still within the range",
     };
   return {
-    verdict: `${name} has room for about ${pts(likely - load, unit)}`,
+    verdict: `${name} has room for about ${amount(likely - load, unit)}`,
     tone: "info",
-    title: `Sprint has room for about ${pts(likely - load, unit)}`,
+    title: `Sprint has room for about ${amount(likely - load, unit)}`,
   };
 }
 
@@ -227,7 +224,7 @@ function loadAdvice(plan: Plan, unit: Unit): Advice[] {
     unit === "tickets"
       ? `The team usually finishes ${plan.low} to ${plan.high}, likely ${plan.likely}.`
       : `The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
-  const detail = `${pts(load, unit)} open in the sprint${loose}. ${range}`;
+  const detail = `${amount(load, unit)} open in the sprint${loose}. ${range}`;
   const { tone, title } = loadWords("Sprint", load, plan, unit);
   return [{ tone, title, detail, from: "jira" }];
 }
@@ -292,16 +289,15 @@ function estimateAdvice(open: Issue[], sz: Sizing): Advice[] {
   ];
 }
 
-/** Points to the smallest size that tends not to fit in a sprint. */
+/** Estimated days to the smallest size that tends not to fit in a sprint. */
 function sizeAdvice(team: Team): Advice[] {
   const sprintDays = team.teamDays.length;
   if (!sprintDays || team.sz.unit === "tickets") return [];
-  const unit = team.sz.unit;
   for (const { points, cycle } of sizeTable(team.snapshot, team.from, team.todayDay)) {
     if (cycle.n >= 3 && cycle.p85 !== null && cycle.p85 > sprintDays) {
       // Days read "2 days" here: "estimated" is already said by the words around it.
-      const size = unit === "points" ? pts(points) : `${points} ${points === 1 ? "day" : "days"}`;
-      const of = unit === "points" ? `${points} point tickets` : `tickets estimated at ${size}`;
+      const size = `${points} ${points === 1 ? "day" : "days"}`;
+      const of = `tickets estimated at ${size}`;
       return [
         {
           tone: "info",

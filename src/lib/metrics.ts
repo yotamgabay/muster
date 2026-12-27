@@ -130,8 +130,8 @@ export function dist(values: (number | null)[]): Dist {
 
 /* ---------- sizing: what a ticket is measured in ---------- */
 
-/** points = story points; days = the team's own estimate in working days; tickets = plain counts. */
-export type Unit = "points" | "days" | "tickets";
+/** days = the team's own estimate in working days; tickets = plain counts. Story points are never used. */
+export type Unit = "days" | "tickets";
 export interface Sizing {
   unit: Unit;
   /** The size of one ticket in `unit`, or null when it has none. Tickets always count 1. */
@@ -141,40 +141,29 @@ export interface Sizing {
 const sizings = new WeakMap<Issue[], { field: string | null; out: Sizing }>();
 
 /**
- * How the team's work is measured. With an estimate field picked, never points: days when any ticket has an estimate,
- * else counts. Without one, points when any ticket has points, else counts. Indexed once per list of issues.
+ * How the team's work is measured: days when an estimate field is picked and any ticket has an estimate, else counts.
+ * Story points are never used. Indexed once per list of issues.
  */
 export function sizing(s: Pick<Snapshot, "issues" | "settings">): Sizing {
   const field = s.settings.estimateField?.id ?? null;
   const cached = sizings.get(s.issues);
   if (cached && cached.field === field) return cached.out;
   let out: Sizing;
-  if (field !== null) {
-    out = s.issues.some((i) => typeof i.estimate === "number")
-      ? { unit: "days", of: (i) => i.estimate ?? null }
-      : { unit: "tickets", of: () => 1 };
+  if (field !== null && s.issues.some((i) => typeof i.estimate === "number")) {
+    out = { unit: "days", of: (i) => i.estimate ?? null };
   } else {
-    out = s.issues.some((i) => typeof i.points === "number")
-      ? { unit: "points", of: (i) => i.points ?? null }
-      : { unit: "tickets", of: () => 1 };
+    out = { unit: "tickets", of: () => 1 };
   }
   sizings.set(s.issues, { field, out });
   return out;
 }
 
-/** The same data with story points removed, so sizing counts estimated days or tickets. */
-export const withoutPoints = (s: Snapshot): Snapshot => ({
-  ...s,
-  issues: s.issues.map((i) => ({ ...i, points: null })),
-});
-
 const rounded = (n: number) => Math.round(n * 10) / 10;
-/** A size in words that match its unit: "1 point", "2.5 estimated days", "3 tickets". */
+/** A size in words that match its unit: "2.5 estimated days", "3 tickets". */
 export function amount(n: number, unit: Unit): string {
   const v = rounded(n);
   const one = v === 1;
   const num = String(v);
-  if (unit === "points") return `${num} ${one ? "point" : "points"}`;
   if (unit === "days") return `${num} estimated ${one ? "day" : "days"}`;
   return `${num} ${one ? "ticket" : "tickets"}`;
 }
@@ -456,7 +445,7 @@ function finishedIn(
   return out;
 }
 
-/** The total size of the flows in the team's unit: points, estimated days, or the number of tickets. */
+/** The total size of the flows in the team's unit: estimated days, or the number of tickets. */
 const sumPoints = (flows: IssueFlow[], sz: Sizing) => flows.reduce((n, f) => n + (sz.of(f.issue) ?? 0), 0);
 const activeMembers = (s: Snapshot): Member[] => s.members.filter((m) => m.active);
 

@@ -110,14 +110,14 @@ export default async function PersonPage({ params, searchParams }: Props) {
       ? []
       : ([
           [
-            sz.unit === "points" ? "Finished points" : "Finished estimated days",
+            "Finished estimated days",
             num(me.donePoints, Number.isInteger(me.donePoints) ? 0 : 1),
             num(median(all.map((x) => x.donePoints)), 1),
             "",
             "jira",
           ],
           [
-            sz.unit === "points" ? "Points per available day" : "Estimated days per available day",
+            "Estimated days per available day",
             num(me.pointsPerDay, 2),
             num(median(all.map((x) => x.pointsPerDay)), 2),
             `${me.availableDays} available days`,
@@ -336,7 +336,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             <SourceMark from="jira" />
                           </>
                         }
-                        note={`Cycle time by ${sz.unit === "points" ? "story points" : "estimate"}, in working days`}
+                        note="Cycle time by estimate, in working days"
                       >
                         {sizes.length ? (
                           <SizeChart rows={sizes} unit={sz.unit} />

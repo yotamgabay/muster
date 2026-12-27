@@ -28,7 +28,8 @@ const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
   status: "In Progress",
   statusCategory: "doing",
   assigneeId: "j1",
-  points: 1,
+  points: null,
+  estimate: 1,
   createdAt: at(1),
   resolvedAt: null,
   sprintId: null,
@@ -62,6 +63,7 @@ const base = (over: Partial<Snapshot> = {}): Snapshot => ({
     summaryModel: "",
     wordsModel: "fast",
     llmModel: "",
+    estimateField: { id: "customfield_9", name: "Estimate" },
   },
   ...over,
 });
@@ -84,10 +86,10 @@ it("gives the usual limit that overdue uses, and how many finished tasks it rest
   });
   const flows = issueFlows(s, now);
   const limit = usualDays(s, flows, day(7));
-  const one = limit(issue("A-1", { points: 1 }));
+  const one = limit(issue("A-1", { estimate: 1 }));
   expect(one.n).toBe(3);
   expect(one.usual).not.toBeNull();
-  expect(limit(issue("A-1", { points: null }))).toEqual({ usual: null, n: 0 });
+  expect(limit(issue("A-1", { estimate: null }))).toEqual({ usual: null, n: 0 });
   const [slow] = overdue(s, flows, day(7));
   expect(slow?.usual).toBe(one.usual);
 });
@@ -145,8 +147,8 @@ it("draws the burndown from the sprint's dates, with the ideal line reaching zer
   const s = base({
     sprints: [sprint],
     issues: [
-      issue("A-1", { points: 3, sprintId: 1, status: "Done", statusCategory: "done" }),
-      issue("A-2", { points: 2, sprintId: 1 }),
+      issue("A-1", { estimate: 3, sprintId: 1, status: "Done", statusCategory: "done" }),
+      issue("A-2", { estimate: 2, sprintId: 1 }),
     ],
     transitions: [
       { issueKey: "A-1", at: at(5, 9), from: "To Do", to: "In Progress" },
@@ -196,9 +198,10 @@ it("keeps the Today page's words and layout hooks in its source", () => {
 
 it("counts Today's sprint card without story points", () => {
   const source = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
-  expect(source).toContain("planSprint(counted,");
-  expect(source).toContain("sizing(counted)");
-  expect(source).toContain("burndown(counted,");
+  expect(source).toContain("planSprint(s,");
+  expect(source).toContain("sizing(s)");
+  expect(source).toContain("burndown(s,");
+  expect(source).not.toContain("withoutPoints");
 });
 
 it("says what the Team page's review median counts, in words that match the number", () => {
@@ -465,7 +468,7 @@ it("offers Mark today by the Team heading only when asked", () => {
 
 it("shows the burndown without a projected carry-over paragraph", () => {
   const html = renderToStaticMarkup(
-    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3, unit: "points" }),
+    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3, unit: "tickets" }),
   );
   expect(html).not.toContain("Projected carry-over:");
   expect(html).toContain("projected carry-over 3");

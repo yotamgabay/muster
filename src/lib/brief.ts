@@ -221,7 +221,7 @@ export function thinDays(s: Snapshot, from: string, to: string): { day: string; 
 }
 
 export type Health = "good" | "tight" | "over" | "unknown";
-/** Open points against what the team usually finishes in the days left. */
+/** Open work against what the team usually finishes in the days left. */
 export function sprintHealth(plan: SprintPlan): Health {
   const load = plan.assigned + plan.unassigned;
   if (plan.members.every((m) => m.basis === "none")) return "unknown";
@@ -238,7 +238,7 @@ export function sprintWords(
   name: string,
   plan: SprintPlan,
   left: number,
-  unit: Unit = "points",
+  unit: Unit = "tickets",
 ): { title: string; left: string } {
   const health = sprintHealth(plan);
   return {
@@ -378,7 +378,7 @@ export interface Burndown {
   actual: number[];
 }
 
-/** Points left in a sprint day by day: the straight line to zero on working days, and what is really done. */
+/** Work left in a sprint day by day: the straight line to zero on working days, and what is really done. */
 export function burndown(s: Snapshot, sprint: Sprint, now: Date = new Date()): Burndown | null {
   if (!sprint.startAt || !sprint.endAt) return null;
   const issues = s.issues.filter((x) => x.sprintId === sprint.id);

@@ -172,7 +172,7 @@ export interface TicketItem extends Base {
   updated?: string | null;
   /** The linked pull request, when there is one. */
   pull?: { title: string; url: string };
-  /** What the ticket is worth without story points: its estimate, or how long such work usually takes. */
+  /** What the ticket is worth: its estimate, or how long such work usually takes. */
   effort?: string;
   /** Whole working days in the state: from start to finish, or to now. null when the start is unknown. */
   days?: number | null;
@@ -396,7 +396,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     const effortOf = (issue: Issue, state: State): string | null => {
       const size = sz.unit === "days" ? sz.of(issue) : null;
       if (size !== null) return `estimate ${Math.round(size * 10) / 10}d`;
-      if (sz.unit === "points" || state === "finished") return null;
+      if (state === "finished") return null;
       const limit = usual(issue).usual;
       return limit === null ? null : `usually up to ${Math.round(limit * 10) / 10} days`;
     };

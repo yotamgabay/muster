@@ -55,6 +55,7 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
       summaryModel: "",
       wordsModel: "fast",
       llmModel: "",
+      estimateField: { id: "customfield_9", name: "Estimate" },
     },
     ...over,
   };
@@ -66,7 +67,8 @@ const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
   status: "Done",
   statusCategory: "done",
   assigneeId: "j1",
-  points: 3,
+  points: null,
+  estimate: 3,
   createdAt: at(1),
   resolvedAt: null,
   sprintId: null,
@@ -203,7 +205,7 @@ describe("issueFlows", () => {
 
 describe("aggregates", () => {
   const s = snap({
-    issues: [issue("A-1"), issue("A-2", { points: 5 })],
+    issues: [issue("A-1"), issue("A-2", { estimate: 5 })],
     transitions: [
       move("A-1", 5, "In Progress"),
       move("A-1", 7, "Done"),

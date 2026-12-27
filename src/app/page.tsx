@@ -20,7 +20,7 @@ import {
 import { dayRange, formatDay, toDay, today } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
-import { amount, isWorkingDay, sizing, withoutPoints } from "@/lib/metrics";
+import { amount, isWorkingDay, sizing } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
 import { CopyButton } from "./standup/copy";
@@ -39,8 +39,6 @@ const HEALTH_CHIP: Record<Health, { word: string; tone: string } | null> = {
 
 export default function TodayPage() {
   const s = loadSnapshot();
-  // The sprint card counts tickets or estimated days, never story points.
-  const counted = withoutPoints(s);
   const members = s.members.filter((m) => m.active);
   if (!members.length) {
     return (
@@ -65,18 +63,18 @@ export default function TodayPage() {
   // An overrunning sprint is planned for today only.
   const overrunning = due < now;
   const end = overrunning ? now : due;
-  const plan = active && hasWork ? planSprint(counted, { start: now, end, sprintId: active.id }) : null;
+  const plan = active && hasWork ? planSprint(s, { start: now, end, sprintId: active.id }) : null;
   const left = plan ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
   const load = plan ? Math.round((plan.assigned + plan.unassigned) * 10) / 10 : 0;
   const health = plan ? sprintHealth(plan) : "unknown";
-  const { unit } = sizing(counted);
+  const { unit } = sizing(s);
   const sprint = plan && active ? sprintWords(active.name, plan, left, unit) : null;
   const over = Math.max(0, load - (plan?.likely ?? 0));
 
   const all = needsYou(s, null);
   const rows = teamRows(s, clock);
   const items = unsaid(all, rows);
-  const sprintBurn = active && hasWork ? burndown(counted, active, clock) : null;
+  const sprintBurn = active && hasWork ? burndown(s, active, clock) : null;
   // No projection when the health is unknown or the sprint is overrunning.
   const projecting = plan !== null && health !== "unknown" && !overrunning;
 
