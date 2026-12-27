@@ -305,7 +305,7 @@ export interface MemberStats {
   memberId: number;
   /** Finished tickets in the range. null when no Jira account is linked, so there is no count to give. */
   doneIssues: number | null;
-  /** Finished story points in the range. null when no Jira account is linked. */
+  /** Finished work in the team's unit, estimated days or tickets. null when no Jira account is linked. */
   donePoints: number | null;
   dev: Dist;
   review: Dist;
