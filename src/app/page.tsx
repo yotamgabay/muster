@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Burndown, LoadBar, TextLink } from "@/components/charts";
+import { Burndown, TextLink } from "@/components/charts";
 import { SourceMark } from "@/components/source";
 import { buttonClass, Empty, Info, PageHead, Panel } from "@/components/ui";
 import {
+  awayAhead,
   burndown,
   type Health,
   headcount,
@@ -12,9 +13,9 @@ import {
   sprintHealth,
   sprintWords,
   teamGroups,
-  teamRows,
+  todayPeople,
   todayText,
-  unsaid,
+  waitingForReview,
   workItems,
 } from "@/lib/brief";
 import { dayRange, formatDay, toDay, today } from "@/lib/dates";
@@ -25,7 +26,7 @@ import { planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
 import { CopyButton } from "./standup/copy";
 import { SyncLine } from "./sync-line";
-import { AttentionList, TeamTable } from "./today";
+import { AwayCard, TodayTable } from "./today";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -64,16 +65,16 @@ export default function TodayPage() {
   const overrunning = due < now;
   const end = overrunning ? now : due;
   const plan = active && hasWork ? planSprint(s, { start: now, end, sprintId: active.id }) : null;
-  const left = plan ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
+  const left = plan && !overrunning ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
   const load = plan ? Math.round((plan.assigned + plan.unassigned) * 10) / 10 : 0;
   const health = plan ? sprintHealth(plan) : "unknown";
   const { unit } = sizing(s);
   const sprint = plan && active ? sprintWords(active.name, plan, left, unit) : null;
   const over = Math.max(0, load - (plan?.likely ?? 0));
 
-  const all = needsYou(s, null);
-  const rows = teamRows(s, clock);
-  const items = unsaid(all, rows);
+  const items = needsYou(s, null);
+  const people = todayPeople(s, clock);
+  const work = hasWork || waitingForReview(s, clock).length > 0;
   const sprintBurn = active && hasWork ? burndown(s, active, clock) : null;
   // No projection when the health is unknown or the sprint is overrunning.
   const projecting = plan !== null && health !== "unknown" && !overrunning;
@@ -99,17 +100,8 @@ export default function TodayPage() {
       />
       {fresh && <SyncLine updated={fresh.updated} failed={fresh.failed} />}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 space-y-4">
-          <AttentionList items={items} hidden={all.length > items.length} links={ticketLinks(s.issues)} />
-          <TeamTable
-            rows={rows}
-            groups={groups}
-            work={hasWork}
-            where={isCount(count)}
-            mark={all.some((x) => x.kind === "unmarked")}
-          />
-        </div>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_290px]">
+        <TodayTable people={people} groups={groups} work={work} where={isCount(count)} links={ticketLinks(s.issues)} />
 
         <div className="min-w-0 space-y-4">
           {plan && sprint && active ? (
@@ -122,11 +114,12 @@ export default function TodayPage() {
               }
               actions={<TextLink href="/planner">Plan next</TextLink>}
             >
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <p>
-                  <span className="text-3xl font-semibold tabular-nums">{load}</span>{" "}
-                  {amount(load, unit).slice(String(load).length + 1)} left
-                </p>
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-3xl font-semibold tabular-nums">{left}</span>
+                <span className="text-sm text-dim">{left === 1 ? "day left" : "days left"}</span>
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p>{amount(load, unit)} left</p>
                 {HEALTH_CHIP[health] && (
                   <span className={`rounded-md bg-sunk px-2 text-xs ${HEALTH_CHIP[health].tone}`}>
                     {HEALTH_CHIP[health].word}
@@ -136,23 +129,16 @@ export default function TodayPage() {
                   <Info>The team usually finishes about {amount(plan.likely, unit)} in that time.</Info>
                 )}
               </div>
-              <p className="text-sm text-dim">{left}d to go</p>
-              <div className="mt-3">
-                <LoadBar load={load} likely={plan.likely} high={plan.high} over={health === "over"} unit={unit} />
-              </div>
               {sprintBurn && (
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-sm font-medium">Burndown</summary>
-                  <div className="mt-3">
-                    <Burndown
-                      total={sprintBurn.total}
-                      ideal={sprintBurn.ideal}
-                      actual={sprintBurn.actual}
-                      carry={projecting ? over : null}
-                      unit={unit}
-                    />
-                  </div>
-                </details>
+                <div className="mt-4">
+                  <Burndown
+                    total={sprintBurn.total}
+                    ideal={sprintBurn.ideal}
+                    actual={sprintBurn.actual}
+                    carry={projecting ? over : null}
+                    unit={unit}
+                  />
+                </div>
               )}
             </Panel>
           ) : hasWork ? (
@@ -171,6 +157,12 @@ export default function TodayPage() {
               <TextLink href="/settings">Open Settings</TextLink>
             </Panel>
           )}
+          <AwayCard
+            away={awayAhead(s, now)}
+            day={now}
+            thin={items.find((x) => x.kind === "thin")}
+            mark={items.some((x) => x.kind === "unmarked")}
+          />
         </div>
       </div>
     </>

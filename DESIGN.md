@@ -18,7 +18,9 @@ The rules every page follows. Colours come only from the tokens in `src/app/glob
 | review | #24124f | #d9d0f5 | review figures |
 | side | #24124f | #1c0e3e | the top bar |
 | side-raised | #382566 | #2e1d5c | pressed or hovered top bar items, the Ask Shlomi box |
-| spark | #ff8a3d | #ff8a3d | only small accents, such as the wordmark dot |
+| spark | #ff8a3d | #ff8a3d | only small accents, such as the wordmark dot, and blocked chips |
+| on-spark | #2a1200 | #2a1200 | text on spark |
+| blocked-soft | #fff3ea | #35220f | the tint of a blocked row |
 
 Side ink (#ffffff) and side dim (#bfb3dd) are the same in both modes: they sit on the purple top bar.
 
@@ -41,10 +43,10 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - Panels, folds and table boxes use `shadow-card` over `ground`, so they sit a little above the page. Empty states stay flat. Nothing inside a panel gets a second shadow.
 - A box with a coloured top edge always has square corners. The owner dislikes a coloured edge bending round a corner.
 - Lists and tables use hairline rows (`divide-line`) rather than big cards.
-- Today has no number cards. The left column holds Needs attention, then the Team table. Each Needs attention row is one line: an avatar, the title, a short chip, a small bar and an arrow to open it. Needs attention never repeats what another panel on the page says.
-- The Team table is Person, Ticket and Time. Presence is a small badge on the avatar.
-- Today's right column (300px on large screens) holds the sprint panel only, with its burndown folded under a summary.
-- On a phone Today is one column, and the Team table scrolls inside its own box if it must.
+- Today is one table, grouped by person in name order: Person, Ticket, Status and Days. Each person's rows follow, blocked first. A blocked row is tinted `blocked-soft`, with no side stripe. Presence is a small badge on the avatar. Today has no number cards.
+- Days is a bar of five segments with the figure beside it. Slow is a word in the flag column, not a colour alone.
+- Today's right column (290px on large screens) holds the sprint's days left with its burndown, then Away.
+- On a phone Today is one column, and the table scrolls inside its own box if it must.
 
 ## Show, do not tell
 
@@ -77,7 +79,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - The dialog is a search field and a list that moves with the arrow keys, Home and End. Enter or a click opens the chosen item.
 - Items, in order: Ask Shlomi (so Enter on an empty box opens Ask), start a standup, a new recording (or "Go to recording" while one runs), every page, every team member, every meeting.
 - Tickets are items too, only once something is typed. An unfinished ticket matches by key or title; a finished one only by its full key. The hint is owner and status; they open in Jira in a new tab. An exact key is listed first.
-- A Jira key printed in Needs attention, Standup, 1:1 points and Sprint advice is a link to its ticket, in a new tab.
+- A Jira key printed on Today, Standup, 1:1 points and Sprint advice is a link to its ticket, in a new tab.
 - Typing filters by every word, ignoring case, in the label and the hint. At most 50 items show.
 - When nothing matches, the one option left is "Ask Shlomi". Choosing it opens Ask Shlomi with the typed text in the box.
 

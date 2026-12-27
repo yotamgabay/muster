@@ -32,6 +32,8 @@
   --c-side-ink: #ffffff;
   --c-side-dim: #bfb3dd;
   --c-spark: #ff8a3d;
+  --c-on-spark: #2a1200;
+  --c-blocked-soft: light-dark(#fff3ea, #35220f);
   --c-office: light-dark(#1f7a4d, #3fae78);
   --c-remote: light-dark(#2b62c9, #6c9bf5);
   --c-vacation: light-dark(#e0a100, #f0bb35);
@@ -71,6 +73,8 @@
   --color-sick: var(--c-sick);
   --color-other: var(--c-other);
   --color-spark: var(--c-spark);
+  --color-on-spark: var(--c-on-spark);
+  --color-blocked-soft: var(--c-blocked-soft);
   --color-transparent: transparent;
   --color-current: currentColor;
   --shadow-card: 0 1px 2px var(--c-shadow), 0 8px 24px -18px var(--c-shadow-deep);

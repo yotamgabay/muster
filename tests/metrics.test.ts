@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { standup, teamRows } from "@/lib/brief";
+import { standup, todayPeople } from "@/lib/brief";
 import {
   dist,
   issueFlows,
@@ -339,8 +339,9 @@ describe("work that never had a move into In progress", () => {
   it("shows on the person page, the team table and the standup", () => {
     const [m] = memberStats(s, d(5), d(11), now);
     expect(m!.inProgress.map((f) => f.issue.key)).toEqual(["A-1", "A-2"]);
-    const row = teamRows(s, now)[0]!;
-    expect([row.task?.issue.key, ...row.others.map((f) => f.issue.key)]).toEqual(["A-1", "A-2"]);
+    const rows = todayPeople(s, now).find((p) => p.member?.id === s.members[0]!.id)!.rows;
+    // In review sorts before in progress on Today.
+    expect(rows.map((r) => r.ticket)).toEqual(["A-2", "A-1"]);
     expect(standup(s, now).rows[0]!.now.map((f) => f.issue.key)).toEqual(["A-1", "A-2"]);
   });
   it("ages from creation when the start was never recorded, and has no development time", () => {

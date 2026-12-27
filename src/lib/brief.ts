@@ -2,7 +2,6 @@
 import { type From, reviewFrom } from "@/components/source";
 import { addDays, dayRange, formatDay, toDay } from "./dates";
 import {
-  type ActiveFlow,
   amount,
   dist,
   isAuthor,
@@ -204,12 +203,6 @@ export function needsYou(s: Snapshot, next: NextSprint, now: Date = new Date()):
   ];
 }
 
-/** Leaves out what the Team table already shows: the unmarked people, and a slow task the table marks as over. */
-export function unsaid(items: Attention[], rows: TeamRow[]): Attention[] {
-  const shown = new Set(rows.flatMap((r) => (r.over && r.task ? [`${r.task.issue.key} ${r.task.issue.summary}`] : [])));
-  return items.filter((x) => x.kind !== "unmarked" && !(x.kind === "slow" && shown.has(x.title)));
-}
-
 /** Working days when at most half the team is available, today excluded. */
 export function thinDays(s: Snapshot, from: string, to: string): { day: string; present: number }[] {
   const members = s.members.filter((m) => m.active);
@@ -325,48 +318,153 @@ export function reviewStat(s: Snapshot, flows: IssueFlow[], now: Date): (Change 
   return { ...c, n };
 }
 
-export interface TeamRow {
-  member: Member;
-  status: PresenceStatus | null;
-  /** The task under way that is furthest past its usual time; the oldest when no usual time is known. */
-  task: ActiveFlow | null;
-  /** Other tasks this person has under way. */
-  others: ActiveFlow[];
+export interface TodayRow {
+  /** The ticket key, or the pull request's id for a pull request with no ticket. */
+  id: string;
+  ticket: string | null;
+  title: string;
+  href: string;
+  state: "blocked" | "review" | "progress" | "done";
+  /** Working days: blocked for, under way for, or the cycle of a finished ticket. */
+  days: number | null;
+  /** The usual time for similar finished work, and how many finished tickets it rests on. */
   usual: number | null;
-  /** Finished tasks behind `usual`. */
   n: number;
   over: boolean;
+  /** Working days a pull request has waited for a reviewer, and where it is. */
+  wait: { days: number; href: string } | null;
 }
 
-/** One row per active person, in snapshot order, so the order never changes with the time. */
-export function teamRows(s: Snapshot, now: Date = new Date()): TeamRow[] {
+export interface TodayPerson {
+  /** null for blocked work with no active owner. */
+  member: Member | null;
+  status: PresenceStatus | null;
+  rows: TodayRow[];
+}
+
+const STATE_ORDER: Record<TodayRow["state"], number> = { blocked: 0, review: 1, progress: 2, done: 3 };
+
+/** The last team working day before `day`. Fourteen days at most, so an odd calendar cannot loop. */
+export function previousWorkingDay(s: Snapshot, day: string): string {
+  let since = addDays(day, -1);
+  for (let i = 0; i < 14 && !isWorkingDay(s, null, since); i++) since = addDays(since, -1);
+  return since;
+}
+
+/**
+ * Every active person once, in name order, even with nothing to show. Rows are work under way and work finished since
+ * the previous working day. Blocked work with no active owner comes last, under no member.
+ */
+export function todayPeople(s: Snapshot, now: Date = new Date()): TodayPerson[] {
   const day = toDay(now);
+  const since = previousWorkingDay(s, day);
+  const nowIso = now.toISOString();
   const flows = issueFlows(s, now);
   const limit = usualDays(s, flows, day);
-  return s.members
-    .filter((m) => m.active)
-    .map((member) => {
-      const mine = flows.filter((f): f is ActiveFlow => isUnderWay(f) && f.memberId === member.id);
-      const beyond = (f: ActiveFlow) => {
-        const usual = limit(f.issue).usual;
-        return usual === null ? f.ageDays : f.ageDays - usual;
-      };
-      // A blocked task comes first, the one blocked longest; otherwise the one furthest past its usual time.
-      const stuck = mine
-        .filter((f): f is ActiveFlow & { blockedSince: string } => f.blockedSince !== null)
-        .sort((a, b) => Date.parse(a.blockedSince) - Date.parse(b.blockedSince));
-      const task: ActiveFlow | null = stuck[0] ?? [...mine].sort((a, b) => beyond(b) - beyond(a))[0] ?? null;
-      const lim = task ? limit(task.issue) : null;
-      const usual = lim?.usual ?? null;
-      return {
-        member,
-        status: statusOn(s, member.id, day),
-        task,
-        others: mine.filter((f) => f !== task),
-        usual,
-        n: lim?.n ?? 0,
-        over: task !== null && task.blockedSince === null && usual !== null && task.ageDays > usual,
-      };
+  const active = s.members.filter((m) => m.active);
+  const activeIds = new Set(active.map((m) => m.id));
+
+  const flowRow = (f: IssueFlow): TodayRow | null => {
+    const ticket = { id: f.issue.key, ticket: f.issue.key, title: f.issue.summary, href: f.issue.url, wait: null };
+    if (f.doneAt) {
+      if (toDay(new Date(f.doneAt)) < since) return null;
+      return { ...ticket, state: "done", days: f.cycleDays, usual: null, n: 0, over: false };
+    }
+    if (!isUnderWay(f)) return null;
+    if (f.blockedSince) {
+      const days = workingDaysBetween(s, null, f.blockedSince, nowIso);
+      return { ...ticket, state: "blocked", days, usual: null, n: 0, over: false };
+    }
+    const lim = limit(f.issue);
+    const state = isReviewIssue(s, f.issue) ? "review" : "progress";
+    const over = lim.usual !== null && f.ageDays > lim.usual;
+    return { ...ticket, state, days: f.ageDays, usual: lim.usual, n: lim.n, over };
+  };
+
+  const buckets = new Map<number | null, TodayRow[]>();
+  const put = (owner: number | null, row: TodayRow) => {
+    const list = buckets.get(owner);
+    if (list) list.push(row);
+    else buckets.set(owner, [row]);
+  };
+  const byTicket = new Map<string, TodayRow>();
+  for (const f of flows) {
+    const row = flowRow(f);
+    if (!row) continue;
+    const owner = f.memberId !== null && activeIds.has(f.memberId) ? f.memberId : null;
+    // Work with no active owner is shown only while it is blocked.
+    if (owner === null && row.state !== "blocked") continue;
+    put(owner, row);
+    byTicket.set(f.issue.key.toUpperCase(), row);
+  }
+
+  // The longest wait per ticket shows on its row. A pull request with no row of its own gets one under its author.
+  const owners = new Map(active.flatMap((m) => (m.githubLogin ? [[loginKey(m.githubLogin), m.id] as const] : [])));
+  for (const w of waitingForReview(s, now)) {
+    const hit = w.pull.issueKey ? byTicket.get(w.pull.issueKey.toUpperCase()) : undefined;
+    if (hit) {
+      if (!hit.wait) hit.wait = { days: w.days, href: w.pull.url };
+      continue;
+    }
+    const owner = owners.get(loginKey(w.pull.author));
+    if (owner === undefined) continue;
+    put(owner, {
+      id: `pull:${w.pull.id}`,
+      ticket: null,
+      title: w.pull.title,
+      href: w.pull.url,
+      state: "review",
+      days: w.days,
+      usual: null,
+      n: 0,
+      over: false,
+      wait: null,
+    });
+  }
+
+  const order = (a: TodayRow, b: TodayRow) =>
+    STATE_ORDER[a.state] - STATE_ORDER[b.state] || (b.days ?? -1) - (a.days ?? -1) || a.id.localeCompare(b.id);
+  const people: TodayPerson[] = [...active]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((member) => ({
+      member,
+      status: statusOn(s, member.id, day),
+      rows: (buckets.get(member.id) ?? []).sort(order),
+    }));
+  const unowned = (buckets.get(null) ?? []).sort(order);
+  if (unowned.length) people.push({ member: null, status: null, rows: unowned });
+  return people;
+}
+
+export interface Away {
+  member: Member;
+  /** The first and last day of the run, both on the team's working days. */
+  from: string;
+  to: string;
+}
+
+const isAway = (s: Snapshot, memberId: number, day: string) => {
+  const status = statusOn(s, memberId, day);
+  return status !== null && !WORKING_STATUSES.includes(status);
+};
+
+/**
+ * Each active person's first run of days away that starts in the coming week, in name order. The run goes on over
+ * the team's working days while the person stays away, for 30 days at most.
+ */
+export function awayAhead(s: Snapshot, day: string): Away[] {
+  return [...s.members.filter((m) => m.active)]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((member) => {
+      const from = dayRange(day, addDays(day, 6)).find((d) => isWorkingDay(s, null, d) && isAway(s, member.id, d));
+      if (!from) return [];
+      let to = from;
+      for (const d of dayRange(addDays(from, 1), addDays(from, 30))) {
+        if (!isWorkingDay(s, null, d)) continue;
+        if (!isAway(s, member.id, d)) break;
+        to = d;
+      }
+      return [{ member, from, to }];
     });
 }
 
@@ -426,8 +524,7 @@ export interface Standup {
 /** Everything since the start of the previous team working day. */
 export function standup(s: Snapshot, now: Date = new Date()): Standup {
   const day = toDay(now);
-  let since = addDays(day, -1);
-  for (let i = 0; i < 14 && !isWorkingDay(s, null, since); i++) since = addDays(since, -1);
+  const since = previousWorkingDay(s, day);
   const flows = issueFlows(s, now);
   const late = new Set(overdue(s, flows, day).map((x) => x.flow.issue.key));
   const out: Standup = { since, rows: [], away: [] };
