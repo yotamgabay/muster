@@ -317,8 +317,9 @@ export interface MemberStats {
   /** Merged pull requests in the range that have activity read from GitHub. */
   readPulls: number;
   medianPullSize: number | null;
+  /** Days the person was in, within both the range and the Jira history. */
   availableDays: number;
-  /** donePoints / availableDays; null when there is not enough data */
+  /** Work finished on those days / availableDays; null when there is not enough data */
   pointsPerDay: number | null;
   inProgress: IssueFlow[];
 }
