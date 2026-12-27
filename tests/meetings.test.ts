@@ -268,6 +268,16 @@ describe("following up", () => {
     await actions.removeMeeting(id);
     db.deleteMember(noor);
   });
+  it("refuses a voice id from before the meeting was transcribed again", async () => {
+    const id = (await actions.importMeeting(about, long(2))).id!;
+    const old = store.listVoices(id)[0]!.id;
+    store.saveTranscript("live", id, long(2));
+    expect((await actions.setVoice(old, null, "Noor")).ok).toBe(false);
+    expect((await actions.createPoint(id, "todo", "Late", old)).ok).toBe(false);
+    expect(store.listVoices(id).map((v) => v.name)).toEqual(["", ""]);
+    expect(store.listPoints(id)).toEqual([]);
+    await actions.removeMeeting(id);
+  });
   it("renames a meeting, and finds who said something and when", async () => {
     const id = await add();
     for (const [target, title] of [

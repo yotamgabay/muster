@@ -141,13 +141,11 @@ export async function setVoice(voiceId: unknown, memberId: unknown, name: unknow
   if (!isId(voiceId)) return fail("That voice no longer exists.");
   if (memberId === null) {
     if (typeof name !== "string" || name.trim().length > 80) return fail("Use a name of up to 80 characters.");
-    store.nameVoice(voiceId, { name: name.trim() });
-    return done();
+    return store.nameVoice(voiceId, { name: name.trim() }) ? done() : fail("That voice no longer exists.");
   }
   const member = listMembers().find((m) => m.id === memberId);
   if (!member) return fail("That person is no longer on the team.");
-  store.nameVoice(voiceId, { member });
-  return done();
+  return store.nameVoice(voiceId, { member }) ? done() : fail("That voice no longer exists.");
 }
 
 /**
