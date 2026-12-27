@@ -71,7 +71,7 @@ export function Filters({
                 type="button"
                 aria-pressed={on}
                 onClick={() => togglePerson(m.id)}
-                className={`min-h-9 rounded-full border px-3 ${on ? "border-brand font-medium text-brand" : "border-line text-dim"}`}
+                className={`-outline-offset-2 min-h-9 rounded-full border px-3 ${on ? "border-brand font-medium text-brand" : "border-line text-dim"}`}
               >
                 <bdi>{m.name}</bdi>
               </button>
