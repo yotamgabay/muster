@@ -65,8 +65,8 @@ describe("TeamTable", () => {
       expect(out).toContain(`>${h}</th>`);
     }
     // Headers that carry a source mark: the text is followed by the svg, not the closing tag.
-    expect(out).toContain(">Doing<");
-    expect(out).toContain(">Usual ticket time<");
+    expect(out).toContain("Doing\u2060<svg");
+    expect(out).toContain("Usual ticket time\u2060<svg");
     expect(out).toContain("Dana Cohen");
     expect(out).toContain("Backend");
     expect(out).toContain("Office");
