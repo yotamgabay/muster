@@ -45,14 +45,14 @@ it("keeps Escape from the dialog while a chip menu is open, wherever focus is", 
   for (const effect of effects) effect();
 
   // The key is pressed outside the menu, so only a listener on the window hears it.
-  const escape = () => {
+  const pressEscape = () => {
     const e = Object.defineProperty(new Event("keydown", { cancelable: true }), "key", { value: "Escape" });
     window.dispatchEvent(e);
     return e.defaultPrevented;
   };
-  expect(escape()).toBe(true);
+  expect(pressEscape()).toBe(true);
   expect(element.open).toBe(false);
   expect(focus).toHaveBeenCalledTimes(1);
   // With the menu closed, Escape is the dialog's again.
-  expect(escape()).toBe(false);
+  expect(pressEscape()).toBe(false);
 });
