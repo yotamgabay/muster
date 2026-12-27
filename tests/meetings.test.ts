@@ -123,6 +123,25 @@ describe("adding a meeting", () => {
     await actions.removeMeeting(id);
     expect(store.listLines(id)).toEqual([]);
   });
+  it("never gives a deleted meeting's number to a new one, and refuses an old page's requests", async () => {
+    const old = (await actions.importMeeting(about, long(2))).id!;
+    await actions.removeMeeting(old);
+    const next = (await actions.importMeeting(about, long(2))).id!;
+    expect(next).toBeGreaterThan(old);
+    expect((await actions.editMeeting(old, "Stale", "retro")).ok).toBe(false);
+    expect((await actions.createPoint(old, "todo", "Stale")).ok).toBe(false);
+    expect((await actions.removeMeeting(old)).ok).toBe(false);
+    expect(store.getMeeting(next)).toMatchObject({ title: "Retro", kind: "retro" });
+    expect(store.listPoints(next)).toEqual([]);
+    await actions.removeMeeting(next);
+  });
+  it("gives a recording a new number after the newest meeting was deleted", async () => {
+    const old = (await actions.importMeeting(about, long(2))).id!;
+    await actions.removeMeeting(old);
+    const made = (await actions.startRecording(about, 2)).id!;
+    expect(made).toBeGreaterThan(old);
+    await actions.removeMeeting(made);
+  });
 });
 
 describe("following up", () => {

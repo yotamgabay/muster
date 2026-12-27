@@ -34,7 +34,7 @@ export function writeSound(id: number, offset: number, bytes: Uint8Array, mode: 
   const fd = openSync(file, constants.O_RDWR | constants.O_CREAT, 0o600);
   try {
     if (offset > statSync(file).size) return false;
-    // SQLite gives the number of a deleted meeting out again, so a new recording starts from nothing.
+    // Offset 0 starts a new recording, so whatever was written under this number before is dropped.
     if (offset === 0) ftruncateSync(fd, 0);
     writeSync(fd, bytes, 0, bytes.length, offset);
     return true;

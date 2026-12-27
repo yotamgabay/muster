@@ -83,7 +83,7 @@ export async function startRecording(about: unknown, people: unknown, listen: un
   if (typeof a === "string") return fail(a);
   if (!isCount(people)) return fail("Choose how many people spoke.");
   const id = store.addRecording(a, people);
-  deleteSound(id); // left over from a deleted meeting with the same number
+  deleteSound(id); // clears any sound file already under this number
   if (listen === true && !store.transcribing()) follow(id, people);
   return { ...done(), id };
 }
@@ -127,7 +127,7 @@ export async function editMeeting(id: unknown, title: unknown, kind: unknown): P
   return done("Saved.");
 }
 export async function removeMeeting(id: unknown): Promise<Result> {
-  if (!isId(id)) return fail(GONE);
+  if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
   stopTranscribing(id);
   store.deleteMeeting(id);
   deleteSound(id);

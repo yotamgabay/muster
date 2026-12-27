@@ -92,10 +92,17 @@ export function searchLines(words: string, limit = 50): Hit[] {
 }
 
 type About = { title: string; day: string; kind: MeetingKind };
-const insertMeeting = (d: DatabaseSync, m: About) =>
-  Number(
-    d.prepare("INSERT INTO meeting (title, day, kind) VALUES (?,?,?)").run(m.title, m.day, m.kind).lastInsertRowid,
+// Called only inside a transaction, so two meetings cannot take the same number.
+const insertMeeting = (d: DatabaseSync, m: About) => {
+  // Above every meeting now and every one deleted before, so a deleted meeting's number is never given out again.
+  const top = Number(
+    d.prepare("SELECT MAX(id) AS m FROM (SELECT id FROM meeting UNION ALL SELECT id FROM meeting_gone)").get()?.m ?? 0,
   );
+  return Number(
+    d.prepare("INSERT INTO meeting (id, title, day, kind) VALUES (?,?,?,?)").run(top + 1, m.title, m.day, m.kind)
+      .lastInsertRowid,
+  );
+};
 
 function writeTranscript(d: DatabaseSync, id: number, t: Transcript) {
   // The new voices get ids above the old ones, so an old id on an open page never names a new voice.
