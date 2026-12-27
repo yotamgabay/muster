@@ -251,9 +251,7 @@ export default async function ReviewsPage({
   /** Median working time from dev start to done, in hours, so the same figure reads as days in the tile. */
   const ticketHours = (xs: DoneFlow[]): Dist => dist(xs.map((f) => (f.cycleDays === null ? null : f.cycleDays * 24)));
   const tickets = ticketHours(finishedIn(flows, period.start, period.end));
-  const ticketsPrev = ticketsComparable
-    ? ticketHours(finishedIn(flows, period.before.start, period.before.end))
-    : null;
+  const ticketsPrev = ticketsComparable ? ticketHours(finishedIn(flows, period.before.start, period.before.end)) : null;
   const ticketWeeks = page.weekly.map((w) => {
     const end = addDays(w.weekStart, 6);
     const last = end < period.end ? end : period.end;
@@ -395,11 +393,7 @@ export default async function ReviewsPage({
           actions={<Info>Distinct pull requests, by author and reviewer. Self-reviews are not counted.</Info>}
           className="xl:col-span-2"
         >
-          {page.grid.authors.length ? (
-            <ReviewGridTable grid={page.grid} />
-          ) : (
-            <p className="text-dim">None reviewed</p>
-          )}
+          {page.grid.authors.length ? <ReviewGridTable grid={page.grid} /> : <p className="text-dim">None reviewed</p>}
         </Panel>
 
         <Panel

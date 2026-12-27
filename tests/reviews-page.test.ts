@@ -539,7 +539,9 @@ describe("Reviews page with sample data", () => {
   it("puts the explanations in popovers, not in the page text", async () => {
     const html = await render("90");
     expect(html).toMatch(/popover="auto"[^>]*>Listed by name\. Nothing is ranked\./);
-    expect(html).toMatch(/popover="auto"[^>]*>Distinct pull requests, by author and reviewer\. Self-reviews are not counted\./);
+    expect(html).toMatch(
+      /popover="auto"[^>]*>Distinct pull requests, by author and reviewer\. Self-reviews are not counted\./,
+    );
     expect(html).not.toMatch(/<p[^>]*>Nothing is ranked/);
   });
 
@@ -569,7 +571,9 @@ describe("Reviews page with sample data", () => {
     for (const i of at) expect(i).toBeGreaterThan(-1);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(html).toMatch(/Week of [^<"]+: [^<"]+ median to first review, \d+ pull requests?/);
-    expect(html).toMatch(/Week of [^<"]+: [^<"]+ median from dev start to done, \d+ tickets?|Week of [^<"]+: no tickets/);
+    expect(html).toMatch(
+      /Week of [^<"]+: [^<"]+ median from dev start to done, \d+ tickets?|Week of [^<"]+: no tickets/,
+    );
     expect(html).toMatch(/<th scope="row"/);
   });
 
