@@ -46,7 +46,12 @@ export function Find({ people }: { people: string[] }) {
   const [words, setWords] = useState("");
   const [who, setWho] = useState("");
   const [count, setCount] = useState<number | null>(null);
-  useEffect(() => setCount(show(unmarked(words).trim(), who)), [words, who]);
+  // A person with no lines left (moved or merged away) is no filter: the select and the transcript show Everyone.
+  const picked = people.includes(who) ? who : "";
+  // `people` is new each time the page is drawn again, as after a line moves: the filter is applied again.
+  useEffect(() => {
+    if (people) setCount(show(unmarked(words).trim(), picked));
+  }, [words, picked, people]);
   useEffect(() => {
     const timers: number[] = [];
     // Opens the Transcript tab at a line. The router shows the tab in its own time, so wait until the line is there.
@@ -102,7 +107,7 @@ export function Find({ people }: { people: string[] }) {
       {people.length > 1 && (
         <select
           aria-label="Who is talking"
-          value={who}
+          value={picked}
           onChange={(e) => setWho(e.target.value)}
           className={`${inputClass} w-auto! min-w-0 max-w-44 flex-1 basis-32`}
         >

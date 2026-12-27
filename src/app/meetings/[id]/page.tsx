@@ -25,6 +25,7 @@ import { copied, dirOf, KIND_LABEL, lead, length, shown, stamp } from "../shared
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
+import { FixLines } from "./fix";
 import { lanes, markers } from "./lanes";
 import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
@@ -90,11 +91,14 @@ function TranscriptLines({
   names,
   points,
   sound,
+  fixable,
 }: {
   lines: MeetingLine[];
   names: Map<number, string>;
   points: MeetingPoint[];
   sound: boolean;
+  /** Each name opens the dialog that changes who said the line; see fix.tsx. */
+  fixable: boolean;
 }) {
   const kinds = Map.groupBy(points, (p) => p.line);
   const timed = lines.some((l) => l.at !== null);
@@ -114,15 +118,28 @@ function TranscriptLines({
             id={`l${l.n}`}
             tabIndex={-1}
             data-who={who}
+            data-voice={l.voiceId}
             data-from={l.at ?? undefined}
             // Off-screen lines are not laid out, so a two-hour transcript opens at once.
-            className={`grid scroll-mt-40 grid-cols-[auto_minmax(0,1fr)] gap-x-4 rounded-md px-2 py-1 outline-none [contain-intrinsic-size:auto_2.5rem] [content-visibility:auto] sm:scroll-mt-24 md:grid-cols-(--cols) data-now:bg-good-soft target:bg-warn-soft focus:bg-warn-soft ${same ? "" : "mt-2 first:mt-0"}`}
+            className={`group/line grid scroll-mt-40 grid-cols-[auto_minmax(0,1fr)] gap-x-4 rounded-md px-2 py-1 outline-none [contain-intrinsic-size:auto_2.5rem] [content-visibility:auto] sm:scroll-mt-24 md:grid-cols-(--cols) data-now:bg-good-soft target:bg-warn-soft focus:bg-warn-soft ${same ? "" : "mt-2 first:mt-0"}`}
           >
-            {/* The same person going on needs no second name, unless the lines between are hidden. */}
+            {/* The same person going on needs no second name, unless the lines between are hidden. It shows when the line is
+                hovered or focused, and stays clickable while hidden. */}
             <span
-              className={`truncate font-medium ${same ? "max-md:hidden md:invisible group-data-found/lines:visible group-data-found/lines:block" : ""}`}
+              className={`truncate font-medium ${same ? "max-md:hidden md:opacity-0 group-hover/line:opacity-100 group-focus-within/line:opacity-100 group-data-found/lines:visible group-data-found/lines:block group-data-found/lines:opacity-100" : ""}`}
             >
-              <bdi>{who}</bdi>
+              {fixable ? (
+                <button
+                  type="button"
+                  data-fix={l.n}
+                  aria-label={`${who}: Change who said line ${l.n}`}
+                  className="max-w-full truncate text-start hover:underline"
+                >
+                  <bdi>{who}</bdi>
+                </button>
+              ) : (
+                <bdi>{who}</bdi>
+              )}
             </span>
             {timed &&
               (sound && time ? (
@@ -403,7 +420,8 @@ export default async function MeetingPage({ params }: Props) {
         {sound && <Sound meetingId={m.id} />}
         <Find people={people} />
       </div>
-      <TranscriptLines lines={lines} names={names} points={points} sound={sound} />
+      <TranscriptLines lines={lines} names={names} points={points} sound={sound} fixable={!writing} />
+      {!writing && <FixLines meetingId={m.id} voices={owners} from={from} />}
     </Panel>
   );
   const replayPrompt = m.summary ? null : writing ? null : replayWording(running, unnamed, suggested);
