@@ -117,6 +117,17 @@ function jira(bulk: boolean) {
   });
 }
 
+/** The jira() fake, but with the assignable-users answer replaced by `reply`. */
+function assignable(reply: (startAt: number) => Response) {
+  const base = jira(true);
+  const fetch = (async (input: string, init: RequestInit = {}) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/multiProjectSearch")) return reply(Number(url.searchParams.get("startAt")));
+    return base.net.fetch(input, init);
+  }) as typeof globalThis.fetch;
+  return { fetch, sleep: async () => {} };
+}
+
 describe("jira", () => {
   it("accepts only https Jira Cloud sites", () => {
     expect(normalizeJiraSite("https://Acme.atlassian.net/jira/software")).toBe("acme.atlassian.net");
@@ -233,6 +244,41 @@ describe("jira", () => {
     expect(calls).toHaveLength(1);
     await expect(fetchJira({ ...cfg, site: "evil.com" }, net)).rejects.toThrow(/atlassian\.net/);
     expect(calls).toHaveLength(1);
+  });
+
+  it("fails the sync when the assignable list cannot be read in full", async () => {
+    await expect(
+      fetchJira(
+        cfg,
+        assignable(() => json({}, 429)),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      fetchJira(
+        cfg,
+        assignable(() => json({}, 500)),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      fetchJira(
+        cfg,
+        assignable(() => json({}, 403, { "retry-after": "3600" })),
+      ),
+    ).rejects.toThrow(/rate limit/);
+    await expect(
+      fetchJira(
+        cfg,
+        assignable((startAt) => (startAt === 0 ? json([{ accountId: "b2", displayName: "Bo" }]) : json({}, 500))),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("keeps the ticket assignees when the user list is refused", async () => {
+    const d = await fetchJira(
+      cfg,
+      assignable(() => json({}, 403)),
+    );
+    expect(d.users.map((u) => u.id)).toEqual(["a1"]);
   });
 });
 
