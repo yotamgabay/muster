@@ -189,23 +189,21 @@ export function asText(sentence: string, response: Response, members: Names): st
   const link = (url: string): string => (/^https:\/\//.test(url) ? ` ${url}` : "");
   const on = (day: string | null): string => (day ? `, ${formatDay(day)}` : "");
   const lines: string[] = [sentence];
-  if (response.sort) {
-    // A sorted answer copies its shown rows only, in their order, each with its working days.
-    for (const r of workRows(response, members)) {
-      const title = r.ticket ? `${r.ticket.key} ${r.title}` : r.title;
-      const days = r.worked === null ? "" : `, ${plural(r.worked, "working day")}`;
-      const url = r.ticket?.url ?? r.pulls[0]?.url ?? "";
-      lines.push(`- ${title}: ${who(r.memberId)}, ${STATE_TEXT[r.state]}${days}${link(url)}`);
-    }
-    return lines.join("\n");
+  // One line per row the screen shows, so a ticket and its pull requests are one line, with every https link once.
+  for (const r of workRows(response, members)) {
+    const title = r.ticket ? `${r.ticket.key} ${r.title}` : r.title;
+    // A sorted answer copies each row's working days; an unsorted one copies the ticket's status when it still matches.
+    const days = response.sort && r.worked !== null ? `, ${plural(r.worked, "working day")}` : "";
+    const status = !response.sort && r.ticket && r.ticket.state === r.state ? `, ${r.ticket.status}` : "";
+    const urls = [r.ticket?.url, r.ticket?.pull?.url, ...r.pulls.map((p) => p.url)];
+    const links = [...new Set(urls)].map((url) => link(url ?? "")).join("");
+    lines.push(`- ${title}: ${who(r.memberId)}, ${STATE_TEXT[r.state]}${status}${days}${links}`);
   }
+  if (response.sort) return lines.join("\n");
   for (const part of response.parts) {
     for (const i of part.answer.items) {
-      if (i.kind === "ticket") {
-        lines.push(`- ${i.key} ${i.title}: ${who(i.memberId)}, ${STATE_TEXT[i.state]}, ${i.status}${link(i.url)}`);
-      } else if (i.kind === "pull") {
-        lines.push(`- ${i.title}: ${who(i.memberId)}, ${STATE_TEXT[i.state]}${link(i.url)}`);
-      } else if (i.kind === "presence") {
+      if (i.kind === "ticket" || i.kind === "pull") continue;
+      if (i.kind === "presence") {
         lines.push(`- ${who(i.memberId)}: ${i.status}${on(i.day)}`);
       } else if (i.kind === "task") {
         lines.push(`- ${i.text}: ${i.who || who(i.memberId)}, ${i.done ? "done" : "open"}${on(i.day)}`);

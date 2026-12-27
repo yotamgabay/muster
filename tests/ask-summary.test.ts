@@ -372,4 +372,21 @@ describe("asText", () => {
     const meets = responseOf(part("Muster", answerOf("meetings", [meeting(7, [task(1, false)])])));
     expect(asText("s", meets, names).split("\n")[1]).toBe(`- Meeting 7: 1 to do, ${formatDay("2026-01-13")}`);
   });
+
+  it("copies a ticket and its pull request as one line, as the screen shows them, with both links", () => {
+    const linked = responseOf(
+      part("Jira", answerOf("tickets", [ticket("A-1", "finished", { status: "Done" })])),
+      part("GitHub", answerOf("pulls", [pull("1", "inProgress", { issueKey: "A-1" })])),
+    );
+    const text = asText(summary(linked, "team", names), linked, names);
+    expect(text.split("\n")).toEqual([
+      "Team: 1 in progress.",
+      "- A-1 Title A-1: Ana Levi, in progress https://jira.example/A-1 https://github.example/a/b/pull/1",
+    ]);
+
+    const sorted: Response = { ...linked, sort: "recent", limit: null };
+    expect(asText(summary(sorted, "team", names), sorted, names).split("\n")[1]).toBe(
+      "- A-1 Title A-1: Ana Levi, in progress https://jira.example/A-1 https://github.example/a/b/pull/1",
+    );
+  });
 });
