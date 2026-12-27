@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { MemberForm, TeamList } from "@/app/team/manage/team-list";
 import { PersonSummary, type TeamRowView, TeamTable } from "@/app/team/team-table";
+import { Dialog } from "@/components/dialog";
 import { DialogButton } from "@/components/dialog-button";
 import type { DirectoryUser, Member } from "@/lib/types";
 
@@ -140,10 +141,10 @@ describe("PersonSummary", () => {
     expect(out).toContain(">–<");
   });
 
-  it("shows no note sentence when there are no notes, but keeps the name and the page link", () => {
+  it("shows no note sentence when there are no notes, but keeps the initials and the page link", () => {
     const out = renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: true }));
     expect(out).not.toContain("for 1:1");
-    expect(out).toContain("Omer Levi");
+    expect(out).toContain(">OL</span>");
     expect(out).toContain("Open their page");
   });
 
@@ -175,13 +176,30 @@ describe("PersonSummary", () => {
     expect(table).toContain("1:1 notes");
     const drawer = renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: false, showToday: false }));
     expect(drawer).not.toContain("Not marked");
-    expect(drawer).toContain("Omer Levi");
+    expect(drawer).toContain(">OL</span>");
     expect(renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: false }))).toContain("Not marked");
   });
 
-  it("wraps the name in bdi", () => {
-    const out = renderToStaticMarkup(createElement(PersonSummary, { row: dana, hasWork: true }));
-    expect(out).toContain("<bdi>Dana Cohen</bdi>");
+  it("shows the name once, as the drawer title, with the initials and role below it", () => {
+    const out = renderToStaticMarkup(
+      createElement(
+        Dialog,
+        { open: true, onClose: () => {}, title: dana.name, variant: "drawer" },
+        createElement(PersonSummary, { row: dana, hasWork: true }),
+      ),
+    );
+    expect(count(out, "Dana Cohen")).toBe(1);
+    const id = /aria-labelledby="([^"]+)"/.exec(out)?.[1] ?? "";
+    expect(id).not.toBe("");
+    const start = out.indexOf(`<h2 id="${id}"`);
+    expect(start).toBeGreaterThan(-1);
+    expect(out.slice(start, out.indexOf("</h2>", start))).toContain("Dana Cohen");
+    expect(out).toContain(">DC</span>");
+    expect(out).toContain(">Backend</p>");
+  });
+
+  it("passes the person's name as the drawer title on the Team page", () => {
+    expect(read("../src/app/team/team-table.tsx")).toContain('title={shown?.name ?? ""}');
   });
 
   it("says No role set when the role is missing", () => {
