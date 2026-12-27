@@ -16,10 +16,19 @@ import { type From, reviewFrom, SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
 import { Trends } from "@/components/trends";
 import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
-import { talkingPoints } from "@/lib/brief";
+import { inDays, talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import { getMode, listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
-import { dist, issueFlows, isWorkingDay, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
+import {
+  dist,
+  issueFlows,
+  isWorkingDay,
+  memberStats,
+  presenceCounts,
+  sizeTable,
+  weeklyTrend,
+  workingDaysBetween,
+} from "@/lib/metrics";
 import { reviewFigures, reviewPeriods } from "@/lib/reviews";
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
@@ -365,7 +374,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                       <tr>
                         <th>Ticket</th>
                         <th>Summary</th>
-                        <th>Age</th>
+                        <th>Time under way</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -376,7 +385,11 @@ export default async function PersonPage({ params, searchParams }: Props) {
                           </td>
                           <td className="min-w-0 py-2 pr-3">
                             {f.issue.summary}
-                            {f.blockedSince && <span className="block font-medium text-accent">Blocked</span>}
+                            {f.blockedSince && (
+                              <span className="block font-medium text-accent">
+                                {`Blocked for ${inDays(workingDaysBetween(s, null, f.blockedSince, new Date().toISOString()))}`}
+                              </span>
+                            )}
                             <span className="block text-sm text-dim">
                               {f.issue.status}
                               {f.issue.points !== null &&
@@ -384,7 +397,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             </span>
                           </td>
                           <td className="whitespace-nowrap py-2 text-right font-medium tabular-nums">
-                            {formatDays(f.ageDays)} so far
+                            {`${!f.blockedSince ? `${formatDays(f.ageDays)} so far` : ""}`}
                           </td>
                         </tr>
                       ))}
