@@ -129,3 +129,55 @@ it("counts a pull waiting for review from ready time, not from a review made whi
   });
   expect(waitingForReview({ ...db.loadSnapshot(), members: [member] }, new Date(2026, 0, 7, 10))).toEqual([]);
 });
+
+it("starts the review clock when the pull request was first ready, not when its draft was opened", async () => {
+  const { issueFlows } = await import("@/lib/metrics");
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString();
+  const pull = {
+    id: "acme/app#8",
+    repo: "acme/app",
+    number: 8,
+    title: "Draft, then ready",
+    author: "g1",
+    createdAt: at(5, 9),
+    firstReviewAt: null,
+    mergedAt: at(8, 9),
+    closedAt: at(8, 9),
+    additions: 4,
+    deletions: 1,
+    draft: false,
+    issueKey: "A-1",
+    url: "https://github.com/acme/app/pull/8",
+  };
+  db.saveSettings({ workWeek: [1, 2, 3, 4, 5] });
+  db.saveGithub({
+    pulls: [pull],
+    users: [],
+    activity: [
+      {
+        pullId: pull.id,
+        readyAt: at(7, 15),
+        firstReadyAt: at(7, 9),
+        requests: [],
+        reviews: [],
+        comments: [],
+        commits: [],
+      },
+    ],
+  });
+  const done = {
+    key: "A-1",
+    summary: "A-1",
+    type: "Story",
+    status: "Done",
+    statusCategory: "done" as const,
+    assigneeId: null,
+    points: null,
+    createdAt: at(1, 9),
+    resolvedAt: at(8, 9),
+    sprintId: null,
+    url: "",
+  };
+  const [flow] = issueFlows({ ...db.loadSnapshot(), issues: [done] });
+  expect(flow?.reviewDays).toBeCloseTo(1);
+});

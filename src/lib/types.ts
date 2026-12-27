@@ -70,6 +70,8 @@ export interface PullRequest {
   firstReviewAt: string | null;
   /** Last time it was marked ready for review. Filled when the snapshot loads, never stored in the pull table. */
   readyAt?: string | null;
+  /** When the review clock starts: first ready for review, else creation. Filled when the snapshot loads, never stored. */
+  clockFrom?: string;
   mergedAt: string | null;
   closedAt: string | null;
   additions: number;

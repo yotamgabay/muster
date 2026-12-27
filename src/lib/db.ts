@@ -470,7 +470,8 @@ export function loadSnapshot(): Snapshot {
       const a = activity.get(p.id);
       // Without activity there is no ready time, so the stored first review stands.
       if (!a) return { ...p, draft: !!p.draft };
-      return { ...p, draft: !!p.draft, readyAt: a.readyAt, firstReviewAt: reviewClock(p, a).firstAt };
+      const { from, firstAt } = reviewClock(p, a);
+      return { ...p, draft: !!p.draft, readyAt: a.readyAt, clockFrom: from, firstReviewAt: firstAt };
     }),
     sprints: listSprints(),
     settings,

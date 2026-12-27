@@ -294,7 +294,8 @@ function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
 
   const opened = pulls[0]?.createdAt ?? reviewAt;
   // With pull requests linked they alone time the review; the Jira statuses are the fallback.
-  const [reviewFrom, reviewTo] = pulls.length ? [merged[0]?.createdAt, lastMerged?.mergedAt] : [reviewAt, doneAt];
+  const reviewStarts = merged.map((p) => p.clockFrom ?? p.createdAt).sort(byTime);
+  const [reviewFrom, reviewTo] = pulls.length ? [reviewStarts[0], lastMerged?.mergedAt] : [reviewAt, doneAt];
 
   // Blocked wins over dev and review, so a status listed in two of them still shows as blocked.
   let underWaySince: string | null = null;
