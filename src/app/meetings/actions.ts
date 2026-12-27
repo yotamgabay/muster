@@ -201,7 +201,7 @@ export async function confirmVoice(voiceId: unknown, from: unknown): Promise<Res
   if (from !== getMode()) return fail(STALE);
   if (!isId(voiceId)) return fail("That voice no longer exists.");
   if (store.writingVoice(voiceId)) return fail("The transcript is being written. Name the voices when it is done.");
-  return store.confirmVoice(voiceId) ? done() : fail("That voice no longer exists.");
+  return store.confirmVoice(voiceId) ? done() : fail("That suggestion is no longer there. Reload the page.");
 }
 
 /**
