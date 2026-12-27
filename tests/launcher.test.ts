@@ -71,7 +71,15 @@ async function hold(port = 0): Promise<{ port: number; close: () => Promise<void
   const server = createServer();
   await new Promise<void>((ok) => server.listen(port, "127.0.0.1", ok));
   const { port: bound } = server.address() as { port: number };
-  return { port: bound, close: () => new Promise<void>((ok) => server.close(() => ok())) };
+  // A version's health check may have connected and be waiting; server.close() would wait for it forever.
+  return {
+    port: bound,
+    close: () =>
+      new Promise<void>((ok) => {
+        server.close(() => ok());
+        server.closeAllConnections();
+      }),
+  };
 }
 
 const launch = async (root: string, timeoutMs: number) =>

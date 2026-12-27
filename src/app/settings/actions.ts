@@ -107,7 +107,7 @@ export async function saveStages(form: FormData): Promise<Result> {
       const seen = first.get(key);
       if (!seen) {
         first.set(key, { stage, name });
-        cleaned[stage]!.push(name);
+        cleaned[stage]?.push(name);
       } else if (seen.stage !== stage) {
         return fail(
           `'${seen.name}' is listed under both ${labels[seen.stage]} and ${labels[stage]}. A status can belong to one stage only.`,
