@@ -508,7 +508,7 @@ function ReviewList({ rows, names }: { rows: ReviewFigures[]; names: Names }) {
 }
 
 /** Bars of counts per person on one shared scale. A null count reads "no figures". */
-type Bars = { name: string; counts: Record<string, number> | null }[];
+type Bars = { key: string; name: string; counts: Record<string, number> | null }[];
 
 function ChartBody({ bars }: { bars: Bars }) {
   const sum = (c: Record<string, number>) => Object.values(c).reduce((s, v) => s + v, 0);
@@ -516,8 +516,8 @@ function ChartBody({ bars }: { bars: Bars }) {
   const max = Math.max(0, ...bars.map((b) => (b.counts ? sum(b.counts) : 0)));
   return (
     <ul className="mt-3 grid gap-2">
-      {bars.map((b, i) => (
-        <li key={`${b.name}-${i}`} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
+      {bars.map((b) => (
+        <li key={b.key} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
           <span className="truncate">{b.name}</span>
           {b.counts === null ? (
             <p className="text-dim">no figures</p>
@@ -579,7 +579,11 @@ function workBars(rows: Row[], parts: Part[], names: Names): Bars {
   return sideColumns(parts, names).map((col) => {
     const counts: Record<string, number> = { finished: 0, inProgress: 0, blocked: 0 };
     for (const r of rows) if (r.memberId === col.id) counts[r.state] += 1;
-    return { name: col.id === null ? "Nobody" : nameOf(names, col.id), counts };
+    return {
+      key: col.id === null ? "nobody" : `member-${col.id}`,
+      name: col.id === null ? "Nobody" : nameOf(names, col.id),
+      counts,
+    };
   });
 }
 
@@ -630,7 +634,7 @@ export function AskAnswer({
       : parts
           .flatMap((p) => p.answer.groups)
           .sort((a, b) => a.name.localeCompare(b.name))
-          .map((g) => ({ name: g.name || "Nobody", counts: g.counts }));
+          .map((g) => ({ key: g.name || "Nobody", name: g.name || "Nobody", counts: g.counts }));
     return <ChartBody bars={bars} />;
   }
   if (view === "sideBySide") {

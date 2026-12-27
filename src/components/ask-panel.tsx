@@ -125,6 +125,7 @@ function ViewIcon({ view }: { view: View }) {
   if (view === "list") {
     return (
       <svg {...props}>
+        <title>{VIEW_LABEL[view]}</title>
         <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
       </svg>
     );
@@ -132,6 +133,7 @@ function ViewIcon({ view }: { view: View }) {
   if (view === "sideBySide") {
     return (
       <svg {...props}>
+        <title>{VIEW_LABEL[view]}</title>
         <rect x="3" y="4" width="8" height="16" rx="1" />
         <rect x="13" y="4" width="8" height="16" rx="1" />
       </svg>
@@ -140,6 +142,7 @@ function ViewIcon({ view }: { view: View }) {
   if (view === "timeline") {
     return (
       <svg {...props}>
+        <title>{VIEW_LABEL[view]}</title>
         <path d="M6 3v18M10 7h10M10 17h10" />
         <path d="M6 7h.01M6 17h.01" />
       </svg>
@@ -147,6 +150,7 @@ function ViewIcon({ view }: { view: View }) {
   }
   return (
     <svg {...props}>
+      <title>{VIEW_LABEL[view]}</title>
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
     </svg>
   );
@@ -623,7 +627,7 @@ export function AskPanel({
         </ChipMenu>
 
         {showViews && (
-          <div role="group" aria-label="View" className="ml-auto flex gap-1">
+          <fieldset aria-label="View" className="ml-auto flex gap-1">
             {choices.map((v) => (
               <button
                 key={v}
@@ -637,7 +641,7 @@ export function AskPanel({
                 <ViewIcon view={v} />
               </button>
             ))}
-          </div>
+          </fieldset>
         )}
       </div>
 
