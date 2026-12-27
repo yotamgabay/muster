@@ -264,7 +264,7 @@ export default async function MeetingPage({ params }: Props) {
         key={job?.state ?? "none"}
         meetingId={m.id}
         job={job}
-        ask={!running && !writing && lines.length > 0}
+        ask={!(running || writing || !lines.length)}
         preferred={getSettings().summaryModel}
         again={!!m.summary}
         unnamed={unnamed > 0}
