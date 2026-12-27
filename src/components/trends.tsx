@@ -24,7 +24,7 @@ const MEASURES: { key: TrendKey; title: string; unit: string; note: string; up: 
     key: "review",
     title: "Time in review",
     unit: "days",
-    note: "From pull request to merge, or review status if none is linked",
+    note: "Pull request to merge, or review status",
     up: "Slower than",
     down: "Faster than",
   },

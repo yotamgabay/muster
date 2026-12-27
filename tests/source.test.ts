@@ -182,7 +182,7 @@ it("says the review note comes from Jira statuses when there are no pull request
   expect(jira).toContain("Time per ticket");
   const both = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "both" }));
   expect(githubMarks(both)).toBe(1);
-  expect(both).toContain("From pull request to merge, or review status if none is linked");
+  expect(both).toContain("Pull request to merge, or review status");
 });
 
 it("puts no space between a panel title and its source mark", () => {
