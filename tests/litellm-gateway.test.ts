@@ -198,6 +198,19 @@ describe("the model list", () => {
       "gemini-2.5-flash-image",
       "chatgpt-image-latest",
       "jina-reranker-v2-base-multilingual",
+      "mistral/mistral-embed",
+      "codestral-embed",
+      "snowflake-arctic-embed",
+      "textembedding-gecko",
+      "multimodalembedding@001",
+      "embed-v-4-0",
+      "gemini-embedding-exp-03-07",
+      "imagen-4.0-generate-001",
+      "imagegeneration@006",
+      "xai/grok-2-image-1212",
+      "stability.stable-image-core-v1:0",
+      "distil-whisper-large-v3-en",
+      "groq/playai-tts",
     ];
     v1 = { data: [...kept, ...skipped].map((id) => ({ id })) };
     expect(await litellm.chatModels(access())).toEqual(kept);
