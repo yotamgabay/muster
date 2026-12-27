@@ -3,6 +3,7 @@ import { type ReactNode, useMemo, useOptimistic, useState, useTransition } from 
 import { Dialog } from "@/components/dialog";
 import { Button, PageHead, Panel, PRESENCE_META } from "@/components/ui";
 import { plural } from "@/lib/brief";
+import type { Mode } from "@/lib/db";
 import { formatDay } from "@/lib/dates";
 import type { PresenceCount, PresenceEntry } from "@/lib/types";
 import { bookRange, markOfficeToday, paint, type Result } from "./actions";
@@ -29,7 +30,7 @@ export type { Day };
 type Note = { month: string; text: string };
 
 /** The saved marks, with changes shown at once and rolled back if the server refuses them. */
-function useMarks(entries: PresenceEntry[], month: string) {
+function useMarks(entries: PresenceEntry[], month: string, mode: Mode) {
   const saved = useMemo(
     () => Object.fromEntries(entries.map((e) => [keyOf(e.memberId, e.day), e.status])) as Cells,
     [entries],
@@ -61,7 +62,7 @@ function useMarks(entries: PresenceEntry[], month: string) {
     });
   }
   const commit = (patch: Patch) => {
-    if (patch.targets.length) run(patch, () => paint(patch.targets, patch.status));
+    if (patch.targets.length) run(patch, () => paint(patch.targets, patch.status, mode));
   };
   return {
     cells,
@@ -73,6 +74,7 @@ function useMarks(entries: PresenceEntry[], month: string) {
 }
 
 export function Board({
+  mode,
   title,
   nav,
   days,
@@ -81,6 +83,8 @@ export function Board({
   year,
   today,
 }: {
+  /** The data set the page was drawn from; the server refuses changes made from another one. */
+  mode: Mode;
   /** The month's name, for the header and the totals. */
   title: string;
   nav: ReactNode;
@@ -92,7 +96,7 @@ export function Board({
 }) {
   // The first day names the month, so a notice from another month is not shown here.
   const month = days[0]?.day ?? "";
-  const marks = useMarks(entries, month);
+  const marks = useMarks(entries, month, mode);
   const [brush, setBrush] = useState<Brush>("office");
   const [booking, setBooking] = useState(false);
   const [totalsOpen, setTotalsOpen] = useState(false);
@@ -111,7 +115,7 @@ export function Board({
     const who = members.find((m) => m.id === memberId)?.name;
     marks.run(
       null,
-      () => bookRange(memberId, from, to, status),
+      () => bookRange(memberId, from, to, status, mode),
       (n) =>
         status
           ? `Marked ${plural(n, "working day")} as ${PRESENCE_META[status].label.toLowerCase()} for ${who}.`
@@ -120,7 +124,7 @@ export function Board({
   }
   const named = namedDays(days);
   const markEveryone = () =>
-    marks.run(null, markOfficeToday, (n) =>
+    marks.run(null, () => markOfficeToday(mode), (n) =>
       n ? `Marked ${plural(n, "person", "people")} in the office today.` : "Everyone is already marked for today.",
     );
 

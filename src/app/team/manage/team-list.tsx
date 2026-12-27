@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, Empty, Field, Initials, inputClass, PageHead, Panel } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import type { DirectoryUser, Member } from "@/lib/types";
 import {
   addFromJira,
@@ -28,10 +29,12 @@ function shown(source: DirectoryUser["source"], id: string | null, directory: Di
 export function TeamList({
   members,
   directory,
+  mode,
   embedded = false,
 }: {
   members: Member[];
   directory: DirectoryUser[];
+  mode: Mode;
   embedded?: boolean;
 }) {
   const [editing, setEditing] = useState<number | "new" | null>(null);
@@ -71,7 +74,7 @@ export function TeamList({
     setEditing(null);
     setError(null);
   };
-  const save = (input: MemberInput) => run(() => submitMember(input), stopEditing);
+  const save = (input: MemberInput) => run(() => submitMember(input, mode), stopEditing);
 
   const row = (m: Member) => (
     <li key={m.id} className="py-4 first:pt-0 last:pb-0">
@@ -95,7 +98,7 @@ export function TeamList({
             setDeleting(null);
             setError(null);
           }}
-          onToggleActive={() => run(() => setActive(m.id, !m.active))}
+          onToggleActive={() => run(() => setActive(m.id, !m.active, mode))}
           onDelete={() => {
             setDeleting(m.id);
             setError(null);
@@ -105,7 +108,11 @@ export function TeamList({
       {editing !== m.id && !!suggestions.get(m.id)?.length && (
         <div className="mt-3 flex flex-wrap gap-2">
           {suggestions.get(m.id)?.map((s) => (
-            <Button key={s.source} disabled={pending} onClick={() => run(() => linkAccount(m.id, s.source, s.id))}>
+            <Button
+              key={s.source}
+              disabled={pending}
+              onClick={() => run(() => linkAccount(m.id, s.source, s.id, mode))}
+            >
               Link {s.source === "jira" ? "Jira" : "GitHub"} account {s.name}
             </Button>
           ))}
@@ -118,7 +125,7 @@ export function TeamList({
           onCancel={() => setDeleting(null)}
           onConfirm={() =>
             run(
-              () => removeMember(m.id),
+              () => removeMember(m.id, mode),
               () => setDeleting(null),
             )
           }
@@ -188,7 +195,7 @@ export function TeamList({
             users={newcomers}
             all={directory}
             pending={pending}
-            onAdd={(ids, after) => run(() => addFromJira(ids), after)}
+            onAdd={(ids, after) => run(() => addFromJira(ids, mode), after)}
           />
         )}
         {inactive.length > 0 && (
