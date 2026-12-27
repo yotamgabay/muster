@@ -109,7 +109,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
     try {
       const r = JSON.parse(line) as Report;
       if ("words" in r) job.words = r.words;
-      if (stopped || !finishing || "words" in r) return;
+      if (stopped || !finishing || "words" in r || "said" in r) return;
       if ("error" in r) problem = r.error;
       else if ("stage" in r) setRecording(mode, id, { stage: r.stage, share: r.share });
       else {

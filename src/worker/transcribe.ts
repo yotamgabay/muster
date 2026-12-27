@@ -128,6 +128,8 @@ export type Report =
   | { stage: "models" | "words" | "voices"; share: number }
   /** The last words said, while a meeting is being recorded. */
   | { words: string[] }
+  /** What was said into Ask Shlomi's button. */
+  | { said: string }
   | { segments: Spoken[]; seconds: number }
   | { error: string };
 
@@ -173,11 +175,13 @@ export function clearParts(dir: string) {
     }
   }
 }
+/** Where a model file is kept. The fingerprint is part of the name, so a finished file never needs checking again and an update gets its own. */
+export const modelPath = (dir: string, n: keyof Models) => join(dir, `${n}-${FILES[n][1].slice(0, 12)}`);
+
 export async function getModels(dir: string, names: (keyof Models)[] = ALL): Promise<Models> {
   mkdirSync(dir, { recursive: true });
   clearParts(dir);
-  // The fingerprint is part of the name, so a finished file never needs checking again and an update gets its own.
-  const path = (n: keyof Models) => join(dir, `${n}-${FILES[n][1].slice(0, 12)}`);
+  const path = (n: keyof Models) => modelPath(dir, n);
   const missing = names.filter((n) => !existsSync(path(n)));
   const total = missing.reduce((sum, n) => sum + FILES[n][2], 0);
   let bytes = 0;
@@ -414,6 +418,29 @@ export async function decodeFast(
     r.tokens,
     r.timestamps.map((t) => from + t),
   );
+}
+
+/**
+ * What was said into Ask Shlomi's button: the same models and pieces as a meeting, as one line. Nothing is written down;
+ * the sound lives in memory only, as long as this takes.
+ */
+export async function sayWords(
+  recognizer: Pick<InstanceType<Sherpa["OfflineRecognizer"]>, "createStream" | "decodeAsync">,
+  speechIn: (samples: Float32Array) => { start: number; end: number }[],
+  samples: Float32Array,
+  choice: WordsModel,
+): Promise<string> {
+  const loud = level(samples);
+  const said: string[] = [];
+  for (const seg of shorten(loud, speechIn(loud))) {
+    const part = loud.subarray(Math.round(seg.start * RATE), Math.round(seg.end * RATE));
+    if (choice === "fast") said.push(...(await decodeFast(recognizer, part, seg.start)).map((w) => w.text));
+    else said.push(await decodeWords(recognizer, part));
+  }
+  return said
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** Waits for `work`, calling `tick` every 700 ms meanwhile, so captions keep moving. */
@@ -717,6 +744,28 @@ async function help(job: keyof typeof JOBS, [file, dir, first, step, live, model
   process.exit(0);
 }
 
+const SAY_MISSING =
+  "The speech model is not on this computer yet. Record a meeting or add a recording file under Meetings, on your own data, and it is downloaded.";
+/** Ask Shlomi's button: the sound comes in on stdin, the words go out as one report. Downloads nothing. */
+async function say([dir, model]: string[]) {
+  const choice: WordsModel = model === "accurate" ? "accurate" : "fast";
+  const names: (keyof Models)[] = ["speech", ...WORDS[choice]];
+  if (!dir || names.some((n) => !existsSync(modelPath(dir, n)))) throw new Told(SAY_MISSING);
+  const m = Object.fromEntries(names.map((n) => [n, modelPath(dir, n)])) as Partial<Models>;
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  const bytes = Buffer.concat(chunks);
+  // Copied: the bytes may start at an odd offset, and each sample is 16 bit.
+  const pcm = new Int16Array(bytes.length >> 1);
+  new Uint8Array(pcm.buffer).set(bytes.subarray(0, pcm.length * 2));
+  const samples = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) samples[i] = (pcm[i] ?? 0) / 32768;
+  const sherpa = loadSherpa();
+  const speechIn = speechFinder(sherpa, m as Models, LONGEST);
+  const recognizer = new sherpa.OfflineRecognizer(wordsConfig(m, false, choice));
+  await report({ said: await sayWords(recognizer, speechIn, samples, choice) });
+}
+
 function fail(e: unknown) {
   report({ error: e instanceof Told ? e.message : "The speech engine stopped unexpectedly." });
   if (!(e instanceof Told)) console.error(e);
@@ -729,7 +778,9 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const args = process.argv.slice(2);
   const job = args[0] === "--words" ? "words" : args[0] === "--voices" ? "voices" : null;
   const live = args[0] === "--live";
+  const said = args[0] === "--say";
   // While recording, this waits for hours. It must not outlive Muster.
   if (live) process.stdin.on("end", () => process.exit(1)).resume();
-  (job ? help(job, args.slice(1)) : main(live ? args.slice(1) : args, live)).then(() => live && process.exit(0), fail);
+  const run = said ? say(args.slice(1)) : job ? help(job, args.slice(1)) : main(live ? args.slice(1) : args, live);
+  run.then(() => (live || said) && process.exit(0), fail);
 }
