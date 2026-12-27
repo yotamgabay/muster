@@ -67,6 +67,7 @@ const base = (over: Partial<Snapshot> = {}): Snapshot => ({
     llmUrl: "",
     summaryModel: "",
     wordsModel: "fast",
+    llmModel: "",
   },
   ...over,
 });

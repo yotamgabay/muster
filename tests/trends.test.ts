@@ -59,6 +59,7 @@ function snap(tasks: { day: string; points: number; length: number }[], over: Pa
       llmUrl: "",
       summaryModel: "",
       wordsModel: "fast",
+      llmModel: "",
     },
     ...over,
   };

@@ -71,6 +71,7 @@ function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot 
       llmUrl: "",
       summaryModel: "",
       wordsModel: "fast",
+      llmModel: "",
     },
   };
 }
