@@ -89,6 +89,8 @@ it("counts a pull waiting for review from ready time, not from a review made whi
     url: "https://github.com/acme/app/pull/7",
   };
   const member = { ...ana, id: 1, githubLogin: "g1" };
+  // An earlier test leaves another work week behind, and these dates are a Monday to a Wednesday.
+  db.saveSettings({ workWeek: [1, 2, 3, 4, 5] });
   db.saveGithub({
     pulls: [pull],
     users: [],
