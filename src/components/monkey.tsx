@@ -410,7 +410,7 @@ export function Monkey() {
     <div
       ref={wrap}
       data-shlomi=""
-      className="max-lg:relative max-lg:mt-auto max-lg:self-end shrink-0 lg:fixed lg:bottom-2 lg:right-[29px] lg:z-20"
+      className="max-lg:relative max-lg:mt-auto max-lg:self-end w-auto shrink-0 lg:fixed lg:bottom-2 lg:right-[29px] lg:z-20"
     >
       <button
         ref={button}
