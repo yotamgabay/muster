@@ -25,7 +25,7 @@ function shown(source: DirectoryUser["source"], id: string | null, directory: Di
   return u ? label(u, directory) : (id ?? "");
 }
 
-/** `embedded` drops the page header, for use inside a dialog. The subtitle and Add member stay in a row. */
+/** `embedded` drops the page header, for use inside a dialog. Add member stays at the top. */
 export function TeamList({
   members,
   directory,
@@ -149,16 +149,9 @@ export function TeamList({
   return (
     <>
       {embedded ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-dim">Who is on the team, and which Jira and GitHub accounts are theirs.</p>
-          {addButton}
-        </div>
+        <div className="mb-4 flex justify-end">{addButton}</div>
       ) : (
-        <PageHead
-          title="Manage team"
-          sub="Who is on the team, and which Jira and GitHub accounts are theirs."
-          actions={addButton}
-        />
+        <PageHead title="Manage team" actions={addButton} />
       )}
       <div className="space-y-4">
         {error && editing === null && (
