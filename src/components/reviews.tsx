@@ -120,7 +120,8 @@ export function ReviewPanel({
     <Panel
       title={
         <>
-          {title} <SourceMark from="github" />
+          {title}
+          <SourceMark from="github" />
         </>
       }
       note={periodNote(period)}

@@ -252,7 +252,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     <Panel
                       title={
                         <>
-                          Week by week <SourceMark from="jira" />
+                          Week by week
+                          <SourceMark from="jira" />
                         </>
                       }
                     >
@@ -261,7 +262,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     <Panel
                       title={
                         <>
-                          What each estimate takes them <SourceMark from="jira" />
+                          What each estimate takes them
+                          <SourceMark from="jira" />
                         </>
                       }
                       note="Cycle time by story points, in working days"
@@ -275,7 +277,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     <Panel
                       title={
                         <>
-                          Recently finished <SourceMark from="jira" />
+                          Recently finished
+                          <SourceMark from="jira" />
                         </>
                       }
                       note={mine.length > 15 ? `Latest 15 of ${mine.length}` : `${mine.length} in this range`}
@@ -338,7 +341,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <Panel
               title={
                 <>
-                  In progress now <SourceMark from="jira" />
+                  In progress now
+                  <SourceMark from="jira" />
                 </>
               }
             >
