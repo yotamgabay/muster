@@ -248,9 +248,7 @@ describe("TeamList embedded", () => {
 
   it("shows an empty team with a link and no sentence", () => {
     for (const embedded of [true, false]) {
-      const out = renderToStaticMarkup(
-        createElement(TeamList, { members: [], directory: [], mode: "live", embedded }),
-      );
+      const out = renderToStaticMarkup(createElement(TeamList, { members: [], directory: [], mode: "live", embedded }));
       expect(out).toContain("No one on the team yet");
       expect(out).toContain('href="/settings"');
       expect(out).toContain("Connect Jira in Settings");
@@ -261,9 +259,7 @@ describe("TeamList embedded", () => {
   });
 
   it("shows no active members with a link and no sentence", () => {
-    const out = renderToStaticMarkup(
-      createElement(TeamList, { members: [members[1]], directory: [], mode: "live" }),
-    );
+    const out = renderToStaticMarkup(createElement(TeamList, { members: [members[1]], directory: [], mode: "live" }));
     expect(out).toContain("No active members");
     expect(out).toContain('href="/settings"');
     expect(out).not.toContain("to add people from it");
