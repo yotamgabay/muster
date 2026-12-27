@@ -344,8 +344,11 @@ export function Monkey() {
     setTalk(null);
   }, [path]);
   useEffect(() => {
-    setTalk((t) => (quiet || (t?.kind === "heads" && t.item.id !== headsUpId) ? null : t));
-  }, [quiet, headsUpId]);
+    if (talk === null || !(quiet || (talk.kind === "heads" && talk.item.id !== headsUpId))) return;
+    // The bubble is still on the page here, so focus inside it can be moved before it goes.
+    if (wrap.current?.contains(document.activeElement)) button.current?.focus();
+    setTalk(null);
+  }, [talk, quiet, headsUpId]);
 
   // An idle antic now and then, only while the page is shown and he is awake and idle. Nothing runs when hidden.
   const idle = mood === "idle" && !muted && moving;
