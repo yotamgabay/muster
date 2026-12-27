@@ -5,9 +5,9 @@
 import { addDays, dayRange, fromDay, isDay, toDay } from "./dates";
 import {
   countStatuses,
+  issueFlows,
   isUnderWay,
   isWorkingDay,
-  issueFlows,
   jiraDays,
   loginKey,
   statusOn,
@@ -76,8 +76,7 @@ export interface Query {
 
 export type ParseResult = { ok: true; query: Query } | { ok: false; error: string };
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isOneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>
   typeof v === "string" && (list as readonly string[]).includes(v);
 const unknownKey = (obj: Record<string, unknown>, allowed: readonly string[]) =>

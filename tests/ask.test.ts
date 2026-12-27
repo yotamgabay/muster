@@ -412,11 +412,7 @@ describe("answer: meetings and tasks", () => {
       [3, null, ""],
       [4, null, "Guest"],
     ]);
-    const bens = answer(
-      query({ what: "tasks", who: [2], period: { start: "2026-01-05", end: "2026-01-16" } }),
-      s,
-      NOW,
-    );
+    const bens = answer(query({ what: "tasks", who: [2], period: { start: "2026-01-05", end: "2026-01-16" } }), s, NOW);
     expect(keysOf(bens.items)).toEqual([2]);
   });
 
@@ -440,7 +436,11 @@ describe("answer with no data", () => {
       const r = answer(query({ what, view: "list" }), data(), NOW);
       expect(r.items, what).toEqual([]);
       // Presence has no source that can be missing, so it has no noData note.
-      if (what !== "presence") expect(r.notes.map((n) => n.code), what).toContain("noData");
+      if (what !== "presence")
+        expect(
+          r.notes.map((n) => n.code),
+          what,
+        ).toContain("noData");
     }
   });
 });
