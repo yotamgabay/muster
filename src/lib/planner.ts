@@ -209,7 +209,7 @@ export function loadWords(
 /** The sprint as a whole. The wording follows the team figures, even if one person is over theirs. */
 function loadAdvice(plan: Plan, unit: Unit): Advice[] {
   const load = round1(plan.assigned + plan.unassigned);
-  const loose = plan.unassigned ? `, ${sized(plan.unassigned, unit)} of them unassigned` : "";
+  const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
   const range =
     unit === "tickets"
       ? `The team usually finishes ${plan.low} to ${plan.high}, likely ${plan.likely}.`

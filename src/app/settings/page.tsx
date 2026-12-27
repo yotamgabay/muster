@@ -336,8 +336,6 @@ function EstimateField({ settings: s, issues, mode }: { settings: Settings; issu
     <Section title="Estimate field" value={picked?.name ?? "none"}>
       {fields.length ? (
         <EstimateFieldForm
-          // A new pick from another tab must replace what is typed here.
-          key={picked?.id ?? ""}
           options={fields.map((f) => f.label)}
           value={fields.find((f) => f.id === picked?.id)?.label ?? ""}
           connected={connectedSources().includes("jira")}

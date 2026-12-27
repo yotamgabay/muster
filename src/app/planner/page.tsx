@@ -99,7 +99,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 mark={<SourceMark from="jira" />}
                 variant="drawer"
               >
-                <p className="mb-3 text-sm text-dim">What each size has really taken</p>
+                {unit === "points" && <p className="mb-3 text-sm text-dim">What each size has really taken</p>}
                 {sizes.length ? (
                   <ul className="divide-y divide-line">
                     {sizes.map((r) => {

@@ -22,7 +22,12 @@ export function TimeSpent({ s, sprintId, name, unit }: { s: Snapshot; sprintId: 
   const list = (part: typeof times) => (
     <ul className="divide-y divide-line">
       {part.map(({ issue, progress, review }) => {
-        const text = progress || review ? `${progress}d + ${review}d` : "Not started";
+        const text =
+          progress || review
+            ? `${progress}d + ${review}d`
+            : issue.statusCategory === "todo"
+              ? "Not started"
+              : issue.status;
         return (
           <li
             key={issue.key}

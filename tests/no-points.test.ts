@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { sprintGap } from "@/app/planner/gap";
+import { TimeSpent } from "@/app/planner/time-spent";
 import { Burndown, LoadBar, WeeklyTrend } from "@/components/charts";
 import { burndown, sprintWords } from "@/lib/brief";
 import { readEstimate } from "@/lib/estimate";
@@ -98,6 +99,15 @@ describe("readEstimate", () => {
     expect(readEstimate(null)).toEqual({ days: null, unread: null });
     expect(readEstimate("")).toEqual({ days: null, unread: null });
   });
+
+  it("reads a rich-text paragraph, and reports lists and other objects as unread", () => {
+    const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    expect(readEstimate(doc("2d"))).toEqual({ days: 2, unread: null });
+    expect(readEstimate({ type: "doc", content: [] })).toEqual({ days: null, unread: null });
+    expect(readEstimate([{ value: "2d" }])).toEqual({ days: null, unread: "2d" });
+    expect(readEstimate([])).toEqual({ days: null, unread: null });
+    expect(readEstimate({ name: "Big" })).toEqual({ days: null, unread: "Big" });
+  });
 });
 
 describe("fetchJira with a team estimate field and no story points", () => {
@@ -152,12 +162,18 @@ describe("fetchJira with a team estimate field and no story points", () => {
     expect(data.issues.find((i) => i.key === "ORB-2")?.estimateText).toBe("Large");
     expect(data.fields).toEqual([{ id: "customfield_9", name: "Work estimate analysis" }]);
     expect(data.estimateReadId).toBe("customfield_9");
+    const picked = snap({
+      issues: data.issues,
+      settings: { ...snap().settings, estimateField: { id: "customfield_9", name: "Work estimate analysis" } },
+    });
+    expect(sizing(picked).unit).toBe("days");
   });
 
   it("leaves estimates empty when no field is picked", async () => {
     const data = await fetchJira({ ...cfg, estimateField: null }, net);
     expect(data.issues.every((i) => i.estimate === null && i.estimateText === null)).toBe(true);
     expect(data.estimateReadId).toBeNull();
+    expect(sizing(snap({ issues: data.issues })).unit).toBe("tickets");
   });
 });
 
@@ -193,6 +209,24 @@ describe("sizing", () => {
     expect(amount(1, "days")).toBe("1 estimated day");
     expect(amount(3, "tickets")).toBe("3 tickets");
     expect(amount(1, "tickets")).toBe("1 ticket");
+  });
+});
+
+describe("where the time went", () => {
+  const sprintId = 7;
+  const done = issue("T-1", { sprintId, status: "Done", statusCategory: "done", resolvedAt: at(6, 12) });
+  const started = issue("T-2", { sprintId, status: "In Progress", statusCategory: "doing", createdAt: at(12, 12) });
+  const waiting = issue("T-3", { sprintId, status: "To Do", statusCategory: "todo" });
+  const s = snap({
+    issues: [done, started, waiting],
+    transitions: [move("T-1", at(5, 12), "To Do", "Done")],
+  });
+
+  it("says Not started only for a ticket still to do", () => {
+    const html = renderToStaticMarkup(createElement(TimeSpent, { s, sprintId, name: "S7", unit: "days" }));
+    expect(html.match(/Not started/g)).toHaveLength(1);
+    expect(html).toContain("Done");
+    expect(html).toContain("In Progress");
   });
 });
 

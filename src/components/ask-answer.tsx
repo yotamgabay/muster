@@ -96,7 +96,6 @@ function ItemLine({ item, linked = true }: { item: Item; linked?: boolean }) {
           {" "}
           · {STATE_LABEL[item.state]}, {item.status}
           {item.quiet !== undefined ? `, ${quietText(item.quiet)}` : ""}
-          {item.effort ? `, ${item.effort}` : ""}
         </span>
       </>
     );
@@ -219,6 +218,7 @@ function Facts({ item, names }: { item: Item; names: Names }) {
       {item.day && <p>{`${verb} ${formatDay(item.day)}`}</p>}
       {item.quiet !== undefined && <p>{quietText(item.quiet)}</p>}
       {updated && <p>{`Last updated ${updated}`}</p>}
+      {item.kind === "ticket" && item.effort && <p>{item.effort}</p>}
       {item.kind === "ticket" && item.pull && (
         <p>
           Pull request: <Ref href={item.pull.url}>{item.pull.title}</Ref>
