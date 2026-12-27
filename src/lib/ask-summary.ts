@@ -182,7 +182,7 @@ export function followUps(chips: Chips, response: Response, members: Names): Fol
 
 const STATE_TEXT: Record<State, string> = { finished: "finished", inProgress: "in progress", blocked: "blocked" };
 
-/** The sentence, then one line per item and review row: the person, the state and the https link when there is one. */
+/** The sentence, then one line per work row, other item and review row, with the https links when there are any. */
 export function asText(sentence: string, response: Response, members: Names): string {
   const names = new Map(members.map((m) => [m.id, m.name] as const));
   const who = (id: number | null): string => (id === null ? "Nobody" : (names.get(id) ?? "Former member"));
