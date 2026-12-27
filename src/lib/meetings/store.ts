@@ -208,7 +208,7 @@ export function runningJob(): number | null {
   }
   return null;
 }
-export function startJob(mode: Mode, meetingId: number, total: number, fresh: boolean, stale: number[]) {
+export function startJob(mode: Mode, meetingId: number, total: number, fresh: boolean, stale: number[] = []) {
   const d = db(mode);
   tx(d, () => {
     if (fresh) d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
