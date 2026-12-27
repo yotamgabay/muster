@@ -14,7 +14,8 @@ const FAILED = "That did not work. Is Muster still running?";
 
 /**
  * Asks the browser, not the page, for the model list, so opening a meeting does not wait for LiteLLM. The models in Ollama come
- * from a request of their own and are shown first, so a LiteLLM that never answers does not hide them. A reply counts only while
+ * from a request of their own and are shown first, so a LiteLLM that never answers does not hide them. An empty local reply is
+ * shown as "none found" only while LiteLLM is still to answer. A reply counts only while
  * no later check or effect has started. Not asked while a job runs or the transcript is written.
  */
 function fetchOffer(round: { current: number }, show: (o: Offer) => void) {
@@ -22,9 +23,11 @@ function fetchOffer(round: { current: number }, show: (o: Offer) => void) {
   const latest = () => round.current === mine;
   let full = false;
   fetch("/api/models?local=1")
-    .then((res) => res.json() as Promise<Offer>)
+    .then((res) => res.json() as Promise<Offer & { more?: boolean }>)
     .then((o) => {
-      if (!full && latest() && o.models.length) show(o);
+      if (full || !latest()) return;
+      if (o.models.length) show(o);
+      else if (o.more) show({ models: [], problem: "", waiting: true });
     })
     .catch(() => {});
   fetch("/api/models")
@@ -142,6 +145,16 @@ export function Summarise({
       <div>
         {said && <p className="mb-3">{said}</p>}
         <p className="text-dim">Looking for models…</p>
+      </div>
+    );
+
+  if (offer.waiting)
+    return (
+      <div>
+        {said && <p className="mb-3">{said}</p>}
+        <p role="status" className="max-w-[70ch] text-dim">
+          No model found on this computer. Still waiting for LiteLLM…
+        </p>
       </div>
     );
 
