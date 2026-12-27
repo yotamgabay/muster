@@ -172,6 +172,8 @@ describe("meeting direction", () => {
     const asText = page.slice(page.indexOf("function asText"), page.indexOf("const POINT_LABEL"));
     expect(asText).toContain("shown(m.summary)");
     expect(asText).toContain("shown(p.text)");
+    expect(asText).toContain("lead(shown(p.text), dirOf(p.text))");
+    expect(asText).toContain("lead(l, dirOf(m.summary))");
   });
 
   it("keeps a Hebrew prefix on the line with its English term in a meeting's title under Still to do", () => {
