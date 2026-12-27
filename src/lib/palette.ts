@@ -73,6 +73,7 @@ const PAGES: [string, string][] = [
   ["/", "Today"],
   ["/presence", "Presence"],
   ["/planner", "Sprint"],
+  ["/reviews", "Reviews"],
   ["/meetings", "Meetings"],
   ["/team", "Team"],
   ["/team/manage", "Manage team"],

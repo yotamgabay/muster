@@ -1,0 +1,147 @@
+/** Hand-made charts for the Reviews page. Every value is also written out as text or in an accessible label. */
+import Link from "next/link";
+import { formatHours } from "@/components/reviews";
+import { formatDay } from "@/lib/dates";
+import type { ReviewGrid, WeekReview } from "@/lib/reviews";
+import type { Dist } from "@/lib/types";
+
+/** Hours as a short figure for a column's top: "3h" under a day, "1.5d" from a day up. */
+const short = (h: number) => (h < 24 ? `${Math.round(h)}h` : `${(h / 24).toFixed(1)}d`);
+
+/** One column per week of median hours, on one axis. Weeks with no pull requests show no column. */
+export function WeekColumns({
+  weeks,
+  pick,
+  what,
+  color,
+}: {
+  weeks: WeekReview[];
+  pick: (w: WeekReview) => Dist;
+  /** Names the measure in the text for screen readers, such as "to first review". */
+  what: string;
+  color: string;
+}) {
+  if (!weeks.some((w) => pick(w).n > 0)) {
+    return <p className="text-sm text-dim">No pull requests in these weeks.</p>;
+  }
+  const max = Math.max(0, ...weeks.map((w) => pick(w).median ?? 0));
+  const every = Math.ceil(weeks.length / 6);
+  return (
+    <ol className="flex items-stretch gap-0.5 sm:gap-1">
+      {weeks.map((w, i) => {
+        const d = pick(w);
+        const text = `Week of ${formatDay(w.weekStart)}: ${
+          d.median === null
+            ? "no pull requests"
+            : `${formatHours(d.median)} median ${what}, ${d.n} pull request${d.n === 1 ? "" : "s"}`
+        }`;
+        // Centred when every column is labelled; otherwise right-aligned, except the first, which stays inside the left edge.
+        const dateAlign = every === 1 ? "left-1/2 -translate-x-1/2" : i === 0 ? "left-0" : "right-0";
+        return (
+          <li key={w.weekStart} title={text} className="flex min-w-0 flex-1 flex-col">
+            <span className="sr-only">{text}</span>
+            <span aria-hidden className="flex h-32 flex-col justify-end">
+              <span className="text-center text-xs tabular-nums text-dim">
+                {d.median === null ? "" : short(d.median)}
+              </span>
+              <span
+                className={`block rounded-t-sm ${color}`}
+                style={{ height: `${max && d.median ? (d.median / max) * 80 : 0}%` }}
+              />
+            </span>
+            <span aria-hidden className="relative h-5 border-t border-line">
+              {(weeks.length - 1 - i) % every === 0 && (
+                <span className={`absolute top-0.5 whitespace-nowrap text-xs text-dim ${dateAlign}`}>
+                  {formatDay(w.weekStart)}
+                </span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Share of the author's pull requests, as a shade: the darker, the more of their work this reviewer did. */
+function shade(n: number, total: number): string {
+  if (n === 0 || total === 0) return "";
+  const share = n / total;
+  if (share >= 0.5) return "bg-brand/50";
+  if (share >= 0.3) return "bg-brand/30";
+  if (share >= 0.15) return "bg-brand/15";
+  return "";
+}
+
+/**
+ * Who reviews whose work: rows are the authors, columns the reviewers, each cell the pull requests reviewed.
+ * Shade shows the share of the row. "Outside the team" appears only when someone outside reviewed.
+ */
+export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
+  const outside = grid.others.some((n) => n > 0);
+  const head = "whitespace-nowrap px-2 py-2 text-right font-medium";
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[32rem] text-sm">
+          <thead className="text-dim">
+            <tr className="border-b border-line">
+              <th scope="col" className="whitespace-nowrap py-2 pr-3 text-left font-medium">
+                Author
+              </th>
+              {grid.reviewers.map((r) => (
+                <th key={r.memberId} scope="col" className={head}>
+                  {r.name}
+                </th>
+              ))}
+              {outside && (
+                <th scope="col" className={head}>
+                  Outside the team
+                </th>
+              )}
+              <th scope="col" className="whitespace-nowrap py-2 pl-3 text-right font-medium">
+                Pull requests
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {grid.authors.map((a, i) => {
+              const total = grid.totals[i] ?? 0;
+              const row = grid.cells[i] ?? [];
+              return (
+                <tr key={a.memberId} className="border-b border-line last:border-0">
+                  <th scope="row" className="whitespace-nowrap py-2 pr-3 text-left font-medium">
+                    <Link href={`/people/${a.memberId}`} className="hover:underline">
+                      {a.name}
+                    </Link>
+                  </th>
+                  {grid.reviewers.map((r, j) => {
+                    const n = row[j] ?? 0;
+                    return (
+                      <td key={r.memberId} className={`px-2 py-2 text-right tabular-nums ${shade(n, total)}`}>
+                        {n === 0 ? <span className="text-dim">–</span> : n}
+                      </td>
+                    );
+                  })}
+                  {outside && <td className="px-2 py-2 text-right tabular-nums">{grid.others[i] || "–"}</td>}
+                  <td className="py-2 pl-3 text-right font-medium tabular-nums">{total}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {grid.alone.some((x) => x !== null) && (
+        <ul className="mt-3 grid gap-1 text-sm">
+          {grid.alone.map((reviewer, i) =>
+            reviewer === null ? null : (
+              <li key={grid.authors[i]?.memberId ?? i}>
+                Only {reviewer} reviews {grid.authors[i]?.name ?? "this person"}’s work.
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+    </>
+  );
+}

@@ -17,6 +17,7 @@ Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitH
 | **Standup** | What did each person finish, and what are they on now? Copies as text for chat. |
 | **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
 | **Sprint** | What is assigned, what each person usually finishes, and what should change? |
+| **Reviews** | How fast is code review from GitHub, where does the time wait, who reviews whose work, and what took longest? |
 | **Meetings** | Who said what, what was agreed, and what should change? |
 | **Team** | Is the team getting faster or slower? Trends for points, ticket time and review time. |
 | **A person's page** | How are they doing against their own past, and what should we talk about in our 1:1? |
