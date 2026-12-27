@@ -19,7 +19,7 @@ import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/
 import { talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
-import { dist, issueFlows, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
+import { dist, issueFlows, isWorkingDay, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
 import { reviewFigures, reviewPeriods } from "@/lib/reviews";
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
@@ -52,7 +52,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const presence = presenceCounts(s, start, end).find((p) => p.memberId === member.id);
   if (!me || !presence) notFound();
   const sizes = sizeTable(s, start, end, member.id);
-  const status = s.presence.find((p) => p.memberId === member.id && p.day === today())?.status ?? null;
+  const now = today();
+  const status = s.presence.find((p) => p.memberId === member.id && p.day === now)?.status ?? null;
+  // On a day off nobody is due in, so only a real mark is worth showing.
+  const showToday = status !== null || isWorkingDay(s, null, now);
   const directory = listDirectory();
   const jiraName =
     directory.find((u) => u.source === "jira" && u.id === member.jiraAccountId)?.name ?? member.jiraAccountId;
@@ -117,9 +120,11 @@ export default async function PersonPage({ params, searchParams }: Props) {
               {member.role || "No role set"}
               {member.active ? "" : " (inactive)"}
             </span>
-            <span className="inline-flex items-center gap-2">
-              Today: <PresenceTag status={status} />
-            </span>
+            {showToday && (
+              <span className="inline-flex items-center gap-2">
+                Today: <PresenceTag status={status} />
+              </span>
+            )}
             <span>
               Jira:{" "}
               {!member.jiraAccountId ? (
