@@ -748,7 +748,7 @@ describe("the summary", () => {
   });
   it("shortens problems in a second round, whole, when a long local meeting has too many for the final request", async () => {
     const id = await add(480);
-    const problem = (n: string, k: number) => `Problem ${n}-${k} `.padEnd(115, "x") + " END";
+    const problem = (n: string, k: number) => `${`Problem ${n}-${k} `.padEnd(115, "x")} END`;
     reply = (a) => {
       if (a.text.startsWith("Notes:")) return FINAL;
       if (a.text.startsWith("Problems:")) {
@@ -790,7 +790,7 @@ describe("the summary", () => {
   });
   it("asks a group again when its answer is unreadable, then keeps its whole original problems", async () => {
     const id = await add(480);
-    const problem = (n: string, k: number) => `Problem ${n}-${k} `.padEnd(115, "x") + " END";
+    const problem = (n: string, k: number) => `${`Problem ${n}-${k} `.padEnd(115, "x")} END`;
     reply = (a) => {
       if (a.text.startsWith("Notes:")) return FINAL;
       if (a.text.startsWith("Problems:")) return '{"problems": [cut';
@@ -821,7 +821,7 @@ describe("the summary", () => {
   });
   it("shortens a long meeting with other teams' questions in whole sentences", async () => {
     const id = (await actions.importMeeting({ ...about, kind: "outside" }, long(80))).id!;
-    const question = (n: string, k: number) => `Question ${n}-${k} `.padEnd(295, "x") + " END";
+    const question = (n: string, k: number) => `${`Question ${n}-${k} `.padEnd(295, "x")} END`;
     reply = (a) => {
       if (a.text.startsWith("Notes:")) {
         const questions = a.text.split("\n").flatMap((l) => {
