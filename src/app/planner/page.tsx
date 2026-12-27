@@ -113,20 +113,11 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               mark={<SourceMark from="jira" />}
               variant="drawer"
             >
-              <p className="mb-3 max-w-[70ch]">
-                The team should finish {plan.low} to {plan.high} points, most likely {plan.likely}. This uses each
-                person’s finished work over the last {s.settings.historyDays} days and the days they are in.
+              <p className="max-w-[70ch]">
+                {hasHistory
+                  ? `The team should finish ${plan.low} to ${plan.high} points, most likely ${plan.likely}. This uses each person’s finished work over the last ${s.settings.historyDays} days and the days they are in.`
+                  : "No one has enough finished, estimated work yet, so there is no team range."}
               </p>
-              <ul className="grid gap-1 text-sm">
-                {rows.map((m) => (
-                  <li key={m.memberId}>
-                    <span className="font-medium">{names.get(m.memberId)}</span>:{" "}
-                    {m.basis === "none" ? "no estimate" : `${m.low} to ${m.high} points, likely ${m.likely}`},{" "}
-                    {m.assigned} assigned
-                    {m.basis === "team" && ". Based on the team average, as they have little history"}
-                  </li>
-                ))}
-              </ul>
             </DialogButton>
           </>
         }

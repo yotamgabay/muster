@@ -202,6 +202,15 @@ describe("stage E source", () => {
     expect(page).toContain("Initials");
   });
 
+  it("says each per-person figure once on the Sprint page", () => {
+    const page = read("../src/app/planner/page.tsx");
+    expect(page.split("rows.map").length - 1).toBe(1);
+    expect(page).not.toContain("{m.assigned} assigned");
+    expect(page).not.toContain("no estimate");
+    expect(page).toContain("The team should finish");
+    expect(page).toContain("so there is no team range.");
+  });
+
   it("closes the planner dialog after choosing a sprint or comparing dates", () => {
     expect(read("../src/app/planner/range-form.tsx")).toContain('closest("dialog")?.close()');
   });

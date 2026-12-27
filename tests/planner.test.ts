@@ -159,6 +159,51 @@ describe("planSprint", () => {
     const p = planSprint(s, range, now);
     expect([p.members[0]!.workingDays, p.members[0]!.availableDays, p.members[0]!.likely]).toEqual([10, 6, 6]);
     expect(p.advice.some((x) => x.title.includes("away"))).toBe(true);
+    expect(p.advice.find((x) => x.title.includes("away"))!.detail).toBe("Plan handovers early.");
+  });
+  it("names several people who are away without day counts", () => {
+    const s = snap([member(1, "Ana"), member(2, "Bo")]);
+    s.presence = [1, 2].flatMap((id) =>
+      [2, 3, 4, 5].map((d) => ({ memberId: id, day: `2026-03-0${d}`, status: "vacation" as const })),
+    );
+    const p = planSprint(s, range, now);
+    const away = p.advice.find((x) => x.title === "Several people are away for much of the sprint");
+    expect(away!.detail).toBe("Ana and Bo are each out for much of it. Plan handovers early.");
+  });
+});
+
+describe("overdue advice", () => {
+  const walk = (key: string, steps: [string, string][]): Transition[] =>
+    steps.map(([day, to]) => ({ issueKey: key, at: new Date(`${day}T12:00:00`).toISOString(), from: "x", to }));
+  const stalled = (key: string, status: string, steps: [string, string][]) => {
+    const s = snap([member(1, "Ana")], [issue(key, { status, statusCategory: "indeterminate", sprintId: 7 })]);
+    s.transitions.push(...walk(key, steps));
+    return s;
+  };
+  const alert = (s: Snapshot, key: string) =>
+    planSprint(s, range, now).advice.find((x) => x.title === `${key} is taking longer than usual`);
+
+  it("says a ticket in review is in review, not in progress", () => {
+    const s = stalled("S-9", "In Review", [
+      ["2026-02-02", "In Progress"],
+      ["2026-02-05", "In Review"],
+    ]);
+    const detail = alert(s, "S-9")!.detail;
+    expect(detail).toContain("it is now in review");
+    expect(detail).not.toContain("in progress");
+  });
+  it("keeps the in progress wording for a ticket still in development", () => {
+    const s = stalled("S-9", "In Progress", [["2026-02-02", "In Progress"]]);
+    expect(alert(s, "S-9")!.detail).toContain("has had it in progress for");
+  });
+  it("counts the other overdue tickets in one neutral sentence", () => {
+    const s = stalled("S-9", "In Review", [
+      ["2026-02-02", "In Progress"],
+      ["2026-02-05", "In Review"],
+    ]);
+    s.issues.push(issue("S-10", { status: "In Progress", statusCategory: "indeterminate", sprintId: 7 }));
+    s.transitions.push(...walk("S-10", [["2026-02-02", "In Progress"]]));
+    expect(alert(s, "S-9")!.detail.endsWith(" 1 more ticket is also past the usual time.")).toBe(true);
   });
 });
 

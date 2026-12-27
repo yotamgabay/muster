@@ -4,6 +4,7 @@ import {
   dist,
   firstSeen,
   isDoneIssue,
+  isReviewIssue,
   issueFlows,
   isWorkingDay,
   memberStats,
@@ -197,9 +198,6 @@ function awayAdvice(plan: Plan, name: Name): Advice[] {
   );
   const [first, ...others] = away;
   if (!first) return [];
-  const spells = away.map(
-    (m) => `${name(m.memberId)} is out ${m.workingDays - m.availableDays} of ${m.workingDays} working days`,
-  );
   return [
     {
       tone: "warn",
@@ -207,7 +205,9 @@ function awayAdvice(plan: Plan, name: Name): Advice[] {
       title: others.length
         ? "Several people are away for much of the sprint"
         : `${name(first.memberId)} is away for much of the sprint`,
-      detail: `${list(spells)}. Plan handovers early.`,
+      detail: others.length
+        ? `${list(away.map((m) => name(m.memberId)))} are each out for much of it. Plan handovers early.`
+        : "Plan handovers early.",
     },
   ];
 }
@@ -217,14 +217,18 @@ function overdueAdvice(team: Team, name: Name): Advice[] {
   if (!worst) return [];
   const { flow: f, usual } = worst;
   const more = rest.length
-    ? ` ${rest.length} more in progress ${rest.length === 1 ? "is" : "are"} also past the usual time.`
+    ? ` ${rest.length === 1 ? "1 more ticket is" : `${rest.length} more tickets are`} also past the usual time.`
     : "";
+  // ageDays counts from the start of work, development included, so only a review stage is named as such.
+  const state = isReviewIssue(team.snapshot, f.issue)
+    ? `started it ${days(f.ageDays)} ago and it is now in review`
+    : `has had it in progress for ${days(f.ageDays)}`;
   return [
     {
       tone: "warn",
       memberId: f.memberId,
       title: `${f.issue.key} is taking longer than usual`,
-      detail: `${name(f.memberId)} has had it in progress for ${days(f.ageDays)}; 85% of similar work finished within ${usual.toFixed(1)}. Ask what is blocking it.${more}`,
+      detail: `${name(f.memberId)} ${state}; 85% of similar work finished within ${usual.toFixed(1)}. Ask what is blocking it.${more}`,
       from: "jira",
     },
   ];
