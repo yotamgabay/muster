@@ -44,7 +44,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 ## Shell
 
 - Sidebar: 224px wide on large screens, full height, sticky, scrolls on its own. Background `side`.
-- Order from top: brand (logo with a spark dot), the "Find or do… Ctrl K" button, the main navigation, "Recent meetings" (the last three, large screens only), then at the bottom the recording badge, Settings and the theme switch.
+- Order from top: brand (logo with a spark dot), the "Find or do… Ctrl K" button, the main navigation, then at the bottom the recording badge, Settings and the theme switch.
 - Navigation items have a small line icon and a label. The active item is white with teal text (in dark mode: side-ink background with side text).
 - Header bar: every page has one 56px white bar with a border below. It holds the title (15px semibold), a short dim subtitle beside it, and the page's main actions on the right. It spans the full width of the main area.
 - Main area: content sits left-aligned and is at most 1320px wide. The demo notice sits below the header, 16px above and below.

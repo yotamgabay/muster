@@ -15,7 +15,6 @@ import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { findTickets } from "@/lib/tickets";
 import "./globals.css";
 import { RecorderBadge } from "./meetings/recorder-badge";
-import { dirOf, shown } from "./meetings/shared";
 
 export const metadata: Metadata = {
   title: { default: "Muster", template: "%s · Muster" },
@@ -27,7 +26,6 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const meetings = listMeetings();
-  const recent = meetings.slice(0, 3);
   const members = listMembers().map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active }));
   const team = [...listMembers()].sort((a, b) => a.id - b.id).map((m) => m.name);
   const palette = meetings.map((m) => ({ id: m.id, title: m.title, day: m.day }));
@@ -58,25 +56,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   <Palette members={members} meetings={palette} tickets={tickets} />
                 </div>
                 <Nav />
-                {recent.length > 0 && (
-                  <section aria-label="Recent meetings" className="hidden lg:mt-6 lg:block">
-                    <h2 className="px-3 pb-1 text-xs font-semibold text-side-dim">Recent meetings</h2>
-                    <ul>
-                      {recent.map((m) => (
-                        <li key={m.id}>
-                          <Link
-                            href={`/meetings/${m.id}`}
-                            className="block rounded-lg px-3 py-1 text-left text-sm text-side-dim hover:bg-side-raised hover:text-side-ink"
-                          >
-                            <bdi dir={dirOf(m.title)} className="block break-words text-left">
-                              {shown(m.title)}
-                            </bdi>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
                 <div className="contents lg:mt-auto lg:block">
                   <RecorderBadge />
                   <UpdateNotice />
