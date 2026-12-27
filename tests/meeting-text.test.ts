@@ -85,6 +85,10 @@ describe("full stop in Hebrew", () => {
       "(Then) test נפל",
       "#42 failed שוב",
       "@dana אמר",
+      // A number or @ just inside a bracket is moved just like one outside it.
+      "(2 builds failed) נפל",
+      "(#42 failed) נפל",
+      "(@dana) אמר",
     ];
     for (const rest of opening) expect(shown(start + rest)).toBe(`${marked}\u200e${rest}`);
     // A Hebrew sentence that only opens with a bracketed term or a number needs no second mark.
