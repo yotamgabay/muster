@@ -94,7 +94,12 @@ const settle = () => new Promise((done) => setTimeout(done, 0));
 
 let asked: { resolve: (value: unknown) => void; reject: (reason: Error) => void }[] = [];
 /** Answers the nth request Muster was asked (a check or a sync), as the server would. */
-const answer = (n: number, result: Result) => asked[n].resolve({ json: async () => result });
+const pendingAsk = (n: number) => {
+  const request = asked[n];
+  if (!request) throw new Error(`Muster was not asked request ${n}`);
+  return request;
+};
+const answer = (n: number, result: Result) => pendingAsk(n).resolve({ json: async () => result });
 
 let ghSlots: unknown[] = [];
 let cardSlots: unknown[] = [];
@@ -221,7 +226,7 @@ it("9: an old check that fails late changes nothing", async () => {
   await vi.waitFor(() => expect(asked).toHaveLength(1));
   call(llmForm(), "onSubmit", submitEvent);
   await vi.waitFor(() => expect(asked).toHaveLength(2));
-  asked[0].reject(new Error("Muster is not running"));
+  pendingAsk(0).reject(new Error("Muster is not running"));
   await settle();
   expect(shown(llmForm())).toBe("Saved. Checking the server…");
 });
