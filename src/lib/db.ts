@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { seedDemo, seedReviewActivity } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
 import { seedMeeting } from "./meetings/sample";
+import { reviewClock } from "./metrics";
 import { SAMPLE_HREF } from "./sample-link";
 import type {
   DirectoryUser,
@@ -414,7 +415,13 @@ export function saveGithub(data: {
   const d = db();
   tx(d, () => {
     d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';"); // pull_activity cascades
-    upsert(d, "pull", ["id"], data.pulls);
+    // readyAt comes from the activity, not the pull table, so it is left out here.
+    upsert(
+      d,
+      "pull",
+      ["id"],
+      data.pulls.map(({ readyAt: _readyAt, ...p }) => p),
+    );
     upsert(d, "directory", ["source", "id"], data.users);
     upsert(
       d,
@@ -431,13 +438,19 @@ export function listPullActivity(): PullActivity[] {
 export function loadSnapshot(): Snapshot {
   const settings = getSettings();
   const manual = listHolidays();
+  const activity = new Map(listPullActivity().map((a) => [a.pullId, a]));
   return {
     members: listMembers(),
     presence: all("SELECT * FROM presence"),
     holidays: settings.hebrewHolidays ? withHebrewHolidays(manual) : manual,
     issues: sampled(all<Issue>("SELECT * FROM issue")),
     transitions: all("SELECT * FROM transition ORDER BY at"),
-    pulls: sampled(all<PullRequest>("SELECT * FROM pull")).map((p) => ({ ...p, draft: !!p.draft })),
+    pulls: sampled(all<PullRequest>("SELECT * FROM pull")).map((p) => {
+      const a = activity.get(p.id);
+      // Without activity there is no ready time, so the stored first review stands.
+      if (!a) return { ...p, draft: !!p.draft };
+      return { ...p, draft: !!p.draft, readyAt: a.readyAt, firstReviewAt: reviewClock(p, a).firstAt };
+    }),
     sprints: listSprints(),
     settings,
   };
