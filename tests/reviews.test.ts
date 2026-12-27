@@ -114,6 +114,23 @@ describe("review figures", () => {
     expect(ben.hours.checks).toBe(0);
   });
 
+  it("does not let a review made while still a draft move the wait for review to the author", () => {
+    // Ready Tuesday 9:00; Ana approves on Monday as a draft, and again on Wednesday 9:00 after ready.
+    const P5 = pull("o/r#10", { ...merged(8) });
+    const A5 = activity("o/r#10", {
+      readyAt: t(6, 9),
+      reviews: [
+        { author: "Ana", state: "approved", at: t(5, 12) },
+        { author: "Ana", state: "approved", at: t(7, 9) },
+      ],
+    });
+    const ben = row(reviewFigures(snap({ pulls: [P5] }), [A5], START, END), "ben");
+    // Tuesday 9:00 to Wednesday 9:00 is the reviewer's; approved then, so Wednesday 9:00 to Thursday 9:00 is the author's.
+    expect(ben.hours.reviewer).toBeCloseTo(24);
+    expect(ben.hours.author).toBeCloseTo(24);
+    expect(ben.hours.checks).toBe(0);
+  });
+
   it("counts a round of changes once, and the approval after the next commit", () => {
     const P2 = pull("o/r#2", { ...merged(9) });
     const A2 = activity("o/r#2", {

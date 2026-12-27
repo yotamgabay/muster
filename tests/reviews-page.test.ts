@@ -343,6 +343,21 @@ describe("reviewPage: slowest", () => {
     expect(page.slowest.find((x) => x.pull.id === "o/r#40")?.issue?.key).toBe("ORB-1");
     expect(page.slowest.filter((x) => x.pull.id !== "o/r#40").every((x) => x.issue === null)).toBe(true);
   });
+
+  it("gives the wait for review to the reviewer when the only review was made while a draft", () => {
+    // Ready Tuesday 9:00; Ana approves on Monday as a draft, and again on Wednesday 9:00 after ready.
+    const P5 = pull("o/r#50", merged(8));
+    const A5 = activity("o/r#50", {
+      readyAt: t(6, 9),
+      reviews: [
+        { author: "Ana", state: "approved", at: t(5, 12) },
+        { author: "Ana", state: "approved", at: t(7, 9) },
+      ],
+    });
+    const page = reviewPage(snap({ pulls: [P5] }), [A5], START, END, NOW);
+    expect(page.slowest).toHaveLength(1);
+    expect(page.slowest[0]?.reason).toBe("reviewer");
+  });
 });
 
 /* ---------- the page, with data in a temporary database ---------- */
