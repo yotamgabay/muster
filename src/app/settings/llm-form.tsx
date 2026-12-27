@@ -54,7 +54,7 @@ function ByHand() {
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 border-t border-line pt-4" noValidate>
       <p className="text-sm text-dim">
-        The list gives no model that writes text. Type the name of a model exactly as LiteLLM lists it. It is tried
+        No model could be used from the check above. Type the name of a model exactly as LiteLLM lists it. It is tried
         once, and used only if it answers.
       </p>
       <Field label="Model name" htmlFor="llm-model">
