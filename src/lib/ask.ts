@@ -1,5 +1,5 @@
 /**
- * Ask Shlomi: a small question, checked, and answered from the data Muster already has. Pure: no database, no store,
+ * Ask Shlomi: a small question, checked, and answered from the data Troop already has. Pure: no database, no store,
  * and the clock only comes in as `now`. Numbers are never invented, and people are never ranked or scored.
  */
 import { addDays, dayRange, fromDay, isDay, toDay } from "./dates";
@@ -146,7 +146,7 @@ export function parseQuery(input: unknown, members: Member[]): ParseResult {
   return { ok: true, query: { who, what, period: { start, end }, states, quietDays, view } };
 }
 
-/** What Muster holds beyond the snapshot: pull request review activity, meetings, their voices and to-do points. */
+/** What Troop holds beyond the snapshot: pull request review activity, meetings, their voices and to-do points. */
 export interface AnswerData {
   snapshot: Snapshot;
   activity: PullActivity[];
@@ -241,7 +241,7 @@ export interface Note {
   code: NoteCode;
   memberIds?: number[];
   count?: number;
-  /** partialHistory: the first day Muster has kept for this kind of work. */
+  /** partialHistory: the first day Troop has kept for this kind of work. */
   since?: string;
 }
 
@@ -335,7 +335,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
       : query.quietDays !== null
         ? applicable.filter((st) => st !== "finished")
         : applicable;
-  // Muster only knows where open tickets and pulls stand now. Outside the current period, only finished ones are known.
+  // Troop only knows where open tickets and pulls stand now. Outside the current period, only finished ones are known.
   const known: readonly State[] =
     current || query.what === "tasks" ? effective : effective.filter((st) => st === "finished");
   const wantState = (st: State) => known.includes(st);

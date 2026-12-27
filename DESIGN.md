@@ -1,4 +1,4 @@
-# Muster design
+# Troop design
 
 The rules every page follows. Colours come only from the tokens in `src/app/globals.css`; the hex values below are the ones they hold.
 

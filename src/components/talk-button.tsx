@@ -119,14 +119,14 @@ export function TalkButton({
         signal: ctrl.signal,
       });
       const body = (await res.json().catch(() => ({}))) as { text?: string; message?: string };
-      if (!res.ok) setStatus(body.message ?? "Muster did not answer.");
+      if (!res.ok) setStatus(body.message ?? "Troop did not answer.");
       else if (!body.text) setStatus("No speech was heard.");
       else {
         setStatus("");
         onText(body.text);
       }
     } catch {
-      if (!ctrl.signal.aborted) setStatus("Muster did not answer.");
+      if (!ctrl.signal.aborted) setStatus("Troop did not answer.");
     } finally {
       if (sending.current === ctrl) sending.current = null;
       writing.current = false;

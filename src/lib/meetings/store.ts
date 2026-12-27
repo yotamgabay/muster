@@ -430,7 +430,7 @@ export function getRecording(meetingId: number, mode: Mode = getMode()): Recordi
   if (!r) return null;
   const { runner, ...rec } = r;
   if (r.state !== "working" || runner === RUNNER) return rec;
-  return { ...rec, state: "failed", message: "Muster was closed before the transcript was finished." };
+  return { ...rec, state: "failed", message: "Troop was closed before the transcript was finished." };
 }
 export function setRecording(mode: Mode, meetingId: number, patch: Partial<Omit<Recording, "meetingId">>) {
   const keys = Object.keys(patch) as (string & keyof typeof patch)[];

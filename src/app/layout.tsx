@@ -20,7 +20,7 @@ import "./globals.css";
 import { RecorderBadge } from "./meetings/recorder-badge";
 
 export const metadata: Metadata = {
-  title: { default: "Muster", template: "%s · Muster" },
+  title: { default: "Troop", template: "%s · Troop" },
   description: "Presence, flow and sprint capacity for your team",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

@@ -446,7 +446,7 @@ describe("answer sentences and views", () => {
     reviews: null,
     notes: [],
   });
-  const responseOf = (source: "Jira" | "GitHub" | "Muster", answer: Answer): Response => ({
+  const responseOf = (source: "Jira" | "GitHub" | "Troop", answer: Answer): Response => ({
     period,
     parts: [{ source, answer }],
   });
@@ -497,7 +497,7 @@ describe("answer sentences and views", () => {
       tasks: [],
     };
     for (const view of ["list", "timeline"] as const) {
-      const out = html(responseOf("Muster", answerOf("meetings", view, [meeting])), view);
+      const out = html(responseOf("Troop", answerOf("meetings", view, [meeting])), view);
       expect(out, view).toContain("Sprint review");
       expect(out, view).not.toContain("Nobody");
     }
@@ -550,7 +550,7 @@ describe("respond", () => {
           for (const period of PERIODS) {
             const r = respond({ ...DEFAULT_CHIPS, what, filter, view, period }, data(), NOW);
             expect("error" in r, `${what} ${filter} ${view} ${period}`).toBe(false);
-            if ("parts" in r) for (const p of r.parts) expect(["Jira", "GitHub", "Muster"]).toContain(p.source);
+            if ("parts" in r) for (const p of r.parts) expect(["Jira", "GitHub", "Troop"]).toContain(p.source);
           }
         }
       }
@@ -629,7 +629,7 @@ describe("AskAnswer without headings", () => {
     reviews: null,
     notes: [],
   });
-  const responseOf = (source: "Jira" | "GitHub" | "Muster", answer: Answer): Response => ({
+  const responseOf = (source: "Jira" | "GitHub" | "Troop", answer: Answer): Response => ({
     period,
     parts: [{ source, answer }],
   });

@@ -1,5 +1,5 @@
 /**
- * Starts the installed Muster version, switches to a new one when the running version asks for it (exit 75),
+ * Starts the installed Troop version, switches to a new one when the running version asks for it (exit 75),
  * and goes back to the previous version when a new one does not start. Plain JavaScript without dependencies,
  * so it works before any version is trusted. Copied to muster/launcher.mjs by release/pack.mjs.
  */
@@ -56,10 +56,10 @@ export function portBusy(port) {
   });
 }
 
-/** Tells the lead why Muster did not start, and how to fix it. Exit 1 keeps the start window open. */
+/** Tells the lead why Troop did not start, and how to fix it. Exit 1 keeps the start window open. */
 function reportBusy(port) {
   console.error(
-    `Port ${port} is already in use. Muster may already be running: open http://localhost:${port}. Otherwise close the program that uses the port and start Muster again.`,
+    `Port ${port} is already in use. Troop may already be running: open http://localhost:${port}. Otherwise close the program that uses the port and start Troop again.`,
   );
   return 1;
 }
@@ -110,7 +110,7 @@ function prune(root, keep) {
 
 /** The child that is running now, so that Ctrl+C and kill signals reach it. */
 let running = null;
-/** Set when Muster is asked to stop, so a version that was still starting is not judged as failed. */
+/** Set when Troop is asked to stop, so a version that was still starting is not judged as failed. */
 let stopping = false;
 
 /** Passes a stop from Ctrl+C or a service manager to the running version. */
@@ -128,7 +128,7 @@ async function stopChild(child, ended) {
 }
 
 /**
- * Runs Muster from `root` (the muster folder) and resolves with the exit code of the version that ends.
+ * Runs Troop from `root` (the muster folder) and resolves with the exit code of the version that ends.
  * With `pending` in current.json, the new version must answer as `build` within `timeoutMs`, or it is dropped.
  */
 export async function run({ root, port = 4747, nodeFor = defaultNode, timeoutMs = 60000 }) {
@@ -175,7 +175,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   run({ root }).then(
     (code) => process.exit(code),
     (error) => {
-      console.error(`Muster could not start: ${error.message}`);
+      console.error(`Troop could not start: ${error.message}`);
       process.exit(1);
     },
   );

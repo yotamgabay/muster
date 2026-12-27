@@ -23,7 +23,7 @@ const done = (): Result => {
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim().length <= max ? v.trim() : null);
 const find = (id: unknown) => listMembers().find((m) => m.id === id);
 const GONE = "That person is no longer on the team. Reload the page.";
-const STALE = "Muster now shows other data than this page. Reload the page.";
+const STALE = "Troop now shows other data than this page. Reload the page.";
 
 /** Names the other member holding a Jira account or GitHub login, if any. */
 function clash(m: { id?: number; jiraAccountId: string | null; githubLogin: string | null }): string | null {

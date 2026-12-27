@@ -175,8 +175,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
 }
 
 const STEPS = [
-  ["Record", "Keep working in Muster while people talk. The recording stays on this computer."],
-  ["Name the voices", "Muster writes down who said what. You listen and pick a name for each voice."],
+  ["Record", "Keep working in Troop while people talk. The recording stays on this computer."],
+  ["Name the voices", "Troop writes down who said what. You listen and pick a name for each voice."],
   ["Get the summary", "The model you chose writes the summary, the to-do list, the decisions and what to change."],
 ] as const;
 /** Only before the first meeting: afterwards the meetings show it themselves. */

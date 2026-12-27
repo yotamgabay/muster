@@ -179,14 +179,14 @@ function WordsPanel({ choice, mode }: { choice: WordsModel; mode: Mode }) {
   );
 }
 
-/** Voices Muster has learnt from names the lead gave. Kept here only; nothing is sent. */
+/** Voices Troop has learnt from names the lead gave. Kept here only; nothing is sent. */
 function RememberedVoices({ mode }: { mode: Mode }) {
   const people = rememberedVoices();
   const stored = hasPrints();
   return (
     <Panel
       title="Remembered voices"
-      note="Kept on this computer only and never sent. Muster keeps a voice print of each voice in a recording, and remembers the person when you name it as a team member. Delete all also deletes the prints of voices with no name."
+      note="Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and remembers the person when you name it as a team member. Delete all also deletes the prints of voices with no name."
     >
       {people.length > 0 ? (
         <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">

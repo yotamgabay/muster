@@ -44,9 +44,9 @@ export function noteSentence(note: Note, source: string, names: Names): string {
     case "noData":
       return `${source} has no data for this question yet.`;
     case "partialHistory":
-      return "Muster has not kept the start of this period, so earlier work may be missing.";
+      return "Troop has not kept the start of this period, so earlier work may be missing.";
     case "currentOnly":
-      return "Muster only knows open work as it stands now, so past days show finished work only.";
+      return "Troop only knows open work as it stands now, so past days show finished work only.";
     case "notLinked": {
       const who = (note.memberIds ?? []).map((id) => names.get(id) ?? "Former member").join(" and ");
       const account = source === "Jira" ? "Jira account" : "GitHub login";

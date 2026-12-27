@@ -25,7 +25,7 @@ export function Rename({
     const f = new FormData(e.currentTarget);
     start(async () => {
       const r = await editMeeting(meetingId, f.get("title"), f.get("kind"), from).catch(() => null);
-      setMessage(r ? r.message : "Not saved. Is Muster still running?");
+      setMessage(r ? r.message : "Not saved. Is Troop still running?");
     });
   };
   return (

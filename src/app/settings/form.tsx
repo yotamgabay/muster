@@ -67,14 +67,14 @@ export function useAction() {
   };
 }
 
-/** Asks Muster to sync one service, or all connected ones. A plain request: see api/sync. */
+/** Asks Troop to sync one service, or all connected ones. A plain request: see api/sync. */
 export async function requestSync(source: "jira" | "github" | "all"): Promise<Result> {
   const res = await fetch("/api/sync", { method: "POST", body: JSON.stringify({ source }) });
   return res.json();
 }
 
 /**
- * Asks Muster to check GitHub (with the form on screen) or the saved LiteLLM server. A plain request: see api/check.
+ * Asks Troop to check GitHub (with the form on screen) or the saved LiteLLM server. A plain request: see api/check.
  */
 export async function requestCheck(what: "github" | "llm" | "llm-model", fields = new FormData()): Promise<Result> {
   fields.set("what", what);

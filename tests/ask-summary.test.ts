@@ -169,7 +169,7 @@ describe("summary sentences", () => {
 
   it("says open for tasks, not in progress", () => {
     const r = responseOf(
-      part("Muster", answerOf("tasks", [task(1, true), task(2, true), task(3, false), task(4, false), task(5, false)])),
+      part("Troop", answerOf("tasks", [task(1, true), task(2, true), task(3, false), task(4, false), task(5, false)])),
     );
     expect(summary(r, "team", names)).toBe("Team: 2 finished, 3 open.");
   });
@@ -177,7 +177,7 @@ describe("summary sentences", () => {
   it("counts presence in days, for the person chosen", () => {
     const r = responseOf(
       part(
-        "Muster",
+        "Troop",
         answerOf("presence", [presence("office"), presence("office"), presence("office"), presence("remote")]),
       ),
     );
@@ -187,7 +187,7 @@ describe("summary sentences", () => {
   it("counts meetings and their tasks", () => {
     const r = responseOf(
       part(
-        "Muster",
+        "Troop",
         answerOf("meetings", [
           meeting(7, [task(1, false), task(2, true)]),
           meeting(8, [task(3, false), task(4, false), task(5, false), task(6, false)]),
@@ -354,7 +354,7 @@ describe("asText", () => {
   it("gives each presence day, task and meeting line its date", () => {
     const offices = responseOf(
       part(
-        "Muster",
+        "Troop",
         answerOf("presence", [
           { ...presence("office"), day: "2026-01-12" },
           { ...presence("office"), day: "2026-01-13" },
@@ -366,10 +366,10 @@ describe("asText", () => {
     expect(second).toBe(`- Ana Levi: office, ${formatDay("2026-01-13")}`);
     expect(first).not.toBe(second);
 
-    const tasks = responseOf(part("Muster", answerOf("tasks", [task(1, false)])));
+    const tasks = responseOf(part("Troop", answerOf("tasks", [task(1, false)])));
     expect(asText("s", tasks, names).split("\n")[1]).toBe(`- Task 1: Ana Levi, open, ${formatDay("2026-01-12")}`);
 
-    const meets = responseOf(part("Muster", answerOf("meetings", [meeting(7, [task(1, false)])])));
+    const meets = responseOf(part("Troop", answerOf("meetings", [meeting(7, [task(1, false)])])));
     expect(asText("s", meets, names).split("\n")[1]).toBe(`- Meeting 7: 1 to do, ${formatDay("2026-01-13")}`);
   });
 

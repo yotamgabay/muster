@@ -10,7 +10,7 @@ export interface VoiceRow {
   label: string;
   memberId: number | null;
   name: string;
-  /** Named by Muster from the voice, and not checked yet. */
+  /** Named by Troop from the voice, and not checked yet. */
   suggested: boolean;
   quotes: { text: string; at: number | null }[];
 }
@@ -33,7 +33,7 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
         const r = await act();
         setError(r.message);
       } catch {
-        setError("Not saved. Is Muster still running?");
+        setError("Not saved. Is Troop still running?");
       }
     });
   const save = (memberId: number | null, name: string) => run(() => setVoice(voice.id, memberId, name, from));
@@ -106,7 +106,7 @@ function Merge({ voice, others, from }: { voice: VoiceRow; others: VoiceRow[]; f
         setError(r.message);
         if (r.ok) setInto("");
       } catch {
-        setError("Not saved. Is Muster still running?");
+        setError("Not saved. Is Troop still running?");
       }
     });
   return (

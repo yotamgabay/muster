@@ -13,7 +13,7 @@ export interface HeadsUp {
   /** 2 is worse: it is shown again the same day when it gets there. */
   level: 1 | 2;
   text: string;
-  /** What the one button says, and where it goes: a Muster page, a Jira or GitHub link, or the sample dialog. */
+  /** What the one button says, and where it goes: a Troop page, a Jira or GitHub link, or the sample dialog. */
   action: string;
   href: string;
   /** Pages where the current page already shows this, so the monkey stays quiet there. */

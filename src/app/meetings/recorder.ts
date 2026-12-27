@@ -1,7 +1,7 @@
 "use client";
 /**
  * The recorder lives outside the pages, so it goes on while the lead looks at the sprint.
- * Sound is sent to Muster every few seconds: a crash costs seconds, not the meeting.
+ * Sound is sent to Troop every few seconds: a crash costs seconds, not the meeting.
  */
 import { useSyncExternalStore } from "react";
 import { startRecording, startTranscript } from "./actions";
@@ -14,11 +14,11 @@ export interface RecorderState {
   id: number;
   status: "idle" | "starting" | "on" | "paused" | "saving";
   seconds: number;
-  /** How much of it Muster has written to disk, in seconds. Only for showing. */
+  /** How much of it Troop has written to disk, in seconds. Only for showing. */
   saved: number;
   /** 0 to 1. */
   level: number;
-  /** The last words Muster made out. null when it is not listening along. */
+  /** The last words Troop made out. null when it is not listening along. */
   words: string[] | null;
   problem: string;
 }
@@ -43,17 +43,17 @@ export function useRecorder(): RecorderState {
 /** The two ways the browser can refuse the microphone. Shared with talking to Shlomi. */
 export const NO_MICROPHONE = "No microphone was found.";
 export const MICROPHONE_DENIED =
-  "Muster may not use the microphone. Allow it in the browser’s address bar, then try again.";
+  "Troop may not use the microphone. Allow it in the browser’s address bar, then try again.";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The meeting was deleted, or is as long as it may be. Sending again would not help. */
 class Refused extends Error {}
-/** Resolves with the last words said, when Muster writes them down as the meeting goes. */
+/** Resolves with the last words said, when Troop writes them down as the meeting goes. */
 async function send(id: number, at: number, bytes: Blob | Int16Array<ArrayBuffer>): Promise<string[] | null> {
   const res = await fetch(`/api/sound/${id}?at=${at}`, { method: "POST", body: bytes });
   if (res.ok) return res.status === 204 ? null : ((await res.json()) as { words: string[] }).words;
   if (res.status === 404 || res.status === 413) throw new Refused();
-  throw new Error(`Muster answered ${res.status}`);
+  throw new Error(`Troop answered ${res.status}`);
 }
 
 interface Session {
@@ -91,7 +91,7 @@ function flush(s: Session): Promise<void> {
         setTimeout(stop);
         return;
       }
-      set({ problem: "Muster does not answer. Still recording; it is saved once Muster is back." });
+      set({ problem: "Troop does not answer. Still recording; it is saved once Troop is back." });
     }
   })().finally(() => {
     s.sending = null;
@@ -157,7 +157,7 @@ export async function record(about: About, people: number): Promise<number | str
     node.port.onmessage = ({
       data,
     }: MessageEvent<{ samples: Int16Array<ArrayBuffer>; peak: number; last?: boolean }>) => {
-      // An empty block cannot be sent: Muster answers it with 400.
+      // An empty block cannot be sent: Troop answers it with 400.
       if (data.samples.length > 0) {
         s.waiting.push(data.samples);
         heard += data.samples.length;
@@ -218,7 +218,7 @@ export async function stop(): Promise<void> {
   set(IDLE);
 }
 
-/** Turns any recording the browser can play into the sound Muster works with, and sends it. */
+/** Turns any recording the browser can play into the sound Troop works with, and sends it. */
 export async function sendFile(
   file: File,
   about: About,

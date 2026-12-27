@@ -12,7 +12,7 @@ const shared = globalThis as {
 };
 
 /**
- * Downloads and unpacks the newest build, then restarts through the launcher. Only from Muster's own page, and never
+ * Downloads and unpacks the newest build, then restarts through the launcher. Only from Troop's own page, and never
  * while a meeting is recorded or transcribed or a summary is written. Takes no input from the page.
  *
  * A plain request, not a server action: an action waits its turn behind the others in the tab, so every save would
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
 async function run(host: string): Promise<Result> {
   const me = installed();
   const system = systemOf();
-  if (!me || !system) return fail("Updates are for an installed Muster.");
+  if (!me || !system) return fail("Updates are for an installed Troop.");
   // DNS rebinding: another site's name can resolve to this computer, but its Host header is still its own.
   let hostname = "";
   try {
@@ -36,7 +36,7 @@ async function run(host: string): Promise<Result> {
   } catch {
     // Not a host name; refused below.
   }
-  if (hostname !== "localhost" && hostname !== "127.0.0.1") return fail("Update from Muster at localhost:4747.");
+  if (hostname !== "localhost" && hostname !== "127.0.0.1") return fail("Update from Troop at localhost:4747.");
   if (busy()) return fail("A meeting is being recorded or transcribed. Update when it is finished.");
   if (runningJob() !== null) return fail("A summary is being written. Update when it is finished.");
   if (shared.musterUpdating) return fail("An update is already running.");
@@ -46,7 +46,7 @@ async function run(host: string): Promise<Result> {
   try {
     const latest = await latestBuild();
     if (latest === null) return fail(UPDATE_CHECK_FAILED);
-    if (latest <= me.build) return fail("Muster is already up to date.");
+    if (latest <= me.build) return fail("Troop is already up to date.");
     const before = readState(me.root);
     await install(me.root, before, latest, SOURCE, system);
     shared.musterLatest = { at: Date.now(), latest };
@@ -62,7 +62,7 @@ async function run(host: string): Promise<Result> {
     setTimeout(() => process.exit(75), 500);
     return { ok: true, message: "Restarting…", build: latest };
   } catch (e) {
-    const message = "The update could not be installed. Muster stays on this version.";
+    const message = "The update could not be installed. Troop stays on this version.";
     return fail(e instanceof UpdateError ? e.message : message);
   } finally {
     if (!restarting) shared.musterUpdating = false;

@@ -1,4 +1,4 @@
-# Muster
+# Troop
 
 Self-hosted Next.js (App Router) app for one team lead. SQLite through `node:sqlite`, no ORM, no chart library.
 

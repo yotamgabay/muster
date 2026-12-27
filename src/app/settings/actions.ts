@@ -22,7 +22,7 @@ import { fieldLabels } from "./field-labels";
 export type Result = { ok: boolean; message: string; saved?: boolean };
 
 const fail = (message: string): Result => ({ ok: false, message });
-const STALE = "Muster now shows other data than this page. Reload the page.";
+const STALE = "Troop now shows other data than this page. Reload the page.";
 function done(message: string): Result {
   revalidatePath("/", "layout");
   return { ok: true, message };

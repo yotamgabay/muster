@@ -11,7 +11,7 @@ import { type Result, stopSummary } from "../actions";
 import { Bar } from "../bar";
 import { useProgress } from "../use-progress";
 
-const FAILED = "That did not work. Is Muster still running?";
+const FAILED = "That did not work. Is Troop still running?";
 
 /**
  * Asks the browser, not the page, for the model list, so opening a meeting does not wait for LiteLLM. The models in Ollama come
@@ -95,7 +95,7 @@ export function Summarise({
   const [busy, start] = useTransition();
   const router = useRouter();
   const running = job?.state === "running";
-  const said = job && (job.state === "stopped" ? "Muster was closed before the summary was finished." : job.message);
+  const said = job && (job.state === "stopped" ? "Troop was closed before the summary was finished." : job.message);
   useProgress(running);
   const run = (action: () => Promise<Result>) =>
     start(async () => {
@@ -139,7 +139,7 @@ export function Summarise({
           <Button disabled={busy} onClick={() => run(() => stopSummary(meetingId, from))}>
             Stop
           </Button>
-          <p className="text-sm text-dim">You can close this page. Keep Muster and the computer awake.</p>
+          <p className="text-sm text-dim">You can close this page. Keep Troop and the computer awake.</p>
         </div>
       </div>
     );

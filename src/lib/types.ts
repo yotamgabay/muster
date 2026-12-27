@@ -205,7 +205,7 @@ export interface Voice {
   memberId: number | null;
   /** Typed name for someone outside the team; also kept when a linked person is deleted. */
   name: string;
-  /** Named by Muster from the voice, not yet checked by the lead. 0 or 1 in the database. */
+  /** Named by Troop from the voice, not yet checked by the lead. 0 or 1 in the database. */
   suggested: boolean | number;
 }
 /** What a voice sounds like: a vector from the voice model, kept on this computer only. Never sent anywhere. */
