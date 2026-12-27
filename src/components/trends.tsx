@@ -1,5 +1,6 @@
 import { type From, SourceMark } from "@/components/source";
 import { Panel } from "@/components/ui";
+import type { Unit } from "@/lib/metrics";
 import { type Change, change, type TrendKey, type TrendPoint } from "@/lib/trends";
 import { type Series, TrendChart } from "./trend-chart";
 
@@ -30,6 +31,12 @@ const MEASURES: { key: TrendKey; title: string; unit: string; note: string; up: 
   },
 ];
 
+const PACE: Record<Unit, { title: string; unit: string }> = {
+  points: { title: "Points per week", unit: "points" },
+  days: { title: "Estimated days per week", unit: "estimated days" },
+  tickets: { title: "Tickets per week", unit: "tickets" },
+};
+
 function inWords(c: Change, up: string, down: string): string {
   if (c.before === null || c.direction === "unknown") return "Too little history to compare";
   if (c.direction === "steady") return "About the same as a month ago";
@@ -45,7 +52,9 @@ export function Trends({
   name,
   team,
   counts,
+  unit,
 }: {
+  unit: Unit;
   points: TrendPoint[];
   name: string;
   team?: TrendPoint[];
@@ -55,7 +64,7 @@ export function Trends({
   const review: From = github ? "both" : "jira";
   return (
     <div className="grid gap-4 md:grid-cols-3 md:gap-y-0">
-      {MEASURES.map((m) => {
+      {MEASURES.map((x) => (x.key === "pace" ? { ...x, ...PACE[unit] } : x)).map((m) => {
         const c = change(points, m.key);
         const series: Series[] = [{ name, tone: "main", values: points.map((p) => p[m.key]) }];
         if (team) series.unshift({ name: "Team", tone: "context", values: team.map((p) => p[m.key]) });

@@ -7,13 +7,15 @@ import { TicketText } from "@/components/ticket-text";
 import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
-import { loadSnapshot } from "@/lib/db";
-import { amount, jiraDays, sizeTable, sizing } from "@/lib/metrics";
+import { connectedSources, getMode, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
+import { amount, jiraDays, memberStats, sizeTable, sizing } from "@/lib/metrics";
 import { loadFacts, loadWords, planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
 import { lastDays, nText, type Search, syncNote } from "../flow/shared";
+import { sprintGap } from "./gap";
 import { RangeForm } from "./range-form";
 import { MAX_DAYS, openSprints, select } from "./select";
+import { TimeSpent } from "./time-spent";
 
 export const metadata: Metadata = { title: "Sprint" };
 
@@ -23,10 +25,22 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const sel = select(s, q);
   const links = ticketLinks(s.issues);
   const names = new Map(s.members.filter((m) => m.active).map((m) => [m.id, m.name]));
+  const gap = sprintGap(s, {
+    demo: getMode() === "demo",
+    connected: connectedSources().includes("jira"),
+    lastSync: lastSyncs().find((r) => r.source === "jira") ?? null,
+    lastGood: lastGoodSyncs().find((r) => r.source === "jira") ?? null,
+  });
+  const missing = gap && (
+    <Empty title={gap.title}>
+      <TextLink href={gap.href}>{gap.label}</TextLink>
+    </Empty>
+  );
   if (!names.size) {
     return (
       <>
         <PageHead title="Sprint planner" />
+        {missing && <div className="mb-4">{missing}</div>}
         <Empty title="No one on the team yet">
           <TextLink href="/team/manage">Add your people</TextLink> to plan a sprint.
         </Empty>
@@ -44,8 +58,14 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const history = lastDays(jiraDays(s.settings));
   const sizes = sizeTable(s, history.start, history.end);
   const hasHistory = plan.members.some((m) => m.basis !== "none");
-  const load = plan.assigned + plan.unassigned;
+  const load = Math.round((plan.assigned + plan.unassigned) * 10) / 10;
   const unit = sizing(s).unit;
+  // Counting tickets, each person's usual time per ticket stands in for sizes.
+  const typical = new Map(
+    unit === "tickets" ? memberStats(s, history.start, history.end).map((x) => [x.memberId, x.cycle]) : [],
+  );
+  const shownSprint =
+    s.sprints.find((x) => x.state === "active") ?? s.sprints.find((x) => x.id === sel.sprintId) ?? null;
   const verdict = !hasHistory
     ? "Not enough history to suggest a number yet"
     : sel.sprintId === null
@@ -72,45 +92,47 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 }))}
               />
             </DialogButton>
-            <DialogButton
-              label="Point sizes"
-              title="How many points should a ticket get?"
-              mark={<SourceMark from="jira" />}
-              variant="drawer"
-            >
-              <p className="mb-3 text-sm text-dim">What each size has really taken</p>
-              {sizes.length ? (
-                <ul className="divide-y divide-line">
-                  {sizes.map((r) => {
-                    const { median, p85, n } = r.cycle;
-                    const fit =
-                      median === null || p85 === null
-                        ? "No data"
-                        : p85 <= workingDays
-                          ? "Fits"
-                          : median <= workingDays
-                            ? "Risky, consider splitting"
-                            : "Too big, split it";
-                    return (
-                      <li key={r.points} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 py-2">
-                        <span className="text-2xl font-medium tabular-nums">
-                          {r.points}
-                          <span className="ml-1 text-sm font-normal text-dim">pt</span>
-                        </span>
-                        <span>
-                          <span className="font-medium">{n < 5 ? `${fit}, on little evidence` : fit}</span>
-                          <span className="block text-sm text-dim">
-                            Median {formatDays(median)}, 85% within {formatDays(p85)}, {nText(n)}
+            {unit !== "tickets" && (
+              <DialogButton
+                label={unit === "days" ? "Ticket sizes" : "Point sizes"}
+                title={unit === "days" ? "How long do estimates take?" : "How many points should a ticket get?"}
+                mark={<SourceMark from="jira" />}
+                variant="drawer"
+              >
+                <p className="mb-3 text-sm text-dim">What each size has really taken</p>
+                {sizes.length ? (
+                  <ul className="divide-y divide-line">
+                    {sizes.map((r) => {
+                      const { median, p85, n } = r.cycle;
+                      const fit =
+                        median === null || p85 === null
+                          ? "No data"
+                          : p85 <= workingDays
+                            ? "Fits"
+                            : median <= workingDays
+                              ? "Risky, consider splitting"
+                              : "Too big, split it";
+                      return (
+                        <li key={r.points} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 py-2">
+                          <span className="text-2xl font-medium tabular-nums">
+                            {r.points}
+                            <span className="ml-1 text-sm font-normal text-dim">{unit === "days" ? "d" : "pt"}</span>
                           </span>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="text-dim">No estimated tickets have finished yet.</p>
-              )}
-            </DialogButton>
+                          <span>
+                            <span className="font-medium">{n < 5 ? `${fit}, on little evidence` : fit}</span>
+                            <span className="block text-sm text-dim">
+                              Median {formatDays(median)}, 85% within {formatDays(p85)}, {nText(n)}
+                            </span>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-dim">No estimated tickets have finished yet.</p>
+                )}
+              </DialogButton>
+            )}
             <DialogButton
               label="The numbers"
               title="The numbers behind this"
@@ -119,8 +141,8 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             >
               <p className="max-w-[70ch]">
                 {hasHistory
-                  ? `The team should finish ${plan.low} to ${plan.high} points, most likely ${plan.likely}. This uses each person’s finished work over the last ${jiraDays(s.settings)} days and the days they are in.`
-                  : "No one has enough finished, estimated work yet, so there is no team range."}
+                  ? `The team should finish ${plan.low} to ${unit === "points" ? `${plan.high} points` : amount(plan.high, unit)}, most likely ${plan.likely}. This uses each person’s finished work over the last ${jiraDays(s.settings)} days and the days they are in.`
+                  : `No one has enough finished${unit === "tickets" ? "" : ", estimated"} work yet, so there is no team range.`}
               </p>
               {syncNote(s.settings) && <p className="mt-3 max-w-[70ch]">{syncNote(s.settings)}</p>}
             </DialogButton>
@@ -128,18 +150,13 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         }
       />
       <div className="grid gap-4">
-        {!s.issues.length && (
-          <Empty title="No Jira data synced yet">
-            Available days come from presence. <TextLink href="/settings">Connect Jira in Settings</TextLink> to get
-            point estimates.
-          </Empty>
-        )}
+        {missing}
         {hasHistory && sel.sprintId !== null && (
           <Panel>
-            <LoadBar load={load} likely={plan.likely} high={plan.high} over={load > plan.high} />
+            <LoadBar load={load} likely={plan.likely} high={plan.high} over={load > plan.high} unit={unit} />
             <p className="mt-3">
-              {plural(load, "point")} {running ? "left" : "planned"}. The team usually finishes about {plan.likely} in
-              this time{plan.unassigned > 0 && `. ${plural(plan.unassigned, "point")} not assigned to anyone yet`}.
+              {amount(load, unit)} {running ? "left" : "planned"}. The team usually finishes about {plan.likely} in this
+              time{plan.unassigned > 0 && `. ${amount(plan.unassigned, unit)} not assigned to anyone yet`}.
               <SourceMark from="jira" />
             </p>
           </Panel>
@@ -155,6 +172,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           >
             <ul className="-my-3 divide-y divide-line">
               {rows.map((m) => {
+                const usual = typical.get(m.memberId);
                 return (
                   <li
                     key={m.memberId}
@@ -171,10 +189,15 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                             ? "Here throughout"
                             : `In ${m.availableDays} of ${m.workingDays} days`}
                         </p>
+                        {usual && usual.median !== null && (
+                          <p className="text-sm text-dim">
+                            typical {formatDays(usual.median)} ({usual.n})
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div className="order-last col-span-2 sm:order-none sm:col-span-1">
-                      <LoadBar load={m.assigned} likely={m.likely} high={m.high} scale={max} over={false} />
+                      <LoadBar load={m.assigned} likely={m.likely} high={m.high} scale={max} over={false} unit={unit} />
                     </div>
                     <span className="text-right font-medium tabular-nums">
                       {loadFacts(m, sel.sprintId !== null, unit)}
@@ -204,6 +227,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             )}
           </Panel>
         </div>
+        {shownSprint && <TimeSpent s={s} sprintId={shownSprint.id} name={shownSprint.name} unit={unit} />}
       </div>
     </>
   );

@@ -84,8 +84,7 @@ function planMember(team: Team, m: Member): MemberPlan {
   else if (team.rate !== null) basis = "team";
   // Own history already reflects time spent away from sprint work; focus only adjusts the team average.
   const likely = own !== null ? own * availableDays : (team.rate ?? 0) * availableDays * (m.focus / 100);
-  const spread =
-    basis === "own" ? pointsSpread(s, m.id, team.flows, team.from, team.todayDay, team.sz) : null;
+  const spread = basis === "own" ? pointsSpread(s, m.id, team.flows, team.from, team.todayDay, team.sz) : null;
   const low = spread ? spread[0] * availableDays : likely * 0.75;
   const high = spread ? spread[1] * availableDays : likely * 1.25;
   return {
@@ -95,12 +94,7 @@ function planMember(team: Team, m: Member): MemberPlan {
     low: Math.round(Math.min(low, likely)),
     likely: Math.round(likely),
     high: Math.round(Math.max(high, likely)),
-    assigned: round1(
-      sumPoints(
-        team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId),
-        team.sz,
-      ),
-    ),
+    assigned: round1(sumPoints(team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId), team.sz)),
     basis,
   };
 }
@@ -142,12 +136,7 @@ export function planSprint(
     likely: total("likely"),
     high: total("high"),
     assigned: round1(total("assigned")),
-    unassigned: round1(
-      sumPoints(
-        team.open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId)),
-        team.sz,
-      ),
-    ),
+    unassigned: round1(sumPoints(team.open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId)), team.sz)),
   };
 
   return { ...plan, advice: advise(team, active, plan, sprintId !== null) };

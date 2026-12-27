@@ -10,7 +10,9 @@ import {
   isWorkingDay,
   jiraDays,
   loginKey,
+  sizing,
   statusOn,
+  usualDays,
   workingDaysBetween,
 } from "./metrics";
 import { reviewFigures, teamFigures } from "./reviews";
@@ -170,6 +172,8 @@ export interface TicketItem extends Base {
   updated?: string | null;
   /** The linked pull request, when there is one. */
   pull?: { title: string; url: string };
+  /** What the ticket is worth without story points: its estimate, or how long such work usually takes. */
+  effort?: string;
 }
 export interface PullItem extends Base {
   kind: "pull";
@@ -359,7 +363,17 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     const jiraOwner = new Map(members.flatMap((m) => (m.jiraAccountId ? [[m.jiraAccountId, m.id] as const] : [])));
     const moves = latestMoves(s.transitions);
     let unknown = 0;
-    for (const f of issueFlows(s, now)) {
+    const flows = issueFlows(s, now);
+    const sz = sizing(s);
+    const usual = usualDays(s, flows, today);
+    const effortOf = (issue: Issue, state: State): string | null => {
+      const size = sz.unit === "days" ? sz.of(issue) : null;
+      if (size !== null) return `estimate ${Math.round(size * 10) / 10}d`;
+      if (sz.unit === "points" || state === "finished") return null;
+      const limit = usual(issue).usual;
+      return limit === null ? null : `usually up to ${Math.round(limit * 10) / 10} days`;
+    };
+    for (const f of flows) {
       const { issue } = f;
       let memberId: number | null = null;
       if (issue.assigneeId !== null) {
@@ -392,8 +406,10 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         quiet = workingDaysBetween(s, null, new Date(last).toISOString(), nowIso);
         if (quiet < query.quietDays) continue;
       }
+      const effort = effortOf(issue, state);
       items.push({
         kind: "ticket",
+        ...(effort === null ? {} : { effort }),
         memberId,
         day,
         key: issue.key,

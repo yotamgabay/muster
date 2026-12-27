@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDay, formatDays } from "@/lib/dates";
+import { amount, type Unit } from "@/lib/metrics";
 import type { IssueFlow, SizeRow, WeekPoint } from "@/lib/types";
 import { type From, reviewFrom, SourceMark } from "./source";
 
@@ -96,20 +97,25 @@ function Columns({
   );
 }
 
-/** Two separate charts: points done and median cycle time never share an axis. */
-export function WeeklyTrend({ points }: { points: WeekPoint[] }) {
+/** A unit's plural words. */
+const UNIT_WORDS: Record<Unit, string> = { points: "points", days: "estimated days", tickets: "tickets" };
+const oneDecimal = (n: number) => Math.round(n * 10) / 10;
+
+/** Two separate charts: work done and median cycle time never share an axis. */
+export function WeeklyTrend({ points, unit }: { points: WeekPoint[]; unit: Unit }) {
   if (!points.some((p) => p.issues)) return <p className="text-dim">Nothing finished in this range.</p>;
+  const words = UNIT_WORDS[unit];
   return (
     <div className="grid gap-6">
       <div>
-        <h3 className="mb-2 text-sm font-medium">Points finished per week</h3>
+        <h3 className="mb-2 text-sm font-medium">{words.charAt(0).toUpperCase() + words.slice(1)} finished per week</h3>
         <Columns
           points={points}
           value={(p) => p.points}
-          format={(n) => String(n)}
+          format={(n) => String(oneDecimal(n))}
           color="bg-brand"
           height="h-32"
-          what="points"
+          what={words}
         />
       </div>
       <div>
@@ -128,7 +134,8 @@ export function WeeklyTrend({ points }: { points: WeekPoint[] }) {
   );
 }
 
-export function SizeChart({ rows }: { rows: SizeRow[] }) {
+/** Cycle time by ticket size. Counting tickets has no sizes, so there are no rows for it. */
+export function SizeChart({ rows, unit }: { rows: SizeRow[]; unit: Unit }) {
   const max = Math.max(0, ...rows.map((r) => r.cycle.p85 ?? 0));
   return (
     <>
@@ -140,12 +147,12 @@ export function SizeChart({ rows }: { rows: SizeRow[] }) {
       />
       <ul className="grid gap-3">
         {rows.map((r) => {
-          const text = `${r.points} point${r.points === 1 ? "" : "s"}: median ${formatDays(r.cycle.median)}, 85% within ${formatDays(r.cycle.p85)}`;
+          const text = `${amount(r.points, unit)}: median ${formatDays(r.cycle.median)}, 85% within ${formatDays(r.cycle.p85)}`;
           return (
             <li key={r.points} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3">
               <span className="text-lg font-medium tabular-nums">
                 {r.points}
-                <span className="ml-1 text-sm font-normal text-dim">pt</span>
+                <span className="ml-1 text-sm font-normal text-dim">{unit === "days" ? "d" : "pt"}</span>
               </span>
               <div>
                 <Bar
@@ -192,10 +199,17 @@ export function IssueLink({ flow }: { flow: IssueFlow }) {
 export function FinishedTable({
   flows,
   names,
+  unit,
 }: {
   flows: (IssueFlow & { doneDay: string })[];
   names?: Map<number, string>;
+  unit: Unit;
 }) {
+  const size = unit === "points" ? "Points" : unit === "days" ? "Estimate" : null;
+  const sizeOf = (f: IssueFlow) => {
+    if (unit === "points") return f.issue.points ?? "–";
+    return typeof f.issue.estimate === "number" ? `${oneDecimal(f.issue.estimate)}d` : "–";
+  };
   const num = "whitespace-nowrap py-2 pl-3 text-right tabular-nums";
   const from: Record<string, From> = { Dev: reviewFrom(flows, "devDays"), Review: reviewFrom(flows, "reviewDays") };
   return (
@@ -209,7 +223,7 @@ export function FinishedTable({
             </th>
             {names && <th className="py-2 pr-3 font-medium">Person</th>}
             <th className="py-2 font-medium">Finished</th>
-            {["Points", "Dev", "Review", "Cycle"].map((h) => (
+            {[...(size ? [size] : []), "Dev", "Review", "Cycle"].map((h) => (
               <th key={h} className="whitespace-nowrap py-2 pl-3 text-right font-medium">
                 {h}
                 {(h === "Dev" || h === "Review") && from[h] === "both" && <SourceMark from="github" />}
@@ -238,7 +252,7 @@ export function FinishedTable({
                 </td>
               )}
               <td className="whitespace-nowrap py-2">{formatDay(f.doneDay)}</td>
-              <td className={num}>{f.issue.points ?? "–"}</td>
+              {size && <td className={num}>{sizeOf(f)}</td>}
               <td className={num}>{formatDays(f.devDays)}</td>
               <td className={num}>{formatDays(f.reviewDays)}</td>
               <td className={num}>{formatDays(f.cycleDays)}</td>
@@ -276,7 +290,7 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
 }
 
 /**
- * Points left in a sprint: actual solid, ideal straight line dim, and the projected carry-over dashed.
+ * Work left in a sprint: actual solid, ideal straight line dim, and the projected carry-over dashed.
  * `carry` is null when no projection should be shown.
  */
 export function Burndown({
@@ -284,18 +298,20 @@ export function Burndown({
   ideal,
   actual,
   carry,
+  unit,
 }: {
   total: number;
   ideal: number[];
   actual: number[];
   carry: number | null;
+  unit: Unit;
 }) {
   const steps = Math.max(1, ideal.length - 1);
   const x = (i: number) => (i / steps) * 100;
   const y = (v: number) => 100 - (v / (total || 1)) * 100;
   const line = (values: number[]) => values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
   const left = actual.at(-1) ?? total;
-  const text = `Sprint burndown: ${total} points, ${left} left${carry === null ? "" : `, projected carry-over ${Math.round(carry)}`}`;
+  const text = `Sprint burndown: ${amount(total, unit)}, ${oneDecimal(left)} left${carry === null ? "" : `, projected carry-over ${Math.round(carry)}`}`;
   const last = actual.length - 1;
   return (
     <div>
@@ -350,15 +366,18 @@ export function LoadBar({
   high,
   over,
   scale,
+  unit,
 }: {
   load: number;
   likely: number;
   high: number;
   over: boolean;
   scale?: number;
+  unit: Unit;
 }) {
   const max = (scale ?? Math.max(load, high, 1)) * 1.05;
-  const text = `${load} points of work, about ${likely} usually finished, ${high} at best`;
+  const work = unit === "points" ? `${load} points` : amount(load, unit);
+  const text = `${work} of work, about ${likely} usually finished, ${high} at best`;
   return (
     <div role="img" aria-label={text} title={text} className="relative h-6">
       <span className="absolute inset-x-0 top-1 h-4 rounded-sm bg-sunk" />

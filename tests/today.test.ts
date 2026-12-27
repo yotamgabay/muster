@@ -314,7 +314,7 @@ it("offers Mark today by the Team heading only when asked", () => {
 
 it("shows the burndown without a projected carry-over paragraph", () => {
   const html = renderToStaticMarkup(
-    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3 }),
+    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3, unit: "points" }),
   );
   expect(html).not.toContain("Projected carry-over:");
   expect(html).toContain("projected carry-over 3");

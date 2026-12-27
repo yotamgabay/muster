@@ -96,6 +96,7 @@ function ItemLine({ item, linked = true }: { item: Item; linked?: boolean }) {
           {" "}
           · {STATE_LABEL[item.state]}, {item.status}
           {item.quiet !== undefined ? `, ${quietText(item.quiet)}` : ""}
+          {item.effort ? `, ${item.effort}` : ""}
         </span>
       </>
     );

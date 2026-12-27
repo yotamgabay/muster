@@ -6,7 +6,7 @@ import { reviewFrom, SourceMark } from "@/components/source";
 import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
-import { issueFlows, memberStats, sizeTable, weeklyTrend } from "@/lib/metrics";
+import { issueFlows, memberStats, sizeTable, sizing, weeklyTrend } from "@/lib/metrics";
 import { finishedIn, lastDays, nText, parseDays, partialNote, type Search } from "./shared";
 
 export const metadata: Metadata = { title: "Delivery times" };
@@ -47,6 +47,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const max = Math.max(0, ...rows.map((r) => (r.st.dev.median ?? 0) + (r.st.review.median ?? 0)));
   const finished = finishedIn(issueFlows(s), start, end);
   const sizes = sizeTable(s, start, end);
+  const { unit } = sizing(s);
   const review = reviewFrom(
     finished.filter((f) => members.some((m) => m.id === f.memberId)),
     "devDays",
@@ -73,7 +74,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               </p>
               {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
               {finished.length ? (
-                <FinishedTable flows={finished.slice(0, 20)} names={names} />
+                <FinishedTable flows={finished.slice(0, 20)} names={names} unit={unit} />
               ) : (
                 <p className="text-dim">Nothing finished in this range.</p>
               )}
@@ -167,24 +168,27 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               <SourceMark from="jira" />
             </>
           }
+          className={unit === "tickets" ? "xl:col-span-2" : ""}
         >
-          <WeeklyTrend points={weeklyTrend(s, start, end)} />
+          <WeeklyTrend points={weeklyTrend(s, start, end)} unit={unit} />
         </Panel>
-        <Panel
-          title={
-            <>
-              What each estimate really takes
-              <SourceMark from="jira" />
-            </>
-          }
-          note="Cycle time by story points, in working days"
-        >
-          {sizes.length ? (
-            <SizeChart rows={sizes} />
-          ) : (
-            <p className="text-dim">No estimated tickets finished in this range.</p>
-          )}
-        </Panel>
+        {unit !== "tickets" && (
+          <Panel
+            title={
+              <>
+                What each estimate really takes
+                <SourceMark from="jira" />
+              </>
+            }
+            note={`Cycle time by ${unit === "points" ? "story points" : "estimate"}, in working days`}
+          >
+            {sizes.length ? (
+              <SizeChart rows={sizes} unit={unit} />
+            ) : (
+              <p className="text-dim">No estimated tickets finished in this range.</p>
+            )}
+          </Panel>
+        )}
       </div>
       <p className="mt-4">{reviewsLink}</p>
     </>

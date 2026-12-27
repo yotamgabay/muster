@@ -169,12 +169,12 @@ it("writes Ticket, and marks Dev and Review from GitHub only when a linked pull 
     ageDays: null,
     doneDay: day(6),
   };
-  const jira = renderToStaticMarkup(createElement(FinishedTable, { flows: [done] }));
+  const jira = renderToStaticMarkup(createElement(FinishedTable, { flows: [done], unit: "points" }));
   expect(jira).toContain("Ticket");
   expect(jira).not.toContain(">Issue<");
   expect(githubMarks(jira)).toBe(0);
   const linked = { ...done, pull: { number: 1 } as unknown as PullRequest };
-  const both = renderToStaticMarkup(createElement(FinishedTable, { flows: [linked] }));
+  const both = renderToStaticMarkup(createElement(FinishedTable, { flows: [linked], unit: "points" }));
   expect(githubMarks(both)).toBe(2);
   expect(both).toContain("Ticket");
   expect(both).not.toContain(">Issue<");
@@ -190,17 +190,21 @@ const point = (over: Partial<TrendPoint> = {}): TrendPoint => ({
 });
 
 it("says the review note comes from Jira statuses unless a linked pull request timed a ticket", () => {
-  const jira = renderToStaticMarkup(createElement(Trends, { points: [point()], name: "Team" }));
+  const jira = renderToStaticMarkup(createElement(Trends, { points: [point()], name: "Team", unit: "points" }));
   expect(githubMarks(jira)).toBe(0);
   expect(jira).toContain("Time in review status");
   expect(jira).toContain("Time per ticket");
-  const both = renderToStaticMarkup(createElement(Trends, { points: [point({ linked: true })], name: "Team" }));
+  const both = renderToStaticMarkup(
+    createElement(Trends, { points: [point({ linked: true })], name: "Team", unit: "points" }),
+  );
   expect(githubMarks(both)).toBe(1);
   expect(both).toContain("Pull request to merge, or review status");
 });
 
 it("puts no space between a panel title and its source mark", () => {
-  const both = renderToStaticMarkup(createElement(Trends, { points: [point({ linked: true })], name: "Team" }));
+  const both = renderToStaticMarkup(
+    createElement(Trends, { points: [point({ linked: true })], name: "Team", unit: "points" }),
+  );
   expect(both).not.toMatch(/\s(<span class="whitespace-nowrap">)?\u2060?<svg role="img" aria-label="From /);
 });
 
@@ -211,6 +215,7 @@ it("lines the three trend panels up on shared rows at desktop width, with the sa
     createElement(Trends, {
       points: [point({ pace: 1, task: 2, review: 3 })],
       name: "Team",
+      unit: "points",
       counts: { review: "Median of 7 in the last 4 weeks" },
     }),
   );
@@ -227,7 +232,7 @@ it("lines the three trend panels up on shared rows at desktop width, with the sa
 
 it("gives each trend panel a title block and two blocks, with or without data", () => {
   for (const points of [[point()], [point({ pace: 1, task: 2, review: 3 })]]) {
-    const html = renderToStaticMarkup(createElement(Trends, { points, name: "Team" }));
+    const html = renderToStaticMarkup(createElement(Trends, { points, name: "Team", unit: "points" }));
     const parts = html.split("<section").slice(1);
     expect(parts).toHaveLength(3);
     for (const part of parts) {
@@ -328,7 +333,7 @@ it("words the slow-review starter the same with or without pull requests, and ma
   // The same snapshot on the Trends panels: no linked pull request, so Jira times review too.
   const unlinkedSnapshot = snapshot([openPull]);
   const trends = trend(unlinkedSnapshot, issueFlows(unlinkedSnapshot, now), now);
-  const panels = renderToStaticMarkup(createElement(Trends, { points: trends, name: "Team" }));
+  const panels = renderToStaticMarkup(createElement(Trends, { points: trends, name: "Team", unit: "points" }));
   expect(githubMarks(panels)).toBe(0);
   expect(jiraMarks(panels)).toBe(3);
   expect(panels).toContain("Time in review status");

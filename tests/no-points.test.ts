@@ -1,8 +1,12 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { sprintWords } from "@/lib/brief";
+import { sprintGap } from "@/app/planner/gap";
+import { Burndown, LoadBar, WeeklyTrend } from "@/components/charts";
+import { burndown, sprintWords } from "@/lib/brief";
 import { readEstimate } from "@/lib/estimate";
 import { amount, sizing, statusDays } from "@/lib/metrics";
-import { loadFacts, loadWords } from "@/lib/planner";
+import { loadFacts, loadWords, planSprint } from "@/lib/planner";
 import type { Issue, MemberPlan, Snapshot, SprintPlan, Transition } from "@/lib/types";
 import type { JiraConfig } from "../src/lib/sync/jira";
 import { fetchJira } from "../src/lib/sync/jira";
@@ -233,6 +237,93 @@ describe("statusDays", () => {
     });
     const got = statusDays(off, issues, new Date(at(12, 12)));
     expect(got.get("A-1")?.progress).toBeCloseTo(1.5, 5);
+  });
+});
+
+describe("a sprint without points", () => {
+  const now = new Date(at(19, 12));
+  const finished = Array.from({ length: 6 }, (_, i) =>
+    issue(`D-${i}`, { status: "Done", statusCategory: "done", resolvedAt: at(6 + i, 12), estimate: 2 }),
+  );
+  const open = [issue("O-1", { sprintId: 7, estimate: 3 }), issue("O-2", { sprintId: 7, estimate: 1.5 })];
+  const sprint = {
+    id: 7,
+    name: "S7",
+    state: "active" as const,
+    startAt: at(19, 9),
+    endAt: at(23, 18),
+    completedAt: null,
+    clean: null,
+  };
+  const moves = finished.flatMap((i, n) => [
+    move(i.key, at(5, 10), "To Do", "In Progress"),
+    move(i.key, at(6 + n, 12), "In Progress", "Done"),
+  ]);
+  const data = (field: boolean) =>
+    snap({
+      issues: [...finished, ...open].map((i) => (field ? { ...i, points: 8 } : { ...i, estimate: null })),
+      transitions: moves,
+      sprints: [sprint],
+      settings: { ...snap().settings, estimateField: field ? { id: "customfield_9", name: "Estimate" } : null },
+    });
+
+  it.each([
+    ["days", true, 4.5],
+    ["tickets", false, 2],
+  ] as const)("never says points when counting %s", (unit, field, total) => {
+    const s = data(field);
+    // Stray story points must not bring points back when a field is picked.
+    expect(sizing(s).unit).toBe(unit);
+    const plan = planSprint(s, { start: d(19), end: d(23), sprintId: 7 }, now);
+    const person = plan.members[0] as MemberPlan;
+    expect(person.basis).toBe("own");
+    const burn = burndown(s, sprint, now);
+    expect(burn?.total).toBe(total);
+    const load = plan.assigned + plan.unassigned;
+    const text = [
+      ...plan.advice.map((a) => `${a.title} ${a.detail}`),
+      loadFacts(person, true, unit),
+      loadWords("S7", load, plan, unit).verdict,
+      loadWords("S7", load, plan, unit).title,
+      sprintWords("S7", plan, 3, unit).left,
+      renderToStaticMarkup(createElement(LoadBar, { load, likely: 4, high: 5, over: false, unit })),
+      renderToStaticMarkup(
+        createElement(Burndown, { total, ideal: [total, 0], actual: [total], carry: 1, unit }),
+      ).replace(/ points="[^"]*"/g, ""),
+      renderToStaticMarkup(
+        createElement(WeeklyTrend, { points: [{ weekStart: d(5), issues: 2, points: 4, medianCycle: 1 }], unit }),
+      ),
+    ].join("\n");
+    expect(text).not.toMatch(/\bpoints?\b/i);
+  });
+});
+
+describe("sprintGap", () => {
+  const good = { source: "jira" as const, ok: true, message: "", finishedAt: at(5), id: 1 };
+  const jira = { demo: false, connected: true, lastSync: good, lastGood: good };
+  const sprint = {
+    id: 7,
+    name: "S7",
+    state: "active" as const,
+    startAt: at(5),
+    endAt: at(16),
+    completedAt: null,
+    clean: null,
+  };
+  const title = (s: Snapshot, over: Partial<typeof jira> = {}) => sprintGap(s, { ...jira, ...over })?.title ?? null;
+
+  it("names the first thing that is missing", () => {
+    const s = snap();
+    expect(title(s, { connected: false })).toBe("Jira is not connected");
+    const never = null as never;
+    const failed = { ...good, ok: false, message: "No" };
+    expect(title(s, { lastGood: never })).toBe("Jira is not synced yet");
+    expect(title(s, { lastGood: never, lastSync: failed })).toBe("Jira sync failed: No");
+    expect(title(s)).toBe("No board set");
+    expect(title(snap({ settings: { ...s.settings, jiraBoardId: 3 } }))).toBe("The board has no sprints");
+    expect(title(snap({ sprints: [{ ...sprint, state: "future" }] }))).toBe("No sprint is running");
+    expect(title(snap({ sprints: [sprint] }))).toBe("This sprint has no tickets");
+    expect(title(snap({ sprints: [sprint], issues: [issue("A-1", { sprintId: 7 })] }))).toBeNull();
   });
 });
 

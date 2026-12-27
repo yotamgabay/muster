@@ -16,7 +16,7 @@ function points(n: number): WeekPoint[] {
 
 /** For each chart (points, then cycle time), the class list of the date in every column; null where there is none. */
 function labels(n: number): (string | null)[][] {
-  const html = renderToStaticMarkup(createElement(WeeklyTrend, { points: points(n) }));
+  const html = renderToStaticMarkup(createElement(WeeklyTrend, { points: points(n), unit: "points" }));
   return html
     .split("<ol")
     .slice(1)
