@@ -172,8 +172,30 @@ function reviewLine(r: ReviewFigures): string {
   return `${r.reviewsGiven} reviews given, ${r.commentsGiven} comments given, ${r.commentsReceived} comments received, ${r.unanswered} unanswered`;
 }
 
-/** The part's heading: its source (with the mark), the period, and every note. */
-function Heading({ part, dates, names }: { part: Part; dates: string; names: Names }) {
+/** Tickets and pulls can hold open work, and only finished work is known for past days (see `currentOnly`). */
+const hasOpenWork = (answer: Answer): boolean =>
+  (answer.query.what === "tickets" || answer.query.what === "pulls") &&
+  !answer.notes.some((n) => n.code === "currentOnly");
+
+/** Only open work is listed: it is shown as it stands now, whatever the period. */
+function openOnly(answer: Answer): boolean {
+  if (!hasOpenWork(answer)) return false;
+  const { states, quietDays } = answer.query;
+  return states.length === 0 ? quietDays !== null : !states.includes("finished");
+}
+
+/** The date line: the period's range, or what open work shows instead of it. */
+function datesLine(answer: Answer, range: string): string {
+  if (openOnly(answer)) return "Open now, whatever the period";
+  // A single state is "finished" here (open-only returned above), so only several states, or none, show both.
+  if (hasOpenWork(answer) && answer.query.states.length !== 1) {
+    return `Finished ${range}, and open work as it stands now`;
+  }
+  return range;
+}
+
+/** The part's heading: its source (with the mark), the date line, and every note. */
+function Heading({ part, range, names }: { part: Part; range: string; names: Names }) {
   const from = SOURCE_FROM[part.source];
   return (
     <div>
@@ -181,7 +203,7 @@ function Heading({ part, dates, names }: { part: Part; dates: string; names: Nam
         {`From ${part.source}`}
         {from !== null && <SourceMark from={from} />}
       </h3>
-      <p className="text-sm text-dim">{dates}</p>
+      <p className="text-sm text-dim">{datesLine(part.answer, range)}</p>
       {part.answer.notes.length > 0 && (
         <ul className="mt-2 grid gap-1 text-sm text-dim">
           {part.answer.notes.map((n) => (
@@ -411,15 +433,17 @@ export function AskAnswer({
 }) {
   const names: Names = new Map(members.map((m) => [m.id, m.name] as const));
   const { period, parts } = response;
-  const dates = `${formatDay(period.start)} to ${formatDay(period.end)}`;
+  const range = `${formatDay(period.start)} to ${formatDay(period.end)}`;
   const combined = view === "sideBySide" || view === "timeline";
+  const emptyText = (open: boolean) =>
+    open ? "Nothing to show for this filter now." : "Nothing found for this period.";
   return (
     <div className="grid gap-5">
       {combined
-        ? parts.map((p) => <Heading key={p.source} part={p} dates={dates} names={names} />)
+        ? parts.map((p) => <Heading key={p.source} part={p} range={range} names={names} />)
         : parts.map((p) => (
             <section key={p.source} className="min-w-0">
-              <Heading part={p} dates={dates} names={names} />
+              <Heading part={p} range={range} names={names} />
               {view === "chart" ? (
                 <ChartBody answer={p.answer} names={names} />
               ) : p.answer.query.what === "reviews" ? (
@@ -427,12 +451,14 @@ export function AskAnswer({
               ) : (
                 <ListBody answer={p.answer} names={names} />
               )}
-              {isEmpty(p.answer) && <p className="text-dim">Nothing found for this period.</p>}
+              {isEmpty(p.answer) && <p className="text-dim">{emptyText(openOnly(p.answer))}</p>}
             </section>
           ))}
       {view === "sideBySide" && <SideBySide parts={parts} names={names} />}
       {view === "timeline" && <Timeline parts={parts} names={names} />}
-      {combined && parts.every((p) => isEmpty(p.answer)) && <p className="text-dim">Nothing found for this period.</p>}
+      {combined && parts.every((p) => isEmpty(p.answer)) && (
+        <p className="text-dim">{emptyText(parts.every((p) => openOnly(p.answer)))}</p>
+      )}
     </div>
   );
 }
