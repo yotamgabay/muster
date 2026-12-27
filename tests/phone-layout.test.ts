@@ -20,15 +20,15 @@ describe("phone layout", () => {
     expect(read("../src/app/page.tsx")).toContain("xl:grid-cols-[");
   });
 
-  it("lets the team table scroll inside its own box, and orders attention, team, then the right column", () => {
+  it("lets the Today table scroll inside its own box, and orders the table before the sprint and the Away card", () => {
     const page = read("../src/app/page.tsx");
     const today = read("../src/app/today.tsx");
     expect(today).toContain("overflow-x-auto");
-    const attention = page.indexOf("<AttentionList");
-    const team = page.indexOf("<TeamTable");
-    const right = page.indexOf("Plan next");
-    expect(attention).toBeGreaterThan(-1);
-    expect(attention).toBeLessThan(team);
-    expect(team).toBeLessThan(right);
+    const table = page.indexOf("<TodayTable");
+    const plan = page.indexOf("Plan next");
+    const away = page.indexOf("<AwayCard");
+    expect(table).toBeGreaterThan(-1);
+    expect(table).toBeLessThan(plan);
+    expect(plan).toBeLessThan(away);
   });
 });

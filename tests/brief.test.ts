@@ -9,8 +9,8 @@ import {
   standupText,
   talkingPoints,
   teamGroups,
-  teamRows,
   thinDays,
+  todayPeople,
   todayText,
   workItems,
 } from "@/lib/brief";
@@ -183,10 +183,10 @@ it("keeps a ticket in a waiting status on every screen, aged from the move into 
   );
   expect(items).toContainEqual(expect.objectContaining({ kind: "slow", title: "A-0 Thing" }));
 
-  const row = teamRows(s, now).find((r) => r.member.id === 1)!;
-  expect(row.task?.issue.key).toBe("A-1");
-  expect(row.task?.blockedSince).not.toBeNull();
-  expect(row.over).toBe(false);
+  const rows = todayPeople(s, now).find((p) => p.member?.id === 1)!.rows;
+  expect(rows[0]?.ticket).toBe("A-1");
+  expect(rows[0]?.state).toBe("blocked");
+  expect(rows[0]?.over).toBe(false);
 
   const st = standup(s, now);
   expect(st.rows[0]!.now.map((f) => f.issue.key)).toContain("A-1");
