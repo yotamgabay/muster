@@ -182,7 +182,7 @@ export function score(reference: Ref[], turns: Turn[]): Score {
     split: share(split),
     lines: share(lines),
     wrong: share(merged + split + lines),
-    uncovered: (scored + uncovered) > 0 ? uncovered / (scored + uncovered) : 0,
+    uncovered: scored + uncovered > 0 ? uncovered / (scored + uncovered) : 0,
     found: voices.length,
     real: people.length,
     scored,
