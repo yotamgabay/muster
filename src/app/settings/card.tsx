@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { Button, Panel } from "@/components/ui";
@@ -22,10 +23,20 @@ export function ConnectionCard({
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  // A link such as /settings#llm opens the form straight away, as the page used to show it.
+  const params = useSearchParams();
+  // A link such as /settings#llm opens the form straight away, as the page used to show it. The URL changes
+  // without a new mount when the link is pressed on Settings, so params is a dep to run this again then.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: params is a signal that the URL changed, not a value read here
   useEffect(() => {
     if (id && window.location.hash === `#${id}`) setOpen(true);
-  }, [id]);
+  }, [id, params]);
+  // Closing the form drops its hash, so the next press of the link is a real URL change.
+  const close = () => {
+    setOpen(false);
+    if (id && window.location.hash === `#${id}`) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  };
   return (
     <div id={id} className="h-full scroll-mt-8">
       <Panel title={name} note={connected ? "Connected" : "Not connected"} className="h-full">
@@ -43,7 +54,7 @@ export function ConnectionCard({
         )}
         <Button onClick={() => setOpen(true)}>{connected ? `Manage ${name}` : `Set up ${name}`}</Button>
       </Panel>
-      <Dialog open={open} onClose={() => setOpen(false)} title={name} keepMounted>
+      <Dialog open={open} onClose={close} title={name} keepMounted>
         {children}
       </Dialog>
     </div>
