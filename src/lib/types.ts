@@ -68,6 +68,8 @@ export interface PullRequest {
   author: string;
   createdAt: string;
   firstReviewAt: string | null;
+  /** Last time it was marked ready for review. Filled when the snapshot loads, never stored in the pull table. */
+  readyAt?: string | null;
   mergedAt: string | null;
   closedAt: string | null;
   additions: number;

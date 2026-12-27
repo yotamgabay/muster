@@ -68,3 +68,62 @@ it("keeps settings and secrets, readable by the owner only", () => {
   expect(db.hasSecret("jiraToken")).toBe(false);
   if (process.platform !== "win32") expect(statSync(join(dir, "muster.db")).mode & 0o777).toBe(0o600);
 });
+
+it("counts a pull waiting for review from ready time, not from a review made while it was a draft", async () => {
+  const { waitingForReview } = await import("@/lib/brief");
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString();
+  const pull = {
+    id: "acme/app#7",
+    repo: "acme/app",
+    number: 7,
+    title: "Draft, then ready",
+    author: "g1",
+    createdAt: at(5, 9),
+    firstReviewAt: at(5, 18),
+    mergedAt: null,
+    closedAt: null,
+    additions: 4,
+    deletions: 1,
+    draft: false,
+    issueKey: null,
+    url: "https://github.com/acme/app/pull/7",
+  };
+  const member = { ...ana, id: 1, githubLogin: "g1" };
+  db.saveGithub({
+    pulls: [pull],
+    users: [],
+    activity: [
+      {
+        pullId: pull.id,
+        readyAt: at(6, 9),
+        requests: [],
+        reviews: [{ author: "bob", state: "commented", at: at(5, 18) }],
+        comments: [],
+        commits: [],
+      },
+    ],
+  });
+  const waiting = waitingForReview({ ...db.loadSnapshot(), members: [member] }, new Date(2026, 0, 7, 10));
+  expect(waiting).toHaveLength(1);
+  expect(waiting[0]?.days).toBeGreaterThanOrEqual(1);
+  expect(waiting[0]?.days).toBeLessThan(1.5);
+
+  db.saveGithub({
+    pulls: [pull],
+    users: [],
+    activity: [
+      {
+        pullId: pull.id,
+        readyAt: at(6, 9),
+        requests: [],
+        reviews: [
+          { author: "bob", state: "commented", at: at(5, 18) },
+          { author: "bob", state: "approved", at: at(6, 12) },
+        ],
+        comments: [],
+        commits: [],
+      },
+    ],
+  });
+  expect(waitingForReview({ ...db.loadSnapshot(), members: [member] }, new Date(2026, 0, 7, 10))).toEqual([]);
+});
