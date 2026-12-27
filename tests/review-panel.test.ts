@@ -137,7 +137,8 @@ it("shows ＝ for a response time that reads the same in words, even when the ra
 });
 
 /** One tile's HTML, from its label to the end of its list item. */
-const tile = (html: string, label: string) => html.slice(html.indexOf(label), html.indexOf("</li>", html.indexOf(label)));
+const tile = (html: string, label: string) =>
+  html.slice(html.indexOf(label), html.indexOf("</li>", html.indexOf(label)));
 const read = { total: 1, unread: 0 };
 const unread = { total: 1, unread: 1 };
 

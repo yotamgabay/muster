@@ -226,11 +226,7 @@ export function ReviewPanel({
           ) : (
             !earlierUsable && (
               <Note label="No comparison">
-                {before && period.comparable
-                  ? NO_EARLIER_DATA
-                  : period.resync
-                    ? NO_COMPARISON_RESYNC
-                    : NO_COMPARISON}
+                {before && period.comparable ? NO_EARLIER_DATA : period.resync ? NO_COMPARISON_RESYNC : NO_COMPARISON}
               </Note>
             )
           )}
