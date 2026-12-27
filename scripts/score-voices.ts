@@ -148,6 +148,22 @@ async function main(dir: string, variant: string) {
     const meetings = MEETINGS.map((id) => load(dir, id, work));
     // Time spent finding the voices, and the audio that took it: the speed is their ratio.
     const timing = { took: 0, audio: 0 };
+    // One extractor and one speech finder per model file, for all meetings: each new one keeps its model in memory.
+    const readers = new Map<
+      string,
+      { extractor: InstanceType<Sherpa["SpeakerEmbeddingExtractor"]>; speechIn: ReturnType<typeof speechFinder> }
+    >();
+    const readerOf = (file: string) => {
+      let reader = readers.get(file);
+      if (!reader) {
+        reader = {
+          extractor: new sherpa.SpeakerEmbeddingExtractor({ model: file, numThreads: 1 }),
+          speechIn: speechFinder(sherpa, models),
+        };
+        readers.set(file, reader);
+      }
+      return reader;
+    };
     const memo = new Map<string, Promise<Print[][]>>();
     // Prints are taken once per meeting and print model, and shared by every setting that uses them.
     const printsOf = (m: Loaded, file: string) => {
@@ -157,8 +173,7 @@ async function main(dir: string, variant: string) {
         got = (async () => {
           console.error(`${m.id}: taking prints from ${file}`);
           const started = performance.now();
-          const extractor = new sherpa.SpeakerEmbeddingExtractor({ model: file, numThreads: 1 });
-          const speechIn = speechFinder(sherpa, models);
+          const { extractor, speechIn } = readerOf(file);
           const out: Print[][] = [];
           for await (const block of blocks(m.pcm, 0, 1))
             out.push(hearPrints(extractor, speechIn, block.samples, block.at));
@@ -170,19 +185,30 @@ async function main(dir: string, variant: string) {
       }
       return got;
     };
+    // One diarizer per embedding model; the settings change only its clustering.
+    const diarizers = new Map<string, InstanceType<Sherpa["OfflineSpeakerDiarization"]>>();
+    const diarizerOf = (embedding: string) => {
+      let sd = diarizers.get(embedding);
+      if (!sd) {
+        sd = new sherpa.OfflineSpeakerDiarization({
+          segmentation: { pyannote: { model: join(dir, "sherpa-onnx-pyannote-segmentation-3-0", "model.onnx") } },
+          embedding: { model: embedding },
+          clustering: { numClusters: -1, threshold: 0.5 },
+          minDurationOn: 0.3,
+          minDurationOff: 0.5,
+        });
+        diarizers.set(embedding, sd);
+      }
+      return sd;
+    };
     const diarize = (m: Loaded, embedding: string, clusters: number, threshold: number): Turn[] => {
       console.error(`${m.id}: diarizing with ${embedding}, threshold ${threshold}`);
       const pcm16 = readWav(m.wav);
       const samples = new Float32Array(pcm16.length);
       for (let i = 0; i < pcm16.length; i++) samples[i] = (pcm16[i] ?? 0) / 32768;
+      const sd = diarizerOf(embedding);
+      sd.setConfig({ clustering: { numClusters: clusters, threshold } });
       const started = performance.now();
-      const sd = new sherpa.OfflineSpeakerDiarization({
-        segmentation: { pyannote: { model: join(dir, "sherpa-onnx-pyannote-segmentation-3-0", "model.onnx") } },
-        embedding: { model: embedding },
-        clustering: { numClusters: clusters, threshold },
-        minDurationOn: 0.3,
-        minDurationOff: 0.5,
-      });
       const turns = sd.process(samples).map(({ start, end, speaker }) => ({ start, end, speaker }));
       timing.took += (performance.now() - started) / 1000;
       timing.audio += m.seconds;

@@ -45,6 +45,9 @@ jobs:
           curl --fail --location --retry 3 -o "$RUNNER_TEMP/segmentation/segmentation.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2"
           tar -xjf "$RUNNER_TEMP/segmentation/segmentation.tar.bz2" -C "$RUNNER_TEMP/segmentation"
           mv "$RUNNER_TEMP/segmentation/sherpa-onnx-pyannote-segmentation-3-0" .
+          # The app's models are fetched here, not by the scoring steps: their progress lines would go into the summary.
+          cd "$GITHUB_WORKSPACE"
+          node --input-type=module -e "import { getModels } from './src/worker/transcribe.ts'; await getModels(process.argv[1], ['speech', 'voices'])" "$RUNNER_TEMP/voice-data"
 
       - name: Say what is measured
         run: echo "Far microphone, English, not Hebrew. The app itself is not changed by this job." >> "$GITHUB_STEP_SUMMARY"

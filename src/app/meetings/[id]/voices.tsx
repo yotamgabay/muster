@@ -15,7 +15,14 @@ export interface VoiceRow {
 const OTHER = "other";
 
 function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number; name: string }[]; from: Mode }) {
-  const [choice, setChoice] = useState(voice.memberId ? String(voice.memberId) : voice.name ? OTHER : "");
+  const saved = voice.memberId ? String(voice.memberId) : voice.name ? OTHER : "";
+  const [choice, setChoice] = useState(saved);
+  const [was, setWas] = useState(saved);
+  // A merge can give this voice a name it did not have: the select follows the saved choice, without a new mount.
+  if (was !== saved) {
+    setWas(saved);
+    setChoice(saved);
+  }
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const save = (memberId: number | null, name: string) =>
@@ -50,6 +57,7 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
       </select>
       {choice === OTHER && (
         <input
+          key={voice.name}
           aria-label={`Name for ${voice.label}`}
           placeholder="Their name"
           dir="auto"

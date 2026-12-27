@@ -132,7 +132,7 @@ function TranscriptLines({
                 <button
                   type="button"
                   data-fix={l.n}
-                  aria-label={`Change who said line ${l.n}`}
+                  aria-label={`${who}: Change who said line ${l.n}`}
                   className="max-w-full truncate text-start hover:underline"
                 >
                   <bdi>{who}</bdi>

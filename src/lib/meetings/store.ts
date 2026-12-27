@@ -155,6 +155,9 @@ export function meetingOfVoice(id: number): number | null {
   return row ? row.meetingId : null;
 }
 
+/** Parts are filed under their first line; corrections from here up, so both kinds fit in one list. */
+export const FIX_FROM = 1_000_000;
+
 /**
  * Lines `first` to `last` of a meeting go to one of its voices, or to a new voice when `voiceId` is null. A voice that
  * loses its last line goes too, unless it has a name, a person or a task. False when there is no such line, or the
@@ -202,6 +205,8 @@ export function moveLines(meetingId: number, first: number, last: number, voiceI
        AND NOT EXISTS (SELECT 1 FROM meeting_line WHERE voiceId=?) AND NOT EXISTS (SELECT 1 FROM meeting_point WHERE voiceId=?)`,
     );
     for (const id of givers) emptied.run(id, meetingId, id, id);
+    // Notes of a stopped summary name the speakers as they were; the notes are written again. Corrections stay.
+    if (givers.length) d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
     return true;
   });
 }
@@ -220,6 +225,8 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
     d.prepare("UPDATE meeting_point SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
     if (into.memberId === null && into.name === "")
       d.prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(from.memberId ?? null, from.name ?? "", intoId);
+    // Notes of a stopped summary name the speakers as they were; the notes are written again. Corrections stay.
+    d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(from.meetingId, FIX_FROM);
     // Last: the lines of this voice would go with it.
     d.prepare("DELETE FROM voice WHERE id=?").run(fromId);
     return true;

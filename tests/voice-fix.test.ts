@@ -103,3 +103,23 @@ describe("moving lines by hand", () => {
     expect(store.listVoices(other)[0]).toMatchObject({ label: "S1" });
   });
 });
+
+describe("a stopped summary after a fix", () => {
+  it("writes the notes again after lines move or voices merge, and keeps the corrections", async () => {
+    const id = (await actions.importMeeting(about, transcript())).id!;
+    const [s1, s2, s3] = store.listVoices(id).map((v) => v.id);
+    const stopped = () => {
+      store.startJob("live", id, 2, true);
+      store.savePart("live", id, 1, "notes of lines 1 to 3");
+      store.savePart("live", id, store.FIX_FROM + 1, "corrected line 1");
+      store.failJob("live", id, "Stopped.");
+    };
+    stopped();
+    expect((await actions.moveLines(id, 2, 2, s1!, "live")).ok).toBe(true);
+    expect([...store.savedParts("live", id).keys()]).toEqual([store.FIX_FROM + 1]);
+
+    stopped();
+    expect((await actions.mergeVoices(s2!, s3!, "live")).ok).toBe(true);
+    expect([...store.savedParts("live", id).keys()]).toEqual([store.FIX_FROM + 1]);
+  });
+});

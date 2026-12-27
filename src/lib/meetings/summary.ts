@@ -4,7 +4,17 @@ import { SyncError } from "../sync/http";
 import type { MeetingKind, MeetingLine, MeetingPoint } from "../types";
 import { type Asker, asker, isRemote } from "./models";
 import { ModelError } from "./ollama";
-import { failJob, finishJob, fixLines, savedParts, savePart, setRecording, startJob, stillRunning } from "./store";
+import {
+  failJob,
+  FIX_FROM,
+  finishJob,
+  fixLines,
+  savedParts,
+  savePart,
+  setRecording,
+  startJob,
+  stillRunning,
+} from "./store";
 
 /** Small enough for an 8k context even where Hebrew takes a token for every one or two letters. */
 const PART_CHARS = 7000;
@@ -222,8 +232,6 @@ interface Job {
 const shared = globalThis as { musterSummaries?: Map<string, AbortController> };
 shared.musterSummaries ??= new Map();
 const runs = shared.musterSummaries;
-/** Parts are filed under their first line; corrections from here up, so both kinds fit in one list. */
-const FIX_FROM = 1_000_000;
 
 /** Corrections change lengths, and with them where parts end. An answer only counts for exactly the same lines. */
 function savedFor(job: Job, key: number, lines: Said[]): { value: unknown } | null {
