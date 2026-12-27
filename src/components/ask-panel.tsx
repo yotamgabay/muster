@@ -74,8 +74,10 @@ interface Picked {
   scope: string;
   tile: string | null;
   openId: string | null;
+  /** Counts each press that names a row, so a press opens that row again after the lead closed it. */
+  asked: number;
 }
-const NO_PICK: Picked = { scope: "", tile: null, openId: null };
+const NO_PICK: Picked = { scope: "", tile: null, openId: null, asked: 0 };
 
 type Load =
   | { status: "loading" }
@@ -139,6 +141,7 @@ export function AskPanel({
       scope,
       tile: next.tile !== undefined ? next.tile : tile,
       openId: next.openId !== undefined ? next.openId : openId,
+      asked: next.openId !== undefined ? pick.asked + 1 : pick.asked,
     });
 
   useEffect(() => {
@@ -186,11 +189,14 @@ export function AskPanel({
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  // A row a follow-up opened is brought into view at once (no smooth scroll).
+  // A row a follow-up opened is opened again if the lead closed it, and brought into view at once (no smooth scroll).
   useEffect(() => {
     if (openId === null || load.status !== "ok") return;
-    document.querySelector(`[data-row="${CSS.escape(openId)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [openId, load]);
+    const row = document.querySelector<HTMLDetailsElement>(`[data-row="${CSS.escape(openId)}"]`);
+    if (!row) return;
+    row.open = true;
+    row.scrollIntoView({ block: "nearest" });
+  }, [openId, load, pick.asked]);
 
   const change = (next: Partial<Chips>) => {
     round.current++;

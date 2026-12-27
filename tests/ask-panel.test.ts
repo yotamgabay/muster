@@ -19,6 +19,7 @@ import {
   respond,
   viewsFor,
 } from "@/lib/ask-panel";
+import { formatDay } from "@/lib/dates";
 import { paletteItems } from "@/lib/palette";
 import type { Ticket } from "@/lib/tickets";
 import type { Member, PullRequest, Snapshot } from "@/lib/types";
@@ -523,6 +524,36 @@ describe("rows open to their facts and actions", () => {
 
     const opened = page([blocked], "tickets", "ticket-ORB-12");
     expect(opened).toMatch(/<details[^>]*data-row="ticket-ORB-12"[^>]*open=""/);
+  });
+
+  it("gives a meeting its day and open task, and a task its meeting day", () => {
+    const todo: AskItem = {
+      kind: "task",
+      memberId: 1,
+      day: "2026-01-13",
+      pointId: 3,
+      meetingId: 7,
+      title: "Sprint review",
+      text: "Write the demo",
+      done: false,
+      who: "Ana Levi",
+    };
+    const meetingItem: AskItem = {
+      kind: "meeting",
+      memberId: null,
+      day: "2026-01-13",
+      meetingId: 7,
+      title: "Sprint review",
+      meetingKind: "planning",
+      tasks: [todo],
+    };
+    const meetingHtml = page([meetingItem], "meetings");
+    expect(meetingHtml).toContain(formatDay("2026-01-13"));
+    expect(meetingHtml).toContain("Write the demo");
+    expect(meetingHtml).toContain("Open meeting");
+
+    const taskHtml = page([todo], "tasks");
+    expect(taskHtml).toContain(`Meeting day: ${formatDay("2026-01-13")}`);
   });
 
   it("animates rows only inside the no-preference media query", () => {

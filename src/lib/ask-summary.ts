@@ -4,6 +4,7 @@
  */
 import type { Answer, Item, State, TicketItem } from "./ask";
 import { type Chips, type Part, type Response, viewsFor } from "./ask-panel";
+import { formatDay } from "./dates";
 import { PRESENCE } from "./types";
 
 type Names = { id: number; name: string }[];
@@ -223,6 +224,7 @@ export function asText(sentence: string, response: Response, members: Names): st
   const names = new Map(members.map((m) => [m.id, m.name] as const));
   const who = (id: number | null): string => (id === null ? "Nobody" : (names.get(id) ?? "Former member"));
   const link = (url: string): string => (/^https:\/\//.test(url) ? ` ${url}` : "");
+  const on = (day: string | null): string => (day ? `, ${formatDay(day)}` : "");
   const lines: string[] = [sentence];
   for (const part of response.parts) {
     for (const i of part.answer.items) {
@@ -231,11 +233,11 @@ export function asText(sentence: string, response: Response, members: Names): st
       } else if (i.kind === "pull") {
         lines.push(`- ${i.title}: ${who(i.memberId)}, ${STATE_TEXT[i.state]}${link(i.url)}`);
       } else if (i.kind === "presence") {
-        lines.push(`- ${who(i.memberId)}: ${i.status}`);
+        lines.push(`- ${who(i.memberId)}: ${i.status}${on(i.day)}`);
       } else if (i.kind === "task") {
-        lines.push(`- ${i.text}: ${i.who || who(i.memberId)}, ${i.done ? "done" : "open"}`);
+        lines.push(`- ${i.text}: ${i.who || who(i.memberId)}, ${i.done ? "done" : "open"}${on(i.day)}`);
       } else {
-        lines.push(`- ${i.title}${i.tasks.length > 0 ? `: ${i.tasks.length} to do` : ""}`);
+        lines.push(`- ${i.title}${i.tasks.length > 0 ? `: ${i.tasks.length} to do` : ""}${on(i.day)}`);
       }
     }
     for (const r of part.answer.reviews?.rows ?? []) {

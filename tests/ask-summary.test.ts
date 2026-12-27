@@ -12,6 +12,7 @@ import type {
   What,
 } from "@/lib/ask";
 import { type Chips, DEFAULT_CHIPS, type Part, type Response } from "@/lib/ask-panel";
+import { formatDay } from "@/lib/dates";
 import { asText, filterResponse, followUps, summary, tiles } from "@/lib/ask-summary";
 import type { PresenceStatus, ReviewFigures, ReviewTotals } from "@/lib/types";
 
@@ -331,5 +332,27 @@ describe("asText", () => {
     const text = asText(summary(r, "team", names), r, names);
     expect(text).not.toContain("#sample-data");
     expect(text).not.toContain("http");
+  });
+
+  it("gives each presence day, task and meeting line its date", () => {
+    const offices = responseOf(
+      part(
+        "Muster",
+        answerOf("presence", [
+          { ...presence("office"), day: "2026-01-12" },
+          { ...presence("office"), day: "2026-01-13" },
+        ]),
+      ),
+    );
+    const [, first, second] = asText("s", offices, names).split("\n");
+    expect(first).toBe(`- Ana Levi: office, ${formatDay("2026-01-12")}`);
+    expect(second).toBe(`- Ana Levi: office, ${formatDay("2026-01-13")}`);
+    expect(first).not.toBe(second);
+
+    const tasks = responseOf(part("Muster", answerOf("tasks", [task(1, false)])));
+    expect(asText("s", tasks, names).split("\n")[1]).toBe(`- Task 1: Ana Levi, open, ${formatDay("2026-01-12")}`);
+
+    const meets = responseOf(part("Muster", answerOf("meetings", [meeting(7, [task(1, false)])])));
+    expect(asText("s", meets, names).split("\n")[1]).toBe(`- Meeting 7: 1 to do, ${formatDay("2026-01-13")}`);
   });
 });

@@ -173,9 +173,27 @@ function firstRows<T>(list: T[], limit: number, keyOf: (t: T) => string, openId?
 
 /** The facts under an opened row: the status, who, when, and for a ticket its last update and pull request. */
 function Facts({ item, names }: { item: Item; names: Names }) {
-  if (item.kind === "meeting") return null;
+  if (item.kind === "meeting") {
+    return (
+      <div className="grid gap-1">
+        {item.day && <p>{formatDay(item.day)}</p>}
+        {item.tasks.length > 0 && (
+          <ul className="grid gap-1">
+            {item.tasks.map((t) => (
+              <li key={t.pointId}>{`${t.text} · ${t.done ? "done" : "open"}${t.who ? ` · ${t.who}` : ""}`}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
   if (item.kind === "task") {
-    return <p>{`Status: ${item.done ? "done" : "open"}${item.who ? ` · Owner: ${item.who}` : ""}`}</p>;
+    return (
+      <>
+        {item.day && <p>{`Meeting day: ${formatDay(item.day)}`}</p>}
+        <p>{`Status: ${item.done ? "done" : "open"}${item.who ? ` · Owner: ${item.who}` : ""}`}</p>
+      </>
+    );
   }
   if (item.kind === "presence") return null;
   const person = item.memberId === null ? null : nameOf(names, item.memberId);
