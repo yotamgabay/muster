@@ -210,6 +210,17 @@ describe("remembering voices in the meetings", () => {
     expect(store.confirmVoice(999_999)).toBe(false);
   });
 
+  it("does not confirm a suggestion that was removed elsewhere (criterion 4)", () => {
+    const tia = person("Tia");
+    const base = meeting(talk([P([1, 0, 0])]));
+    store.nameVoice(voicesOf(base)[0]!.id, { member: member(tia) });
+    const later = meeting(talk([P([1, 0.05, 0])]));
+    const v = voicesOf(later)[0]!;
+    store.nameVoice(v.id, { name: "" });
+    expect(store.confirmVoice(v.id)).toBe(false);
+    expect(voicesOf(later)[0]).toMatchObject({ memberId: null, name: "" });
+  });
+
   it("removes a suggestion, and renaming moves the print to the new person (criterion 5)", () => {
     const lee = person("Lee");
     const kim = person("Kim");

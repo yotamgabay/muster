@@ -183,9 +183,9 @@ export function nameVoice(id: number, who: { member: Member } | { name: string }
     return changed;
   });
 }
-/** The lead has checked a suggested name: it stays, and the voice's print counts from now on. False when no voice has that id. */
+/** The lead has checked a suggested name: it stays, and the voice's print counts from now on. False when there is no suggestion to confirm. */
 export function confirmVoice(id: number): boolean {
-  return Number(db().prepare("UPDATE voice SET suggested=0 WHERE id=?").run(id).changes) > 0;
+  return Number(db().prepare("UPDATE voice SET suggested=0 WHERE id=? AND suggested=1").run(id).changes) > 0;
 }
 
 /* Voice prints: kept on this computer only. Their rows never leave this file, except through the functions below. */
