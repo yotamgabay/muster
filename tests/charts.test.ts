@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { WeeklyTrend } from "@/components/charts";
-import { addDays } from "@/lib/dates";
+import { addDays, formatDay } from "@/lib/dates";
 import type { WeekPoint } from "@/lib/types";
 
 function points(n: number): WeekPoint[] {
@@ -66,4 +66,66 @@ it("labels every third week with 14 weeks, all right-aligned", () => {
 
 it("labels every second week with 9 weeks, the first one kept at the left edge", () => {
   expectThinned(9, [0, 2, 4, 6, 8]);
+});
+
+/**
+ * Renders two weeks (the first always has finished work) and returns, for the second week, the hover title
+ * and screen reader text of the work chart and the cycle chart, plus the visible figure of the work chart.
+ */
+function texts(week: Partial<WeekPoint>, unit: "days" | "tickets") {
+  const points: WeekPoint[] = [
+    { weekStart: "2026-01-05", issues: 1, points: 1, medianCycle: 1 },
+    { weekStart: "2026-01-12", issues: 9, points: 9, medianCycle: 2, ...week },
+  ];
+  const html = renderToStaticMarkup(createElement(WeeklyTrend, { points, unit }));
+  const [work = "", cycle = ""] = html.split("<ol").slice(1);
+  const pick = (ol: string, re: RegExp) => [...ol.matchAll(re)].map((m) => m[1]).slice(1);
+  return {
+    workTitle: pick(work, /<li title="([^"]*)"/g),
+    workSr: pick(work, /<span class="sr-only">([^<]*)</g),
+    cycleTitle: pick(cycle, /<li title="([^"]*)"/g),
+    cycleSr: pick(cycle, /<span class="sr-only">([^<]*)</g),
+    figure: pick(work, /text-center text-xs tabular-nums text-dim[^"]*">([^<]*)</g),
+  };
+}
+
+const prefix = `Week of ${formatDay(addDays("2026-01-05", 7))}: `;
+
+it("says the ticket count once in the work chart when counting tickets", () => {
+  const t = texts({ issues: 9, points: 9 }, "tickets");
+  expect(t.workTitle).toEqual([`${prefix}9 tickets finished`]);
+  expect(t.workSr).toEqual([`${prefix}9 tickets finished`]);
+  expect(t.figure).toEqual(["9"]);
+});
+
+it("uses the singular for one ticket", () => {
+  const t = texts({ issues: 1, points: 1 }, "tickets");
+  expect(t.workTitle).toEqual([`${prefix}1 ticket finished`]);
+  expect(t.workSr).toEqual([`${prefix}1 ticket finished`]);
+});
+
+it("reads zero tickets in a week with no finished work", () => {
+  const t = texts({ issues: 0, points: 0, medianCycle: null }, "tickets");
+  expect(t.workTitle).toEqual([`${prefix}0 tickets finished`]);
+  expect(t.workSr).toEqual([`${prefix}0 tickets finished`]);
+});
+
+it("counts estimated days with the finished count when counting days", () => {
+  const four = texts({ issues: 2, points: 4 }, "days");
+  expect(four.workTitle).toEqual([`${prefix}4 estimated days, 2 finished`]);
+  expect(four.workSr).toEqual([`${prefix}4 estimated days, 2 finished`]);
+  const one = texts({ issues: 2, points: 1 }, "days");
+  expect(one.workTitle).toEqual([`${prefix}1 estimated day, 2 finished`]);
+  expect(one.workSr).toEqual([`${prefix}1 estimated day, 2 finished`]);
+});
+
+it("keeps the cycle chart text as it was", () => {
+  for (const unit of ["tickets", "days"] as const) {
+    const t = texts({ issues: 9, points: 9, medianCycle: 2 }, unit);
+    expect(t.cycleTitle).toEqual([`${prefix}2.0 days median cycle, 9 finished`]);
+    expect(t.cycleSr).toEqual([`${prefix}2.0 days median cycle, 9 finished`]);
+  }
+  const empty = texts({ issues: 0, points: 0, medianCycle: null }, "tickets");
+  expect(empty.cycleTitle).toEqual([`${prefix}no finished work, 0 finished`]);
+  expect(empty.cycleSr).toEqual([`${prefix}no finished work, 0 finished`]);
 });
