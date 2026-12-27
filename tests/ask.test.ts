@@ -155,6 +155,10 @@ describe("parseQuery", () => {
       { ...base, what: "presence", quietDays: 3 },
       { ...base, what: "meetings", view: "chart" },
       { ...base, view: "pie" },
+      { ...base, view: { toString: 1 } },
+      { ...base, states: [{ toString: 1 }] },
+      { ...base, period: { start: "1969-12-31", end: "1969-12-31" } },
+      { ...base, period: { start: "9999-12-31", end: "9999-12-31" } },
     ];
     for (const input of bad) {
       const r = parseQuery(input, members);
@@ -183,7 +187,18 @@ describe("answer: tickets", () => {
     ];
     const r = answer(query(), data({ snapshot: snap({ issues }) }), NOW);
     expect(keysOf(r.items)).toEqual(["A-1", "A-3"]);
-    expect(r.groups[0]?.counts).toEqual({ finished: 2, inProgress: 0, blocked: 0 });
+    expect(r.groups[0]?.counts).toEqual({ finished: 2 });
+  });
+
+  it("gives no in-progress or blocked count for a past period, and says why", () => {
+    // Ana's ticket was in progress last week and is finished now: last week's state is not known, only the finish.
+    const issues = [issue("E-1", { status: "Done", statusCategory: "done", resolvedAt: at(13) })];
+    const transitions = [move("E-1", 6, "In Progress", "To Do")];
+    const r = answer(query(), data({ snapshot: snap({ issues, transitions }) }), NOW);
+    expect(r.items).toEqual([]);
+    expect(r.groups[0]?.counts).toEqual({ finished: 0 });
+    expect(r.groups[0]?.counts).not.toHaveProperty("inProgress");
+    expect(r.notes).toContainEqual({ code: "currentOnly" });
   });
 
   it("keeps blocked and in progress apart, and gives currentOnly for a past period", () => {
@@ -238,7 +253,7 @@ describe("answer: tickets", () => {
       NOW,
     );
     expect(withCy.groups.map((g) => g.name)).toEqual(["Ana", "Ben", "Cy"]);
-    expect(withCy.groups[1]?.counts).toEqual({ finished: 0, inProgress: 0, blocked: 0 });
+    expect(withCy.groups[1]?.counts).toEqual({ finished: 0 });
     expect(withCy.groups[2]?.counts).toBeNull();
     expect(withCy.notes).toContainEqual({ code: "notLinked", memberIds: [3] });
 
@@ -327,6 +342,32 @@ describe("answer: pulls", () => {
     expect(quiet[0]).toBeCloseTo(2.5);
     expect(r.notes).toContainEqual({ code: "unknownUpdate", count: 1 });
     expect(r.notes.map((n) => n.code)).toContain("activityOnly");
+  });
+
+  it("counts a pull from its creation or ready time, so a new pull is never quiet for days", () => {
+    const activity: PullActivity[] = [
+      {
+        // Opened today, with a commit from the 5th.
+        pullId: "a/b#5",
+        readyAt: null,
+        requests: [],
+        reviews: [],
+        comments: [],
+        commits: [{ at: at(5), checks: null, checkedAt: null }],
+      },
+      {
+        // Old, but marked ready today.
+        pullId: "a/b#6",
+        readyAt: at(14, 9),
+        requests: [],
+        reviews: [],
+        comments: [],
+        commits: [{ at: at(3), checks: null, checkedAt: null }],
+      },
+    ];
+    const s = snap({ pulls: [pr(5, { createdAt: at(14, 9) }), pr(6, { createdAt: at(2) })] });
+    const r = answer(query({ what: "pulls", period: CURRENT, quietDays: 2 }), data({ snapshot: s, activity }), NOW);
+    expect(r.items).toEqual([]);
   });
 });
 
@@ -427,6 +468,12 @@ describe("answer: meetings and tasks", () => {
 
     const two = answer(query({ what: "meetings", who: [2], period: wide }), s, NOW);
     expect(two.items.map((i) => (i.kind === "meeting" ? [i.meetingId, keysOf(i.tasks)] : null))).toEqual([[1, [2]]]);
+  });
+
+  it("lists open tasks from last week's meetings, with no currentOnly note", () => {
+    const r = answer(query({ what: "tasks", states: ["inProgress"], period: PAST }), s, NOW);
+    expect(keysOf(r.items)).toEqual([1, 3, 4]);
+    expect(r.notes.map((n) => n.code)).not.toContain("currentOnly");
   });
 });
 

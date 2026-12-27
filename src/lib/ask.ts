@@ -22,6 +22,7 @@ import type {
   Member,
   PresenceStatus,
   PullActivity,
+  PullRequest,
   ReviewFigures,
   ReviewTotals,
   Snapshot,
@@ -97,6 +98,7 @@ export function parseQuery(input: unknown, members: Member[]): ParseResult {
   if (periodExtra !== undefined) return fail(`Unknown field "${periodExtra}" in the period.`);
   const { start, end } = period;
   if (!isDay(start) || !isDay(end)) return fail("The period start and end must be days, as YYYY-MM-DD.");
+  if (start < "1970-01-01" || end > "2999-12-31") return fail("The period must be between 1970 and 2999.");
   if (start > end) return fail("The period starts after it ends.");
   const days = Math.round((fromDay(end).getTime() - fromDay(start).getTime()) / 864e5) + 1;
   if (days > MAX_PERIOD_DAYS) return fail("The period is longer than 366 days.");
@@ -116,7 +118,7 @@ export function parseQuery(input: unknown, members: Member[]): ParseResult {
   if (rawStates !== undefined) {
     if (!Array.isArray(rawStates)) return fail("States must be a list.");
     for (const st of rawStates) {
-      if (!isOneOf(STATES, st)) return fail(`Unknown state "${String(st)}".`);
+      if (!isOneOf(STATES, st)) return fail("Unknown state.");
       if (!allowedStates.includes(st)) return fail(`${what} cannot be filtered by ${st}.`);
     }
     states = [...new Set<State>(rawStates)];
@@ -134,9 +136,8 @@ export function parseQuery(input: unknown, members: Member[]): ParseResult {
 
   let view: View = "list";
   if (rawView !== undefined) {
-    if (!isOneOf(VIEWS, rawView) || !VIEWS_FOR[what].includes(rawView)) {
-      return fail(`${what} cannot be shown as ${String(rawView)}.`);
-    }
+    if (!isOneOf(VIEWS, rawView)) return fail("Unknown view.");
+    if (!VIEWS_FOR[what].includes(rawView)) return fail(`${what} cannot be shown as ${rawView}.`);
     view = rawView;
   }
 
@@ -247,21 +248,28 @@ function ticketLast(issue: Issue, moves: Map<string, number>): number | null {
   return Math.max(at, moves.get(issue.key) ?? at);
 }
 
-/** Latest reviews, comments, requests and commits on a pull request. null when none is known. */
-function activityLast(a: PullActivity): number | null {
-  let last: number | null = null;
+/**
+ * Latest of the pull request's creation, ready time, review requests, reviews, comments, commits and their checks.
+ * The creation time is always there, so this always has a time.
+ */
+function activityLast(p: PullRequest, a: PullActivity): number {
+  let last = Number.NEGATIVE_INFINITY;
   const see = (t: string | null | undefined) => {
-    if (!t) return;
-    const at = Date.parse(t);
-    if (Number.isFinite(at) && (last === null || at > last)) last = at;
+    const at = t ? Date.parse(t) : Number.NaN;
+    if (Number.isFinite(at) && at > last) last = at;
   };
+  see(p.createdAt);
+  see(a.readyAt);
   for (const r of a.requests) {
     see(r.at);
     see(r.removedAt);
   }
   for (const r of a.reviews) see(r.at);
   for (const c of a.comments) see(c.at);
-  for (const c of a.commits) see(c.at);
+  for (const c of a.commits) {
+    see(c.at);
+    see(c.checkedAt);
+  }
   return last;
 }
 
@@ -292,11 +300,13 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
       : query.quietDays !== null
         ? applicable.filter((st) => st !== "finished")
         : applicable;
-  const wantState = (st: State) => effective.includes(st);
+  // Muster only knows where open tickets and pulls stand now. Outside the current period, only finished ones are known.
+  const known: readonly State[] =
+    current || query.what === "tasks" ? effective : effective.filter((st) => st === "finished");
+  const wantState = (st: State) => known.includes(st);
 
   const notes: Note[] = [];
   const items: Item[] = [];
-  let currentHidden = false;
   const tallied = query.what === "tickets" || query.what === "pulls" || query.what === "tasks";
   const githubStart = addDays(
     today,
@@ -368,10 +378,6 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         day = f.devStartedAt ? toDay(new Date(f.devStartedAt)) : null;
       } else continue;
       if (!wantState(state)) continue;
-      if (state !== "finished" && !current) {
-        currentHidden = true;
-        continue;
-      }
       let quiet: number | null = null;
       if (query.quietDays !== null) {
         const last = ticketLast(issue, moves);
@@ -417,14 +423,10 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         day = toDay(new Date(p.createdAt));
       } else continue; // Closed without merging.
       if (!wantState(state)) continue;
-      if (state === "inProgress" && !current) {
-        currentHidden = true;
-        continue;
-      }
       let quiet: number | null = null;
       if (query.quietDays !== null) {
         const a = activity.get(p.id);
-        const last = a ? activityLast(a) : null;
+        const last = a ? activityLast(p, a) : null;
         if (last === null) {
           unknown++;
           continue;
@@ -506,17 +508,13 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         if (!wanted(owner)) continue;
         const state: State = pt.done ? "finished" : "inProgress";
         if (!wantState(state)) continue;
-        if (state === "inProgress" && !current) {
-          currentHidden = true;
-          continue;
-        }
         items.push(taskOf(pt, meeting, owner));
       }
     }
   }
 
   // Counts per person, from the items before any view drops some.
-  const countKeys: string[] = query.what === "presence" ? [...PRESENCE, "unmarked"] : [...effective];
+  const countKeys: string[] = query.what === "presence" ? [...PRESENCE, "unmarked"] : [...known];
   const zero = (): Record<string, number> => Object.fromEntries(countKeys.map((k) => [k, 0]));
   const tally = new Map<number | null, Record<string, number>>();
   if (tallied) {
@@ -553,7 +551,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     const missing = chosen.filter(needsLink).map((m) => m.id);
     if (missing.length > 0) notes.push({ code: "notLinked", memberIds: missing });
   }
-  if (currentHidden) notes.push({ code: "currentOnly" });
+  if (known.length < effective.length) notes.push({ code: "currentOnly" });
 
   // Order: timeline by day, then person, then key; other views by person (nobody last), then day, then key.
   const timeline = query.view === "timeline";
