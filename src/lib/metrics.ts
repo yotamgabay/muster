@@ -202,9 +202,9 @@ interface Settled {
   underWaySince: string | null;
 }
 
-/** The move into the trailing run of blocked statuses, or the creation time when no move says so. */
+/** The move into the trailing run of blocked statuses. The latest move when its name is not listed (renamed since), or the creation time without moves. */
 function blockedRunStart(moves: Transition[], blocked: Set<string>, createdAt: string): string {
-  let since = createdAt;
+  let since = moves.at(-1)?.at ?? createdAt;
   for (const t of [...moves].reverse()) {
     if (!blocked.has(norm(t.to))) break;
     since = t.at;

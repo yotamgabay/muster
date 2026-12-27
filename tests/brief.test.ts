@@ -195,6 +195,18 @@ it("keeps a ticket in a waiting status on every screen, aged from the move into 
   expect(ana.inProgress.map((f) => f.issue.key)).toContain("A-1");
 });
 
+it("ages a blocked ticket from its latest move when that status was renamed since", () => {
+  const s = base({
+    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
+    issues: [issue("A-1", { status: "Blocked", sprintId: 1, createdAt: at(1) })],
+    transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "Impediment" }],
+  });
+  const items = needsYou(s, null, now);
+  expect(items).toEqual([
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
+  ]);
+});
+
 it("lists a sprint ticket moved straight to Blocked, never in development, the same way", () => {
   const s = base({
     sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
