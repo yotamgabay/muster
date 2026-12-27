@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button, buttonClass, inputClass } from "@/components/ui";
 import type { Offer } from "@/lib/meetings/models";
 import type { JobView } from "@/lib/meetings/store";
@@ -11,27 +11,61 @@ import { useProgress } from "../use-progress";
 
 const FAILED = "That did not work. Is Muster still running?";
 
+/** Asks the browser, not the page, for the model list, so opening a meeting does not wait for LiteLLM. Not asked while a job runs or the transcript is written. */
+const fetchOffer = (): Promise<Offer> =>
+  fetch("/api/models")
+    .then((res) => res.json() as Promise<Offer>)
+    .catch((): Offer => ({ models: [], problem: FAILED }));
+
+export function SummaryOffer({
+  ask,
+  ...props
+}: Omit<Parameters<typeof Summarise>[0], "offer" | "onCheck"> & { ask: boolean }) {
+  const [offer, setOffer] = useState<Offer | null>(null);
+  useEffect(() => {
+    if (!ask) return;
+    let current = true;
+    fetchOffer().then((o) => current && setOffer(o));
+    return () => {
+      current = false;
+    };
+  }, [ask]);
+  const check = () => {
+    setOffer(null);
+    fetchOffer().then((o) => setOffer(o));
+  };
+  // Not asked (no transcript): show the no-model message, not a wait for a list that never comes.
+  return <Summarise {...props} offer={ask ? offer : { models: [], problem: "" }} onCheck={check} />;
+}
+
 export function Summarise({
   meetingId,
   job,
-  offer: { models, problem },
+  offer,
+  onCheck,
   preferred,
   again,
   unnamed,
 }: {
   meetingId: number;
   job: JobView | null;
-  offer: Offer;
+  /** null while the model list is being fetched. */
+  offer: Offer | null;
+  onCheck: () => void;
   preferred: string;
   again: boolean;
   unnamed: boolean;
 }) {
-  const router = useRouter();
-  const [model, setModel] = useState((models.find((m) => m.id === preferred) ?? models[0])?.id ?? "");
+  const models = offer?.models ?? [];
+  // Only the user's pick is kept. Until they pick, the preferred model, else the first one offered.
+  const [pick, setPick] = useState("");
+  const model = (models.find((m) => m.id === pick) ?? models.find((m) => m.id === preferred) ?? models[0])?.id ?? "";
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
   const [busy, start] = useTransition();
+  const router = useRouter();
   const running = job?.state === "running";
+  const said = job && (job.state === "stopped" ? "Muster was closed before the summary was finished." : job.message);
   useProgress(running);
   const run = (action: () => Promise<Result>) =>
     start(async () => {
@@ -53,7 +87,7 @@ export function Summarise({
       });
       const r = (await res.json()) as Result;
       setError(r.message);
-      // The job is running now, so the page can skip the model list. After a failure a refresh would ask LiteLLM again.
+      // A refresh no longer asks LiteLLM for models, so it is safe once the job is running.
       if (r.ok) router.refresh();
     } catch {
       setError(FAILED);
@@ -80,17 +114,25 @@ export function Summarise({
       </div>
     );
 
+  if (!offer)
+    return (
+      <div>
+        {said && <p className="mb-3">{said}</p>}
+        <p className="text-dim">Looking for models…</p>
+      </div>
+    );
+
   if (!models.length)
     return (
       <div>
         <p className="mb-3 max-w-[70ch] text-dim">
-          {problem || "Connect your LiteLLM server first. The text goes there only when you ask for a summary."}
+          {offer.problem || "Connect your LiteLLM server first. The text goes there only when you ask for a summary."}
         </p>
         <div className="flex flex-wrap gap-2">
           <Link href="/settings#llm" className={buttonClass.primary}>
             Open settings
           </Link>
-          <Button disabled={busy} onClick={() => router.refresh()}>
+          <Button disabled={busy} onClick={onCheck}>
             Check again
           </Button>
         </div>
@@ -100,11 +142,7 @@ export function Summarise({
   const half = job && job.done > 0;
   return (
     <div>
-      {job && (
-        <p className="mb-3">
-          {job.state === "stopped" ? "Muster was closed before the summary was finished." : job.message}
-        </p>
-      )}
+      {said && <p className="mb-3">{said}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {half && (
           <Button kind="primary" disabled={busy || starting} onClick={() => begin(false)}>
@@ -117,7 +155,7 @@ export function Summarise({
         <select
           aria-label="Model"
           value={model}
-          onChange={(e) => setModel(e.target.value)}
+          onChange={(e) => setPick(e.target.value)}
           className={`${inputClass} w-auto! max-w-full`}
         >
           {models.map((m) => (

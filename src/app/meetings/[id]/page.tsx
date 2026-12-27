@@ -6,7 +6,6 @@ import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getSettings, listMembers } from "@/lib/db";
-import { listModels } from "@/lib/meetings/models";
 import { RATE, soundBytes } from "@/lib/meetings/recording";
 import {
   getMeeting,
@@ -31,7 +30,7 @@ import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
 import { Replay } from "./replay";
 import { Sound } from "./sound";
-import { Summarise } from "./summarise";
+import { SummaryOffer } from "./summarise";
 import { Voices } from "./voices";
 
 type Props = { params: Promise<{ id: string }> };
@@ -257,16 +256,15 @@ export default async function MeetingPage({ params }: Props) {
     />
   );
   const writing = rec?.state === "working";
-  const offer = running || writing || !lines.length ? { models: [], problem: "" } : await listModels();
   const writer =
     writing && !running ? (
       <p className="text-dim">The transcript is being written. You can get the summary when it is done.</p>
     ) : (
-      <Summarise
+      <SummaryOffer
         key={job?.state ?? "none"}
         meetingId={m.id}
         job={job}
-        offer={offer}
+        ask={!(running || writing || !lines.length)}
         preferred={getSettings().summaryModel}
         again={!!m.summary}
         unnamed={unnamed > 0}

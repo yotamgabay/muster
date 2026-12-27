@@ -121,6 +121,20 @@ describe("POST /api/summary", () => {
   });
 });
 
+describe("the meeting page does not wait for the model list", () => {
+  it("opens a meeting with a transcript while LiteLLM never answers", async () => {
+    const id = store.addMeeting(about, transcript);
+    mocks.listModels.mockReturnValueOnce(new Promise<Offer>(() => {}));
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const opened = MeetingPage({ params: Promise.resolve({ id: String(id) }) }).then(() => "opened");
+    let timer!: ReturnType<typeof setTimeout>;
+    const late = new Promise<string>((done) => (timer = setTimeout(() => done("still waiting"), 1000)));
+    expect(await Promise.race([opened, late])).toBe("opened");
+    clearTimeout(timer);
+    store.deleteMeeting(id);
+  });
+});
+
 describe("the summary start is a route, not a server action", () => {
   it("exports no startSummary from the meeting actions", () => {
     expect(actions).not.toHaveProperty("startSummary");
@@ -130,7 +144,7 @@ describe("the summary start is a route, not a server action", () => {
     const id = store.addMeeting(about, transcript);
     const fetched = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal("fetch", fetched);
-    const props = { meetingId: id, job: null, offer, preferred: "", again: false, unnamed: false };
+    const props = { meetingId: id, job: null, offer, onCheck: () => {}, preferred: "", again: false, unnamed: false };
     const slots: unknown[] = [];
     const write = () =>
       elements(render(Summarise, props, slots)).find(
