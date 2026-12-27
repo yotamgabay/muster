@@ -152,8 +152,13 @@ it("focus moves to the monkey before Ask Shlomi from a heads-up opens the panel"
   hooks.cursor = 0;
   // The root is the wrapper: its second child is the bubble, whose Ask Shlomi button calls onAsk.
   const tree = Monkey() as unknown as { props: { children: { props: { onAsk: () => void } }[] } };
-  tree.props.children[1].props.onAsk();
+  const bubble = tree.props.children[1];
+  if (bubble === undefined) throw new Error("bubble not rendered");
+  bubble.props.onAsk();
   expect(focus).toHaveBeenCalledTimes(1);
-  expect(focus.mock.invocationCallOrder[0]).toBeLessThan(dispatch.mock.invocationCallOrder[0]);
+  const focusedAt = focus.mock.invocationCallOrder[0];
+  const askedAt = dispatch.mock.invocationCallOrder[0];
+  if (focusedAt === undefined || askedAt === undefined) throw new Error("focus or Ask Shlomi not called");
+  expect(focusedAt).toBeLessThan(askedAt);
   expect(hooks.slots[0]).toBeNull();
 });
