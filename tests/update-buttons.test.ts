@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement } from "react";
 import { expect, it, vi } from "vitest";
-import { UpdatePanel } from "@/components/update";
 import { Button } from "@/components/ui";
+import { UpdatePanel } from "@/components/update";
 
 // There is no DOM here, so the components are called by hand. Each call keeps its state in its own slots, which the mocked hooks reuse.
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, effects: [] as (() => unknown)[] }));
