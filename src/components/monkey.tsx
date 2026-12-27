@@ -477,7 +477,7 @@ export function HeadsUpBubble({
   return (
     <div
       role="status"
-      className={`absolute left-1/2 z-20 max-h-[60vh] w-[152px] -translate-x-1/2 overflow-auto break-words rounded-[10px] bg-ink p-3 text-sm text-panel ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
+      className={`absolute left-1/2 z-20 max-h-[60vh] w-[152px] -translate-x-1/2 overflow-auto break-words rounded-[10px] bg-ink text-panel p-3 text-sm ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
     >
       <p>{item.text}</p>
       {external ? (
