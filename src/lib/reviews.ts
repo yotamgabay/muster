@@ -637,7 +637,11 @@ export function reviewPage(
   };
 
   // Sizes: merged in the range, by lines changed.
-  const bucketOf = (lines: number) => Math.max(0, SIZES.findIndex(([, max]) => lines <= max));
+  const bucketOf = (lines: number) =>
+    Math.max(
+      0,
+      SIZES.findIndex(([, max]) => lines <= max),
+    );
   const merged = team
     .filter((t) => t.item.p.mergedAt && inRange(t.item.p.mergedAt))
     .map((t) => ({ bucket: bucketOf(t.item.p.additions + t.item.p.deletions), hours: t.mergeHours }));

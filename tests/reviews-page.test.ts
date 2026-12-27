@@ -357,7 +357,9 @@ describe("Reviews page", () => {
     db.saveGithub({
       pulls: [pull("acme/web#1", { createdAt: ago(10), mergedAt: ago(8), closedAt: ago(8) })],
       users: [],
-      activity: [activity("acme/web#1", { readyAt: ago(10), reviews: [{ author: "ana", state: "approved", at: ago(9) }] })],
+      activity: [
+        activity("acme/web#1", { readyAt: ago(10), reviews: [{ author: "ana", state: "approved", at: ago(9) }] }),
+      ],
       historyDays: 90,
     });
     expect(await page()).toContain("Link their GitHub logins");
@@ -390,4 +392,3 @@ describe("Reviews page", () => {
     expect(nav).toContain('href="/reviews"');
   });
 });
-

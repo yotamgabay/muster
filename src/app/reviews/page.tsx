@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bar, Legend, TextLink } from "@/components/charts";
-import {
-  formatHours,
-  NO_COMPARISON,
-  NO_COMPARISON_RESYNC,
-  PARTIAL,
-  PARTIAL_RESYNC,
-} from "@/components/reviews";
 import { ReviewGridTable, WeekColumns } from "@/components/review-charts";
+import { formatHours, NO_COMPARISON, NO_COMPARISON_RESYNC, PARTIAL, PARTIAL_RESYNC } from "@/components/reviews";
 import { SourceMark } from "@/components/source";
 import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
@@ -185,12 +179,7 @@ export default async function ReviewsPage({
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <div>
               <h3 className="mb-2 text-sm font-medium">Median time to first review, by week</h3>
-              <WeekColumns
-                weeks={page.weekly}
-                pick={(w) => w.firstReview}
-                what="to first review"
-                color="bg-brand"
-              />
+              <WeekColumns weeks={page.weekly} pick={(w) => w.firstReview} what="to first review" color="bg-brand" />
             </div>
             <div>
               <h3 className="mb-2 text-sm font-medium">Median time to merge, by week</h3>
@@ -222,11 +211,7 @@ export default async function ReviewsPage({
           note="Listed by name. Nothing is ranked."
           className="xl:col-span-2"
         >
-          <PeopleTable
-            figures={figures}
-            before={before}
-            names={new Map(s.members.map((m) => [m.id, m.name]))}
-          />
+          <PeopleTable figures={figures} before={before} names={new Map(s.members.map((m) => [m.id, m.name]))} />
         </Panel>
 
         <Panel
@@ -302,7 +287,9 @@ function WhereTime({ totals, before }: { totals: ReviewTotals; before: ReviewTot
       <ul className="mt-4 grid gap-3 sm:grid-cols-3">
         {parts.map(([name, , k]) => {
           const now = share(h[k], sum, totals.closed);
-          const prev = before ? share(before.hours[k], before.hours.reviewer + before.hours.author + before.hours.checks, before.closed) : null;
+          const prev = before
+            ? share(before.hours[k], before.hours.reviewer + before.hours.author + before.hours.checks, before.closed)
+            : null;
           return (
             <li key={k}>
               <p className="text-sm text-dim">{name}</p>
@@ -434,7 +421,12 @@ function SizesChart({ page }: { page: ReviewPage }) {
                 {z.n > 0 && z.n < FEW && <span className="text-dim">, too few to judge</span>}
               </span>
             </div>
-            <Bar className="h-3" max={max} label={text} segments={[{ value: z.median ?? 0, color: "bg-brand", title: text }]} />
+            <Bar
+              className="h-3"
+              max={max}
+              label={text}
+              segments={[{ value: z.median ?? 0, color: "bg-brand", title: text }]}
+            />
           </li>
         );
       })}
@@ -449,21 +441,21 @@ function Slowest({ page }: { page: ReviewPage }) {
       {page.slowest.map((x) => (
         <li key={x.pull.id} className="grid gap-1 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-4">
           <div className="min-w-0">
-            <a
-              href={x.pull.url}
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium underline underline-offset-2"
-            >
+            <a href={x.pull.url} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">
               <bdi>{x.pull.title}</bdi>
             </a>
             <p className="text-sm text-dim">
               {x.issue && x.issue.url ? (
-                <a href={x.issue.url} target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-2">
+                <a
+                  href={x.issue.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-ink underline underline-offset-2"
+                >
                   {x.issue.key}
                 </a>
               ) : (
-                x.issue?.key ?? x.pull.issueKey
+                (x.issue?.key ?? x.pull.issueKey)
               )}
               {(x.issue || x.pull.issueKey) && " · "}
               {x.authorName}

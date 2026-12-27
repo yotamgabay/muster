@@ -136,9 +136,7 @@ export function ReviewPanel({
       {period.partial ? (
         <p className="mb-2 text-sm text-dim">{period.resync ? PARTIAL_RESYNC : PARTIAL}</p>
       ) : (
-        !before && (
-          <p className="mb-2 text-sm text-dim">{period.resync ? NO_COMPARISON_RESYNC : NO_COMPARISON}</p>
-        )
+        !before && <p className="mb-2 text-sm text-dim">{period.resync ? NO_COMPARISON_RESYNC : NO_COMPARISON}</p>
       )}
       <ul className="divide-y divide-line">
         <Row
