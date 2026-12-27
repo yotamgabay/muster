@@ -250,7 +250,7 @@ describe("work that never had a move into In progress", () => {
     expect(f!.ageDays).toBeCloseTo(4.5);
   });
   it("leaves out a ticket in To Do with no moves", () => {
-    const todo = snap({ issues: [issue("A-4", { status: "To Do", statusCategory: "new" })] });
+    const todo = snap({ issues: [issue("A-4", { status: "To Do", statusCategory: "todo" })] });
     expect(issueFlows(todo, now)).toEqual([]);
   });
 });
