@@ -301,6 +301,7 @@ export default async function MeetingPage({ params }: Props) {
         preferred={getSettings().summaryModel}
         again={!!m.summary}
         unnamed={unnamed > 0}
+        unchecked={suggested > 0}
       />
     );
   // With other teams, what is still open matters more than how the team works.
