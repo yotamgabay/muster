@@ -12,7 +12,7 @@ import type { Ticket } from "@/lib/tickets";
 
 /**
  * The Ask Shlomi box in the top bar and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, starts
- * something, or opens a ticket in Jira in a new tab. Nothing found is offered as a question for Ask Shlomi.
+ * something, or opens a ticket in Jira in a new tab. A search with no match is offered as a question for Ask Shlomi.
  */
 export function Palette({
   members,
