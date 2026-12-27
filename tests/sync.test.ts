@@ -656,6 +656,8 @@ describe("github", () => {
       {
         pullId: "acme/web#1",
         readyAt: "2026-12-02T00:00:00.000Z",
+        firstReadyAt: "2026-12-02T00:00:00.000Z",
+        redrafts: [],
         requests: [{ reviewer: "bo", at: "2026-12-03T00:00:00.000Z", removedAt: "2026-12-04T00:00:00.000Z" }],
         reviews: [{ author: "bo", state: "approved", at: "2026-12-02T00:00:00.000Z" }],
         comments: [
@@ -871,6 +873,8 @@ describe("github", () => {
     expect(a).toEqual({
       pullId: "acme/web#9",
       readyAt: null,
+      firstReadyAt: null,
+      redrafts: [],
       requests: [],
       reviews: [],
       comments: [],

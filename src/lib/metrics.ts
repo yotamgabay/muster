@@ -135,12 +135,19 @@ export const loginKey = (login: string) => login.toLowerCase();
 export const isAuthor = (m: Member, p: PullRequest) =>
   !!m.githubLogin && loginKey(p.author) === loginKey(m.githubLogin);
 
+/** When the review clock starts: the first time it was ready for review, else when it was opened. */
+export function clockStart(p: PullRequest, a: PullActivity): string {
+  // Activity stored before firstReadyAt existed has only the last ready; null is a real answer, so no `??` here.
+  const first = a.firstReadyAt !== undefined ? a.firstReadyAt : a.readyAt;
+  return first ?? p.createdAt;
+}
+
 /**
- * A pull request's review clock: from ready for review (else opened) to the first review by someone else after that,
+ * A pull request's review clock: from the clock start to the first review by someone else after that,
  * or null. Earlier reviews, such as on a draft, do not count.
  */
 export function reviewClock(p: PullRequest, a: PullActivity): { from: string; firstAt: string | null } {
-  const from = a.readyAt ?? p.createdAt;
+  const from = clockStart(p, a);
   let firstAt: string | null = null;
   for (const r of a.reviews) {
     if (loginKey(r.author) === loginKey(p.author) || Date.parse(r.at) < Date.parse(from)) continue;

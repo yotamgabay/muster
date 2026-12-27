@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { addDays, today } from "@/lib/dates";
 import { type PeriodKey, pickPeriod, reviewPage } from "@/lib/reviews";
+import { type RawDetail, type RawReview, toActivity } from "@/lib/sync/github";
 import type { Issue, Member, PullActivity, PullRequest, Snapshot, Sprint } from "@/lib/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -245,6 +246,48 @@ describe("reviewPage: speed", () => {
     expect(last?.weekStart).toBe("2026-01-12");
     expect(last?.firstReview.n).toBe(1);
     expect(last?.merge.n).toBe(1);
+  });
+});
+
+describe("reviewPage: the clock after a pull request is reopened as a draft", () => {
+  /** A timeline and reviews as GitHub sends them, for toActivity. */
+  const raw = (timeline: RawDetail["timelineItems"]["nodes"]): RawDetail => {
+    const none = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] };
+    return {
+      id: "PR_1",
+      timelineItems: { ...none, nodes: timeline },
+      comments: none,
+      reviewThreads: none,
+      commits: none,
+    };
+  };
+  const review = (login: string, at: string): RawReview => ({ submittedAt: at, state: "APPROVED", author: { login } });
+
+  it("starts from the first ready, so a review made before going back to draft counts", () => {
+    // Opened ready Monday 5th; reviewed Tuesday 6th; back to draft Wednesday 7th; ready again Friday 9th.
+    const timeline = [
+      { __typename: "ConvertToDraftEvent", createdAt: t(7, 9) },
+      { __typename: "ReadyForReviewEvent", createdAt: t(9, 9) },
+    ];
+    const P = pull("o/r#1", merged(12));
+    const A = toActivity("o/r#1", raw(timeline), [review("Ana", t(6, 9))]);
+    const page = reviewPage(snap({ pulls: [P] }), [A], START, END, NOW);
+    // Monday 9:00 to Tuesday 9:00 is one working day.
+    expect(page.speed.firstReview).toEqual({ n: 1, median: 24, p85: 24 });
+  });
+
+  it("opened as a draft, starts from the first ready, and a review before that does not count", () => {
+    // Created as a draft on Sunday 4th and reviewed then; ready Monday 5th; draft again Tuesday 6th; ready Thursday 8th.
+    const timeline = [
+      { __typename: "ReadyForReviewEvent", createdAt: t(5, 9) },
+      { __typename: "ConvertToDraftEvent", createdAt: t(6, 9) },
+      { __typename: "ReadyForReviewEvent", createdAt: t(8, 9) },
+    ];
+    const P = pull("o/r#2", { createdAt: t(4, 9), ...merged(12) });
+    const A = toActivity("o/r#2", raw(timeline), [review("Ana", t(4, 12)), review("Ana", t(9, 9))]);
+    const page = reviewPage(snap({ pulls: [P] }), [A], START, END, NOW);
+    // Monday 9:00 to Friday 9:00 is four working days.
+    expect(page.speed.firstReview).toEqual({ n: 1, median: 96, p85: 96 });
   });
 });
 

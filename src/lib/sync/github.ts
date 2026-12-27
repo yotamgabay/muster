@@ -106,7 +106,8 @@ export interface RawDetail {
 /** Review activity. Every connection is read in full with morePages(), check contexts included. */
 const PAGE = "pageInfo { hasNextPage endCursor }";
 const ACTOR = "__typename ... on User { login } ... on Mannequin { login }";
-const TIMELINE_TYPES = "[REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT, READY_FOR_REVIEW_EVENT]";
+const TIMELINE_TYPES =
+  "[REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT, READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT]";
 const COMMENT_SEL = `author { __typename login } createdAt`;
 const THREAD_COMMENT_SEL = `${COMMENT_SEL} pullRequestReview { state }`;
 const THREAD_SEL = `id comments(first: 30) { ${PAGE} nodes { ${THREAD_COMMENT_SEL} } }`;
@@ -115,7 +116,7 @@ const commitSel = (checks: boolean) =>
   `commit { committedDate ${
     checks ? `statusCheckRollup { id state contexts(first: 50) { ${PAGE} nodes { ${CONTEXT_SEL} } } }` : ""
   } }`;
-const TIMELINE_SEL = `__typename ... on ReviewRequestedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReviewRequestRemovedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReadyForReviewEvent { createdAt }`;
+const TIMELINE_SEL = `__typename ... on ReviewRequestedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReviewRequestRemovedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReadyForReviewEvent { createdAt } ... on ConvertToDraftEvent { createdAt }`;
 
 const detailQuery = (checks: boolean) => `query($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { id
   timelineItems(first: 100, itemTypes: ${TIMELINE_TYPES}) { ${PAGE} nodes { ${TIMELINE_SEL} } }
@@ -223,12 +224,25 @@ function commitChecks(c: RawCommit["commit"]): Pick<PullActivity["commits"][numb
 /** Review activity of one pull request. Bots, teams, null actors and PENDING reviews are left out. */
 export function toActivity(pullId: string, raw: RawDetail, reviews: RawReview[]): PullActivity {
   const requests: PullActivity["requests"] = [];
+  const redrafts: { from: string; to: string | null }[] = [];
   let readyAt: string | null = null;
+  let firstReadyAt: string | null = null;
+  let seenDraft = false;
   const events = [...raw.timelineItems.nodes].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   for (const ev of events) {
     const at = toIso(ev.createdAt);
     if (ev.__typename === "ReadyForReviewEvent") {
+      // Only a ready event that comes first means the pull request was opened as a draft.
+      if (!seenDraft) firstReadyAt = at;
+      seenDraft = true;
       readyAt = at;
+      const open = redrafts.at(-1);
+      if (open && open.to === null) open.to = at;
+      continue;
+    }
+    if (ev.__typename === "ConvertToDraftEvent") {
+      seenDraft = true;
+      redrafts.push({ from: at, to: null });
       continue;
     }
     const reviewer = who(ev.requestedReviewer);
@@ -265,7 +279,7 @@ export function toActivity(pullId: string, raw: RawDetail, reviews: RawReview[])
     .map(({ commit }) => ({ at: toIso(commit.committedDate), ...commitChecks(commit) }))
     .sort((a, b) => a.at.localeCompare(b.at));
 
-  return { pullId, readyAt, requests, reviews: reviewList, comments, commits };
+  return { pullId, readyAt, firstReadyAt, redrafts, requests, reviews: reviewList, comments, commits };
 }
 
 /** How to reach a host: through the GitHub CLI, or directly with a token. */
