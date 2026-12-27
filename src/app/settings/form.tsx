@@ -60,6 +60,11 @@ export function SaveForm({
       () => action(data),
       (r) => {
         if (r.ok && reset) form.reset();
+        // A stored key is not kept on screen, so a later save cannot send it to another address.
+        if (r.saved) {
+          const secret = form.elements.namedItem("token") as HTMLInputElement | null;
+          if (secret) secret.value = "";
+        }
       },
     );
   };

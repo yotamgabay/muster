@@ -26,7 +26,8 @@ import {
 } from "@/lib/sync/validate";
 import { failedBuild, installed, latestBuild, systemOf } from "@/lib/update";
 
-export type Result = { ok: boolean; message: string };
+/** `saved` is true when the form's values were stored, even if the check then failed. */
+export type Result = { ok: boolean; message: string; saved?: boolean };
 /** `latest` is null when the newest release could not be read; `error` then says so. */
 export type UpdateCheck = { build: number | null; latest: number | null; failed: number | null; error?: string };
 
@@ -159,10 +160,15 @@ export async function saveLlm(form: FormData): Promise<Result> {
   revalidatePath("/", "layout");
   try {
     const n = (await chatModels({ url, key: getSecret("llmKey") ?? "" })).length;
-    if (!n) return fail("Saved, but this key cannot use any model that writes text.");
-    return { ok: true, message: `Connected. ${n === 1 ? "1 model" : `${n} models`} to choose from.` };
+    if (!n) return { ok: false, saved: true, message: "Saved, but this key cannot use any model that writes text." };
+    return {
+      ok: true,
+      saved: true,
+      message: `Connected. ${n === 1 ? "1 model" : `${n} models`} to choose from.`,
+    };
   } catch (e) {
-    return fail(`Saved, but the check failed. ${e instanceof SyncError ? e.message : ""}`.trim());
+    const message = `Saved, but the check failed. ${e instanceof SyncError ? e.message : ""}`.trim();
+    return { ok: false, saved: true, message };
   }
 }
 export async function removeLlm(): Promise<Result> {
