@@ -126,10 +126,10 @@ it("returns every active person once, in order, with the task furthest past its 
   expect(rows.map((r) => r.member.id)).toEqual([1, 2, 4]);
   const [ana, bo] = rows;
   expect(ana?.task?.issue.key).toBe("A-1");
-  expect(ana?.more).toBe(1);
+  expect(ana?.others.map((f) => f.issue.key)).toEqual(["A-2"]);
   expect(ana?.over).toBe(true);
   expect(bo?.task).toBeNull();
-  expect(bo?.more).toBe(0);
+  expect(bo?.others).toEqual([]);
   expect(bo?.over).toBe(false);
 });
 
@@ -210,7 +210,7 @@ const row = (over: Partial<TeamRow> = {}): TeamRow => ({
   member: member(1, "Ana Lee"),
   status: "office",
   task: null,
-  more: 0,
+  others: [],
   usual: null,
   n: 0,
   over: false,
@@ -234,6 +234,27 @@ it("shows only the first two columns, and no task, without Jira", () => {
   const html = renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: false }));
   expect(html).toContain("Where");
   expect(html).not.toContain("Time on it");
+});
+
+it("unfolds the other tasks in place, with the blocked one marked, and nothing without Jira", () => {
+  const others = [
+    task({ issue: issue("ORB-528", { summary: "First", url: "u/ORB-528" }), blockedSince: at(5) }),
+    task({ issue: issue("ORB-529", { summary: "Second", url: "u/ORB-529" }) }),
+  ];
+  const html = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ task: task(), others })], work: true }));
+  expect(html).toContain("+2 more</summary>");
+  expect(html).toContain("<details");
+  expect(html).not.toContain("<details open");
+  expect(html).toContain('href="u/ORB-528"');
+  expect(html).toContain('href="u/ORB-529"');
+  expect(html).toContain('title="First"');
+  expect(html).toContain('title="Second"');
+  expect(html.split("Blocked").length - 1).toBe(1);
+  expect(html.split('href="/people/1"').length - 1).toBe(1);
+  const none = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ task: task() })], work: true }));
+  expect(none).not.toContain("<details");
+  const plain = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ task: task(), others })], work: false }));
+  expect(plain).not.toContain("ORB-528");
 });
 
 it("drops the Where column on a day off, and the group headers span the columns that are left", () => {

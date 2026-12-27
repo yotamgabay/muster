@@ -88,7 +88,7 @@ const row = (over: Partial<TeamRow> = {}): TeamRow => ({
   member: member(1, "Ana Lee"),
   status: "office",
   task: null,
-  more: 0,
+  others: [],
   usual: null,
   n: 0,
   over: false,

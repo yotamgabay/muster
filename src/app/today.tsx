@@ -217,10 +217,28 @@ export function TeamTable({
                             {r.task.issue.key}
                           </a>
                           {r.task.blockedSince && <span className="block font-medium text-accent">Blocked</span>}
-                          {r.more > 0 && (
-                            <Link href={`/people/${r.member.id}`} className="block text-dim hover:underline">
-                              +{r.more} more
-                            </Link>
+                          {r.others.length > 0 && (
+                            <details className="mt-1">
+                              <summary className="cursor-pointer text-dim hover:underline">
+                                +{r.others.length} more
+                              </summary>
+                              <ul className="mt-1">
+                                {r.others.map((f) => (
+                                  <li key={f.issue.key} className="whitespace-nowrap">
+                                    <a
+                                      href={f.issue.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      title={f.issue.summary}
+                                      className="font-medium underline underline-offset-2"
+                                    >
+                                      {f.issue.key}
+                                    </a>
+                                    {f.blockedSince && <span className="block font-medium text-accent">Blocked</span>}
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
                           )}
                         </td>
                         <td className="w-full max-w-0 py-2 pr-3">
