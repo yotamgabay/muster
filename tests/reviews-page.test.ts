@@ -235,6 +235,17 @@ describe("reviewPage: speed", () => {
     expect(page.weekly.map((w) => w.weekStart)[0]).toBe("2025-12-29");
     expect(page.weekly).toHaveLength(5);
   });
+
+  it("counts no day after the period end in the last week", () => {
+    const days = [t(16, 23), t(17, 9)];
+    const pulls = days.map((at, i) => pull(`o/r#${i + 1}`, { mergedAt: at, closedAt: at }));
+    const acts = days.map((at, i) => activity(`o/r#${i + 1}`, { reviews: [{ author: "Ana", state: "approved", at }] }));
+    const page = reviewPage(snap({ pulls }), acts, "2026-01-05", "2026-01-16", NOW);
+    const last = page.weekly.at(-1);
+    expect(last?.weekStart).toBe("2026-01-12");
+    expect(last?.firstReview.n).toBe(1);
+    expect(last?.merge.n).toBe(1);
+  });
 });
 
 describe("reviewPage: grid", () => {

@@ -565,7 +565,7 @@ export function reviewPage(
     const inWeek = (t: string | null) => {
       if (!t) return false;
       const day = toDay(new Date(t));
-      return day >= w && day <= addDays(w, 6);
+      return day >= w && day <= addDays(w, 6) && day <= end;
     };
     weekly.push({
       weekStart: w,
