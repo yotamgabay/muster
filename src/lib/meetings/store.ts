@@ -99,9 +99,8 @@ const insertMeeting = (d: DatabaseSync, m: About) => {
     d.prepare("SELECT MAX(id) AS m FROM (SELECT id FROM meeting UNION ALL SELECT id FROM meeting_gone)").get()?.m ?? 0,
   );
   return Number(
-    d
-      .prepare("INSERT INTO meeting (id, title, day, kind) VALUES (?,?,?,?)")
-      .run(top + 1, m.title, m.day, m.kind).lastInsertRowid,
+    d.prepare("INSERT INTO meeting (id, title, day, kind) VALUES (?,?,?,?)").run(top + 1, m.title, m.day, m.kind)
+      .lastInsertRowid,
   );
 };
 
