@@ -177,6 +177,10 @@ main > :not(header, dialog, [data-shlomi]) {
 .monkey * {
   transform-box: view-box;
 }
+/* He floats over the page: only his painted shapes catch the pointer, the rest of his box lets it through. */
+[data-shlomi] .monkey svg * {
+  pointer-events: visiblePainted;
+}
 .monkey .all {
   transform-origin: 60px 130px;
 }

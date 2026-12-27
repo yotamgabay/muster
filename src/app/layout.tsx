@@ -71,7 +71,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   </div>
                 </div>
               </aside>
-              <main className="flex min-w-0 flex-col px-4 pb-8 sm:px-6 lg:pr-[168px]">
+              <main className="flex min-w-0 flex-col px-4 pb-36 sm:px-6">
                 {children}
                 <Monkey />
               </main>
