@@ -346,17 +346,33 @@ async function readPartOf(job: Job, lines: Said[]): Promise<Part | null> {
   return part;
 }
 
+/** Cuts every entry to an equal share, so none is lost off the end. */
+function fit(list: string[], room: number): string[] {
+  if (list.join("\n").length <= room) return list;
+  const each = Math.floor(room / list.length) - 1;
+  return list.map((s) => s.slice(0, each));
+}
+
 async function conclude({ m, ask, signal }: Job, good: Part[]) {
   const { raised, result } = focus(m.kind);
   const all = good.flatMap((p) => p.raised);
   const known = new Set(all.flatMap((p) => p.line ?? []));
-  const text = `Notes:\n${good.map((p) => `- ${p.notes}`).join("\n")}\n\n${raised === "problems" ? "Problems" : "Questions"}:\n${
-    all.map((p) => `[${p.line ?? 0}] ${p.text}`).join("\n") || "none"
+  // 30 characters cover the headings.
+  const room = (isRemote(m.model) ? REMOTE_PART_CHARS * 1.5 : PART_CHARS) - 30;
+  const notes = good.map((p) => `- ${p.notes}`);
+  const notesLength = notes.join("\n").length;
+  const problems = fit(
+    all.map((p) => `[${p.line ?? 0}] ${p.text}`),
+    Math.max((room * 2) / 3, room - notesLength),
+  );
+  const shortNotes = fit(notes, room - problems.join("\n").length);
+  const text = `Notes:\n${shortNotes.join("\n")}\n\n${raised === "problems" ? "Problems" : "Questions"}:\n${
+    problems.join("\n") || "none"
   }`;
   const final = await twice(async () => {
     const o = await ask({
       system: finalPrompt(m.kind),
-      text: text.slice(0, PART_CHARS * 1.5),
+      text,
       schema: finalSchema(result),
       last: true,
       signal,
