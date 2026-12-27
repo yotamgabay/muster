@@ -567,6 +567,27 @@ describe("Reviews page", () => {
     expect(html).not.toContain("None merged");
   });
 
+  it("shows the People figures of outsiders' pull requests when every team pull request in the period is unread", async () => {
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#31", { author: "ana", createdAt: ago(5), mergedAt: ago(3), closedAt: ago(3) }),
+        pull("acme/web#32", { author: "outsider", createdAt: ago(5), mergedAt: ago(3), closedAt: ago(3) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#32", {
+          readyAt: ago(5),
+          reviews: [{ author: "ben", state: "approved", at: ago(4) }],
+        }),
+      ],
+      historyDays: 90,
+    });
+    const html = await page();
+    expect(html).toContain("1 PR reviewed");
+    expect(html).toContain("No review data for 1 of 1 PRs");
+    expect(html).not.toContain("None reviewed");
+  });
+
   it("says no review data, not None closed or None merged, when only the closed pull requests are unread", async () => {
     db.saveSettings({ githubRepos: ["acme/web"], historyDays: 90 });
     db.saveGithub({
