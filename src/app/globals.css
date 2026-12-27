@@ -37,6 +37,7 @@
   --c-vacation: light-dark(#e0a100, #f0bb35);
   --c-sick: light-dark(#c2255c, #f06595);
   --c-other: light-dark(#7a4fb5, #a988dd);
+  --c-shadow: light-dark(rgb(16 24 32 / 0.08), rgb(0 0 0 / 0.45));
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -71,6 +72,7 @@
   --color-spark: var(--c-spark);
   --color-transparent: transparent;
   --color-current: currentColor;
+  --shadow-card: 0 1px 2px var(--c-shadow), 0 6px 16px var(--c-shadow);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 @layer base {

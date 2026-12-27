@@ -35,11 +35,19 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 
 - Buttons: 8px radius (`rounded-lg`), at least 36px tall.
 - Panels, folds and empty states: 10px radius with a 1px `line` border.
+- Panels, folds and table boxes use `shadow-card` over `ground`, so they sit a little above the page. Empty states stay flat. Nothing inside a panel gets a second shadow.
 - A box with a coloured top edge always has square corners. The owner dislikes a coloured edge bending round a corner.
 - Lists and tables use hairline rows (`divide-line`) rather than big cards.
 - Today has no number cards. The left column holds Needs attention, then the Team table. Needs attention never repeats what another panel on the page says.
 - Today's right column (300px on large screens) holds one sprint panel, with its burndown inside it, then Away soon.
 - On a phone Today is one column, and the Team table scrolls inside its own box.
+
+## Show, do not tell
+
+- No explaining sentences and no repeated labels. A page shows its figures, not a paragraph about them.
+- How a number is measured sits behind the small "i" mark (`Info` in `ui.tsx`), a popover that opens on click.
+- Lead with a few large numbers with arrows (▲ slower or more, ▼ faster or less, ＝ the same), then charts, avatars and colour.
+- A person's row is one line. Sample size stays visible as a short figure ("12 PRs"); a figure from too few samples gets a "Too few" chip.
 
 ## Shell
 
