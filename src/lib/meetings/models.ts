@@ -18,8 +18,9 @@ export interface Offer {
   /** Why LiteLLM offers nothing although it is connected. */
   problem: string;
 }
-export async function listModels(): Promise<Offer> {
-  const access = llmAccess();
+/** `chosen` is the model about to be used: for one in Ollama, LiteLLM is not asked. */
+export async function listModels(chosen?: unknown): Promise<Offer> {
+  const access = typeof chosen === "string" && chosen.startsWith(LOCAL) ? null : llmAccess();
   let problem = "";
   const [lite, local] = await Promise.all([
     access
