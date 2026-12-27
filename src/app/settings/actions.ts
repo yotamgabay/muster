@@ -1,20 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
-import {
-  connectedSources,
-  getMode,
-  getSecret,
-  getSettings,
-  hasSecret,
-  saveSettings,
-  setHoliday,
-  setMode,
-  setSecret,
-} from "@/lib/db";
-import { syncFailed } from "@/lib/freshness";
+import { getMode, getSecret, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
 import { chatModels } from "@/lib/meetings/litellm";
-import { syncGithub, syncJira } from "@/lib/sync";
 import { checkGithub, githubNet } from "@/lib/sync/github";
 import { isToken, SyncError } from "@/lib/sync/http";
 import {
@@ -183,25 +171,6 @@ export async function removeToken(source: unknown): Promise<Result> {
   if (source !== "jira" && source !== "github") return fail("Unknown connection.");
   setSecret(source === "jira" ? "jiraToken" : "githubToken", null);
   return done("Token removed.");
-}
-
-export async function syncNow(source: unknown): Promise<Result> {
-  if (getMode() === "demo") return fail(DEMO);
-  if (source !== "jira" && source !== "github") return fail("Unknown connection.");
-  const result = await (source === "jira" ? syncJira() : syncGithub());
-  revalidatePath("/", "layout");
-  return result;
-}
-
-/** Syncs every connected service at once. Each saves on its own, so one failure does not stop the other. */
-export async function syncConnected(): Promise<Result> {
-  if (getMode() === "demo") return fail(DEMO);
-  const sources = connectedSources();
-  if (!sources.length) return fail("Connect Jira or GitHub in Settings first.");
-  const results = await Promise.all(sources.map((s) => syncNow(s)));
-  const failedSources = sources.filter((_, i) => results[i]?.ok === false);
-  if (failedSources.length) return fail(syncFailed(failedSources));
-  return { ok: true, message: "Synced." };
 }
 
 export async function saveStages(form: FormData): Promise<Result> {

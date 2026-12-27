@@ -5,25 +5,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { freshness, syncFailed } from "@/lib/freshness";
 import type { SyncRun } from "@/lib/types";
 
-const mocks = vi.hoisted(() => ({ fetchJira: vi.fn(), fetchGithub: vi.fn(), checkGithub: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/sync/jira", () => ({ fetchJira: mocks.fetchJira }));
-vi.mock("@/lib/sync/github", () => ({
-  fetchGithub: mocks.fetchGithub,
-  checkGithub: mocks.checkGithub,
-  githubNet: () => ({}),
-}));
-
 const dir = mkdtempSync(join(tmpdir(), "muster-freshness-"));
 let db: typeof import("@/lib/db");
-let settings: typeof import("@/app/settings/actions");
-let SyncError: typeof import("@/lib/sync/http").SyncError;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
-  settings = await import("@/app/settings/actions");
-  ({ SyncError } = await import("@/lib/sync/http"));
   db.setMode("live");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -143,102 +130,5 @@ describe("connectedSources", () => {
   it("does not connect GitHub without repositories", () => {
     db.saveSettings({ githubHost: "github.com", githubAuth: "cli", githubRepos: [] });
     expect(db.connectedSources()).toEqual([]);
-  });
-});
-
-describe("syncConnected", () => {
-  const jiraOk = { issues: [], transitions: [], sprints: [], users: [] };
-  const githubOk = { pulls: [], users: [] };
-  const connectJira = () => {
-    db.saveSettings({ jiraSite: "acme.atlassian.net", jiraEmail: "lead@acme.com", jiraProjects: ["ORB"] });
-    db.setSecret("jiraToken", "token-12345678");
-  };
-  const connectGithub = () =>
-    db.saveSettings({ githubHost: "github.com", githubAuth: "cli", githubRepos: ["acme/web"] });
-  const now = () => freshness(db.connectedSources(), db.lastSyncs(), db.lastGoodSyncs(), new Date());
-  const runs = () => (db.db("live").prepare("SELECT COUNT(*) AS n FROM sync_run").get() as { n: number }).n;
-
-  beforeEach(() => {
-    db.db("live").exec("DELETE FROM sync_run; DELETE FROM setting; DELETE FROM secret;");
-    mocks.fetchJira.mockReset();
-    mocks.fetchJira.mockResolvedValue(jiraOk);
-    mocks.fetchGithub.mockReset();
-    mocks.fetchGithub.mockResolvedValue(githubOk);
-  });
-
-  it("syncs both services with one call and records one run for each", async () => {
-    connectJira();
-    connectGithub();
-    expect(await settings.syncConnected()).toEqual({ ok: true, message: "Synced." });
-    expect(mocks.fetchJira).toHaveBeenCalledTimes(1);
-    expect(mocks.fetchGithub).toHaveBeenCalledTimes(1);
-    expect(runs()).toBe(2);
-    expect(
-      db
-        .lastSyncs()
-        .map((r) => r.source)
-        .sort(),
-    ).toEqual(["github", "jira"]);
-  });
-
-  it("shows the new time after a successful sync", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    connectJira();
-    connectGithub();
-    expect(now()?.updated).toBe("Not synced yet");
-    vi.setSystemTime(TODAY_0810);
-    await settings.syncConnected();
-    expect(now()).toEqual({ updated: "Updated today at 08:10", failed: null });
-  });
-
-  it("saves the working service when the other fails, and names only the failed one", async () => {
-    connectJira();
-    connectGithub();
-    mocks.fetchGithub.mockRejectedValue(new SyncError("No access."));
-    expect(await settings.syncConnected()).toEqual({ ok: false, message: "GitHub sync failed." });
-    expect(db.lastSyncs().find((r) => r.source === "jira")?.ok).toBe(true);
-    expect(db.lastSyncs().find((r) => r.source === "github")?.ok).toBe(false);
-  });
-
-  it("keeps the last good time after a failed sync", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    connectJira();
-    connectGithub();
-    vi.setSystemTime(TODAY_0810);
-    await settings.syncConnected();
-    vi.setSystemTime(new Date(2026, 2, 5, 10, 0));
-    mocks.fetchGithub.mockRejectedValue(new SyncError("No access."));
-    await settings.syncConnected();
-    expect(now()).toEqual({ updated: "Updated today at 08:10", failed: "GitHub sync failed." });
-  });
-
-  it("refuses with nothing connected and records nothing", async () => {
-    expect(await settings.syncConnected()).toEqual({
-      ok: false,
-      message: "Connect Jira or GitHub in Settings first.",
-    });
-    expect(mocks.fetchJira).not.toHaveBeenCalled();
-    expect(mocks.fetchGithub).not.toHaveBeenCalled();
-    expect(runs()).toBe(0);
-  });
-
-  it("refuses in the sample team without calling out", async () => {
-    connectJira();
-    connectGithub();
-    db.setMode("demo");
-    const result = await settings.syncConnected();
-    db.setMode("live");
-    expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/sample team/) });
-    expect(mocks.fetchJira).not.toHaveBeenCalled();
-    expect(mocks.fetchGithub).not.toHaveBeenCalled();
-    expect(runs()).toBe(0);
-  });
-
-  it("syncs only the one service that is connected", async () => {
-    connectJira();
-    expect(await settings.syncConnected()).toEqual({ ok: true, message: "Synced." });
-    expect(mocks.fetchJira).toHaveBeenCalledTimes(1);
-    expect(mocks.fetchGithub).not.toHaveBeenCalled();
-    expect(db.lastSyncs().map((r) => r.source)).toEqual(["jira"]);
   });
 });

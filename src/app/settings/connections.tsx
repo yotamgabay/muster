@@ -2,8 +2,8 @@
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import type { Settings } from "@/lib/types";
-import { checkGithubConnection, removeToken, saveGithubConnection, saveJiraConnection, syncNow } from "./actions";
-import { Status, useAction } from "./form";
+import { checkGithubConnection, removeToken, saveGithubConnection, saveJiraConnection } from "./actions";
+import { requestSync, Status, useAction } from "./form";
 
 export interface LastSync {
   ok: boolean;
@@ -55,7 +55,7 @@ function Connection({
   last: LastSync | null;
   children: ReactNode;
 }) {
-  const { pending, result, run, busy } = useAction();
+  const { pending, syncing, result, run, runSync, busy } = useAction();
   const formRef = useRef<HTMLFormElement>(null);
   const clearToken = () => {
     const field = formRef.current?.elements.namedItem("token") as HTMLInputElement | null;
@@ -76,14 +76,14 @@ function Connection({
       },
     );
   };
-  /** Sync saves what is on screen first, so it never runs against stale settings. */
+  /** Sync saves what is on screen first, so it never runs against stale settings. Neither is a transition. */
   const sync = () =>
     withForm((form) =>
-      run("sync", async () => {
+      runSync(async () => {
         const stored = await save(form);
         if (!stored.ok) return stored;
         clearToken();
-        return syncNow(source);
+        return requestSync(source);
       }),
     );
   return (
@@ -92,7 +92,7 @@ function Connection({
       {removable && (
         <button
           type="button"
-          disabled={pending}
+          disabled={pending || syncing}
           onClick={() => run("remove", () => removeToken(source))}
           className={`text-sm font-medium ${link}`}
         >
@@ -100,14 +100,14 @@ function Connection({
         </button>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" kind="primary" disabled={pending}>
+        <Button type="submit" kind="primary" disabled={pending || syncing}>
           {busy("save") ? "Saving…" : "Save"}
         </Button>
-        <Button disabled={pending} onClick={sync}>
+        <Button disabled={pending || syncing} onClick={sync}>
           {busy("sync") ? "Syncing…" : "Sync now"}
         </Button>
         {check && (
-          <Button disabled={pending} onClick={() => withForm((form) => run("check", () => check(form)))}>
+          <Button disabled={pending || syncing} onClick={() => withForm((form) => run("check", () => check(form)))}>
             {busy("check") ? "Checking…" : "Check connection"}
           </Button>
         )}

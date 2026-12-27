@@ -40,27 +40,48 @@ async function run(source: SyncRun["source"], job: () => Promise<string>): Promi
   return result;
 }
 
-/** The mode can change while we wait for the network; real data must never land in the sample file. */
-function assertStillLive() {
+/** What a Jira sync reads from Settings and the saved token. */
+function jiraConfig() {
+  const s = getSettings();
+  return {
+    site: s.jiraSite,
+    email: s.jiraEmail,
+    token: getSecret("jiraToken") ?? "",
+    projects: s.jiraProjects,
+    boardId: s.jiraBoardId,
+    historyDays: s.historyDays,
+  };
+}
+
+/** What a GitHub sync reads from Settings and the saved token. */
+function githubConfig() {
+  const s = getSettings();
+  return {
+    host: s.githubHost,
+    auth: s.githubAuth,
+    token: s.githubAuth === "token" ? (getSecret("githubToken") ?? "") : "",
+    repos: s.githubRepos,
+    jiraProjects: s.jiraProjects,
+    historyDays: s.historyDays,
+  };
+}
+
+/**
+ * The mode and the connection can change while we wait for the network. Real data must never land in the sample file,
+ * and data from an old site or repository must not be stored as a good sync.
+ */
+function assertStillLive(unchanged: () => boolean) {
   if (getMode() !== "live") throw new SyncError("Switched to the sample team during the sync, so nothing was saved.");
+  if (!unchanged())
+    throw new SyncError("The connection settings changed during the sync, so nothing was saved. Sync again.");
 }
 
 /** Runs one source, stores the result, records a sync_run. A failed sync does not throw: failures come back as { ok: false, message }. */
 export async function syncJira(): Promise<Result> {
   return once("jira", async () => {
-    const s = getSettings();
-    const data = await fetchJira(
-      {
-        site: s.jiraSite,
-        email: s.jiraEmail,
-        token: getSecret("jiraToken") ?? "",
-        projects: s.jiraProjects,
-        boardId: s.jiraBoardId,
-        historyDays: s.historyDays,
-      },
-      { fetch },
-    );
-    assertStillLive();
+    const config = jiraConfig();
+    const data = await fetchJira(config, { fetch });
+    assertStillLive(() => JSON.stringify(jiraConfig()) === JSON.stringify(config));
     saveJira(data);
     return `Synced ${count(data.issues.length, "ticket")}, ${count(data.transitions.length, "status change")} and ${count(data.sprints.length, "sprint")}.`;
   });
@@ -68,22 +89,12 @@ export async function syncJira(): Promise<Result> {
 
 export async function syncGithub(): Promise<Result> {
   return once("github", async () => {
-    const s = getSettings();
-    const data = await fetchGithub(
-      {
-        host: s.githubHost,
-        auth: s.githubAuth,
-        token: s.githubAuth === "token" ? (getSecret("githubToken") ?? "") : "",
-        repos: s.githubRepos,
-        jiraProjects: s.jiraProjects,
-        historyDays: s.historyDays,
-      },
-      githubNet(s.githubHost, s.githubAuth),
-    );
-    assertStillLive();
+    const config = githubConfig();
+    const data = await fetchGithub(config, githubNet(config.host, config.auth));
+    assertStillLive(() => JSON.stringify(githubConfig()) === JSON.stringify(config));
     saveGithub(data);
     const unread =
       data.unread > 0 ? ` Review activity could not be read for ${count(data.unread, "pull request")}.` : "";
-    return `Synced ${count(data.pulls.length, "pull request")} from ${count(s.githubRepos.length, "repository", "repositories")}.${unread}`;
+    return `Synced ${count(data.pulls.length, "pull request")} from ${count(config.repos.length, "repository", "repositories")}.${unread}`;
   });
 }
