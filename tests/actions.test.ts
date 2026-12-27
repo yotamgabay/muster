@@ -48,13 +48,13 @@ describe("presence", () => {
   it("refuses unknown statuses, people, days and oversized requests without writing", async () => {
     const cell = { memberId: ana, day: "2026-01-05" };
     for (const result of [
-      await presence.paint([cell], "asleep" as never),
-      await presence.paint([{ ...cell, memberId: ana + 1 }], "office"),
-      await presence.paint([{ ...cell, day: "2026-02-30" }], "office"),
-      await presence.paint([], "office"),
-      await presence.paint(Array(401).fill(cell), "office"),
-      await presence.bookRange(ana, "2026-01-09", "2026-01-05", "sick"),
-      await presence.bookRange(ana, "2026-01-05", "9999-01-05", "sick"),
+      await presence.paint([cell], "asleep" as never, "live"),
+      await presence.paint([{ ...cell, memberId: ana + 1 }], "office", "live"),
+      await presence.paint([{ ...cell, day: "2026-02-30" }], "office", "live"),
+      await presence.paint([], "office", "live"),
+      await presence.paint(Array(401).fill(cell), "office", "live"),
+      await presence.bookRange(ana, "2026-01-09", "2026-01-05", "sick", "live"),
+      await presence.bookRange(ana, "2026-01-05", "9999-01-05", "sick", "live"),
     ])
       expect(result.ok).toBe(false);
     expect(marked()).toEqual([]);
@@ -62,9 +62,12 @@ describe("presence", () => {
 
   it("books working days only and clears them again", async () => {
     db.setHoliday("2026-01-06", "Holiday");
-    expect(await presence.bookRange(ana, "2026-01-05", "2026-01-11", "vacation")).toEqual({ ok: true, count: 4 });
+    expect(await presence.bookRange(ana, "2026-01-05", "2026-01-11", "vacation", "live")).toEqual({
+      ok: true,
+      count: 4,
+    });
     expect(marked()).toEqual(["2026-01-05", "2026-01-07", "2026-01-08", "2026-01-09"]);
-    await presence.bookRange(ana, "2026-01-05", "2026-01-09", null);
+    await presence.bookRange(ana, "2026-01-05", "2026-01-09", null, "live");
     expect(marked()).toEqual([]);
   });
 });
@@ -184,70 +187,70 @@ describe("settings", () => {
 describe("team and notes", () => {
   it("validates a member and refuses a login already taken, whatever its case", async () => {
     const input = { name: "Bo", role: "", groupName: "", focus: 100, jiraAccountId: "", githubLogin: "ANA" };
-    expect((await team.submitMember(input)).ok).toBe(false);
-    expect((await team.submitMember({ ...input, githubLogin: "", focus: 101 })).ok).toBe(false);
-    expect((await team.submitMember({ ...input, githubLogin: "", name: " " })).ok).toBe(false);
-    expect((await team.addFromJira(["nobody"])).ok).toBe(false);
+    expect((await team.submitMember(input, "live")).ok).toBe(false);
+    expect((await team.submitMember({ ...input, githubLogin: "", focus: 101 }, "live")).ok).toBe(false);
+    expect((await team.submitMember({ ...input, githubLogin: "", name: " " }, "live")).ok).toBe(false);
+    expect((await team.addFromJira(["nobody"], "live")).ok).toBe(false);
     expect(db.listMembers()).toHaveLength(1);
   });
 
   it("saves notes for people on the team only", async () => {
-    expect((await notes.createNote(ana + 1, "hi")).ok).toBe(false);
-    expect((await notes.createNote(ana, "  ")).ok).toBe(false);
-    expect((await notes.createNote(ana, " hi ")).ok).toBe(true);
+    expect((await notes.createNote(ana + 1, "hi", "live")).ok).toBe(false);
+    expect((await notes.createNote(ana, "  ", "live")).ok).toBe(false);
+    expect((await notes.createNote(ana, " hi ", "live")).ok).toBe(true);
     expect(db.listNotes(ana).map((n) => n.text)).toEqual(["hi"]);
   });
 
   it("saves a group trimmed, refuses one over 40 characters, clears it, and keeps it through deactivating", async () => {
     const add = { name: "Cy", role: "", focus: 100, jiraAccountId: "", githubLogin: "" };
-    expect((await team.submitMember({ ...add, groupName: "  North   team " })).ok).toBe(true);
+    expect((await team.submitMember({ ...add, groupName: "  North   team " }, "live")).ok).toBe(true);
     const id = db.listMembers().find((m) => m.name === "Cy")?.id ?? 0;
     const groupOf = () => db.listMembers().find((m) => m.id === id)?.groupName;
     expect(groupOf()).toBe("North team");
 
-    expect((await team.submitMember({ ...add, id, groupName: "x".repeat(41) })).ok).toBe(false);
+    expect((await team.submitMember({ ...add, id, groupName: "x".repeat(41) }, "live")).ok).toBe(false);
     expect(groupOf()).toBe("North team");
 
-    await team.setActive(id, false);
-    await team.setActive(id, true);
+    await team.setActive(id, false, "live");
+    await team.setActive(id, true, "live");
     expect(groupOf()).toBe("North team");
 
-    expect((await team.submitMember({ ...add, id, groupName: "" })).ok).toBe(true);
+    expect((await team.submitMember({ ...add, id, groupName: "" }, "live")).ok).toBe(true);
     expect(groupOf()).toBe("");
-    await team.removeMember(id);
+    await team.removeMember(id, "live");
   });
 
   it("never gives a deleted member's id to someone new, so an old page cannot reach them", async () => {
     const person = { role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active: true };
     const old = db.saveMember({ ...person, name: "Dee" });
-    await team.removeMember(old);
+    await team.removeMember(old, "live");
     const bo = db.saveMember({ ...person, name: "Bo" });
     expect(bo).not.toBe(old);
 
     const day = "2026-01-05";
-    expect((await team.setActive(old, false)).ok).toBe(false);
+    expect((await team.setActive(old, false, "live")).ok).toBe(false);
     const hijack = { ...person, id: old, name: "Hijack", jiraAccountId: "", githubLogin: "" };
-    expect((await team.submitMember(hijack)).ok).toBe(false);
-    expect((await team.removeMember(old)).ok).toBe(false);
-    expect((await notes.createNote(old, "x")).ok).toBe(false);
-    expect((await presence.paint([{ memberId: old, day }], "office")).ok).toBe(false);
+    expect((await team.submitMember(hijack, "live")).ok).toBe(false);
+    expect((await team.removeMember(old, "live")).ok).toBe(false);
+    expect((await notes.createNote(old, "x", "live")).ok).toBe(false);
+    expect((await presence.paint([{ memberId: old, day }], "office", "live")).ok).toBe(false);
     expect(db.listMembers().find((m) => m.id === bo)).toMatchObject({ name: "Bo", active: true });
     expect(db.listPresence(day, day)).toEqual([]);
-    await team.removeMember(bo);
+    await team.removeMember(bo, "live");
   });
 
   it("never gives a deleted note's id to a new note, so an old page cannot tick or remove it", async () => {
-    await notes.createNote(ana, "first");
+    await notes.createNote(ana, "first", "live");
     const old = db.listNotes(ana).find((n) => n.text === "first")?.id ?? 0;
-    await notes.removeNote(old);
-    await notes.createNote(ana, "second");
+    await notes.removeNote(old, "live");
+    await notes.createNote(ana, "second", "live");
     const next = db.listNotes(ana).find((n) => n.text === "second");
     expect(next?.id).not.toBe(old);
 
-    expect((await notes.tickNote(old, true)).ok).toBe(false);
-    expect((await notes.removeNote(old)).ok).toBe(false);
+    expect((await notes.tickNote(old, true, "live")).ok).toBe(false);
+    expect((await notes.removeNote(old, "live")).ok).toBe(false);
     expect(db.listNotes(ana).find((n) => n.text === "second")).toMatchObject({ done: false });
-    await notes.removeNote(next?.id ?? 0);
+    await notes.removeNote(next?.id ?? 0, "live");
   });
 
   it("keeps the id of a note lost with its member out of reuse", async () => {
@@ -260,13 +263,53 @@ describe("team and notes", () => {
       githubLogin: null,
       active: true,
     });
-    await notes.createNote(fay, "newest");
+    await notes.createNote(fay, "newest", "live");
     const lost = db.listNotes(fay).find((n) => n.text === "newest")?.id ?? 0;
-    await team.removeMember(fay);
+    await team.removeMember(fay, "live");
 
-    await notes.createNote(ana, "after");
+    await notes.createNote(ana, "after", "live");
     const after = db.listNotes(ana).find((n) => n.text === "after");
     expect(after?.id).not.toBe(lost);
-    await notes.removeNote(after?.id ?? 0);
+    await notes.removeNote(after?.id ?? 0, "live");
+  });
+});
+
+describe("a page left open on the other data set", () => {
+  it("refuses every change it asks for and leaves your own data as it was", async () => {
+    await notes.createNote(ana, "mine", "live");
+    const mine = db.listNotes(ana).find((n) => n.text === "mine")?.id ?? 0;
+    const people = db.listMembers();
+    const ourNotes = db.listNotes(ana);
+    const day = "2026-01-12";
+    const renamed = {
+      id: ana,
+      name: "Renamed",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: "",
+      githubLogin: "ana",
+    };
+    const results = [
+      await team.submitMember(renamed, "demo"),
+      await team.setActive(ana, false, "demo"),
+      await team.linkAccount(ana, "jira", "someone", "demo"),
+      await team.removeMember(ana, "demo"),
+      await team.addFromJira(["someone"], "demo"),
+      await notes.createNote(ana, "theirs", "demo"),
+      await notes.tickNote(mine, true, "demo"),
+      await notes.removeNote(mine, "demo"),
+      await presence.paint([{ memberId: ana, day }], "office", "demo"),
+      await presence.bookRange(ana, day, day, "sick", "demo"),
+      await presence.markOfficeToday("demo"),
+    ];
+    // The reason matters: some of these would be refused anyway here (no directory account, a day off today).
+    for (const result of results) {
+      expect(result.ok).toBe(false);
+      expect(JSON.stringify(result)).toContain("Muster now shows other data than this page.");
+    }
+    expect(db.listMembers()).toEqual(people);
+    expect(db.listNotes(ana)).toEqual(ourNotes);
+    expect(marked()).toEqual([]);
   });
 });

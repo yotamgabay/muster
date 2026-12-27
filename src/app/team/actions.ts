@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { deleteMember, listDirectory, listMembers, saveMember } from "@/lib/db";
+import { deleteMember, getMode, listDirectory, listMembers, saveMember } from "@/lib/db";
 import { loginKey } from "@/lib/metrics";
 import type { Member } from "@/lib/types";
 
@@ -23,6 +23,7 @@ const done = (): Result => {
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim().length <= max ? v.trim() : null);
 const find = (id: unknown) => listMembers().find((m) => m.id === id);
 const GONE = "That person is no longer on the team. Reload the page.";
+const STALE = "Muster now shows other data than this page. Reload the page.";
 
 /** Names the other member holding a Jira account or GitHub login, if any. */
 function clash(m: { id?: number; jiraAccountId: string | null; githubLogin: string | null }): string | null {
@@ -48,7 +49,8 @@ function write(m: Omit<Member, "id"> & { id?: number }): Result {
   return done();
 }
 
-export async function submitMember(input: MemberInput): Promise<Result> {
+export async function submitMember(input: MemberInput, page: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   if (!input || typeof input !== "object") return fail("Nothing to save.");
   const old = input.id === undefined ? undefined : find(input.id);
   if (input.id !== undefined && !old) return fail(GONE);
@@ -75,7 +77,13 @@ export async function submitMember(input: MemberInput): Promise<Result> {
   });
 }
 
-export async function linkAccount(id: number, source: "jira" | "github", account: string): Promise<Result> {
+export async function linkAccount(
+  id: number,
+  source: "jira" | "github",
+  account: string,
+  page: unknown,
+): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   const m = find(id);
   if (!m) return fail(GONE);
   if (source !== "jira" && source !== "github") return fail("Unknown source.");
@@ -84,20 +92,23 @@ export async function linkAccount(id: number, source: "jira" | "github", account
   return write({ ...m, ...(source === "jira" ? { jiraAccountId: account } : { githubLogin: account }) });
 }
 
-export async function setActive(id: number, active: boolean): Promise<Result> {
+export async function setActive(id: number, active: boolean, page: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   const m = find(id);
   if (!m) return fail(GONE);
   if (typeof active !== "boolean") return fail("Unknown state.");
   return write({ ...m, active });
 }
 
-export async function removeMember(id: number): Promise<Result> {
+export async function removeMember(id: number, page: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   if (!find(id)) return fail(GONE);
   deleteMember(id);
   return done();
 }
 
-export async function addFromJira(ids: string[]): Promise<Result> {
+export async function addFromJira(ids: string[], page: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100) return fail("Tick between 1 and 100 people.");
   const users = listDirectory().filter((u) => u.source === "jira");
   const wanted = new Set(ids);

@@ -183,7 +183,7 @@ describe("TeamList embedded", () => {
   const directory: DirectoryUser[] = [{ source: "jira", id: "acc-9", name: "Priya Shah" }];
 
   it("renders without a page header, with Add member, members, Inactive and Add from Jira", () => {
-    const out = renderToStaticMarkup(createElement(TeamList, { members, directory, embedded: true }));
+    const out = renderToStaticMarkup(createElement(TeamList, { members, directory, mode: "live", embedded: true }));
     expect(out).not.toContain("<header");
     expect(out).toContain("Add member");
     expect(out).toContain("Dana Cohen");

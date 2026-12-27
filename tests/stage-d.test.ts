@@ -159,6 +159,7 @@ describe("Board", () => {
   it("renders one header with the month, the navigation and both buttons, and no folds", () => {
     const out = renderToStaticMarkup(
       createElement(Board, {
+        mode: "live",
         title: "December 2026",
         nav: createElement("nav", null, "Month navigation"),
         days,

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today } from "@/lib/dates";
-import { listPresence, loadSnapshot } from "@/lib/db";
+import { getMode, listPresence, loadSnapshot } from "@/lib/db";
 import { hebrewHolidays } from "@/lib/hebrew-holidays";
 import { isWorkingDay, presenceCounts } from "@/lib/metrics";
 import { Board, type Day } from "./board";
@@ -19,6 +19,7 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
   const last = addDays(`${shift(1)}-01`, -1);
 
   const snapshot = loadSnapshot();
+  const mode = getMode();
   const members = snapshot.members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
   const holidays = new Map(snapshot.holidays.map((h) => [h.day, h.name]));
   // Labels only: the days off are already in the holidays above.
@@ -57,6 +58,8 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
   // The board stays mounted when the month changes, so keyboard focus stays on Previous or Next.
   return members.length ? (
     <Board
+      key={mode}
+      mode={mode}
       title={title}
       nav={nav}
       days={days}

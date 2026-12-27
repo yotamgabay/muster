@@ -71,7 +71,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
     directory.find((u) => u.source === "jira" && u.id === member.jiraAccountId)?.name ?? member.jiraAccountId;
   const site = s.settings.jiraSite;
   // Sample logins can be real people's accounts, so on the sample team they are shown as plain text.
-  const sample = getMode() === "demo";
+  const mode = getMode();
+  const sample = mode === "demo";
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
@@ -421,7 +422,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
               ))}
             </ul>
           )}
-          <Notes memberId={member.id} notes={listNotes(member.id)} />
+          <Notes key={mode} memberId={member.id} notes={listNotes(member.id)} mode={mode} />
         </Panel>
       </div>
       <div className="mt-4">

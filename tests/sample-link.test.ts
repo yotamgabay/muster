@@ -89,7 +89,8 @@ it("titles the dialog Sample data", () => {
 
 it("shows the sample team's GitHub login and Jira name as plain text, not links", () => {
   const page = readFileSync(new URL("../src/app/people/[id]/page.tsx", import.meta.url), "utf8");
-  expect(page).toContain('const sample = getMode() === "demo";');
+  expect(page).toContain("const mode = getMode();");
+  expect(page).toContain('const sample = mode === "demo";');
   expect(page).toContain("site && !sample ? (");
   expect(page).toContain(") : sample ? (\n                member.githubLogin");
 });

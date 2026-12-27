@@ -6,7 +6,7 @@ import { Trends } from "@/components/trends";
 import { PageHead } from "@/components/ui";
 import { headcount, isCount, reviewStat } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
-import { listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
+import { getMode, listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats } from "@/lib/metrics";
 import { trend } from "@/lib/trends";
 import { lastDays, syncNote } from "../flow/shared";
@@ -17,6 +17,7 @@ export const metadata: Metadata = { title: "Team" };
 
 export default function TeamPage() {
   const s = loadSnapshot();
+  const mode = getMode();
   const members = s.members.filter((m) => m.active);
   if (!members.length) redirect("/team/manage");
   const { start, end } = lastDays(30);
@@ -62,7 +63,7 @@ export default function TeamPage() {
         }
         actions={
           <DialogButton label="Manage team" title="Manage team" variant="wide" keepMounted>
-            <TeamList embedded members={listMembers()} directory={listDirectory()} />
+            <TeamList key={mode} embedded members={listMembers()} directory={listDirectory()} mode={mode} />
           </DialogButton>
         }
       />

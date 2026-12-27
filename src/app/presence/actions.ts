@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { dayRange, isDay, today } from "@/lib/dates";
-import { listMembers, listPresence, loadSnapshot, setPresence } from "@/lib/db";
+import { getMode, listMembers, listPresence, loadSnapshot, setPresence } from "@/lib/db";
 import { isWorkingDay } from "@/lib/metrics";
 import { PRESENCE, type PresenceStatus } from "@/lib/types";
 
@@ -10,6 +10,7 @@ type Cell = { memberId: number; day: string };
 
 const MAX = 400;
 const fail = (error: string): Result => ({ ok: false, error });
+const STALE = "Muster now shows other data than this page. Reload the page.";
 const isStatus = (v: unknown): v is PresenceStatus | null => v === null || (PRESENCE as readonly unknown[]).includes(v);
 const memberIds = () => new Set(listMembers().map((m) => m.id));
 
@@ -21,7 +22,8 @@ function save(cells: Cell[], status: PresenceStatus | null): Result {
   return { ok: true, count: cells.length };
 }
 
-export async function paint(cells: Cell[], status: PresenceStatus | null): Promise<Result> {
+export async function paint(cells: Cell[], status: PresenceStatus | null, page: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   if (!isStatus(status)) return fail("Unknown status.");
   if (!Array.isArray(cells) || cells.length < 1 || cells.length > MAX) return fail(`Pick between 1 and ${MAX} cells.`);
   const known = memberIds();
@@ -33,7 +35,8 @@ export async function paint(cells: Cell[], status: PresenceStatus | null): Promi
   );
 }
 
-export async function markOfficeToday(): Promise<Result> {
+export async function markOfficeToday(page: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   const day = today();
   if (!isWorkingDay(loadSnapshot(), null, day)) return fail("Today is not a working day.");
   const marked = new Set(listPresence(day, day).map((p) => p.memberId));
@@ -50,7 +53,9 @@ export async function bookRange(
   from: string,
   to: string,
   status: PresenceStatus | null,
+  page: unknown,
 ): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   if (!isStatus(status)) return fail("Unknown status.");
   if (!memberIds().has(memberId)) return fail("Pick a person.");
   if (!isDay(from) || !isDay(to)) return fail("Enter both dates.");

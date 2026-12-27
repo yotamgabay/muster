@@ -3,10 +3,11 @@ import { type FormEvent, useState, useTransition } from "react";
 import { shown } from "@/app/meetings/shared";
 import { Button, inputClass } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
+import type { Mode } from "@/lib/db";
 import type { Note } from "@/lib/types";
 import { createNote, type Result, removeNote, tickNote } from "./actions";
 
-export function Notes({ memberId, notes }: { memberId: number; notes: Note[] }) {
+export function Notes({ memberId, notes, mode }: { memberId: number; notes: Note[]; mode: Mode }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
@@ -23,7 +24,7 @@ export function Notes({ memberId, notes }: { memberId: number; notes: Note[] }) 
   const add = (e: FormEvent) => {
     e.preventDefault();
     run(
-      () => createNote(memberId, text),
+      () => createNote(memberId, text, mode),
       () => setText(""),
     );
   };
@@ -59,7 +60,7 @@ export function Notes({ memberId, notes }: { memberId: number; notes: Note[] }) 
               type="checkbox"
               checked={n.done}
               disabled={busy}
-              onChange={(e) => run(() => tickNote(n.id, e.target.checked))}
+              onChange={(e) => run(() => tickNote(n.id, e.target.checked, mode))}
               className="mt-0.5 size-5 shrink-0 accent-ink"
             />
             <label
@@ -73,7 +74,7 @@ export function Notes({ memberId, notes }: { memberId: number; notes: Note[] }) 
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => run(() => removeNote(n.id))}
+                onClick={() => run(() => removeNote(n.id, mode))}
                 className="text-sm underline underline-offset-2"
               >
                 Delete
