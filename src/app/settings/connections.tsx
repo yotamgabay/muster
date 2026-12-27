@@ -236,13 +236,7 @@ export function GithubForm(p: {
       .replace(/^https:\/\//i, "")
       .split("/")[0] || "github.com";
   return (
-    <Connection
-      source="github"
-      save={saveGithubConnection}
-      check
-      removable={auth === "token" && p.saved}
-      last={p.last}
-    >
+    <Connection source="github" save={saveGithubConnection} check removable={auth === "token" && p.saved} last={p.last}>
       <Field label="Host" htmlFor="github-host" hint="github.com, or your company's GitHub address.">
         <input
           id="github-host"
