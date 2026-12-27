@@ -270,6 +270,21 @@ export const openRecordings = (): { mode: Mode; id: number }[] =>
       .map((r) => ({ mode, id: Number(r.meetingId) })),
   );
 
+/** Recordings of meetings dated on or after `since`, with the state the transcriber really has (see getRecording). */
+export function recentRecordings(
+  since: string,
+  mode: Mode = getMode(),
+): { meetingId: number; day: string; state: Recording["state"] }[] {
+  return allIn<{ meetingId: number; day: string }>(
+    mode,
+    "SELECT r.meetingId, m.day FROM recording r JOIN meeting m ON m.id = r.meetingId WHERE m.day >= ?",
+    since,
+  ).flatMap(({ meetingId, day }) => {
+    const state = getRecording(meetingId, mode)?.state;
+    return state ? [{ meetingId, day, state }] : [];
+  });
+}
+
 /** Unlike the first import, this can run again. What was written about the old transcript no longer fits the new one. */
 export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
   const d = db(mode);

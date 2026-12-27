@@ -43,6 +43,7 @@ export interface RawFields {
   assignee?: RawUser | null;
   created?: string;
   resolutiondate?: string | null;
+  updated?: string | null;
   /** Custom fields such as story points and sprints, by id. */
   [field: string]: unknown;
 }
@@ -133,6 +134,7 @@ export function toIssue(raw: RawIssue, fields: Fields, site: string): Issue {
     resolvedAt: toIso(f.resolutiondate),
     sprintId: currentSprint(sprintsOf(raw, fields))?.id ?? null,
     url: `https://${site}/browse/${raw.key}`,
+    updatedAt: toIso(f.updated),
   };
 }
 
@@ -323,6 +325,7 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
     "assignee",
     "created",
     "resolutiondate",
+    "updated",
     ...fields.points,
     ...(fields.sprint ? [fields.sprint] : []),
   ];

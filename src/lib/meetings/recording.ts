@@ -191,11 +191,21 @@ export function takesSound(id: number, state: string | undefined, mode: Mode = g
   return state === "recording" && getMeeting(id, mode) !== null;
 }
 
+/** A recording whose sound stopped this long ago is abandoned. */
+const QUIET_MS = 10 * 60_000;
+
+/** Whether sound came in for a meeting within the last ten minutes. */
+export function sounding(id: number, mode: Mode = getMode()): boolean {
+  const since = Date.now() - QUIET_MS;
+  return (statSync(soundFile(id, mode), { throwIfNoEntry: false })?.mtimeMs ?? 0) > since;
+}
+
+/** Whether any meeting, in either data set, is being recorded right now. */
+export function recordingNow(): boolean {
+  return openRecordings().some(({ mode, id }) => sounding(id, mode));
+}
+
 /** Whether a meeting is being recorded or transcribed now. A recording whose sound stopped ten minutes ago is abandoned. */
 export function busy(): boolean {
-  if (running.size) return true;
-  const since = Date.now() - 10 * 60_000;
-  return openRecordings().some(
-    ({ mode, id }) => (statSync(soundFile(id, mode), { throwIfNoEntry: false })?.mtimeMs ?? 0) > since,
-  );
+  return running.size > 0 || recordingNow();
 }

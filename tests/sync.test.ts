@@ -21,6 +21,7 @@ import {
   type JiraConfig,
   type RawHistory,
   type RawIssue,
+  toIssue,
   toSprint,
   toTransitions,
 } from "../src/lib/sync/jira";
@@ -230,6 +231,13 @@ describe("jira", () => {
     expect(d.sprints.map((s) => s.id)).toEqual([1, 2]);
     expect(d.users.map((u) => u.id).sort()).toEqual(["a1", "b2"]);
     expect(calls.every((c) => c.url.host === "acme.atlassian.net" && c.init.redirect === "error")).toBe(true);
+  });
+
+  it("keeps when Jira last changed a ticket, and null when the answer does not say", () => {
+    const fields = findFields(FIELDS);
+    const updated = { ...issue("1"), fields: { ...issue("1").fields, updated: "2026-01-06T10:00:00.000+0200" } };
+    expect(toIssue(updated, fields, "acme.atlassian.net").updatedAt).toBe("2026-01-06T08:00:00.000Z");
+    expect(toIssue(issue("1"), fields, "acme.atlassian.net").updatedAt).toBeNull();
   });
 
   it("falls back to per-issue history paging", async () => {

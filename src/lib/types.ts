@@ -49,6 +49,8 @@ export interface Issue {
   resolvedAt: string | null;
   sprintId: number | null;
   url: string;
+  /** When Jira last changed the ticket. Null for data synced before it was kept. */
+  updatedAt?: string | null;
 }
 export interface Transition {
   issueKey: string;
