@@ -91,10 +91,7 @@ export function Points({ rows, tick, remove, dir }: { rows: Row[]; tick: boolean
                 <p className="flex flex-wrap gap-x-3 text-sm text-dim">
                   {r.who && <bdi className={r.done ? "" : "font-medium text-ink"}>{r.who}</bdi>}
                   {r.source && (
-                    <a
-                      href={r.source.href}
-                      className="underline underline-offset-2 hover:text-ink"
-                    >
+                    <a href={r.source.href} className="underline underline-offset-2 hover:text-ink">
                       {r.source.time ? `Said at ${r.source.time}` : "In the transcript"}
                     </a>
                   )}
