@@ -54,6 +54,11 @@ describe("paletteItems", () => {
     expect(item).toMatchObject({ href: "/settings", hint: "Switch to your own data to stop" });
   });
 
+  it("does not ask to switch to stop on the sample team while the recording is saving", () => {
+    const item = paletteItems([], [], 42, [], true, true).find((i) => i.label === "Go to recording");
+    expect(item).toMatchObject({ href: "/settings", hint: "Saving" });
+  });
+
   it("still offers the actions and pages with no members or meetings", () => {
     const items = paletteItems([], [], 0);
     expect(items.map((i) => i.label)).toContain("Start standup");
