@@ -800,6 +800,23 @@ describe("LiteLLM", () => {
     await settled(id);
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
+  it("keeps the word corrections when the kind changes, so they are not sent again", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: ["פתחתי פול ריקווסט אתמול", "בסדר גמור"].map((text, i) => ({ voice: i, at: i * 5, text })),
+      seconds: 10,
+    });
+    store.savePart("live", id, 1_000_001, JSON.stringify({ to: 2, value: null }));
+    store.savePart("live", id, 1, "{}");
+    await actions.editMeeting(id, "R", "outside", "live");
+    expect([...store.savedParts("live", id).keys()]).toEqual([1_000_001]);
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    asked = [];
+    await summaries.startSummary(id, "litellm:team/chat", false, "live");
+    await settled(id);
+    expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
+  });
   it("starts a local summary without waiting for LiteLLM", async () => {
     db.saveSettings({ llmUrl: server() });
     const id = await add();
