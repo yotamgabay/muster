@@ -48,7 +48,10 @@ export function Find({ people }: { people: string[] }) {
   const [count, setCount] = useState<number | null>(null);
   // A person with no lines left (moved or merged away) is no filter: the select and the transcript show Everyone.
   const picked = people.includes(who) ? who : "";
-  useEffect(() => setCount(show(unmarked(words).trim(), picked)), [words, picked]);
+  // `people` is new each time the page is drawn again, as after a line moves: the filter is applied again.
+  useEffect(() => {
+    if (people) setCount(show(unmarked(words).trim(), picked));
+  }, [words, picked, people]);
   useEffect(() => {
     const timers: number[] = [];
     // Opens the Transcript tab at a line. The router shows the tab in its own time, so wait until the line is there.
