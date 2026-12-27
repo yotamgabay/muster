@@ -29,7 +29,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 interface SentBody {
   nextPageToken?: string;
   query: string;
-  variables: { cursor?: string | null; ids?: string[] };
+  variables: { cursor?: string | null; ids?: string[]; owner?: string; name?: string };
 }
 function fake(handler: (url: URL, body: SentBody) => Response) {
   const calls: { url: URL; body: SentBody; init: RequestInit }[] = [];

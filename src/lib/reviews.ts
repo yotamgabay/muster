@@ -248,6 +248,12 @@ export interface ReviewPeriods {
   partial: boolean;
 }
 
+/** The earlier of two days (YYYY-MM-DD strings sort by date). */
+function earlier(a: string, b: string): string {
+  if (a <= b) return a;
+  return b;
+}
+
 /** Works out the period for the review panel. Sprints without both dates are ignored. */
 export function reviewPeriods(s: Snapshot, now: Date): ReviewPeriods {
   const today = toDay(now);
@@ -258,9 +264,9 @@ export function reviewPeriods(s: Snapshot, now: Date): ReviewPeriods {
       // data synced before completion dates were kept has none.
       const planned = toDay(new Date(x.endAt));
       const done = x.completedAt ? toDay(new Date(x.completedAt)) : planned;
-      const end = [planned, done, today].reduce((a, b) => (b < a ? b : a));
+      const end = [planned, done, today].reduce(earlier);
       const startDay = toDay(new Date(x.startAt));
-      return [{ name: x.name, start: startDay < end ? startDay : end, end }];
+      return [{ name: x.name, start: earlier(startDay, end), end }];
     })
     .sort((a, b) => b.end.localeCompare(a.end));
 
