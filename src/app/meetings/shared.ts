@@ -56,7 +56,9 @@ export const shown = (text: string) =>
           "$1\u200e",
         )
     : text
-  ).replace(/(?<=[א-ת][-־])(?=[A-Za-z0-9])/g, "\u2060");
+  ).replace(/(?<=[א-ת][-־])(?=[A-Za-z0-9])|(?<=\b[A-Z][A-Z0-9_]+-)(?=\d)/g, "\u2060");
+/** shown() for text that is copied: a ticket key keeps its plain hyphen, so it can be pasted into Jira search. */
+export const copied = (text: string) => shown(text).replace(/(?<=\b[A-Z][A-Z0-9_]+-)\u2060(?=\d)/g, "");
 /** The text without the marks shown() adds, also for words copied from the page. */
 export const unmarked = (text: string) => text.replace(/[\u200e\u200f\u2060]/g, "");
 /** Where the character at each place in `text` sits in `drawn` (`text` with marks added), so highlights still land. */

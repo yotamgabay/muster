@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dirOf, drawnAt, places, plainClick, shown, timeLeft, unmarked } from "@/app/meetings/shared";
+import { copied, dirOf, drawnAt, places, plainClick, shown, timeLeft, unmarked } from "@/app/meetings/shared";
 
 describe("reading direction", () => {
   it("follows the language of the sentence, not its first word", () => {
@@ -49,7 +49,9 @@ describe("full stop in Hebrew", () => {
     expect(shown("עשינו deploy. Staging נפל")).toBe("עשינו deploy.\u200f Staging נפל");
   });
   it("ends a Hebrew sentence after an English term in brackets", () => {
-    expect(shown("ה-pull request (ORB-412). Staging נפל")).toBe("ה-\u2060pull request (ORB-412).\u200f Staging נפל");
+    expect(shown("ה-pull request (ORB-412). Staging נפל")).toBe(
+      "ה-\u2060pull request (ORB-\u2060412).\u200f Staging נפל",
+    );
   });
   it("ends a Hebrew sentence before a digit or an opening quote", () => {
     expect(shown("בדקנו את ה-pull request. 2 builds failed")).toBe(
@@ -122,6 +124,22 @@ describe("full stop in Hebrew", () => {
   });
   it("moves past a mark the stored text already had", () => {
     expect(drawnAt("ab cd", "ab\u200f cd")(3)).toBe(4);
+  });
+});
+
+describe("ticket keys", () => {
+  it("keeps a ticket key on one line", () => {
+    expect(shown("המשימה ORB-412 הייתה")).toBe("המשימה ORB-\u2060412 הייתה");
+    expect(shown("Close ORB-412 today")).toBe("Close ORB-\u2060412 today");
+    expect(shown("סגרנו ב-ORB-412")).toBe("סגרנו ב-\u2060ORB-\u2060412");
+    expect(unmarked(shown("המשימה ORB-412 הייתה"))).toBe("המשימה ORB-412 הייתה");
+    expect(shown("המשימה MY_APP-412 הייתה")).toBe("המשימה MY_APP-\u2060412 הייתה");
+  });
+  it("copies a ticket key with no mark inside it", () => {
+    expect(copied("המשימה ORB-412 הייתה")).toBe("המשימה ORB-412 הייתה");
+    expect(copied("Close ORB-412 today")).toBe("Close ORB-412 today");
+    expect(copied("סגרנו ב-ORB-412")).toBe("סגרנו ב-\u2060ORB-412");
+    expect(copied("המשימה MY_APP-412 הייתה")).toBe("המשימה MY_APP-412 הייתה");
   });
 });
 
