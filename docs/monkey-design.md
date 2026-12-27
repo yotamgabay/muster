@@ -1,3 +1,8 @@
+# The monkey helper: approved drawing
+
+Save the block as an .html file to see it move.
+
+```html
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -137,3 +142,4 @@ perch.onclick = () => show(now === "idle" ? "alert" : "idle");
 perch.onkeydown = (e) => { if (e.key === "Enter") perch.onclick(); };
 show("alert");
 </script>
+```
