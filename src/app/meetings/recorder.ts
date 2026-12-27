@@ -89,10 +89,10 @@ function flush(s: Session): Promise<void> {
         return;
       }
       set({ problem: "Muster does not answer. Still recording; it is saved once Muster is back." });
-    } finally {
-      s.sending = null;
     }
-  })();
+  })().finally(() => {
+    s.sending = null;
+  });
   return s.sending;
 }
 
