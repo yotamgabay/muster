@@ -1,5 +1,5 @@
 "use client";
-import { type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import { saveLlm } from "./actions";
 import { requestCheck, SaveForm, Status, useAction } from "./form";
@@ -56,8 +56,8 @@ function ByHand({ model }: { model: string }) {
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 border-t border-line pt-4" noValidate>
       <p className="text-sm text-dim">
-        If the check finds no model that writes text, type the name of one exactly as LiteLLM lists it. It is tried once,
-        and saved only if it answers.
+        If the check finds no model that writes text, type the name of one exactly as LiteLLM lists it. It is tried
+        once, and saved only if it answers.
       </p>
       <Field label="Model name" htmlFor="llm-model" hint={hint}>
         <input
