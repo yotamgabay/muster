@@ -4,7 +4,7 @@ import { SyncError } from "../sync/http";
 import { askLite, chatModels, type LlmAccess } from "./litellm";
 import { ask as askOllama, localModels } from "./ollama";
 
-const LITE = "litellm:";
+export const LITE = "litellm:";
 const LOCAL = "ollama:";
 export const isRemote = (model: string) => model.startsWith(LITE);
 
@@ -20,30 +20,31 @@ export interface Offer {
   /** No local model was found and LiteLLM has not answered yet. */
   waiting?: boolean;
 }
+/**
+ * The LiteLLM models offered. When the list gives nothing usable, the model typed by hand (if one was saved) is
+ * offered instead; otherwise the reason is the problem.
+ */
+async function liteModels(a: LlmAccess, typed: string): Promise<{ names: string[]; problem: string }> {
+  try {
+    return { names: await chatModels(a), problem: "" };
+  } catch (e) {
+    const problem = e instanceof SyncError ? e.message : "LiteLLM gave an answer Muster could not read.";
+    return typed ? { names: [typed], problem: "" } : { names: [], problem };
+  }
+}
 /** `chosen` is the model about to be used: for one in Ollama, LiteLLM is not asked. */
 export async function listModels(chosen?: unknown): Promise<Offer> {
   const access = typeof chosen === "string" && chosen.startsWith(LOCAL) ? null : llmAccess();
-  let problem = "";
   const [lite, local] = await Promise.all([
-    access
-      ? chatModels(access)
-          .then((names) => {
-            if (!names.length) problem = "Your LiteLLM key cannot use any model that writes text.";
-            return names;
-          })
-          .catch((e) => {
-            problem = e instanceof SyncError ? e.message : "LiteLLM gave an answer Muster could not read.";
-            return [];
-          })
-      : [],
+    access ? liteModels(access, getSettings().llmModel) : { names: [], problem: "" },
     localModels(),
   ]);
   return {
     models: [
-      ...lite.map((name) => ({ id: LITE + name, name })),
+      ...lite.names.map((name) => ({ id: LITE + name, name })),
       ...(local ?? []).map((name) => ({ id: LOCAL + name, name: `${name} (this computer)` })),
     ],
-    problem,
+    problem: lite.problem,
   };
 }
 export type Asker = (o: {

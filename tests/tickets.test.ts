@@ -20,6 +20,7 @@ const settings: Settings = {
   llmUrl: "",
   summaryModel: "",
   wordsModel: "fast",
+  llmModel: "",
 };
 
 const members: Member[] = [

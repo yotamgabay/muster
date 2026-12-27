@@ -314,6 +314,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hebrewHolidays: false,
   llmUrl: "",
   summaryModel: "",
+  llmModel: "",
   wordsModel: "fast",
 };
 export function getSettings(mode: Mode = getMode()): Settings {

@@ -152,6 +152,8 @@ export interface Settings {
   llmUrl: string;
   /** Model that writes summaries, as named by listModels(). "" = the first one offered. */
   summaryModel: string;
+  /** A LiteLLM model name typed by hand, tried with one request. Used when the list of models gives nothing. "" = none. */
+  llmModel: string;
   /** Which model writes the words of a meeting transcript. */
   wordsModel: WordsModel;
 }

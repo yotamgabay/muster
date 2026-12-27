@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { type ComponentProps, type FormEvent, type ReactNode, useRef, useState, useTransition } from "react";
+import { Explain } from "@/components/explain";
 import { Button } from "@/components/ui";
 import type { Result } from "./actions";
 
@@ -35,7 +36,7 @@ export function useAction() {
       after?.(r);
     });
   };
-  const runSync = async (name: string, action: () => Promise<Result>) => {
+  const runSync = async (name: string, action: () => Promise<Result>, onShown?: (r: Result) => void) => {
     const mine = ++latest.current;
     setWhich(name);
     setResult(null);
@@ -49,6 +50,7 @@ export function useAction() {
     if (mine === latest.current) {
       setResult(r);
       setWaiting("");
+      onShown?.(r);
     }
     // The times on Today and the data behind them changed.
     router.refresh();
@@ -74,7 +76,7 @@ export async function requestSync(source: "jira" | "github" | "all"): Promise<Re
 /**
  * Asks Muster to check GitHub (with the form on screen) or the saved LiteLLM server. A plain request: see api/check.
  */
-export async function requestCheck(what: "github" | "llm", fields = new FormData()): Promise<Result> {
+export async function requestCheck(what: "github" | "llm" | "llm-model", fields = new FormData()): Promise<Result> {
   fields.set("what", what);
   const res = await fetch("/api/check", { method: "POST", body: fields });
   return res.json();
@@ -82,18 +84,18 @@ export async function requestCheck(what: "github" | "llm", fields = new FormData
 
 export function Status({ result }: { result: Result | null }) {
   return (
-    <p
+    <div
       role="status"
       className={`text-sm break-words ${result ? "mt-3" : ""} ${result && !result.ok ? "font-medium text-accent" : "text-dim"}`}
     >
-      {result?.message}
-    </p>
+      {result && <Explain text={result.message} />}
+    </div>
   );
 }
 
 /**
  * A form with a single Save button. With `check`, the saved LiteLLM server is checked afterwards, as its own request,
- * so a server that does not answer holds up nothing.
+ * so a server that does not answer holds up nothing. `onResult` hears the answer of that check.
  */
 export function SaveForm({
   action,
@@ -102,6 +104,7 @@ export function SaveForm({
   className = "",
   reset = false,
   check = false,
+  onResult,
 }: {
   action: (form: FormData) => Promise<Result>;
   children: ReactNode;
@@ -109,6 +112,7 @@ export function SaveForm({
   className?: string;
   reset?: boolean;
   check?: boolean;
+  onResult?: (r: Result) => void;
 }) {
   const { result, run, runSync, busy } = useAction();
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -130,7 +134,7 @@ export function SaveForm({
     const saveAndCheck = async () => {
       const saved = await runSync("save", () => action(data));
       after(saved);
-      if (saved.saved) await runSync("check", () => requestCheck("llm"));
+      if (saved.saved) await runSync("check", () => requestCheck("llm"), onResult);
     };
     void saveAndCheck();
   };
