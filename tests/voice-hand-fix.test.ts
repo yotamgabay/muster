@@ -77,9 +77,11 @@ describe("moving lines by hand", () => {
   it("keeps a suggested name suggested when it merges into an unnamed voice", async () => {
     const id = (await actions.importMeeting(about, transcript())).id!;
     const [s1, s2, s3] = store.listVoices(id).map((v) => v.id);
-    db.db().prepare(
-      "INSERT INTO member (id, name, role, focus, jiraAccountId, githubLogin, active) VALUES (1, 'Ana', 'Web', 80, 'j1', 'ana', 1)",
-    ).run();
+    db.db()
+      .prepare(
+        "INSERT INTO member (id, name, role, focus, jiraAccountId, githubLogin, active) VALUES (1, 'Ana', 'Web', 80, 'j1', 'ana', 1)",
+      )
+      .run();
     db.db().prepare("UPDATE voice SET memberId=1, name='Ana', suggested=1 WHERE id=?").run(s1);
     expect((await actions.mergeVoices(s1!, s2!, "live")).ok).toBe(true);
     expect(store.listVoices(id).find((v) => v.id === s2)).toMatchObject({ memberId: 1, name: "Ana", suggested: 1 });
