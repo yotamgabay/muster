@@ -123,7 +123,7 @@ export function TalkButton({ recording, onText }: { recording: boolean; onText: 
     // Let go before the microphone was ready: nothing was said, so nothing is sent.
     if (!h.ready) {
       cancel(h);
-      setStatus("");
+      setStatus("Hold the button while you speak.");
       return;
     }
     if (Date.now() - h.pressed < TOO_SHORT_MS) {
