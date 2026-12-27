@@ -600,7 +600,12 @@ describe("people of a meeting", () => {
     const [a, b] = [meeting(), meeting()];
     expect(store.searchLines("zqpeople", 50, [a]).map((h) => h.meetingId)).toEqual([a, a]);
     expect(store.searchLines("zqpeople", 50, [])).toEqual([]);
-    expect(store.searchLines("zqpeople", 50, [a, b]).map((h) => h.meetingId).sort()).toEqual([a, a, b, b]);
+    expect(
+      store
+        .searchLines("zqpeople", 50, [a, b])
+        .map((h) => h.meetingId)
+        .sort(),
+    ).toEqual([a, a, b, b]);
     for (const m of [a, b]) store.deleteMeeting(m);
   });
 });
