@@ -52,7 +52,7 @@ function AttentionRow({
 }: {
   item: Attention;
   links?: Record<string, string>;
-  /** The longest wait among all items, so the bars share one scale. */
+  /** The longest wait among all items, so the bars share one scale. The scale is at least a working week, so one short wait does not fill its bar. */
   scale: number;
 }) {
   const from = FROM[item.kind];
@@ -129,21 +129,21 @@ export function AttentionList({
   /** Jira keys to link, from ticketLinks. */
   links?: Record<string, string>;
 }) {
-  const scale = Math.max(1, ...items.map((x) => x.days ?? 0));
+  const scale = Math.max(5, ...items.map((x) => x.days ?? 0));
   return (
     <section>
       <h2 className="mb-2 text-xs font-semibold text-dim">Needs attention</h2>
       {items.length === 0 ? (
         <p className="text-dim">{hidden ? "Nothing else needs you right now" : "Nothing needs you right now"}</p>
       ) : (
-        <>
+        <div className="rounded-[10px] border border-line bg-panel px-4 shadow-card">
           <ul className="divide-y divide-line">
             {items.slice(0, 5).map((x) => (
               <AttentionRow key={attentionKey(x)} item={x} links={links} scale={scale} />
             ))}
           </ul>
           {items.length > 5 && (
-            <details className="mt-2">
+            <details className="mt-2 pb-2">
               <summary className="cursor-pointer text-sm font-medium">{items.length - 5} more</summary>
               <ul className="divide-y divide-line">
                 {items.slice(5).map((x) => (
@@ -152,7 +152,7 @@ export function AttentionList({
               </ul>
             </details>
           )}
-        </>
+        </div>
       )}
     </section>
   );
@@ -188,7 +188,7 @@ function TimeOnIt({
   );
 }
 
-/** Where someone is today, as a small badge on their avatar. Nothing when they are not marked. */
+/** Where someone is today, as a small badge on their avatar. An empty ring when not marked. */
 function PresenceBadge({ status }: { status: PresenceStatus | null }) {
   const label = status ? PRESENCE_META[status].label : "Not marked";
   return (
@@ -242,18 +242,18 @@ export function TeamTable({
           </Link>
         )}
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
         <table className="w-full text-sm">
           <thead className="text-left text-dim">
             <tr className="border-b border-line">
-              <th className="py-2 pr-3 font-medium">Person</th>
+              <th className={`py-2 pl-4 font-medium ${work ? "pr-3" : "pr-4"}`}>Person</th>
               {work && (
                 <>
                   <th className="whitespace-nowrap py-2 pr-3 font-medium">
                     Ticket
                     <SourceMark from="jira" />
                   </th>
-                  <th className="py-2 font-medium">Time on it</th>
+                  <th className="py-2 pr-4 font-medium">Time</th>
                 </>
               )}
             </tr>
@@ -262,7 +262,7 @@ export function TeamTable({
             <tbody key={b.key}>
               {b.title && (
                 <tr className="bg-sunk">
-                  <th colSpan={cols} className="py-1.5 pr-3 text-left text-xs font-semibold text-dim">
+                  <th colSpan={cols} className="py-1.5 pl-4 pr-4 text-left text-xs font-semibold text-dim">
                     {b.title}
                   </th>
                 </tr>
@@ -272,7 +272,7 @@ export function TeamTable({
                   key={r.member.id}
                   className="border-b border-line last:border-0 [&:has(details[open])>td]:align-top"
                 >
-                  <td className="whitespace-nowrap py-2 pr-3">
+                  <td className={`whitespace-nowrap py-2 pl-4 ${work ? "pr-3" : "pr-4"}`}>
                     <Link
                       href={`/people/${r.member.id}`}
                       className="flex items-center gap-2 font-medium hover:underline"
@@ -325,12 +325,12 @@ export function TeamTable({
                             </details>
                           )}
                         </td>
-                        <td className="py-2">
+                        <td className="py-2 pr-4">
                           <TimeOnIt age={r.task.ageDays} usual={r.usual} n={r.n} scale={scale} over={r.over} />
                         </td>
                       </>
                     ) : (
-                      <td colSpan={2} className="py-2 text-dim">
+                      <td colSpan={2} className="py-2 pr-4 text-dim">
                         No ticket
                       </td>
                     ))}

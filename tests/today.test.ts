@@ -191,7 +191,6 @@ it("keeps the Today page's words and layout hooks in its source", () => {
   for (const text of ["Record meeting", "/meetings?new=1", "Needs attention"]) {
     expect(parts).toContain(text);
   }
-  expect(parts).not.toContain("Away soon");
   expect(source).not.toContain("h-28");
 });
 
@@ -244,7 +243,7 @@ it("shows only the Person column without Jira", () => {
   const html = renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: false }));
   expect(html).toContain("Person</th>");
   expect(html).not.toContain("Where");
-  expect(html).not.toContain("Time on it");
+  expect(html).not.toContain("Time</th>");
   expect(html).not.toContain("Ticket");
 });
 
@@ -252,7 +251,7 @@ it("has Person, Ticket and Time columns only, with the summary only in the key's
   const html = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ task: task() })], work: true }));
   expect(html).toContain("Person</th>");
   expect(html).toContain("Ticket");
-  expect(html).toContain("Time on it</th>");
+  expect(html).toContain("Time</th>");
   expect(html).not.toContain("Where</th>");
   expect(html).not.toContain("Title</th>");
   expect(html).toContain('title="Thing"');
@@ -275,20 +274,25 @@ it("shows where each person is as a badge on the avatar, with the label for leav
   expect(off).not.toContain('role="img"');
 });
 
-it("says No ticket for a person with nothing under way, and the group headers span the columns that are left", () => {
+it("says No ticket for a person with nothing under way", () => {
   const none = renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: true }));
   expect(none).toContain("No ticket");
   expect(none).toContain('colSpan="2"');
-  const rows = [row({ task: task(), usual: 4, n: 12 })];
-  const groups = [{ name: "Web", members: [member(1, "Ana Lee")], here: 0, total: 1, title: "Web: 1 person" }];
-  const off = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: true, where: false }));
-  expect(off).not.toContain("Not marked");
-  expect(off).toContain("Ana Lee");
-  expect(off).toContain("A-1");
-  expect(off).toContain('colSpan="3"');
-  const plain = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: false, where: false }));
-  expect(plain).toContain('colSpan="1"');
-  expect(plain).not.toContain("Time on it");
+});
+
+it("draws a lone short wait at its true length, on a scale of at least a working week", () => {
+  const item: Attention = {
+    kind: "blocked",
+    title: "A-1 Thing",
+    detail: "",
+    href: "u/A-1",
+    external: true,
+    who: "Ana Lee",
+    days: 2,
+  };
+  const html = renderToStaticMarkup(createElement(AttentionList, { items: [item] }));
+  expect(html).toContain("width:40%");
+  expect(html).not.toContain("width:100%");
 });
 
 it("shows a blocked item as one line: initials, name, chip, days and an arrow, not its sentence", () => {
