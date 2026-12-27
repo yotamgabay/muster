@@ -651,6 +651,26 @@ describe("Reviews page with sample data", () => {
     expect(html).toMatch(/<th scope="row"/);
   });
 
+  it("draws no ticket week older than the Jira history kept, while GitHub keeps 90 days", async () => {
+    const before = db.getSettings();
+    db.saveSettings({ historyDays: 90, githubSyncedDays: 90, jiraSyncedDays: 30 });
+    try {
+      const html = await render("90");
+      // A column's title ends in "no tickets", or in its median and count: "... from dev start to done, 3 tickets".
+      const ticketWeeks = html.match(/<li title="Week of [^"]*(no|done, \d+) tickets?"/g) ?? [];
+      const pullWeeks = html.match(/<li title="Week of [^"]*(no|review, \d+|merge, \d+) pull requests?"/g) ?? [];
+      expect(ticketWeeks.length).toBeGreaterThanOrEqual(1);
+      expect(ticketWeeks.length).toBeLessThanOrEqual(6);
+      expect(pullWeeks.length).toBeGreaterThan(6);
+    } finally {
+      db.saveSettings({
+        historyDays: before.historyDays,
+        githubSyncedDays: before.githubSyncedDays ?? before.historyDays,
+        jiraSyncedDays: before.jiraSyncedDays ?? before.historyDays,
+      });
+    }
+  });
+
   it("links the ticket of a slow closed pull request in What took longest", async () => {
     const html = await render("90");
     expect(html).toMatch(/<a href="[^"]*" target="_blank" rel="noreferrer"[^>]*>ORB-\d+<\/a>/);
