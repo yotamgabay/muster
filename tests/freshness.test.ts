@@ -132,4 +132,3 @@ describe("connectedSources", () => {
     expect(db.connectedSources()).toEqual([]);
   });
 });
-
