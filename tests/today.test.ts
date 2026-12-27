@@ -248,7 +248,7 @@ it("drops the Where column on a day off, and the group headers span the columns 
   const on = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: true }));
   expect(on).toContain("Where</th>");
   expect(on).toContain('colSpan="5"');
-  const plain = renderToStaticMarkup(createElement(TeamTable, { rows, work: false, where: false }));
+  const plain = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: false, where: false }));
   expect(plain).toContain('colSpan="1"');
   expect(plain).not.toContain("Where</th>");
 });
