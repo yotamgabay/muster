@@ -331,7 +331,7 @@ describe("settings and shell source", () => {
     expect(layout).toContain("224px");
     expect(layout).not.toContain("Recent meetings");
     expect(layout).not.toContain("slice(0, 3)");
-    expect(layout).not.toContain('href={`/meetings/');
+    expect(layout).not.toContain("href={`/meetings/");
     expect(layout).not.toContain("./meetings/shared");
     expect(layout).toContain("meetings={palette}");
     const at = (s: string) => layout.indexOf(s);
