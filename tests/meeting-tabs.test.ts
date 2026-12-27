@@ -23,6 +23,16 @@ it("words the Replay summary link by what is left: writing, naming, or getting t
   expect(at('unnamed > 0 ? "Name the voices and get the summary"')).toBeLessThan(at('"Get the summary"'));
 });
 
+it("offers no summary while the transcript is being written again", () => {
+  // The page is an async server component, so its source is checked here, as the other page tests do.
+  const page = read("../src/app/meetings/[id]/page.tsx");
+  expect(page).toContain('const writing = rec?.state === "working";');
+  expect(page).toContain("running || writing || !lines.length");
+  expect(page).toContain("writing && !running");
+  expect(page).toContain("The transcript is being written. You can get the summary when it is done.");
+  expect(page).toContain("m.summary ? null : writing ? null : replayWording(");
+});
+
 it("opens on Summary, or on Replay when there is no summary yet", () => {
   expect(read("../src/app/meetings/[id]/page.tsx")).toContain(
     'initial={!m.summary && hasReplay ? "replay" : "summary"}',

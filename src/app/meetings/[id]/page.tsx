@@ -256,18 +256,22 @@ export default async function MeetingPage({ params }: Props) {
       team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
     />
   );
-  const offer = running || !lines.length ? { models: [], problem: "" } : await listModels();
-  const writer = (
-    <Summarise
-      key={job?.state ?? "none"}
-      meetingId={m.id}
-      job={job}
-      offer={offer}
-      preferred={getSettings().summaryModel}
-      again={!!m.summary}
-      unnamed={unnamed > 0}
-    />
-  );
+  const writing = rec?.state === "working";
+  const offer = running || writing || !lines.length ? { models: [], problem: "" } : await listModels();
+  const writer =
+    writing && !running ? (
+      <p className="text-dim">The transcript is being written. You can get the summary when it is done.</p>
+    ) : (
+      <Summarise
+        key={job?.state ?? "none"}
+        meetingId={m.id}
+        job={job}
+        offer={offer}
+        preferred={getSettings().summaryModel}
+        again={!!m.summary}
+        unnamed={unnamed > 0}
+      />
+    );
   // With other teams, what is still open matters more than how the team works.
   const outside = m.kind === "outside";
   const last: PointKind = outside ? "question" : "change";
@@ -378,7 +382,7 @@ export default async function MeetingPage({ params }: Props) {
       <TranscriptLines lines={lines} names={names} points={points} sound={sound} />
     </Panel>
   );
-  const replayPrompt = m.summary ? null : replayWording(running, unnamed);
+  const replayPrompt = m.summary ? null : writing ? null : replayWording(running, unnamed);
   const tabs = [
     { id: "summary", label: "Summary", content: summaryTab },
     { id: "tasks", label: "Tasks", content: <div className="grid gap-4">{group("todo")}</div> },
