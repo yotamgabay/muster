@@ -78,7 +78,7 @@ function texts(week: Partial<WeekPoint>, unit: "days" | "tickets") {
     { weekStart: "2026-01-12", issues: 9, points: 9, medianCycle: 2, ...week },
   ];
   const html = renderToStaticMarkup(createElement(WeeklyTrend, { points, unit }));
-  const [work, cycle] = html.split("<ol").slice(1);
+  const [work = "", cycle = ""] = html.split("<ol").slice(1);
   const pick = (ol: string, re: RegExp) => [...ol.matchAll(re)].map((m) => m[1]).slice(1);
   return {
     workTitle: pick(work, /<li title="([^"]*)"/g),
