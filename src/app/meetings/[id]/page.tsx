@@ -227,7 +227,14 @@ export default async function MeetingPage({ params }: Props) {
   const lines = listLines(m.id);
   const points = listPoints(m.id);
   const names = new Map(voices.map((v) => [v.id, voiceName(v, members)]));
-  const owners = [...new Map([...names].map(([id, name]) => [name, id] as const))].map(([name, id]) => ({ id, name }));
+  const owners = [
+    ...new Map(
+      voices.map((v) => {
+        const name = voiceName(v, members);
+        return [v.memberId ?? name, { id: v.id, name }] as const;
+      }),
+    ).values(),
+  ];
   const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
   const suggested = voices.filter((v) => !!v.suggested).length;
   const at = new Map(lines.map((l) => [l.n, l.at]));
@@ -259,7 +266,8 @@ export default async function MeetingPage({ params }: Props) {
     ...members
       .filter(
         (m) =>
-          m.active && (writing || (!voices.some((v) => v.memberId === m.id) && !owners.some((o) => o.name === m.name))),
+          m.active &&
+          (writing || !voices.some((v) => v.memberId === m.id || (!v.memberId && v.name === m.name))),
       )
       .map((m) => ({ value: `m${m.id}`, name: m.name })),
   ];
