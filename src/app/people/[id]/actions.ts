@@ -21,11 +21,11 @@ export async function createNote(memberId: unknown, text: unknown): Promise<Resu
 }
 export async function tickNote(id: unknown, ticked: unknown): Promise<Result> {
   if (!isId(id) || typeof ticked !== "boolean") return fail("That note no longer exists.");
-  setNoteDone(id, ticked);
+  if (!setNoteDone(id, ticked)) return fail("That note no longer exists.");
   return done();
 }
 export async function removeNote(id: unknown): Promise<Result> {
   if (!isId(id)) return fail("That note no longer exists.");
-  deleteNote(id);
+  if (!deleteNote(id)) return fail("That note no longer exists.");
   return done();
 }

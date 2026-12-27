@@ -37,8 +37,12 @@ export function setMode(mode: Mode) {
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS member (id INTEGER PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', focus INTEGER NOT NULL DEFAULT 100, jiraAccountId TEXT UNIQUE, githubLogin TEXT UNIQUE COLLATE NOCASE, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS member_gone (id INTEGER PRIMARY KEY);
+CREATE TRIGGER IF NOT EXISTS member_deleted AFTER DELETE ON member BEGIN INSERT OR IGNORE INTO member_gone VALUES (OLD.id); END;
 CREATE TABLE IF NOT EXISTS presence (memberId INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, day TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY (memberId, day));
 CREATE TABLE IF NOT EXISTS note (id INTEGER PRIMARY KEY, memberId INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, day TEXT NOT NULL, text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS note_gone (id INTEGER PRIMARY KEY);
+CREATE TRIGGER IF NOT EXISTS note_deleted AFTER DELETE ON note BEGIN INSERT OR IGNORE INTO note_gone VALUES (OLD.id); END;
 CREATE TABLE IF NOT EXISTS holiday (day TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT);
 CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
@@ -196,21 +200,22 @@ export function listMembers(): Member[] {
 }
 export function saveMember(m: Omit<Member, "id"> & { id?: number }): number {
   const v = [m.name, m.role, m.focus, m.jiraAccountId || null, m.githubLogin || null, Number(m.active), m.groupName];
+  const d = db();
   if (m.id) {
-    db()
-      .prepare(
-        "UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=?, groupName=? WHERE id=?",
-      )
-      .run(...v, m.id);
+    d.prepare(
+      "UPDATE member SET name=?, role=?, focus=?, jiraAccountId=?, githubLogin=?, active=?, groupName=? WHERE id=?",
+    ).run(...v, m.id);
     return m.id;
   }
-  return Number(
-    db()
-      .prepare(
-        "INSERT INTO member (name, role, focus, jiraAccountId, githubLogin, active, groupName) VALUES (?,?,?,?,?,?,?)",
-      )
-      .run(...v).lastInsertRowid,
-  );
+  return tx(d, () => {
+    // Above every member now and every one deleted before, so an old page never names the new member.
+    const top = Number(
+      d.prepare("SELECT MAX(id) AS m FROM (SELECT id FROM member UNION ALL SELECT id FROM member_gone)").get()?.m ?? 0,
+    );
+    const sql =
+      "INSERT INTO member (id, name, role, focus, jiraAccountId, githubLogin, active, groupName) VALUES (?,?,?,?,?,?,?,?)";
+    return Number(d.prepare(sql).run(top + 1, ...v).lastInsertRowid);
+  });
 }
 export function deleteMember(id: number) {
   db().prepare("DELETE FROM member WHERE id=?").run(id);
@@ -225,13 +230,22 @@ export function listNotes(memberId?: number): Note[] {
   return rows.map((n) => ({ ...n, done: !!n.done }));
 }
 export function addNote(memberId: number, day: string, text: string) {
-  db().prepare("INSERT INTO note (memberId, day, text) VALUES (?,?,?)").run(memberId, day, text);
+  const d = db();
+  tx(d, () => {
+    // Above every note now and every one deleted before, so an old page never names a new note.
+    const top = Number(
+      d.prepare("SELECT MAX(id) AS m FROM (SELECT id FROM note UNION ALL SELECT id FROM note_gone)").get()?.m ?? 0,
+    );
+    d.prepare("INSERT INTO note (id, memberId, day, text) VALUES (?,?,?,?)").run(top + 1, memberId, day, text);
+  });
 }
-export function setNoteDone(id: number, done: boolean) {
-  db().prepare("UPDATE note SET done=? WHERE id=?").run(Number(done), id);
+/** False when no note has the id. */
+export function setNoteDone(id: number, done: boolean): boolean {
+  return Number(db().prepare("UPDATE note SET done=? WHERE id=?").run(Number(done), id).changes) > 0;
 }
-export function deleteNote(id: number) {
-  db().prepare("DELETE FROM note WHERE id=?").run(id);
+/** False when no note has the id. */
+export function deleteNote(id: number): boolean {
+  return Number(db().prepare("DELETE FROM note WHERE id=?").run(id).changes) > 0;
 }
 
 /* presence */

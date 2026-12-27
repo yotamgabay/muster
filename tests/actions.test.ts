@@ -182,4 +182,57 @@ describe("team and notes", () => {
     expect(groupOf()).toBe("");
     await team.removeMember(id);
   });
+
+  it("never gives a deleted member's id to someone new, so an old page cannot reach them", async () => {
+    const person = { role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active: true };
+    const old = db.saveMember({ ...person, name: "Dee" });
+    await team.removeMember(old);
+    const bo = db.saveMember({ ...person, name: "Bo" });
+    expect(bo).not.toBe(old);
+
+    const day = "2026-01-05";
+    expect((await team.setActive(old, false)).ok).toBe(false);
+    const hijack = { ...person, id: old, name: "Hijack", jiraAccountId: "", githubLogin: "" };
+    expect((await team.submitMember(hijack)).ok).toBe(false);
+    expect((await team.removeMember(old)).ok).toBe(false);
+    expect((await notes.createNote(old, "x")).ok).toBe(false);
+    expect((await presence.paint([{ memberId: old, day }], "office")).ok).toBe(false);
+    expect(db.listMembers().find((m) => m.id === bo)).toMatchObject({ name: "Bo", active: true });
+    expect(db.listPresence(day, day)).toEqual([]);
+    await team.removeMember(bo);
+  });
+
+  it("never gives a deleted note's id to a new note, so an old page cannot tick or remove it", async () => {
+    await notes.createNote(ana, "first");
+    const old = db.listNotes(ana).find((n) => n.text === "first")?.id ?? 0;
+    await notes.removeNote(old);
+    await notes.createNote(ana, "second");
+    const next = db.listNotes(ana).find((n) => n.text === "second");
+    expect(next?.id).not.toBe(old);
+
+    expect((await notes.tickNote(old, true)).ok).toBe(false);
+    expect((await notes.removeNote(old)).ok).toBe(false);
+    expect(db.listNotes(ana).find((n) => n.text === "second")).toMatchObject({ done: false });
+    await notes.removeNote(next?.id ?? 0);
+  });
+
+  it("keeps the id of a note lost with its member out of reuse", async () => {
+    const fay = db.saveMember({
+      name: "Fay",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    await notes.createNote(fay, "newest");
+    const lost = db.listNotes(fay).find((n) => n.text === "newest")?.id ?? 0;
+    await team.removeMember(fay);
+
+    await notes.createNote(ana, "after");
+    const after = db.listNotes(ana).find((n) => n.text === "after");
+    expect(after?.id).not.toBe(lost);
+    await notes.removeNote(after?.id ?? 0);
+  });
 });
