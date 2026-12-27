@@ -381,8 +381,9 @@ export function AskPanel({
     else if (u.kind === "record") setSaid({ kind: "record" });
     else if (sentence === "") return;
     else if (TICKET_KEY.test(sentence)) {
-      const { part, suggestion } = notUnderstood(sentence, activeMembers, items);
-      setSaid({ kind: "unheard", part, suggestion });
+      // The whole key is the part: "ORB-999" is not a thing the rules could read.
+      const { suggestion } = notUnderstood(sentence, activeMembers, items);
+      setSaid({ kind: "unheard", part: sentence, suggestion });
     } else {
       setSaid({ kind: "thinking" });
       askFree(sentence, mine);
@@ -492,7 +493,7 @@ export function AskPanel({
                 className="text-dim underline underline-offset-2"
                 onClick={() => {
                   close();
-                  router.push("/settings");
+                  router.push("/settings#llm");
                 }}
               >
                 Connect LiteLLM
@@ -738,7 +739,10 @@ export function AskPanel({
                 className="text-ink underline underline-offset-2"
                 onClick={() => {
                   close();
-                  router.push("/settings#historyDays");
+                  // Syncing is on the Connections tab; the history window is on the Workflow tab.
+                  router.push(
+                    reachLabel === "Sync in Settings" ? "/settings?tab=connections" : "/settings?tab=workflow#historyDays",
+                  );
                 }}
               >
                 {reachLabel}

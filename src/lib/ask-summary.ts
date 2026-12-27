@@ -114,6 +114,10 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
   const work = counted.filter(isWork);
   if (response.sort && work.length > 0) {
     const rows = workRows({ ...response, parts: work }, members);
+    // Only a sort with no work at all says nothing was found; a sort with work that cannot be measured says why.
+    if (rows.length === 0 && workRows({ ...response, parts: work, sort: null, limit: null }, members).length === 0) {
+      return [...sentences, "Nothing found for this period."].join(" ");
+    }
     return [...sentences, sortedSentence(rows, response.sort, head)].join(" ");
   }
 
@@ -141,9 +145,12 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
  */
 export function followUps(chips: Chips, response: Response, members: Names): FollowUp[] {
   const out: FollowUp[] = [];
-  const blocked = response.parts
-    .flatMap((p) => p.answer.items)
-    .filter((i): i is TicketItem => i.kind === "ticket" && i.state === "blocked");
+  // A sorted answer offers only a ticket that its rows show, so the button always finds it on screen.
+  const blocked: TicketItem[] = response.sort
+    ? workRows(response, members).flatMap((r) => (r.ticket?.state === "blocked" ? [r.ticket] : []))
+    : response.parts
+        .flatMap((p) => p.answer.items)
+        .filter((i): i is TicketItem => i.kind === "ticket" && i.state === "blocked");
   const stuck = blocked.reduce<TicketItem | null>(
     (best, i) => (best === null || (i.day ?? "9999") < (best.day ?? "9999") ? i : best),
     null,
@@ -158,10 +165,13 @@ export function followUps(chips: Chips, response: Response, members: Names): Fol
     if (me !== undefined && next && next.id !== me) {
       out.push({
         kind: "compare",
+        // Two people side by side: not sorted, so each person's rows show, not one row of one of them.
         chips: {
           ...chips,
           who: [me, next.id],
           view: viewsFor(chips.what).includes("sideBySide") ? "sideBySide" : "list",
+          sort: null,
+          limit: null,
         },
         label: `Compare with ${next.name}`,
       });

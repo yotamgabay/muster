@@ -140,7 +140,7 @@ const SYSTEM = [
   "limit: 1 when the sentence asks for one item (the longest one, a singular task); a number for top 5 or 5 longest; null for all.",
   'view: list by default. Defaults: what "work", period "d5", filter "all", view "list", who "team", sort null, limit null.',
   ...CHIP_WHATS.map((w) => `For ${w}: filters ${filtersFor(w).join(", ")}; views ${viewsFor(w).join(", ")}.`),
-  `Reply {"cannot":true,"part":"the words you did not understand","try":"one question of the forms above, such as what is the longest task since 1 Sep"} if the sentence asks to change data, asks to rank or score people, names someone not in members or a first name two members share, needs a period not in the list, or is about anything else.`,
+  `Reply {"cannot":true,"part":"the words you did not understand","try":"one question of the forms above, such as what is the longest task since 1 Sep"} if the sentence asks to change data, asks to rank or score people, names someone not in members or a first name two members share, or is about anything else.`,
 ].join("\n");
 
 const QUERY = {

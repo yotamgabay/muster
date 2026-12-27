@@ -130,6 +130,11 @@ describe("sorted sentences", () => {
     expect(summary(r, "team", names)).toBe("No work with a known start date.");
   });
 
+  it("says nothing was found, not that no start date is known, when there is no work at all", () => {
+    expect(summary(sortedOf("longest", 1, []), "team", names)).toBe("Nothing found for this period.");
+    expect(summary(sortedOf("oldest", null, []), [3], names)).toBe("Nothing found for this period.");
+  });
+
   it("copies the shown sorted rows only, in order, with their days", () => {
     const r = sortedOf("longest", 2, [
       ticket("ORB-1", "inProgress", { worked: 9 }),
@@ -247,6 +252,52 @@ describe("follow-ups", () => {
     );
     expect(followUps(DEFAULT_CHIPS, r, names)).toEqual([
       { kind: "stuck", id: "ticket-ORB-3", label: "Why is ORB-3 stuck?" },
+    ]);
+  });
+
+  it("asks why only a blocked ticket that the sorted rows show is stuck", () => {
+    const r: Response = {
+      ...responseOf(
+        part(
+          "Jira",
+          answerOf("tickets", [
+            ticket("ORB-3", "blocked", { day: "2026-01-06", worked: 2 }),
+            ticket("ORB-12", "blocked", { day: "2026-01-09", worked: 9 }),
+          ]),
+        ),
+      ),
+      sort: "longest",
+      limit: 1,
+    };
+    // ORB-3 has the earlier day, but only ORB-12 (the longest) is on screen.
+    expect(followUps(DEFAULT_CHIPS, r, names)).toEqual([
+      { kind: "stuck", id: "ticket-ORB-12", label: "Why is ORB-12 stuck?" },
+    ]);
+  });
+
+  it("gives no stuck question when the one row shown is not blocked", () => {
+    const r: Response = {
+      ...responseOf(
+        part(
+          "Jira",
+          answerOf("tickets", [ticket("ORB-3", "blocked", { worked: 2 }), ticket("ORB-7", "inProgress", { worked: 9 })]),
+        ),
+      ),
+      sort: "longest",
+      limit: 1,
+    };
+    expect(followUps(DEFAULT_CHIPS, r, names)).toEqual([]);
+  });
+
+  it("compares two people side by side with the sort and limit cleared, so both show their rows", () => {
+    const sortedChips = chipsFor({ who: [1], sort: "longest", limit: 1 });
+    const r: Response = { ...responseOf(part("Jira", answerOf("tickets", []))), sort: "longest", limit: 1 };
+    expect(followUps(sortedChips, r, names)).toEqual([
+      {
+        kind: "compare",
+        label: "Compare with Ben Katz",
+        chips: { ...sortedChips, who: [1, 2], view: "sideBySide", sort: null, limit: null },
+      },
     ]);
   });
 

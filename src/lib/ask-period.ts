@@ -165,7 +165,7 @@ const RULES: Rule[] = [
   { re: new RegExp(`\\b(?:from|since)\\s+(${DATE_EN})`, "u"), build: (m, t) => span(g(m, 1), null, t) },
   // Hebrew: "מ-1 בספטמבר עד היום", "מאז ספטמבר", "מ-1 בספטמבר".
   {
-    re: new RegExp(`(?<!\\p{L})מ-?\\s*(${DATE_HE})\\s+עד\\s+(היום|עכשיו|${DATE_HE})(?!\\p{L})`, "u"),
+    re: new RegExp(`(?<!\\p{L})(?:מאז|מ-?)\\s*(${DATE_HE})\\s+ו?עד\\s+(היום|עכשיו|${DATE_HE})(?!\\p{L})`, "u"),
     build: (m, t) => span(g(m, 1), /^(היום|עכשיו)$/.test(g(m, 2)) ? null : g(m, 2), t),
   },
   { re: new RegExp(`(?<!\\p{L})(?:מאז|מ-?)\\s*(${DATE_HE})(?!\\p{L})`, "u"), build: (m, t) => span(g(m, 1), null, t) },
@@ -189,7 +189,7 @@ const RULES: Rule[] = [
   },
   { re: /\bsprint\b|(?<!\p{L})ב?ספרינט(?!\p{L})/u, build: () => "sprint" },
   // "until today" and "עד היום" are a range's end, not today.
-  { re: /(?<!until\s+)\btoday\b|(?<!עד\s+)(?<!\p{L})היום(?!\p{L})/u, build: () => "today" },
+  { re: /(?<!until\s+)\btoday\b|(?<!ו?עד\s+)(?<!\p{L})היום(?!\p{L})/u, build: () => "today" },
 ];
 
 /**

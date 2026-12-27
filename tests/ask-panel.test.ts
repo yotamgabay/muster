@@ -306,18 +306,61 @@ describe("sentences the lead asks, with a fixed day", () => {
   });
 
   it("sorts by oldest, slowest and most recent as defined", () => {
-    expect(asks("the oldest task")).toEqual({ kind: "ask", chips: { sort: "oldest", limit: 1 } });
-    expect(asks("the slowest task")).toEqual({ kind: "ask", chips: { sort: "longest", limit: 1 } });
-    expect(asks("the most recent task")).toEqual({ kind: "ask", chips: { sort: "recent", limit: 1 } });
-    expect(asks("the longest tasks")).toEqual({ kind: "ask", chips: { sort: "longest" } });
+    expect(asks("the oldest task")).toEqual({ kind: "ask", chips: { sort: "oldest", limit: 1, what: "work" } });
+    expect(asks("the slowest task")).toEqual({ kind: "ask", chips: { sort: "longest", limit: 1, what: "work" } });
+    expect(asks("the most recent task")).toEqual({ kind: "ask", chips: { sort: "recent", limit: 1, what: "work" } });
+    expect(asks("the longest tasks")).toEqual({ kind: "ask", chips: { sort: "longest", limit: null, what: "work" } });
+  });
+
+  it("takes the subject of a sort from its word: tickets, pull requests, or work, with or without a name", () => {
+    expect(asks("the longest ticket")).toEqual({ kind: "ask", chips: { sort: "longest", limit: 1, what: "tickets" } });
+    expect(asks("the longest pull request")).toEqual({
+      kind: "ask",
+      chips: { sort: "longest", limit: 1, what: "pulls" },
+    });
+    expect(asks("Ana's longest pull request")).toEqual({
+      kind: "ask",
+      chips: { who: [1], what: "pulls", filter: "all", view: "list", sort: "longest", limit: 1 },
+    });
+    expect(asks("Ana's longest task")).toEqual({
+      kind: "ask",
+      chips: { who: [1], what: "work", filter: "all", view: "list", sort: "longest", limit: 1 },
+    });
+    expect(asks("the longest one")).toEqual({ kind: "ask", chips: { sort: "longest", limit: 1 } });
+  });
+
+  it("merges a sort with no limit over chips that show one row, so the one row goes", () => {
+    const shown: Chips = { ...DEFAULT_CHIPS, sort: "longest", limit: 1 };
+    const u = asks("the longest tasks");
+    const merged = u.kind === "ask" ? { ...shown, ...u.chips } : shown;
+    expect(merged).toMatchObject({ sort: "longest", limit: null });
   });
 
   it("refuses to rank people and says the part it did not understand", () => {
     const people = members.map((m) => ({ id: m.id, name: m.name }));
     expect(asks("who is the slowest")).toEqual({ kind: "unknown" });
     expect(notUnderstood("who is the slowest", people, [], TODAY)).toEqual({
-      part: "slowest",
+      part: "who",
       suggestion: "the longest task",
+    });
+  });
+
+  it("suggests a question in words people use, with the person, sort and period the sentence gave", () => {
+    const people = members.map((m) => ({ id: m.id, name: m.name }));
+    expect(notUnderstood("Ana reviews quarterly", people, [], TODAY).suggestion).toBe("what did Ana Levi do");
+    expect(notUnderstood("Ana reviews since 1 Sep", people, [], TODAY).suggestion).toBe(
+      "what did Ana Levi do since 1 Sep",
+    );
+    expect(notUnderstood("Ana's longest task since 1 Sep ever", people, [], TODAY).suggestion).toBe(
+      "what is Ana Levi's longest task since 1 Sep",
+    );
+    expect(notUnderstood("the longest task ever", people, [], TODAY).suggestion).toBe("what is the longest task");
+  });
+
+  it("reads the Hebrew range of a sentence with a name, in its usual wording", () => {
+    expect(hebAsks("מה המשימה הארוכה ביותר של דנה כהן מספטמבר ועד היום")).toEqual({
+      kind: "ask",
+      chips: { who: [4], what: "work", filter: "all", view: "list", sort: "longest", limit: 1, period: sept },
     });
   });
 

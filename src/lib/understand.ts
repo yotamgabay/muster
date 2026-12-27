@@ -123,6 +123,14 @@ const sortOf = (text: string): { sort: Sort; match: string; index: number } | nu
 const COUNT = /\btop\s+(\d{1,3})\b|\b(\d{1,3})\s+(?=(?:longest|slowest|oldest|most\s+recent|latest|newest)\b)/;
 const SUBJECT =
   /\b(?:tasks|tickets|pull\s+requests|task|ticket|pull\s+request|work)\b|(?<!\p{L})ה?(?:משימות|משימה)(?!\p{L})/gu;
+/** The subject a sort names, from its first subject word: tickets, pull requests, or work (tasks and משימה). */
+const subjectOf = (s: string): Chips["what"] | undefined => {
+  const hit = s.match(SUBJECT)?.[0];
+  if (hit === undefined) return undefined;
+  if (/ticket/.test(hit)) return "tickets";
+  if (/pull/.test(hit)) return "pulls";
+  return "work";
+};
 /** Words that say one item, not many: "the longest task" is one, "the longest tasks" is all. */
 const SINGULAR =
   /\b(?:one|task|ticket|pull\s+request)\b|(?<!\p{L})ה?(?:משימה|ארוכה|איטית|ישנה|ותיקה|אחרונה|חדשה)(?!\p{L})/u;
@@ -241,8 +249,10 @@ function askRule(
 
   // With a sort, the subject says one or many, and the team words say who. Without one, they stay as leftovers.
   let limit: number | undefined;
+  let subject: Chips["what"] | undefined;
   if (sort) {
     const singular = SINGULAR.test(`${rest} ${sort.match}`);
+    subject = subjectOf(rest);
     const subjects = rest.replace(SUBJECT, " ");
     rest = subjects.replace(/\bone\b/g, " ");
     if (count) limit = Number(count[1] ?? count[2]);
@@ -265,14 +275,16 @@ function askRule(
   if (period !== undefined) chips.period = period;
   if (named.length > 0 || team) {
     chips.who = named.length > 0 ? named.map((m) => m.id) : "team";
-    chips.what = "work";
+    chips.what = subject ?? "work";
     chips.filter = "all";
     chips.view = named.length >= 2 && !sort ? "sideBySide" : "list";
     chips.sort = sort?.sort ?? null;
     chips.limit = limit ?? null;
   } else if (sort) {
+    // A sort alone changes the sort and the limit (null when there is none); its subject, if it names one, too.
     chips.sort = sort.sort;
-    if (limit !== undefined) chips.limit = limit;
+    chips.limit = limit ?? null;
+    if (subject !== undefined) chips.what = subject;
   }
   return { kind: "ask", chips };
 }
@@ -308,7 +320,8 @@ export function notUnderstood(
   const DEFAULT = "what is the longest task";
   const t = normalize(text);
   const sort = sortOf(t);
-  if (RANKING.test(t) && sort) return { part: sort.match, suggestion: "the longest task" };
+  const ranking = RANKING.exec(t);
+  if (ranking && sort) return { part: ranking[0], suggestion: "the longest task" };
   const change = CHANGE.exec(t);
   if (change) return { part: change[1] ?? "", suggestion: DEFAULT };
 
@@ -327,13 +340,14 @@ export function notUnderstood(
     .filter((w) => w !== "" && !nameWords.has(w) && !PLAIN_WORDS.has(w) && !SORT_PLAIN.has(w))
     .join(" ");
 
-  // The closest question that the rules understand: the person (if one is named), the sort and the period.
-  const parts = [
-    named.length === 1 && named[0] ? `${named[0].name}'s` : "",
-    sort ? `${sort.sort === "recent" ? "most recent" : sort.sort === "oldest" ? "oldest" : "longest"} task` : "work",
-    phrase ? periodWords(phrase.period) : "",
-  ].filter((p) => p !== "");
-  const candidates = [`what is ${parts.join(" ")}`, DEFAULT];
-  const suggestion = candidates.find((c) => understand(c, { members, items, today }).kind === "ask") ?? DEFAULT;
+  // The closest question that the rules understand, built from the person (if one is named), the sort and the period.
+  const period = phrase ? ` ${periodWords(phrase.period)}` : "";
+  const onePerson = named.length === 1 && named[0] ? named[0].name : null;
+  const sortWord = sort ? (sort.sort === "recent" ? "most recent" : sort.sort === "oldest" ? "oldest" : "longest") : "";
+  const candidates = sort
+    ? [`what is ${onePerson ? `${onePerson}'s` : "the"} ${sortWord} task${period}`]
+    : [`what did ${onePerson ?? "the team"} do${period}`];
+  const suggestion =
+    [...candidates, DEFAULT].find((c) => understand(c, { members, items, today }).kind === "ask") ?? DEFAULT;
   return { part: part || t, suggestion };
 }

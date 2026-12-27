@@ -28,6 +28,7 @@ import { EstimateFieldForm } from "./estimate-field";
 import { fieldLabels } from "./field-labels";
 import { ActionButton, SaveForm } from "./form";
 import { LlmForm } from "./llm-form";
+import { OpenOnHash } from "./open-hash";
 import { StagesForm } from "./stages";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -352,17 +353,19 @@ function EstimateField({ settings: s, issues, mode }: { settings: Settings; issu
 function HistoryWindow({ days, mode }: { days: number; mode: Mode }) {
   return (
     <Section title="History window" value={`${days} days`}>
-      <SaveForm action={saveHistory.bind(null, mode)} className="max-w-xs">
-        <Field label="How far back to look" htmlFor="historyDays" hint="Sync again after widening it.">
-          <select id="historyDays" name="historyDays" defaultValue={days} className={inputClass}>
-            {[30, 60, 90, 180].map((n) => (
-              <option key={n} value={n}>
-                {n} days
-              </option>
-            ))}
-          </select>
-        </Field>
-      </SaveForm>
+      <OpenOnHash id="historyDays">
+        <SaveForm action={saveHistory.bind(null, mode)} className="max-w-xs">
+          <Field label="How far back to look" htmlFor="historyDays" hint="Sync again after widening it.">
+            <select id="historyDays" name="historyDays" defaultValue={days} className={inputClass}>
+              {[30, 60, 90, 180].map((n) => (
+                <option key={n} value={n}>
+                  {n} days
+                </option>
+              ))}
+            </select>
+          </Field>
+        </SaveForm>
+      </OpenOnHash>
     </Section>
   );
 }

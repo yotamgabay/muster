@@ -209,7 +209,7 @@ describe("ranges, sorts and what the model cannot answer", () => {
     says('{"cannot":true}');
     expect(await ask("who is the slowest")).toEqual({
       kind: "cannot",
-      part: "slowest",
+      part: "who",
       suggestion: "the longest task",
     });
   });
@@ -250,6 +250,8 @@ describe("what is sent", () => {
     expect(system).toContain('"all" includes finished work');
     expect(system).toContain('asks for open or unfinished work: if what is pulls or tasks use filter "inProgress"');
     expect(system).toContain('for any other subject reply {"cannot":true}');
+    // Every period in the list is allowed now: the prompt does not refuse a period for being outside it.
+    expect(system).not.toContain("not in the list");
   });
 
   it("uses a saved LiteLLM model without listing the models", async () => {
@@ -387,6 +389,6 @@ describe("the POST route", () => {
   it("answers a refusal with the part and the question that works", async () => {
     says('{"cannot":true}');
     const r = await post({ sentence: "who is the slowest" });
-    expect(r).toEqual({ status: 200, body: { kind: "cannot", part: "slowest", suggestion: "the longest task" } });
+    expect(r).toEqual({ status: 200, body: { kind: "cannot", part: "who", suggestion: "the longest task" } });
   });
 });
