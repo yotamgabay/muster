@@ -12,10 +12,7 @@ import { SyncError } from "./sync/http";
 import type { Member } from "./types";
 
 export type Free =
-  | { kind: "chips"; chips: Chips }
-  | { kind: "cannot" }
-  | { kind: "noModel" }
-  | { kind: "failed"; message: string };
+  { kind: "chips"; chips: Chips } | { kind: "cannot" } | { kind: "noModel" } | { kind: "failed"; message: string };
 
 const LITE = "litellm:";
 const QUERY_KEYS = "filter,period,view,what,who";
