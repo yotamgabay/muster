@@ -175,7 +175,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
       <div className="grid gap-4">
         {missing}
         {hasHistory && sel.sprintId !== null && (
-          <Panel actions={<SourceMark from="jira" />}>
+          <Panel>
             <div className="mb-5 flex flex-wrap gap-x-10 gap-y-4">
               <Figure value={amount(load, unit)} label={running ? "left" : "planned"} />
               <Figure value={amount(plan.likely, unit)} label="usually" />

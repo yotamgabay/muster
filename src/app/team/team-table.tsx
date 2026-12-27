@@ -100,7 +100,7 @@ export function TeamTable({
                       <span title={r.usual}>–</span>
                     ) : (
                       <span className="flex items-center gap-3 tabular-nums">
-                        {shortUsual(r.usual)}
+                        <span className="w-44">{shortUsual(r.usual)}</span>
                         {typeof r.days === "number" && (
                           <Bar
                             className="h-1.5 w-24"
