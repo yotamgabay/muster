@@ -267,9 +267,7 @@ export default async function MeetingPage({ params }: Props) {
     ...(writing ? [] : owners.map((o) => ({ value: `v${o.id}`, name: o.name }))),
     ...members
       .filter(
-        (m) =>
-          m.active &&
-          (writing || !voices.some((v) => v.memberId === m.id || (!v.memberId && v.name === m.name))),
+        (m) => m.active && (writing || !voices.some((v) => v.memberId === m.id || (!v.memberId && v.name === m.name))),
       )
       .map((m) => ({ value: `m${m.id}`, name: memberName(m, members) })),
   ];
