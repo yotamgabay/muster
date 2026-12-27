@@ -389,4 +389,12 @@ describe("asText", () => {
       "- A-1 Title A-1: Ana Levi, in progress https://jira.example/A-1 https://github.example/a/b/pull/1",
     );
   });
+
+  it("says one review and one comment in the singular", () => {
+    const rows = [{ ...rev(1, 1, 1, 0), commentsReceived: 1 }];
+    const r = responseOf(part("GitHub", answerOf("reviews", [], { reviews: reviewsOf(rows) })));
+    expect(asText("s", r, names).split("\n")[1]).toBe(
+      "- Ana Levi: 1 review given, 1 comment given, 1 comment received, 0 unanswered",
+    );
+  });
 });
