@@ -19,7 +19,7 @@ import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/
 import { talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
-import { dist, isWorkingDay, issueFlows, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
+import { dist, issueFlows, isWorkingDay, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
 import { reviewFigures, reviewPeriods } from "@/lib/reviews";
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
