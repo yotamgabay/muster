@@ -813,8 +813,9 @@ describe("LiteLLM", () => {
     expect([...store.savedParts("live", id).keys()]).toEqual([1_000_001]);
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
     asked = [];
-    await summaries.startSummary(id, "litellm:team/chat", false, "live");
+    expect(await summaries.startSummary(id, "litellm:team/chat", false, "live")).toMatchObject({ ok: true });
     await settled(id);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
   it("starts a local summary without waiting for LiteLLM", async () => {
