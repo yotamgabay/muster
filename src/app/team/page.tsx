@@ -5,7 +5,7 @@ import { DialogButton } from "@/components/dialog-button";
 import { TeamTabs } from "@/components/team-tabs";
 import { Trends } from "@/components/trends";
 import { Note, PageHead } from "@/components/ui";
-import { headcount, isCount, reviewStat } from "@/lib/brief";
+import { headcount, isCount, plural, reviewStat } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { getMode, listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats, sizing } from "@/lib/metrics";
@@ -68,7 +68,7 @@ export default function TeamPage() {
             unit={sizing(s).unit}
             name="Team"
             points={trend(s, flows, clock)}
-            counts={review ? { review: `Median of ${review.n} in the last 4 weeks` } : undefined}
+            counts={review ? { review: `Median of ${plural(review.n, "ticket")} in the last 4 weeks` } : undefined}
           />
           {sync && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
