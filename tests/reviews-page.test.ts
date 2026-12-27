@@ -584,7 +584,7 @@ describe("Reviews page with sample data", () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(html).toMatch(/Week of [^<"]+: [^<"]+ median to first review, \d+ pull requests?/);
     expect(html).toMatch(/Week of [^<"]+: [^<"]+ median from dev start to done, \d+ tickets?/);
-    expect(html).toMatch(/Per ticket[\s\S]*?>\d+(\.\d)? days</);
+    expect(html).toMatch(/Per ticket[\s\S]*?<p class="text-4xl font-medium tabular-nums">\d+(\.\d)? days<\/p>/);
     expect(html).toMatch(/<th scope="row"/);
   });
 
