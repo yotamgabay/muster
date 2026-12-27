@@ -182,6 +182,47 @@ describe("following a recording", () => {
     expect(store.getRecording(id)?.state).toBe("done");
     expect(store.stillRunning("live", id)).toBe(true);
   });
+
+  it("keeps a done meeting done when another meeting is being transcribed", async () => {
+    const busy = (await actions.startRecording(about, 2)).id as number;
+    writeSound(busy);
+    recording.transcribe(busy, 2);
+
+    const again = (await actions.startRecording(about, 2)).id as number;
+    writeSound(again);
+    store.setRecording("live", again, { state: "done" });
+
+    expect(await actions.startTranscript(again, 2, "live")).toEqual({
+      ok: false,
+      message: "Another recording is being transcribed. Start this one when that is finished.",
+    });
+    expect(store.getRecording(again)).toMatchObject({ state: "done" });
+  });
+
+  it("keeps a failed meeting and its message when another meeting is being transcribed", async () => {
+    const busy = (await actions.startRecording(about, 2)).id as number;
+    writeSound(busy);
+    recording.transcribe(busy, 2);
+
+    const failed = (await actions.startRecording(about, 2)).id as number;
+    writeSound(failed);
+    store.setRecording("live", failed, { state: "failed", message: "Stopped." });
+
+    expect((await actions.startTranscript(failed, 2, "live")).ok).toBe(false);
+    expect(store.getRecording(failed)).toMatchObject({ state: "failed", message: "Stopped." });
+  });
+
+  it("saves a recording that is still open with the chosen number of people when another is being transcribed", async () => {
+    const busy = (await actions.startRecording(about, 2)).id as number;
+    writeSound(busy);
+    recording.transcribe(busy, 2);
+
+    const open = (await actions.startRecording(about, 2)).id as number;
+    writeSound(open);
+
+    expect((await actions.startTranscript(open, 3, "live")).ok).toBe(false);
+    expect(store.getRecording(open)).toMatchObject({ state: "saved", people: 3 });
+  });
 });
 
 /** Writes sound for a meeting, as the recorder would have sent it. */
