@@ -16,7 +16,7 @@ export const NO_COMPARISON = "Not enough history to compare with the earlier per
 export const NO_COMPARISON_RESYNC =
   "Not enough history to compare with the earlier period: the last GitHub sync did not reach that far back. Sync GitHub again.";
 /** History is there, but its pull requests have no activity stored: nothing to compare with. */
-export const NO_EARLIER_DATA = "No review data for the earlier period, so there is nothing to compare with.";
+export const NO_EARLIER_DATA = "No review data for the earlier period.";
 
 /** Hours as words: "under 1 hour", "3 hours", "1 hour", or days from 24 hours up. */
 export function formatHours(h: number | null): string {
@@ -64,9 +64,6 @@ function periodNote(p: ReviewPeriods): string {
   return `${name}, ${dates}`;
 }
 
-/** The words for pull requests with no activity stored: all of them, or how many of how many. */
-const gap = (c: Coverage) => (c.unread > 0 ? `No review data for ${c.unread} of ${c.total}` : undefined);
-
 /**
  * One figure as a tile: its name, the figure, a small sample, and how it stood before. Words sit behind the "i" mark.
  * When every pull request behind it is unread, the figure is replaced by "No review data".
@@ -104,9 +101,7 @@ function Row({
   const step = now === null || before === null ? null : Math.sign(now - before);
   const shownValue = missing ? undefined : value;
   const shownEarlier = missing ? null : earlier;
-  const shownSample = missing
-    ? "No review data"
-    : [sample, coverage && gap(coverage)].filter(Boolean).join(" · ") || undefined;
+  const shownSample = missing ? "No review data" : sample;
   const shownThin = missing ? undefined : thin;
   return (
     <li className={`grid content-start gap-1 rounded-lg bg-sunk p-3 ${wide ? "sm:col-span-2 xl:col-span-3" : ""}`}>
@@ -149,8 +144,11 @@ export function ReviewPanel({
   title = "Reviews",
   actions,
   mine,
+  mineClosed,
   others,
-  earlierGone = false,
+  earlierMine,
+  earlierMineClosed,
+  earlierOthers,
 }: {
   now: ReviewTotals;
   before: ReviewTotals | null;
@@ -158,19 +156,33 @@ export function ReviewPanel({
   team?: boolean;
   title?: string;
   actions?: ReactNode;
-  /** The earlier period has history but no activity read at all, so there is no comparison. */
-  earlierGone?: boolean;
-  /** The person's own pull requests in the period: comments received, time to close and rounds rest on them. */
+  /** The person's own pull requests in the period: comments received rest on them. */
   mine?: Coverage;
+  /** The person's own pull requests closed in the period: time to close and rounds rest on them. */
+  mineClosed?: Coverage;
   /** Everyone else's pull requests in the period: reviews given, response, comments given and never answered. */
   others?: Coverage;
+  /** The same three groups in the earlier period. A group with no activity read at all is not compared with. */
+  earlierMine?: Coverage;
+  earlierMineClosed?: Coverage;
+  earlierOthers?: Coverage;
 }) {
   const label = earlierLabel(period);
-  const e = (text: (r: ReviewTotals) => string): string | null => (before ? `${label}: ${text(before)}` : null);
+  // An earlier group with all its pull requests unread would compare against false zeros, so its rows get no comparison.
+  const usable = (c?: Coverage) => c === undefined || !allUnread(c);
+  const beforeMine = usable(earlierMine) ? before : null;
+  const beforeMineClosed = usable(earlierMineClosed) ? before : null;
+  const beforeOthers = usable(earlierOthers) ? before : null;
+  const earlierUsable = beforeMine !== null || beforeMineClosed !== null || beforeOthers !== null;
+  const e = (base: ReviewTotals | null, text: (r: ReviewTotals) => string): string | null =>
+    base ? `${label}: ${text(base)}` : null;
   /** This period's and the earlier period's raw figure, for the arrow; null without an earlier period. */
-  const pair = (get: (r: ReviewTotals) => number | null) => (before ? ([get(now), get(before)] as const) : null);
+  const pair = (base: ReviewTotals | null, get: (r: ReviewTotals) => number | null) =>
+    base ? ([get(now), get(base)] as const) : null;
   const answered = now.response.n;
   const closed = now.closed;
+  const unreadPulls = [mine, others].reduce((n, c) => n + (c?.unread ?? 0), 0);
+  const allPulls = [mine, others].reduce((n, c) => n + (c?.total ?? 0), 0);
   const closeWhat = [
     closed === 0 ? "No pull requests closed" : `From ready to merged or closed, ${closed} pull requests`,
     closeExtra(now),
@@ -181,13 +193,17 @@ export function ReviewPanel({
     [
       "Waiting for reviewer",
       perPull(now.hours.reviewer, closed),
-      before && perPull(before.hours.reviewer, before.closed),
+      beforeMineClosed && perPull(beforeMineClosed.hours.reviewer, beforeMineClosed.closed),
     ],
-    ["Waiting for author", perPull(now.hours.author, closed), before && perPull(before.hours.author, before.closed)],
-    ["Failing checks", checksPerPull(now), before && checksPerPull(before)],
+    [
+      "Waiting for author",
+      perPull(now.hours.author, closed),
+      beforeMineClosed && perPull(beforeMineClosed.hours.author, beforeMineClosed.closed),
+    ],
+    ["Failing checks", checksPerPull(now), beforeMineClosed && checksPerPull(beforeMineClosed)],
   ] as const;
   // Hours to the earlier period's median: a figure that rounds the same to words reads as "＝".
-  const responseMedian = pair((r) => r.response.median);
+  const responseMedian = pair(beforeOthers, (r) => r.response.median);
   const sameHours =
     responseMedian !== null &&
     responseMedian[0] !== null &&
@@ -208,9 +224,9 @@ export function ReviewPanel({
           {period.partial ? (
             <Note label="Partial data">{period.resync ? PARTIAL_RESYNC : PARTIAL}</Note>
           ) : (
-            !before && (
+            !earlierUsable && (
               <Note label="No comparison">
-                {earlierGone && period.comparable
+                {before && period.comparable
                   ? NO_EARLIER_DATA
                   : period.resync
                     ? NO_COMPARISON_RESYNC
@@ -218,6 +234,7 @@ export function ReviewPanel({
               </Note>
             )
           )}
+          {unreadPulls > 0 && <Chip>{`No review data for ${unreadPulls} of ${allPulls} PRs`}</Chip>}
           <Info>Working time: weekends, holidays and days off are left out.</Info>
           {actions}
         </div>
@@ -230,8 +247,8 @@ export function ReviewPanel({
           what={
             team ? "Pull requests reviewed, counted once for each reviewer" : "Other people’s pull requests reviewed"
           }
-          trend={pair((r) => r.reviewsGiven)}
-          earlier={e((r) => String(r.reviewsGiven))}
+          trend={pair(beforeOthers, (r) => r.reviewsGiven)}
+          earlier={e(beforeOthers, (r) => String(r.reviewsGiven))}
           coverage={others}
         />
         <Row
@@ -243,7 +260,7 @@ export function ReviewPanel({
             answered === 0 ? "No requests answered" : `From a review request to the first review, ${answered} answered`
           }
           trend={sameHours ? [0, 0] : responseMedian}
-          earlier={e((r) =>
+          earlier={e(beforeOthers, (r) =>
             r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
           )}
           coverage={others}
@@ -253,8 +270,8 @@ export function ReviewPanel({
             label="Comments"
             value={String(now.commentsGiven)}
             what="On other people’s pull requests"
-            trend={pair((r) => r.commentsGiven)}
-            earlier={e((r) => String(r.commentsGiven))}
+            trend={pair(beforeOthers, (r) => r.commentsGiven)}
+            earlier={e(beforeOthers, (r) => String(r.commentsGiven))}
             coverage={others}
           />
         ) : (
@@ -263,16 +280,16 @@ export function ReviewPanel({
               label="Comments given"
               value={String(now.commentsGiven)}
               what="On other people’s pull requests"
-              trend={pair((r) => r.commentsGiven)}
-              earlier={e((r) => String(r.commentsGiven))}
+              trend={pair(beforeOthers, (r) => r.commentsGiven)}
+              earlier={e(beforeOthers, (r) => String(r.commentsGiven))}
               coverage={others}
             />
             <Row
               label="Comments received"
               value={String(now.commentsReceived)}
               what="From others, on their own pull requests"
-              trend={pair((r) => r.commentsReceived)}
-              earlier={e((r) => String(r.commentsReceived))}
+              trend={pair(beforeMine, (r) => r.commentsReceived)}
+              earlier={e(beforeMine, (r) => String(r.commentsReceived))}
               coverage={mine}
             />
           </>
@@ -281,8 +298,8 @@ export function ReviewPanel({
           label="Never answered"
           value={String(now.unanswered)}
           what="Requests in this period with no review, on pull requests now merged or closed"
-          trend={pair((r) => r.unanswered)}
-          earlier={e((r) => String(r.unanswered))}
+          trend={pair(beforeOthers, (r) => r.unanswered)}
+          earlier={e(beforeOthers, (r) => String(r.unanswered))}
           coverage={others}
         />
         <Row
@@ -290,8 +307,8 @@ export function ReviewPanel({
           sample={closed === 0 ? "None closed" : prs(closed)}
           thin={few(closed)}
           what={closeWhat}
-          earlier={e((r) => (r.closed === 0 ? "no data" : timeText(r)))}
-          coverage={mine}
+          earlier={e(beforeMineClosed, (r) => (r.closed === 0 ? "no data" : timeText(r)))}
+          coverage={mineClosed}
           wide
         >
           {closed > 0 && (
@@ -322,9 +339,9 @@ export function ReviewPanel({
               ? "No pull requests closed"
               : `On ${now.pullsWithChanges} of ${closed} closed pull requests. A new round needs a new commit in between`
           }
-          trend={pair((r) => r.rounds)}
-          earlier={e((r) => String(r.rounds))}
-          coverage={mine}
+          trend={pair(beforeMineClosed, (r) => r.rounds)}
+          earlier={e(beforeMineClosed, (r) => String(r.rounds))}
+          coverage={mineClosed}
         />
       </ul>
     </Panel>

@@ -98,6 +98,32 @@ export function coverageOf(
   return { total, unread };
 }
 
+/**
+ * Coverage of the pull requests that the closing figures count: those closed in the period (or, with `merged`, merged
+ * in it). Drafts closed unmerged are not counted, as in `itemsOf`. Days are local "YYYY-MM-DD", inclusive.
+ */
+export function closedCoverageOf(
+  s: Snapshot,
+  activity: PullActivity[],
+  start: string,
+  end: string,
+  keep: (p: PullRequest) => boolean = () => true,
+  merged = false,
+): Coverage {
+  const read = new Set(activity.map((a) => a.pullId));
+  const dayOf = (t: string) => toDay(new Date(t));
+  let total = 0;
+  let unread = 0;
+  for (const p of s.pulls) {
+    if (!merged && p.draft && !p.mergedAt) continue;
+    const at = merged ? p.mergedAt : (p.mergedAt ?? p.closedAt);
+    if (!at || dayOf(at) < start || dayOf(at) > end || !keep(p)) continue;
+    total++;
+    if (!read.has(p.id)) unread++;
+  }
+  return { total, unread };
+}
+
 /** Every pull request of the period has no activity stored: the figures say there is no review data. */
 export const allUnread = (c: Coverage) => c.total > 0 && c.unread === c.total;
 

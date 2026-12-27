@@ -19,6 +19,7 @@ import { listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, jiraDays } from "@/lib/metrics";
 import {
   allUnread,
+  closedCoverageOf,
   coverageOf,
   type PeriodKey,
   pickPeriod,
@@ -246,6 +247,9 @@ export default async function ReviewsPage({
   const isTeam = teamPulls(s);
   const teamUnread = coverageOf(s, activity, period.start, period.end, isTeam);
   const teamGone = allUnread(teamUnread);
+  // The closing figures count only the pull requests closed (or merged) in the period, so those can be unread alone.
+  const closedGone = allUnread(closedCoverageOf(s, activity, period.start, period.end, isTeam));
+  const mergedGone = allUnread(closedCoverageOf(s, activity, period.start, period.end, isTeam, true));
   // An earlier period with no activity read at all would compare against false zeros, so it is left out.
   const earlierGone = allUnread(coverageOf(s, activity, period.before.start, period.before.end, isTeam));
   const figures = reviewFigures(s, activity, period.start, period.end);
@@ -297,7 +301,7 @@ export default async function ReviewsPage({
       )}
       {teamUnread.unread > 0 && !teamGone && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          <Chip>{`No review data for ${teamUnread.unread} of ${teamUnread.total}`}</Chip>
+          <Chip>{`No review data for ${teamUnread.unread} of ${teamUnread.total} PRs`}</Chip>
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-2">
@@ -334,9 +338,9 @@ export default async function ReviewsPage({
             label="In review"
             from="github"
             info="Median working time from a pull request being ready to its merge, for pull requests merged in this period."
-            value={teamGone ? "–" : formatHours(page.speed.merge.median)}
+            value={mergedGone ? "–" : formatHours(page.speed.merge.median)}
             change={
-              teamGone ? null : (
+              mergedGone ? null : (
                 <Change
                   now={page.speed.merge.median}
                   prev={prevPage?.speed.merge.median ?? null}
@@ -345,9 +349,9 @@ export default async function ReviewsPage({
                 />
               )
             }
-            sample={teamGone ? "No review data" : <Sample n={page.speed.merge.n} unit="PRs" />}
+            sample={mergedGone ? "No review data" : <Sample n={page.speed.merge.n} unit="PRs" />}
             chart={
-              teamGone ? null : (
+              mergedGone ? null : (
                 <WeekColumns
                   weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.merge }))}
                   what="to merge"
@@ -404,7 +408,7 @@ export default async function ReviewsPage({
           }
           className="xl:col-span-2"
         >
-          {teamGone ? noData : <WhereTime totals={totals} before={beforeTotals} />}
+          {closedGone ? noData : <WhereTime totals={totals} before={beforeTotals} />}
         </Panel>
 
         <Panel
@@ -455,7 +459,7 @@ export default async function ReviewsPage({
           actions={<Info>Median working time from ready to merge, by size of the change.</Info>}
           className="xl:col-span-2"
         >
-          {teamGone ? noData : <SizesChart page={page} />}
+          {mergedGone ? noData : <SizesChart page={page} />}
         </Panel>
 
         <Panel
@@ -468,7 +472,7 @@ export default async function ReviewsPage({
           actions={<Info>Working time from ready to closed.</Info>}
           className="xl:col-span-2"
         >
-          {teamGone ? noData : <Slowest page={page} />}
+          {closedGone ? noData : <Slowest page={page} />}
         </Panel>
       </div>
     </>
