@@ -968,6 +968,41 @@ describe("LiteLLM", () => {
     await settled(id);
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
+  it("asks for a word correction again when its answer could not be read", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: ["פתחתי פול ריקווסט אתמול", "עושים סטייג'ינג היום"].map((text, i) => ({ voice: i, at: i * 5, text })),
+      seconds: 10,
+    });
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return FINAL;
+      if (a.system.startsWith("You correct")) return "I cannot help with that.";
+      return PART;
+    };
+    expect(await summaries.startSummary(id, "litellm:team/chat", true, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect(asked.filter((a) => a.system.startsWith("You correct"))).toHaveLength(2);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+    expect(store.getRecording(id)?.stage).not.toBe(summary.CORRECTED);
+    asked = [];
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return FINAL;
+      if (!a.system.startsWith("You correct")) return PART;
+      return JSON.stringify({
+        lines: [
+          { line: 1, text: "פתחתי pull request אתמול" },
+          { line: 2, text: "עושים staging היום" },
+        ],
+      });
+    };
+    expect(await summaries.startSummary(id, "litellm:team/chat", true, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    const sent = asked.filter((a) => a.system.startsWith("You correct")).map((a) => a.text);
+    expect(sent.some((t) => t.includes("[1]") && t.includes("[2]"))).toBe(true);
+    expect(store.listLines(id).map((l) => l.text)).toEqual(["פתחתי pull request אתמול", "עושים staging היום"]);
+    expect(store.getRecording(id)?.stage).toBe(summary.CORRECTED);
+  });
   it("keeps the word corrections when the kind changes, so they are not sent again", async () => {
     const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
     store.saveTranscript("live", id, {
