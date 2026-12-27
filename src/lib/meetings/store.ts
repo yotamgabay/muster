@@ -17,10 +17,32 @@ import { MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints
 export const listMeetings = () => all<Meeting>("SELECT * FROM meeting ORDER BY day DESC, id DESC");
 export const getMeeting = (id: number, mode: Mode = getMode()) =>
   allIn<Meeting>(mode, "SELECT * FROM meeting WHERE id=?", id)[0] ?? null;
-/** A meeting as the list shows it: with what still has to happen before its summary is there. */
-export type MeetingRow = Meeting & { next: "" | "transcribing" | "transcript" | "names" | "writing" | "summary" };
-export const meetingRows = () =>
-  all<MeetingRow>(
+/** A meeting as the list shows it: with what still has to happen before its summary is there, and who is in it. */
+export type MeetingRow = Meeting & {
+  next: "" | "transcribing" | "transcript" | "names" | "writing" | "summary";
+  /** Team members named as speakers, or owning a task. */
+  people: number[];
+};
+/**
+ * Confirmed speakers, and owners of to-dos: the point's own member, or else (only when the point names no one) the
+ * member of its confirmed voice. Suggested voices count for nobody.
+ */
+const peopleByMeeting = () => {
+  const people = new Map<number, number[]>();
+  const pairs = all<{ meetingId: number; memberId: number }>(
+    `SELECT meetingId, memberId FROM (
+       SELECT meetingId, memberId FROM voice WHERE suggested = 0
+       UNION
+       SELECT p.meetingId, COALESCE(p.memberId, CASE WHEN p.owner = '' AND v.suggested = 0 THEN v.memberId END) AS memberId
+       FROM meeting_point p LEFT JOIN voice v ON v.id = p.voiceId WHERE p.kind = 'todo'
+     ) WHERE memberId IS NOT NULL ORDER BY memberId`,
+  );
+  for (const r of pairs) people.set(r.meetingId, [...(people.get(r.meetingId) ?? []), Number(r.memberId)]);
+  return people;
+};
+export const meetingRows = (): MeetingRow[] => {
+  const people = peopleByMeeting();
+  return all<Omit<MeetingRow, "people">>(
     `SELECT m.*, CASE
        WHEN EXISTS (SELECT 1 FROM recording WHERE meetingId = m.id AND state = 'working' AND runner = ?1) THEN 'transcribing'
        WHEN EXISTS (SELECT 1 FROM summary_job WHERE meetingId = m.id AND state = 'running' AND runner = ?1) THEN 'writing'
@@ -30,7 +52,8 @@ export const meetingRows = () =>
        ELSE 'summary' END AS next
      FROM meeting m ORDER BY m.day DESC, m.id DESC`,
     RUNNER,
-  );
+  ).map((m) => ({ ...m, people: people.get(m.id) ?? [] }));
+};
 /** Parts are filed under their first line; word corrections from here up, so both kinds fit in one list. */
 export const FIX_FROM = 1_000_000;
 export function editMeeting(id: number, title: string, kind: MeetingKind) {
@@ -84,14 +107,16 @@ export type Hit = Pick<MeetingLine, "n" | "at" | "text"> & {
   day: string;
   who: string;
 };
-export function searchLines(words: string, limit = 50): Hit[] {
+/** `only`: when given, just the lines of these meetings. */
+export function searchLines(words: string, limit = 50, only?: number[]): Hit[] {
   const like = `%${words.replace(/[\\%_]/g, "\\$&")}%`;
+  const within = only ? " AND l.meetingId IN (SELECT value FROM json_each(?))" : "";
   return all<Hit>(
     `SELECT l.meetingId, l.n, l.at, l.text, m.title, m.day, COALESCE(mb.name, NULLIF(v.name, ''), v.label, '') AS who
      FROM meeting_line l JOIN meeting m ON m.id = l.meetingId
      LEFT JOIN voice v ON v.id = l.voiceId LEFT JOIN member mb ON mb.id = v.memberId
-     WHERE l.text LIKE ? ESCAPE '\\' ORDER BY m.day DESC, m.id DESC, l.n LIMIT ?`,
-    like,
+     WHERE l.text LIKE ? ESCAPE '\\'${within} ORDER BY m.day DESC, m.id DESC, l.n LIMIT ?`,
+    ...(only ? [like, JSON.stringify(only)] : [like]),
     limit,
   );
 }

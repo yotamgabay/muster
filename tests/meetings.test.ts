@@ -536,6 +536,80 @@ describe("warning before a task's owner is lost", () => {
   });
 });
 
+describe("people of a meeting", () => {
+  const transcript = {
+    voices: ["S1", "S2", "S3"],
+    lines: [
+      { voice: 0, at: 0, text: "zqpeople alpha" },
+      { voice: 1, at: 5, text: "zqpeople beta" },
+      { voice: 2, at: 9, text: "gamma" },
+    ],
+    seconds: 12,
+  };
+  const meeting = () => store.addMeeting({ ...about, kind: "retro" as const }, transcript);
+  const member = (name: string) => {
+    const id = db.saveMember({
+      name,
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    return db.listMembers().find((m) => m.id === id)!;
+  };
+  const voice = (id: number, label: string) => store.listVoices(id).find((v) => v.label === label)!;
+  const people = (id: number) => store.meetingRows().find((m) => m.id === id)?.people;
+  const suggested = (voiceId: number) => db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voiceId);
+
+  it("counts a confirmed speaker, and not one only suggested", () => {
+    const id = meeting();
+    const [noor, omer] = [member("Noor"), member("Omer")];
+    store.nameVoice(voice(id, "S1").id, { member: noor });
+    store.nameVoice(voice(id, "S2").id, { member: omer });
+    suggested(voice(id, "S2").id);
+    expect(people(id)).toEqual([noor.id]);
+    store.deleteMeeting(id);
+    for (const m of [noor, omer]) db.deleteMember(m.id);
+  });
+  it("counts whoever owns a task, done or open, and nobody for decisions, questions or changes", () => {
+    const id = meeting();
+    const [dana, ruth, yossi] = [member("Dana"), member("Ruth"), member("Yossi")];
+    store.addPoint(id, "todo", "Open", null, dana);
+    store.addPoint(id, "todo", "Done", null, ruth);
+    store.setPointDone(store.listPoints(id).find((p) => p.text === "Done")!.id, true);
+    store.addPoint(id, "decision", "Decided", null, yossi);
+    store.addPoint(id, "question", "Asked", voice(id, "S3").id);
+    store.addPoint(id, "change", "Changed", voice(id, "S3").id);
+    expect(people(id)).toEqual([dana.id, ruth.id].sort((a, b) => a - b));
+    store.deleteMeeting(id);
+    for (const m of [dana, ruth, yossi]) db.deleteMember(m.id);
+  });
+  it("does not count the member of a task's voice when the task names another member", () => {
+    const id = meeting();
+    const [noor, ruth] = [member("Noor"), member("Ruth")];
+    store.nameVoice(voice(id, "S1").id, { member: noor });
+    suggested(voice(id, "S1").id);
+    store.addPoint(id, "todo", "For Ruth", voice(id, "S1").id, ruth);
+    expect(people(id)).toEqual([ruth.id]);
+    store.deleteMeeting(id);
+    for (const m of [noor, ruth]) db.deleteMember(m.id);
+  });
+  it("finds words only in the chosen meetings, and in none for an empty choice", () => {
+    const [a, b] = [meeting(), meeting()];
+    expect(store.searchLines("zqpeople", 50, [a]).map((h) => h.meetingId)).toEqual([a, a]);
+    expect(store.searchLines("zqpeople", 50, [])).toEqual([]);
+    expect(
+      store
+        .searchLines("zqpeople", 50, [a, b])
+        .map((h) => h.meetingId)
+        .sort(),
+    ).toEqual([a, a, b, b]);
+    for (const m of [a, b]) store.deleteMeeting(m);
+  });
+});
+
 describe("the summary", () => {
   it("reads each part, keeps only sources the model could see, and frees the memory at the end", async () => {
     const id = await add(40);

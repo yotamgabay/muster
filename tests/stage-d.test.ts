@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ClearSearch, Kept } from "@/app/meetings/filters";
 import { FollowUp } from "@/app/meetings/follow-up";
 import { MeetingTable, type Row } from "@/app/meetings/meeting-table";
 import { NewMeetingButton } from "@/app/meetings/new-meeting-dialog";
@@ -37,7 +38,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const count = (html: string, s: string) => html.split(s).length - 1;
 
 function meeting(over: Partial<Row> & Pick<Row, "id">): Row {
-  return { title: "Sprint retro", kind: "retro", day: "2026-12-20", seconds: 3725, next: "", ...over };
+  return { title: "Sprint retro", kind: "retro", day: "2026-12-20", seconds: 3725, next: "", people: [], ...over };
 }
 
 const members: Person[] = [
@@ -123,6 +124,71 @@ describe("MeetingTable", () => {
     const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
     expect(count(out, 'href="/meetings/')).toBe(10);
     expect(out).toContain("2 earlier");
+  });
+});
+
+describe("MeetingTable by people", () => {
+  const rows = [
+    meeting({ id: 1, people: [1] }),
+    meeting({ id: 2, kind: "planning", people: [2] }),
+    meeting({ id: 3, people: [1, 2] }),
+  ];
+  const chips = [
+    { id: 1, name: "Dana Cohen" },
+    { id: 2, name: "Omer Levi" },
+  ];
+  const ids = (out: string) => [...out.matchAll(/href="\/meetings\/(\d+)"/g)].map((m) => Number(m[1]));
+  const show = (query: string) => {
+    env.params = new URLSearchParams(query);
+    try {
+      return renderToStaticMarkup(createElement(MeetingTable, { rows, members: chips }));
+    } finally {
+      env.params = new URLSearchParams();
+    }
+  };
+
+  it("lists the meetings with any chosen person, and with each of them for two", () => {
+    expect(ids(show("who=1"))).toEqual([1, 3]);
+    expect(ids(show("who=1&who=2"))).toEqual([1, 2, 3]);
+  });
+  it("combines the people with the kind", () => {
+    expect(ids(show("who=1&kind=retro"))).toEqual([1, 3]);
+    expect(ids(show("who=2&kind=planning"))).toEqual([2]);
+  });
+  it("shows everything for an unknown or non-numeric person", () => {
+    expect(ids(show("who=999&who=zebra"))).toEqual([1, 2, 3]);
+  });
+  it("marks the chosen people as pressed, and has no People row without members", () => {
+    const out = show("who=2");
+    expect(out).toContain('aria-label="People"');
+    expect(out).toMatch(/aria-pressed="true"[^>]*><bdi>Omer Levi<\/bdi>/);
+    expect(out).toMatch(/aria-pressed="false"[^>]*><bdi>Dana Cohen<\/bdi>/);
+    expect(renderToStaticMarkup(createElement(MeetingTable, { rows }))).not.toContain('aria-label="People"');
+  });
+  it("says No meetings, with the filters still there, when nothing matches", () => {
+    const out = show("kind=planning&who=1");
+    expect(out).toContain("No meetings");
+    expect(out).not.toContain("<table");
+    expect(out).toContain('aria-label="People"');
+    expect(out).toContain(">Planning</button>");
+  });
+});
+
+describe("search keeps the filters", () => {
+  it("carries the kind and people in the search form, and Clear keeps them", () => {
+    env.params = new URLSearchParams("q=x&kind=retro&who=1&who=2");
+    try {
+      const kept = renderToStaticMarkup(createElement(Kept));
+      expect(kept).toContain('name="kind" value="retro"');
+      expect(kept).toContain('name="who" value="1"');
+      expect(kept).toContain('name="who" value="2"');
+      expect(renderToStaticMarkup(createElement(ClearSearch))).toContain(
+        'href="/meetings?kind=retro&amp;who=1&amp;who=2"',
+      );
+    } finally {
+      env.params = new URLSearchParams();
+    }
+    expect(renderToStaticMarkup(createElement(ClearSearch))).toContain('href="/meetings"');
   });
 });
 

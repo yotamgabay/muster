@@ -5,8 +5,10 @@ import type { ReactNode } from "react";
 import { Tabs } from "@/components/tabs";
 import { Button, Empty, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay, today } from "@/lib/dates";
-import { getMode } from "@/lib/db";
+import { getMode, listMembers } from "@/lib/db";
 import { type Hit, meetingRows, searchLines } from "@/lib/meetings/store";
+import { matches, picked } from "./filter";
+import { ClearSearch, Filters, Kept } from "./filters";
 import { FollowUp } from "./follow-up";
 import { MeetingTable } from "./meeting-table";
 import { NewMeetingButton } from "./new-meeting-dialog";
@@ -30,6 +32,7 @@ function Search({ words }: { words: string }) {
         placeholder="Search what was said"
         className={`${inputClass} sm:w-72`}
       />
+      <Kept />
       <Button type="submit">Search</Button>
     </Form>
   );
@@ -58,21 +61,18 @@ function Marked({ text, words }: { text: string; words: string }) {
   );
 }
 
-function Found({ words }: { words: string }) {
-  const hits = searchLines(words);
+/** `only`: the meetings a kind or person was chosen for, when one was. */
+function Found({ words, only }: { words: string; only?: number[] }) {
+  const hits = searchLines(words, 50, only);
   return (
     <Panel
       title={
         <>
-          {hits.length ? "" : "Nobody said "}“<bdi>{words}</bdi>”
+          {hits.length ? "" : only ? "No match for " : "Nobody said "}“<bdi>{words}</bdi>”
         </>
       }
       note={hits.length === 50 ? "The 50 most recent places." : undefined}
-      actions={
-        <Link href="/meetings" className="font-medium underline underline-offset-2">
-          Clear
-        </Link>
-      }
+      actions={<ClearSearch />}
     >
       {[...Map.groupBy(hits, (h: Hit) => h.meetingId)].map(([id, lines]) => (
         <section key={id} dir={dirOf(lines.map((l) => l.text).join(" "))} className="mt-6 first-of-type:mt-0">
@@ -103,10 +103,24 @@ function Found({ words }: { words: string }) {
   );
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const { q } = await searchParams;
+type Query = { q?: string | string[]; kind?: string | string[]; who?: string | string[] };
+
+export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
+  const { q, kind, who } = await searchParams;
   const words = typeof q === "string" ? unmarked(q).trim().slice(0, 100) : "";
   const meetings = meetingRows();
+  const params = new URLSearchParams();
+  if (typeof kind === "string") params.set("kind", kind);
+  for (const w of [who ?? []].flat()) params.append("who", w);
+  const filter = picked(meetings, params);
+  const chosen = filter.kind !== null || filter.who.length > 0;
+  const only = chosen ? meetings.filter((m) => matches(m, filter)).map((m) => m.id) : undefined;
+  // Only the people named in some meeting are offered, by name.
+  const named = new Set(meetings.flatMap((m) => m.people));
+  const members = listMembers()
+    .filter((m) => named.has(m.id))
+    .map(({ id, name }) => ({ id, name }));
+  const filterRows = meetings.map(({ kind, people }) => ({ kind, people }));
   return (
     <>
       <PageHead
@@ -120,7 +134,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
         }
       />
       {words ? (
-        <Found words={words} />
+        <>
+          <Filters rows={filterRows} members={members} />
+          <Found words={words} only={only} />
+        </>
       ) : meetings.length === 0 ? (
         <HowItGoes />
       ) : (
@@ -132,14 +149,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
               label: "Meetings",
               content: (
                 <MeetingTable
-                  rows={meetings.map(({ id, title, kind, day, seconds, next }) => ({
+                  rows={meetings.map(({ id, title, kind, day, seconds, next, people }) => ({
                     id,
                     title,
                     kind,
                     day,
                     seconds,
                     next,
+                    people,
                   }))}
+                  members={members}
                 />
               ),
             },
