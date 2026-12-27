@@ -127,12 +127,7 @@ export function Voices({
               <bdi>{v.label}</bdi>
             </p>
             {/* Keyed by the name and its state, so the choice on screen follows a change made elsewhere. */}
-            <VoiceName
-              key={`${v.memberId ?? ""}|${v.name}|${v.suggested}`}
-              voice={v}
-              team={team}
-              from={from}
-            />
+            <VoiceName key={`${v.memberId ?? ""}|${v.name}|${v.suggested}`} voice={v} team={team} from={from} />
           </div>
           <ul className="grid gap-2">
             {v.quotes.map((q) => (

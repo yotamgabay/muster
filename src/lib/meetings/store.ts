@@ -1,7 +1,6 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
 import type { DatabaseSync } from "node:sqlite";
 import { all, allIn, db, getMode, type Mode, tx, upsert } from "../db";
-import { MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints";
 import type {
   Meeting,
   MeetingKind,
@@ -13,6 +12,7 @@ import type {
   Transcript,
   Voice,
 } from "../types";
+import { MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints";
 
 export const listMeetings = () => all<Meeting>("SELECT * FROM meeting ORDER BY day DESC, id DESC");
 export const getMeeting = (id: number, mode: Mode = getMode()) =>
