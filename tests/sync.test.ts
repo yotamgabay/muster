@@ -426,6 +426,47 @@ describe("github", () => {
     ]);
   });
 
+  it("reads every check context of a commit, so a failure past the first 50 sets the failing time", async () => {
+    const { net, calls } = fake((_u, body) => {
+      const q = body.query;
+      if (q.includes("page: contexts"))
+        return json({
+          data: {
+            node: {
+              page: conn([{ __typename: "CheckRun", conclusion: "FAILURE", completedAt: "2026-12-02T12:30:00Z" }]),
+            },
+          },
+        });
+      if (q.includes("nodes(ids"))
+        return json({
+          data: {
+            nodes: [
+              detail("PR_1", {
+                commits: conn([
+                  commitNode("2026-12-02T12:00:00Z", {
+                    id: "R1",
+                    state: "FAILURE",
+                    contexts: conn(
+                      [{ __typename: "StatusContext", state: "SUCCESS", createdAt: "2026-12-02T12:10:00Z" }],
+                      true,
+                    ),
+                  }),
+                ]),
+              }),
+            ],
+          },
+        });
+      return json({
+        data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes: [pull(1)] } } },
+      });
+    });
+    const [a] = (await fetchGithub(gh, net, NOW)).activity;
+    expect(a!.commits).toEqual([
+      { at: "2026-12-02T12:00:00.000Z", checks: "failed", checkedAt: "2026-12-02T12:30:00.000Z" },
+    ]);
+    expect(calls.some((c) => c.body.query.includes("page: contexts"))).toBe(true);
+  });
+
   it("reads the second pages of reviews, comments, thread comments and commits", async () => {
     const more = (nodes: unknown[]) => json({ data: { node: { page: conn(nodes) } } });
     const { net } = fake((_u, body) => {
