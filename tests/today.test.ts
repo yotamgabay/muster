@@ -358,7 +358,8 @@ it("names the person and the days for blocked, review and slow items, and no one
   });
   const items = needsYou(s, null, now);
   const a1 = items.find((i) => i.title === "A-1 Thing");
-  expect(a1).toMatchObject({ kind: "blocked", who: "Ana Lee", days: 2 });
+  // Working days carry the fraction of the day; only the page rounds them.
+  expect(a1).toMatchObject({ kind: "blocked", who: "Ana Lee", days: expect.closeTo(2, 1) });
   expect(items.find((i) => i.title === "A-2 Thing")?.who).toBeUndefined();
   expect(items.find((i) => i.title === "A-3 Thing")?.who).toBeUndefined();
   expect(items.find((i) => i.title === "Add login")).toMatchObject({ kind: "review", who: "Ana Lee" });
@@ -389,7 +390,7 @@ it("unfolds the other tasks in place, with the blocked one marked, and nothing w
   expect(plain).not.toContain("ORB-528");
 });
 
-it("drops the Where column on a day off, and the group headers span the columns that are left", () => {
+it("drops the presence badge on a day off, and the group headers span the three columns either way", () => {
   const rows = [row({ task: task(), usual: 4, n: 12 })];
   const groups = [{ name: "Web", members: [member(1, "Ana Lee")], here: 0, total: 1, title: "Web: 1 person" }];
   const off = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: true, where: false }));
@@ -397,10 +398,11 @@ it("drops the Where column on a day off, and the group headers span the columns 
   expect(off).not.toContain("Not marked");
   expect(off).toContain("Ana Lee");
   expect(off).toContain("A-1");
-  expect(off).toContain('colSpan="4"');
+  expect(off).toContain('colSpan="3"');
   const on = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: true }));
-  expect(on).toContain("Where</th>");
-  expect(on).toContain('colSpan="5"');
+  expect(on).not.toContain("Where</th>");
+  expect(on).toContain('aria-label="Office"');
+  expect(on).toContain('colSpan="3"');
   const plain = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: false, where: false }));
   expect(plain).toContain('colSpan="1"');
   expect(plain).not.toContain("Where</th>");
