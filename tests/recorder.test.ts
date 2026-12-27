@@ -93,7 +93,7 @@ describe("recorder", () => {
     await vi.advanceTimersByTimeAsync(1000);
     await stopping;
 
-    const sent = fetchMock.mock.calls.reduce((total, [, init]) => total + (init?.body as Blob).size, 0);
+    const sent = fetchMock.mock.calls.reduce((total, [, init]) => total + ((init as RequestInit).body as Blob).size, 0);
     expect(sent).toBe(8256);
   });
 
