@@ -401,7 +401,8 @@ describe("AskAnswer", () => {
     const blocked = render({ ...DEFAULT_CHIPS, filter: "blocked", period: "today" });
     expect(blocked).not.toContain("14 Jan to 14 Jan");
     expect(blocked).toContain("Open now");
-    expect(blocked).toContain("Nothing open now.");
+    expect(blocked).toContain("Nothing to show for this filter now.");
+    expect(blocked).not.toContain("Nothing open now.");
     expect(render({ ...DEFAULT_CHIPS, filter: "quiet" })).not.toContain("7 Jan to 14 Jan");
     expect(render({ ...DEFAULT_CHIPS, filter: "all", period: "d5" })).toContain(
       "Finished 7 Jan to 14 Jan, and open work as it stands now",

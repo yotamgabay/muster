@@ -435,7 +435,7 @@ export function AskAnswer({
   const { period, parts } = response;
   const range = `${formatDay(period.start)} to ${formatDay(period.end)}`;
   const combined = view === "sideBySide" || view === "timeline";
-  const emptyText = (open: boolean) => (open ? "Nothing open now." : "Nothing found for this period.");
+  const emptyText = (open: boolean) => (open ? "Nothing to show for this filter now." : "Nothing found for this period.");
   return (
     <div className="grid gap-5">
       {combined
