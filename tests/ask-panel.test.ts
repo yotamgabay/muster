@@ -385,4 +385,27 @@ describe("AskAnswer", () => {
       expect(html, view).toContain("Nothing found for this period.");
     }
   });
+
+  it("gives the date range only for finished work, and says open work is shown as it stands now", () => {
+    const render = (chips: Chips) => {
+      const r = respond(chips, data(), NOW);
+      if ("error" in r) throw new Error(r.error);
+      return renderToStaticMarkup(
+        createElement(AskAnswer, {
+          response: r,
+          members: members.map((m) => ({ id: m.id, name: m.name })),
+          view: "list",
+        }),
+      );
+    };
+    const blocked = render({ ...DEFAULT_CHIPS, filter: "blocked", period: "today" });
+    expect(blocked).not.toContain("14 Jan to 14 Jan");
+    expect(blocked).toContain("Open now");
+    expect(blocked).toContain("Nothing open now.");
+    expect(render({ ...DEFAULT_CHIPS, filter: "quiet" })).not.toContain("7 Jan to 14 Jan");
+    expect(render({ ...DEFAULT_CHIPS, filter: "all", period: "d5" })).toContain(
+      "Finished 7 Jan to 14 Jan, and open work as it stands now",
+    );
+    expect(render({ ...DEFAULT_CHIPS, what: "meetings", filter: "finished" })).toContain("7 Jan to 14 Jan");
+  });
 });
