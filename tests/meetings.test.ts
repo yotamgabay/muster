@@ -1132,9 +1132,41 @@ describe("LiteLLM", () => {
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
     await summaries.startSummary(id, "litellm:team/chat", false, "live");
     await settled(id);
-    // A LiteLLM run also asks for word corrections; this test is about the notes.
-    const notes = asked.filter((a) => !a.system.startsWith("You correct"));
-    expect(notes.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
+    expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
+  it("Go on with a local model keeps the saved parts and asks only for the lines between them", async () => {
+    const id = await add(80);
+    const speakers = Array.from({ length: 20 }, (_, i) => (i % 2 ? "Dana" : "S1"));
+    store.savePart("live", id, 21, JSON.stringify({ to: 40, who: speakers, value: JSON.parse(PART) }));
+    asked = [];
+    expect(await summaries.startSummary(id, "ollama:small:4b", false, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    const nums = asked
+      .filter((a) => !a.text.startsWith("Notes:"))
+      .flatMap((a) => [...a.text.matchAll(/^\[(\d+)\]/gm)].map((m) => Number(m[1])));
+    expect(nums).toEqual([
+      ...Array.from({ length: 20 }, (_, i) => i + 1),
+      ...Array.from({ length: 40 }, (_, i) => i + 41),
+    ]);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
+  it("Go on with another model asks again for parts that had no readable answer", async () => {
+    db.setSecret("llmKey", "secret-key");
+    db.saveSettings({ llmUrl: server() });
+    const id = await add(80);
+    reply = () => '{"notes": "cut o';
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    asked = [];
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    await summaries.startSummary(id, "litellm:team/chat", false, "live");
+    await settled(id);
+    const nums = asked
+      .filter((a) => !a.text.startsWith("Notes:"))
+      .flatMap((a) => [...a.text.matchAll(/^\[(\d+)\]/gm)].map((m) => Number(m[1])));
+    expect(nums).toEqual(Array.from({ length: 80 }, (_, i) => i + 1));
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
   });
   it("starts a local summary without waiting for LiteLLM", async () => {

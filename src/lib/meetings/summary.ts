@@ -410,9 +410,13 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const mode = getMode();
   const remote = isRemote(m.model);
   // Answers from an earlier run that broke off. A fresh run starts without the notes, and keeps the word corrections
-  // only while some lines still need correcting.
+  // only while some lines still need correcting. A part with no readable answer is asked again.
   const before = savedParts(mode, m.meetingId);
-  const saved = new Map([...before].filter(([k]) => !fresh || (m.fix && k >= FIX_FROM)));
+  const saved = new Map(
+    [...before].filter(([k, v]) =>
+      k >= FIX_FROM ? !fresh || m.fix : !fresh && (JSON.parse(v) as Saved | null)?.value !== null,
+    ),
+  );
   // A small local model does more harm than good here, and would take an hour over it.
   const correct = m.fix && remote;
   const done = corrected(saved);
