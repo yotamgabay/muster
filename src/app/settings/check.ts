@@ -1,5 +1,6 @@
-import { getMode, getSecret, getSettings, hasSecret } from "@/lib/db";
-import { chatModels } from "@/lib/meetings/litellm";
+import { getMode, getSecret, getSettings, hasSecret, saveSettings } from "@/lib/db";
+import { chatModels, checkModel } from "@/lib/meetings/litellm";
+import { LITE } from "@/lib/meetings/models";
 import { checkGithub, githubNet } from "@/lib/sync/github";
 import { isToken, SyncError } from "@/lib/sync/http";
 import { normalizeGithubHost, normalizeRepo } from "@/lib/sync/validate";
@@ -110,14 +111,34 @@ export async function checkLlm(): Promise<Result> {
   if (!url) return fail("Save the address of your LiteLLM server first.");
   try {
     const n = (await chatModels({ url, key: getSecret("llmKey") ?? "" })).length;
-    if (!n) return { ok: false, saved: true, message: "Saved, but this key cannot use any model that writes text." };
     return {
       ok: true,
       saved: true,
       message: `Connected. ${n === 1 ? "1 model" : `${n} models`} to choose from.`,
     };
   } catch (e) {
-    const message = `Saved, but the check failed. ${e instanceof SyncError ? e.message : ""}`.trim();
+    const message = e instanceof SyncError ? `Saved. ${e.message}` : "Saved, but the check failed unexpectedly.";
     return { ok: false, saved: true, message };
   }
+}
+
+/**
+ * Tries a model name typed by hand with one tiny request. On success it is saved, and used for summaries and questions
+ * whenever the list of models gives nothing.
+ */
+export async function checkLlmModel(form: FormData): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  const { llmUrl: url } = getSettings();
+  if (!url) return fail("Save the address of your LiteLLM server first.");
+  const model = text(form, "model");
+  if (!model || model.length > 100 || /\s/.test(model))
+    return fail("Type one model name, exactly as LiteLLM lists it, such as gpt-4o.");
+  try {
+    await checkModel({ url, key: getSecret("llmKey") ?? "" }, model);
+  } catch (e) {
+    const message = e instanceof SyncError ? e.message : "The check failed unexpectedly.";
+    return { ok: false, saved: true, message };
+  }
+  saveSettings({ llmModel: model, summaryModel: LITE + model });
+  return { ok: true, saved: true, message: `Connected. ${model} can write summaries.` };
 }

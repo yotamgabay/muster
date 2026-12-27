@@ -272,7 +272,7 @@ describe("settings and shell source", () => {
       "WorkingWeek",
       "Holidays",
       "HistoryWindow",
-      "saveLlm",
+      "LlmForm",
       "removeLlm",
     ]) {
       expect(src).toContain(name);

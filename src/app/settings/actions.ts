@@ -72,14 +72,15 @@ export async function saveLlm(form: FormData): Promise<Result> {
   // A saved key belongs to the server it was saved for and must never be sent to another one.
   if (!key && hasSecret("llmKey") && previous && previous !== url)
     return fail("Enter the key again to use a different server.");
-  saveSettings({ llmUrl: url });
+  // A model typed by hand belongs to the server it was tried on.
+  saveSettings({ llmUrl: url, ...(previous !== url ? { llmModel: "" } : {}) });
   if (key) setSecret("llmKey", key);
   return { ...done("Saved."), saved: true };
 }
 export async function removeLlm(): Promise<Result> {
   if (getMode() === "demo") return fail(DEMO);
   setSecret("llmKey", null);
-  saveSettings({ llmUrl: "", summaryModel: "" });
+  saveSettings({ llmUrl: "", summaryModel: "", llmModel: "" });
   return done("LiteLLM disconnected.");
 }
 

@@ -5,6 +5,7 @@ import { useRecorder } from "@/app/meetings/recorder";
 import { AskAnswer } from "@/components/ask-answer";
 import { Dialog } from "@/components/dialog";
 import { useShlomi } from "@/components/monkey";
+import { Explain } from "@/components/explain";
 import { useDemo } from "@/components/shell-context";
 import { TalkButton } from "@/components/talk-button";
 import { inputClass } from "@/components/ui";
@@ -177,7 +178,11 @@ export function AskPanel({
           say(
             `I didn't understand that. Free sentences need a model: ${demo ? "switch to your own data and connect LiteLLM" : "connect LiteLLM under Settings"}. ${STILL_WORKS}`,
           );
-        else if (free?.kind === "failed") say(`${free.message} ${STILL_WORKS}`);
+        else if (free?.kind === "failed") {
+          // The sentence first, with the note that the rest still works; the facts after it, under Details.
+          const [sentence, ...facts] = free.message.split("\n\n");
+          say(`${sentence} ${STILL_WORKS}${facts.length ? `\n\n${facts.join("\n\n")}` : ""}`);
+        }
         else say(`Muster did not answer. ${STILL_WORKS}`);
       })
       .catch(() => say(`Muster did not answer. ${STILL_WORKS}`));
@@ -269,9 +274,9 @@ export function AskPanel({
         </p>
       )}
       {said?.kind === "note" && (
-        <p className="mt-3 text-sm" role="status">
-          {said.text}
-        </p>
+        <div className="mt-3 text-sm" role="status">
+          <Explain text={said.text} />
+        </div>
       )}
       {said?.kind === "unknown" && (
         <p className="mt-3 text-sm">

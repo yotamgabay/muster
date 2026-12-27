@@ -157,10 +157,8 @@ describe("what is sent", () => {
   it("says so when the key lists no chat model", async () => {
     db.saveSettings({ summaryModel: "" });
     models = ["text-embedding-3"];
-    expect(await ask("how is the team")).toEqual({
-      kind: "failed",
-      message: "Your LiteLLM key cannot use any model that writes text.",
-    });
+    const r = await ask("how is the team");
+    expect(r).toEqual({ kind: "failed", message: expect.stringContaining("none of them writes text.") });
     expect(chatCalls()).toHaveLength(0);
   });
 });
@@ -183,7 +181,7 @@ describe("failures say what happened, never the key or the answer", () => {
   it("reports a refused key", async () => {
     reply = { status: 401, content: "" };
     const r = await ask("how is the team");
-    expect(r).toEqual({ kind: "failed", message: "LiteLLM rejected the key. Check it has not expired." });
+    expect(r).toEqual({ kind: "failed", message: expect.stringMatching(/^LiteLLM rejected the key\.\n\nAddress: /) });
     expect(JSON.stringify(r)).not.toContain("secret-key");
   });
 
@@ -191,7 +189,7 @@ describe("failures say what happened, never the key or the answer", () => {
     reply = { status: 500, content: "" };
     expect(await ask("how is the team")).toEqual({
       kind: "failed",
-      message: "LiteLLM returned an error (500) while reading the answer of team/chat.",
+      message: expect.stringContaining("LiteLLM failed on its side.\n\nAddress: "),
     });
   });
 
@@ -200,7 +198,7 @@ describe("failures say what happened, never the key or the answer", () => {
     try {
       expect(await ask("how is the team", team, 300)).toEqual({
         kind: "failed",
-        message: "LiteLLM took too long to answer.",
+        message: expect.stringMatching(/^LiteLLM took too long to answer\.\n\nAddress: /),
       });
     } finally {
       hang = false;

@@ -14,6 +14,8 @@ export interface Net {
   sleep?: (ms: number) => Promise<unknown>;
   /** Advice that depends on how we are connected. */
   hints?: { unreachable?: string; rejected?: string; sso?: string; certificate?: string };
+  /** The key of a LiteLLM server: it is hidden from anything shown from the server's reply. */
+  secret?: string;
 }
 
 const CERT_ERROR = /CERT|SELF_SIGNED|UNABLE_TO_(VERIFY|GET)/;
@@ -23,6 +25,9 @@ export const SECONDARY_LIMIT = /secondary rate limit|abuse detection/i;
 const TRIES = 4;
 const TIMEOUT_MS = 30_000;
 const MAX_WAIT_MS = 60_000;
+const SAID_MAX = 400;
+const NO_STATUS = "no HTTP status";
+const WEB_TIP = "Check the address, and your VPN if your company uses one. A sign-in page is often the reason.";
 
 /** Seconds or an HTTP date, else x-ratelimit-reset (GitHub) once the budget is spent. */
 function retryAfterMs(h: Headers): number | null {
@@ -37,10 +42,94 @@ function retryAfterMs(h: Headers): number | null {
 }
 
 /**
+ * What the server said, safe to show: the key, Bearer tokens, sk- keys and key hashes are hidden, and only the
+ * start is kept.
+ */
+export function shown(text: string, secret = ""): string {
+  let s = text.replace(/\s+/g, " ").trim();
+  if (secret) s = s.split(secret).join("[key hidden]");
+  s = s
+    .replace(/Bearer\s+\S+/gi, "Bearer [hidden]")
+    .replace(/\bsk-[\w-]+/g, "[hidden]")
+    .replace(/\b[0-9a-f]{32,}\b/gi, "[hidden]");
+  return s.length > SAID_MAX ? `${s.slice(0, SAID_MAX)}…` : s;
+}
+
+/**
+ * A LiteLLM failure, as one string: a plain first sentence, a blank line, then the facts and what to try. The
+ * Settings, summary and Ask Shlomi screens split it there, so the sentence shows and the facts sit under Details.
+ */
+export function liteError(
+  sentence: string,
+  f: { address: string; status: string; said?: string; tip: string },
+): SyncError {
+  const lines = [`Address: ${f.address}`, `Status: ${f.status}`];
+  if (f.said) lines.push(`Server said: ${f.said}`);
+  lines.push(`Try: ${f.tip}`);
+  return new SyncError(`${sentence}\n\n${lines.join("\n")}`, /^\d+$/.test(f.status) ? Number(f.status) : undefined);
+}
+
+/** A LiteLLM answer that came back with a status that is not a success. */
+function liteStatus(res: Response, url: string, net: Net, body: string, limited: boolean): SyncError {
+  const s = res.status;
+  const facts = { address: url, status: String(s) };
+  if (s >= 300 && s < 400)
+    return liteError("LiteLLM sent the request somewhere else, so no answer was read.", {
+      ...facts,
+      said: `Redirects to ${res.headers.get("location") ?? "another address"}`,
+      tip: WEB_TIP,
+    });
+  const said = shown(body, net.secret);
+  if (limited || s === 429)
+    return liteError("LiteLLM is rate limiting requests.", { ...facts, said, tip: "Try again in a few minutes." });
+  if (s === 401)
+    return liteError("LiteLLM rejected the key.", {
+      ...facts,
+      said,
+      tip: "Check the key in Settings. It may have expired.",
+    });
+  if (s === 403)
+    return liteError("LiteLLM refused this request.", {
+      ...facts,
+      said,
+      tip: "Check the key in Settings, and that your team may use this model.",
+    });
+  if (s === 404)
+    return liteError("LiteLLM has nothing at this address.", {
+      ...facts,
+      said,
+      tip: "Check the address in Settings, such as https://litellm.yourcompany.com.",
+    });
+  if (s >= 500)
+    return liteError("LiteLLM failed on its side.", { ...facts, said, tip: "Ask whoever runs the LiteLLM server." });
+  return liteError("LiteLLM returned an error.", {
+    ...facts,
+    said,
+    tip: "Check the address and the key in Settings. The server's text says what it refused.",
+  });
+}
+
+/** A 2xx answer that is not JSON (a login page, a proxy page) fails at once: asking again gives the same page. */
+async function liteJson<T>(res: Response, url: string, net: Net): Promise<T> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw liteError("LiteLLM answered, but not with data.", {
+      address: url,
+      status: String(res.status),
+      said: shown(text, net.secret),
+      tip: WEB_TIP,
+    });
+  }
+}
+
+/**
  * Fetches JSON with a timeout, retrying 429, 5xx, rate-limit 403 and network failures a few times.
  * A secondary-limit 403 (named only in its body, with no retry-after) is not retried: GitHub asks for a minute or more.
  * A LiteLLM request that timed out is not retried either: a server that stops answering would hold the caller for every try.
  * `what` names the thing being read, for error messages. `tries` caps the attempts (default 4).
+ * LiteLLM errors say the address, the status, the server's text and what to try; redirects are reported, never followed.
  */
 export async function request<T>(
   net: Net,
@@ -52,37 +141,53 @@ export async function request<T>(
   tries = TRIES,
 ): Promise<T> {
   const sleep = net.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  const lite = service === "LiteLLM";
   for (let attempt = 1; ; attempt++) {
     const backoff = 500 * 2 ** (attempt - 1);
     let res: Response;
     try {
-      // redirect "error": credentials are only ever sent to the host we validated.
+      // redirect "error": credentials are only ever sent to the host we validated. LiteLLM reports a redirect instead.
       res = await net.fetch(url, {
         ...init,
-        redirect: "error",
+        redirect: lite ? "manual" : "error",
         signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(init.signal ? [init.signal] : [])]),
       });
-      if (res.ok) return (await res.json()) as T;
+      if (res.ok) return lite ? await liteJson<T>(res, url, net) : ((await res.json()) as T);
     } catch (e) {
       if (e instanceof SyncError) throw e;
       init.signal?.throwIfAborted();
       const code = String((e as { cause?: { code?: unknown } } | null)?.cause?.code ?? "");
-      if (net.hints?.certificate && CERT_ERROR.test(code)) throw new SyncError(net.hints.certificate);
-      const timedOut = service === "LiteLLM" && (e as { name?: unknown } | null)?.name === "TimeoutError";
-      if (timedOut || attempt >= tries)
+      if (net.hints?.certificate && CERT_ERROR.test(code))
+        throw lite
+          ? liteError("Could not reach LiteLLM.", { address: url, status: NO_STATUS, tip: net.hints.certificate })
+          : new SyncError(net.hints.certificate);
+      const timedOut = lite && (e as { name?: unknown } | null)?.name === "TimeoutError";
+      if (timedOut || attempt >= tries) {
+        if (lite)
+          throw liteError("Could not reach LiteLLM.", {
+            address: url,
+            status: NO_STATUS,
+            tip: timedOut
+              ? "It did not answer in time. Check the address, and that the server is running, then try again."
+              : (net.hints?.unreachable ?? "Check the address and try again."),
+          });
         throw new SyncError(
           `Could not reach ${service} while reading ${what}. ${net.hints?.unreachable ?? "Check your network and try again."}`,
         );
+      }
       await sleep(backoff);
       continue;
     }
     const wait = retryAfterMs(res.headers);
-    const secondary = res.status === 403 && wait === null && SECONDARY_LIMIT.test(await res.text().catch(() => ""));
+    let body: string | undefined;
+    const bodyText = async () => (body ??= await res.text().catch(() => ""));
+    const secondary = res.status === 403 && wait === null && SECONDARY_LIMIT.test(await bodyText());
     const limited = res.status === 429 || (res.status === 403 && wait !== null) || secondary;
     if (((limited && !secondary) || res.status >= 500) && attempt < tries && (wait ?? 0) <= MAX_WAIT_MS) {
       await sleep(wait ?? backoff);
       continue;
     }
+    if (lite) throw liteStatus(res, url, net, await bodyText(), limited && !secondary);
     if (limited) throw new SyncError(`${service} rate limit reached while reading ${what}. Try again later.`, 429);
     if (res.status === 403 && net.hints?.sso && res.headers.get("x-github-sso")?.startsWith("required"))
       throw new SyncError(net.hints.sso, 403);

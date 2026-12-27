@@ -64,7 +64,7 @@ export function normalizeLlmUrl(input: string): string | null {
   if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password || u.search || u.hash) return null;
   const path = u.pathname
     .replace(/\/+$/, "")
-    .replace(/\/v1(\/(models|chat\/completions))?$/, "")
-    .replace(/\/ui$/, "");
+    .replace(/\/v1(\/(models|chat\/completions))?$/i, "")
+    .replace(/\/ui$/i, "");
   return u.origin + path;
 }

@@ -14,7 +14,6 @@ import {
   removeLlm,
   saveHebrewHolidays,
   saveHistory,
-  saveLlm,
   saveWordsModel,
   saveWorkWeek,
   switchMode,
@@ -22,6 +21,7 @@ import {
 import { ConnectionCard } from "./card";
 import { GithubForm, JiraForm, type LastSync } from "./connections";
 import { ActionButton, SaveForm } from "./form";
+import { LlmForm } from "./llm-form";
 import { StagesForm } from "./stages";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -134,32 +134,7 @@ function LanguageModel({ url, saved }: { url: string; saved: boolean }) {
         Writes meeting summaries and reads Ask Shlomi sentences. It gets transcripts, and a sentence Shlomi&apos;s
         simple rules miss with your team&apos;s names. Recordings are not sent.
       </p>
-      <SaveForm action={saveLlm} label="Save and check" check>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Field label="Address" htmlFor="llm-url">
-            <input
-              id="llm-url"
-              name="url"
-              defaultValue={url}
-              placeholder="https://litellm.yourcompany.com"
-              autoCapitalize="none"
-              spellCheck={false}
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Key" htmlFor="llm-key" hint={saved ? "Saved. Leave empty to keep it." : undefined}>
-            <input
-              id="llm-key"
-              name="token"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={saved ? "Saved" : ""}
-              className={inputClass}
-            />
-          </Field>
-        </div>
-      </SaveForm>
+      <LlmForm url={url} saved={saved} />
       {url && (
         <div className="mt-3">
           <ActionButton action={removeLlm} pendingLabel="Disconnecting…">

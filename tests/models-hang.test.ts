@@ -129,7 +129,7 @@ describe("LiteLLM answers with no model that writes", () => {
     const { listModels } = await import("@/lib/meetings/models");
     const offer = await listModels();
     expect(offer.models.map((m) => m.id)).toEqual([LOCAL]);
-    expect(offer.problem).toBe("Your LiteLLM key cannot use any model that writes text.");
+    expect(offer.problem).toMatch(/^This key has no models assigned\.\n\nAddress: /);
   });
 });
 

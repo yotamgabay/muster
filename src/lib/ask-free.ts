@@ -8,7 +8,7 @@ import { CHIP_WHATS, type Chips, FILTERS, filtersFor, PERIODS, parseChips, views
 import { getSettings } from "./db";
 import { askLite, chatModels } from "./meetings/litellm";
 import { llmAccess } from "./meetings/models";
-import { SyncError } from "./sync/http";
+import { liteError, SyncError } from "./sync/http";
 import type { Member } from "./types";
 
 export type Free =
@@ -99,10 +99,21 @@ export async function freeQuery(
   const signal = AbortSignal.timeout(timeoutMs);
   const active = members.filter((m) => m.active);
   const names = [...new Set(active.map((m) => m.name))];
+  const chat = `${access.url}/v1/chat/completions`;
   try {
-    const saved = getSettings().summaryModel;
-    const model = saved.startsWith(LITE) ? saved.slice(LITE.length) : (await chatModels(access, signal))[0];
-    if (!model) return { kind: "failed", message: "Your LiteLLM key cannot use any model that writes text." };
+    const { summaryModel: saved, llmModel: typed } = getSettings();
+    // The first model the list gives, or the one typed by hand when the list gives nothing.
+    const model = saved.startsWith(LITE)
+      ? saved.slice(LITE.length)
+      : await chatModels(access, signal).then(
+          ([first]) => first,
+          (e: unknown) => {
+            if (typed) return typed;
+            throw e;
+          },
+        );
+    if (!model)
+      throw liteError("LiteLLM did not name a model to use.", { address: chat, status: "200", tip: "Try again." });
     const chips = (await askLite(access, {
       model,
       system: SYSTEM,
@@ -114,7 +125,22 @@ export async function freeQuery(
     return chips === null ? { kind: "cannot" } : { kind: "chips", chips };
   } catch (e) {
     if (e instanceof SyncError) return { kind: "failed", message: e.message };
-    if (signal.aborted) return { kind: "failed", message: "LiteLLM took too long to answer." };
-    return { kind: "failed", message: "LiteLLM gave an answer Muster could not read." };
+    if (signal.aborted)
+      return {
+        kind: "failed",
+        message: liteError("LiteLLM took too long to answer.", {
+          address: chat,
+          status: "no HTTP status",
+          tip: "Try again, or choose a smaller model.",
+        }).message,
+      };
+    return {
+      kind: "failed",
+      message: liteError("LiteLLM gave an answer Muster could not read.", {
+        address: chat,
+        status: "unknown",
+        tip: "Try again. If it keeps happening, ask whoever runs the LiteLLM server.",
+      }).message,
+    };
   }
 }

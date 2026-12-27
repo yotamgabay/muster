@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Explain } from "@/components/explain";
 import { Button, buttonClass, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { Offer } from "@/lib/meetings/models";
@@ -143,7 +144,11 @@ export function Summarise({
   if (!offer)
     return (
       <div>
-        {said && <p className="mb-3">{said}</p>}
+        {said && (
+          <div className="mb-3 max-w-[70ch]">
+            <Explain text={said} />
+          </div>
+        )}
         <p className="text-dim">Looking for models…</p>
       </div>
     );
@@ -151,7 +156,11 @@ export function Summarise({
   if (offer.waiting)
     return (
       <div>
-        {said && <p className="mb-3">{said}</p>}
+        {said && (
+          <div className="mb-3 max-w-[70ch]">
+            <Explain text={said} />
+          </div>
+        )}
         <p role="status" className="max-w-[70ch] text-dim">
           No model found on this computer. Still waiting for LiteLLM…
         </p>
@@ -161,9 +170,16 @@ export function Summarise({
   if (!models.length)
     return (
       <div>
-        <p className="mb-3 max-w-[70ch] text-dim">
-          {offer.problem || "Connect your LiteLLM server first. The text goes there only when you ask for a summary."}
-        </p>
+        {said && (
+          <div className="mb-3 max-w-[70ch]">
+            <Explain text={said} />
+          </div>
+        )}
+        <div className="mb-3 max-w-[70ch] text-dim">
+          <Explain
+            text={offer.problem || "Connect your LiteLLM server first. The text goes there only when you ask for a summary."}
+          />
+        </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/settings#llm" className={buttonClass.primary}>
             Open settings
@@ -178,7 +194,11 @@ export function Summarise({
   const half = job && job.done > 0;
   return (
     <div>
-      {said && <p className="mb-3">{said}</p>}
+      {said && (
+          <div className="mb-3 max-w-[70ch]">
+            <Explain text={said} />
+          </div>
+        )}
       <div className="flex flex-wrap items-center gap-2">
         {half && (
           <Button kind="primary" disabled={busy || starting} onClick={() => begin(false)}>
@@ -203,7 +223,9 @@ export function Summarise({
       </div>
       {offer.problem && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="max-w-[70ch] text-dim">{offer.problem}</p>
+          <div className="max-w-[70ch] text-dim">
+            <Explain text={offer.problem} />
+          </div>
           <Button disabled={busy || starting} onClick={onCheck}>
             Check again
           </Button>
@@ -216,9 +238,9 @@ export function Summarise({
           : "The text goes to the model you choose. The recording stays here."}
       </p>
       {error && (
-        <p role="alert" className="mt-2 font-medium">
-          {error}
-        </p>
+        <div role="alert" className="mt-2 font-medium">
+          <Explain text={error} />
+        </div>
       )}
     </div>
   );
