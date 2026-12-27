@@ -100,7 +100,7 @@ export function Palette({
       <button
         type="button"
         onClick={show}
-        className="flex h-10 w-36 items-center gap-2 rounded-lg bg-side-raised px-2 text-side-ink hover:bg-side-raised/80 sm:w-44 xl:w-[270px]"
+        className="flex h-10 w-32 items-center gap-2 rounded-lg bg-side-raised px-2 text-side-ink hover:bg-side-raised/80 sm:w-44 xl:w-[270px]"
       >
         <img
           src="/shlomi/happy.webp"
@@ -110,30 +110,32 @@ export function Palette({
         <span className="min-w-0 flex-1 truncate text-left">Ask Shlomi</span>
         <kbd className="rounded border border-side-dim/40 px-1.5 text-xs text-side-dim max-sm:hidden">Ctrl K</kbd>
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Ask Shlomi">
-        <input
-          ref={(el) => {
-            // The dialog focuses the first element with autofocus when it opens.
-            el?.setAttribute("autofocus", "");
-          }}
-          type="text"
-          role="combobox"
-          aria-expanded="true"
-          aria-autocomplete="list"
-          aria-controls={`${base}-list`}
-          aria-activedescendant={active ? `${base}-${index}` : undefined}
-          aria-label="Ask Shlomi"
-          dir="auto"
-          autoComplete="off"
-          placeholder="Search or ask"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setIndex(0);
-          }}
-          onKeyDown={onKey}
-          className={inputClass}
-        />
+      <Dialog open={open} onClose={() => setOpen(false)} title="Ask Shlomi" bare>
+        <div className="pr-10">
+          <input
+            ref={(el) => {
+              // The dialog focuses the first element with autofocus when it opens.
+              el?.setAttribute("autofocus", "");
+            }}
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-controls={`${base}-list`}
+            aria-activedescendant={active ? `${base}-${index}` : undefined}
+            aria-label="Ask Shlomi"
+            dir="auto"
+            autoComplete="off"
+            placeholder="Search or ask"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIndex(0);
+            }}
+            onKeyDown={onKey}
+            className={inputClass}
+          />
+        </div>
         {list.length > 0 && (
           <div
             role="listbox"

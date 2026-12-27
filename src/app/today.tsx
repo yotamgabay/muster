@@ -178,7 +178,7 @@ function TimeOnIt({
     <div className="flex items-center gap-2 whitespace-nowrap">
       <div role="img" aria-label={label} title={label} className="relative h-2 w-16 shrink-0 rounded-sm bg-sunk">
         <span
-          className={`absolute inset-y-0 left-0 rounded-sm ${over ? "bg-review" : "bg-brand"}`}
+          className={`absolute inset-y-0 left-0 rounded-sm ${over ? "bg-accent" : "bg-brand"}`}
           style={{ width: at(age) }}
         />
         {usual !== null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(usual) }} />}

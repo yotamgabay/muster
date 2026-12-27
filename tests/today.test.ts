@@ -248,12 +248,12 @@ it("draws the time-on-task bar in the review colour only when over", () => {
   const over = renderToStaticMarkup(
     createElement(TeamTable, { rows: [row({ task: task(), usual: 4, n: 12, over: true })], work: true }),
   );
-  expect(over).toContain("bg-review");
+  expect(over).toContain("bg-accent");
   expect(over).toContain("similar work usually takes up to 4.0 days (12 finished)");
   const fine = renderToStaticMarkup(
     createElement(TeamTable, { rows: [row({ task: task({ ageDays: 1 }), usual: 4, n: 12 })], work: true }),
   );
-  expect(fine).not.toContain("bg-review");
+  expect(fine).not.toContain("bg-accent");
   expect(fine).toContain("The tick: 85%");
 });
 

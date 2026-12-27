@@ -55,17 +55,16 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 
 ## Shell
 
-- Top bar: 56px tall on every screen, full width, background `side`, sticky on large screens. It is the only navigation.
+- Top bar: 56px tall from 1024px, full width, background `side`, sticky on large screens. It is the only navigation.
 - Order from left to right: the `troop.` wordmark (the dot in `spark`), the six tabs (Today, Presence, Sprint, Reviews, Meetings, Team), then at the right: the recording pill (only while recording), the update notice (only when one is out), the Ask Shlomi box, the Settings gear and the theme switch.
 - Tabs are text only. The active tab is white with a 3px `spark` line under it.
 - Below 1024px the tabs drop to their own row under the wordmark and share the width; the tab row scrolls sideways if it must.
 - Settings is a gear icon (36px); the theme switch is three icons: sun, moon, and a half-filled circle for Auto.
-- Main area: content sits left-aligned and is at most 1392px wide. The demo notice sits below the page title, 16px above and below.
+- Main area: content is centred and at most 1392px wide. The demo notice sits below the page title, 16px above and below.
 
 ## Page header
 
 - No bar of its own: the page title (20px, bold) sits at the top of the page, with the actions on the right. A short dim subtitle sits beside the title.
-- The demo notice sits below the header.
 
 ## Focus and motion
 

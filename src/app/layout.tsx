@@ -56,12 +56,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <Link
                   href="/"
                   aria-label="troop, Today"
-                  className="text-[19px] font-extrabold tracking-tight text-side-ink"
+                  className="py-2 text-[19px] font-extrabold tracking-tight text-side-ink lg:py-0"
                 >
                   troop<span className="text-spark">.</span>
                 </Link>
                 <Nav />
-                <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 sm:gap-x-3">
                   <RecorderBadge />
                   <UpdateNotice />
                   <Palette members={members} meetings={palette} tickets={tickets} />

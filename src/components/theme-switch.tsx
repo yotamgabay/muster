@@ -6,7 +6,7 @@ const LABEL: Record<Theme, string> = { light: "Light", dark: "Dark", system: "Au
 // Each icon draws on a 24 x 24 grid: a sun, a moon, and a circle half filled for Auto.
 const ICON: Record<Theme, ReactNode> = {
   light: (
-    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v2m0 16v2m10-10h-2M4 12H2m15.66-7.66-1.41 1.41M7.76 16.24l-1.41 1.41m0-11.32 1.41 1.41m8.48 8.48 1.41 1.41" />
+    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v2m0 16v2m10-10h-2M4 12H2m15.66-5.66-1.41 1.41M7.76 16.24l-1.41 1.41m0-11.32 1.41 1.41m8.48 8.48 1.41 1.41" />
   ),
   dark: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />,
   system: (
@@ -34,7 +34,7 @@ export function ThemeSwitch({ initial }: { initial: Theme }) {
         <label
           key={t}
           title={LABEL[t]}
-          className="grid size-9 cursor-pointer place-items-center rounded text-side-dim has-checked:bg-side-ink has-checked:text-side has-focus-visible:outline-2 has-focus-visible:outline-side-ink"
+          className="grid size-7 cursor-pointer place-items-center rounded sm:size-9 text-side-dim has-checked:bg-side-ink has-checked:text-side has-focus-visible:outline-2 has-focus-visible:outline-side-ink"
         >
           <input
             type="radio"
@@ -47,7 +47,7 @@ export function ThemeSwitch({ initial }: { initial: Theme }) {
           <svg
             aria-hidden
             viewBox="0 0 24 24"
-            className="size-7 fill-none stroke-current stroke-2"
+            className="size-5 fill-none stroke-current stroke-2 sm:size-7"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
