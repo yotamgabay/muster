@@ -92,7 +92,7 @@ function Connection({
       {removable && (
         <button
           type="button"
-          disabled={pending}
+          disabled={pending || syncing}
           onClick={() => run("remove", () => removeToken(source))}
           className={`text-sm font-medium ${link}`}
         >
@@ -100,7 +100,7 @@ function Connection({
         </button>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" kind="primary" disabled={pending}>
+        <Button type="submit" kind="primary" disabled={pending || syncing}>
           {busy("save") ? "Saving…" : "Save"}
         </Button>
         <Button disabled={pending || syncing} onClick={sync}>
