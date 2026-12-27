@@ -50,9 +50,7 @@ export function MonkeyProvider({ muted: initial, children }: PropsWithChildren<{
     document.cookie = monkeyCookie(next);
   };
 
-  return (
-    <MonkeyContext.Provider value={{ muted, setMuted, mood, setMood, moving }}>{children}</MonkeyContext.Provider>
-  );
+  return <MonkeyContext.Provider value={{ muted, setMuted, mood, setMood, moving }}>{children}</MonkeyContext.Provider>;
 }
 
 /** The drawing alone. Its class names drive the animations in globals.css. */
