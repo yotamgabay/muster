@@ -1,6 +1,10 @@
 /** Synced Jira tickets for the Find or do palette and for linking ticket keys in the app. Pure: the caller reads the rows, so client code can import the type. */
 import { isDoneIssue } from "./metrics";
+import { SAMPLE_HREF } from "./sample-link";
 import type { DirectoryUser, Issue, Member, Settings } from "./types";
+
+/** A Jira link, or the sample link that opens the sample dialog. */
+const linked = (url: string) => url.startsWith("https://") || url === SAMPLE_HREF;
 
 /** Only what the palette shows: nothing else goes to the browser. */
 export interface Ticket {
@@ -27,7 +31,7 @@ export function findTickets(
     return member?.name ?? jira.get(assigneeId) ?? "Unknown assignee";
   };
   return issues
-    .filter((i) => i.url.startsWith("https://"))
+    .filter((i) => linked(i.url))
     .map((i) => ({
       key: i.key,
       title: i.summary ?? "",
@@ -43,7 +47,7 @@ export function findTickets(
 export function ticketLinks(issues: Issue[]): Record<string, string> {
   const links: Record<string, string> = {};
   for (const i of issues) {
-    if (i.url.startsWith("https://")) links[i.key.toUpperCase()] = i.url;
+    if (linked(i.url)) links[i.key.toUpperCase()] = i.url;
   }
   return links;
 }

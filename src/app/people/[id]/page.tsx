@@ -18,7 +18,7 @@ import { Trends } from "@/components/trends";
 import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
 import { talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
-import { listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
+import { getMode, listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, isWorkingDay, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
 import { reviewFigures, reviewPeriods } from "@/lib/reviews";
 import { ticketLinks } from "@/lib/tickets";
@@ -60,6 +60,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const jiraName =
     directory.find((u) => u.source === "jira" && u.id === member.jiraAccountId)?.name ?? member.jiraAccountId;
   const site = s.settings.jiraSite;
+  // Sample logins can be real people's accounts, so on the sample team they are shown as plain text.
+  const sample = getMode() === "demo";
 
   // Review figures come from GitHub when there are pull requests, otherwise from Jira statuses.
   const review = reviewFrom(s.pulls);
@@ -129,7 +131,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
               Jira:{" "}
               {!member.jiraAccountId ? (
                 "not linked"
-              ) : site ? (
+              ) : site && !sample ? (
                 <a
                   className="underline underline-offset-2"
                   href={`https://${site}/jira/people/${encodeURIComponent(member.jiraAccountId)}`}
@@ -146,6 +148,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
               GitHub:{" "}
               {!member.githubLogin ? (
                 "not linked"
+              ) : sample ? (
+                member.githubLogin
               ) : (
                 <a
                   className="underline underline-offset-2"

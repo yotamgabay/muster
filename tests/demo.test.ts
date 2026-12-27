@@ -65,3 +65,34 @@ it("replaces synced Jira data, so nothing survives a change of project", async (
   expect(after.transitions.map((t) => t.issueKey)).toEqual(["NEW-1"]);
   setMode("demo");
 });
+
+it("links every sample ticket and pull request to the sample dialog, whatever is stored", async () => {
+  const { db, listIssues } = await import("@/lib/db");
+  const stored = db("demo")
+    .prepare("SELECT url FROM issue")
+    .all()
+    .map((r) => r.url);
+  expect(stored.some((u) => typeof u === "string" && u.startsWith("https://"))).toBe(true);
+  expect(s.issues.length).toBeGreaterThan(0);
+  expect(s.pulls.length).toBeGreaterThan(0);
+  for (const i of listIssues()) expect(i.url).toBe("#sample-data");
+  for (const i of s.issues) expect(i.url).toBe("#sample-data");
+  for (const p of s.pulls) expect(p.url).toBe("#sample-data");
+});
+
+it("returns stored links unchanged on live data", async () => {
+  const { loadSnapshot, saveGithub, saveJira, setMode } = await import("@/lib/db");
+  setMode("live");
+  const url = "https://acme.atlassian.net/browse/LIVE-1";
+  saveJira({
+    issues: [{ ...s.issues[0]!, key: "LIVE-1", sprintId: null, url }],
+    transitions: [],
+    sprints: [],
+    users: [],
+  });
+  saveGithub({ pulls: [{ ...s.pulls[0]!, id: "live-1", url: "https://github.com/acme/app/pull/1" }], users: [] });
+  const live = loadSnapshot();
+  expect(live.issues.map((i) => i.url)).toEqual([url]);
+  expect(live.pulls.map((p) => p.url)).toEqual(["https://github.com/acme/app/pull/1"]);
+  setMode("demo");
+});

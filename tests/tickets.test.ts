@@ -149,4 +149,22 @@ describe("findTickets", () => {
   it("returns an empty list with no issues", () => {
     expect(run([])).toEqual([]);
   });
+
+  it("keeps sample tickets linked to the sample dialog, and still drops empty or other links", () => {
+    const out = run([
+      issue({ key: "ORB-1", url: "#sample-data" }),
+      issue({ key: "ORB-2", url: "" }),
+      issue({ key: "ORB-3", url: "http://acme.atlassian.net/browse/ORB-3" }),
+    ]);
+    expect(out.map((t) => [t.key, t.url])).toEqual([["ORB-1", "#sample-data"]]);
+  });
+
+  it("links a sample key to the sample dialog, and still drops empty or other links", () => {
+    const links = ticketLinks([
+      issue({ key: "orb-1", url: "#sample-data" }),
+      issue({ key: "ORB-2", url: "" }),
+      issue({ key: "ORB-3", url: "javascript:alert(1)" }),
+    ]);
+    expect(links).toEqual({ "ORB-1": "#sample-data" });
+  });
 });
