@@ -234,26 +234,34 @@ export function Again({ rec, label, warn, from }: { rec: Recording; label: strin
   );
 }
 
+/** Only while a transcript is written in another tab or process: it looks for progress, and the router is needed for that alone. */
+function Looking() {
+  // Never while recording: when Muster does not answer, a refresh reloads the page and ends the recording.
+  useProgress(true, 3000);
+  return null;
+}
+
 /** `children` show below a recording that is going on in this tab. */
 export function RecordingPanel({
   rec,
   seconds,
   children,
   warn,
+  kept,
   from,
 }: {
   rec: Recording;
   seconds: number;
   children?: ReactNode;
   warn?: string;
+  /** The last transcribing failed, but the transcript from before is still there. */
+  kept?: boolean;
   /** The data the page was drawn from. */
   from: Mode;
 }) {
   const recorder = useRecorder();
   const [busy, start] = useTransition();
   const live = recorder.id === rec.meetingId;
-  // Never while recording: when Muster does not answer, a refresh reloads the page and ends the recording.
-  useProgress(rec.state === "working" && !live, 3000);
   if (live)
     return (
       <>
@@ -275,11 +283,19 @@ export function RecordingPanel({
             })
           }
         />
+        <Looking />
       </Panel>
     );
   const early = rec.state === "recording";
+  const title = !seconds
+    ? "Nothing was recorded"
+    : kept
+      ? "The old transcript was kept"
+      : rec.state === "failed"
+        ? "No transcript yet"
+        : "Recording saved";
   return (
-    <Panel title={!seconds ? "Nothing was recorded" : rec.state === "failed" ? "No transcript yet" : "Recording saved"}>
+    <Panel title={title}>
       <p className="mb-4 max-w-[70ch]">
         {rec.state === "failed" && `${rec.message} `}
         {seconds > 0 && `${length(seconds)} saved on this computer. `}
