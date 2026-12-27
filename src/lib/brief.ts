@@ -35,6 +35,10 @@ export interface Attention {
   detail: string;
   href: string;
   external?: boolean;
+  /** The active member the item is with, by full name. */
+  who?: string;
+  /** Working days the item has waited, for blocked, review and slow items. */
+  days?: number;
 }
 
 /** Open pull requests nobody has reviewed after a full working day. */
@@ -55,10 +59,22 @@ type NextSprint = { name: string; plan: SprintPlan } | null;
 const taskKey = (key: string) => key.toUpperCase();
 
 /** Unfinished work in any blocked status, longest blocked first. Aged from the move into the blocked status. */
-function blockedTasks(s: Snapshot, flows: IssueFlow[], now: Date): { issue: Issue; days: number }[] {
+function blockedTasks(
+  s: Snapshot,
+  flows: IssueFlow[],
+  now: Date,
+): { issue: Issue; days: number; memberId: number | null }[] {
   return flows
     .flatMap((f) =>
-      f.blockedSince ? [{ issue: f.issue, days: workingDaysBetween(s, null, f.blockedSince, now.toISOString()) }] : [],
+      f.blockedSince
+        ? [
+            {
+              issue: f.issue,
+              memberId: f.memberId,
+              days: workingDaysBetween(s, null, f.blockedSince, now.toISOString()),
+            },
+          ]
+        : [],
     )
     .sort((a, b) => b.days - a.days);
 }
@@ -74,33 +90,39 @@ function firstPerTask<T>(items: T[], task: (x: T) => string | null, shown: Set<s
   });
 }
 
-function blockedItems(tasks: ReturnType<typeof blockedTasks>): Attention[] {
-  return tasks.map(({ issue, days }) => ({
+function blockedItems(tasks: ReturnType<typeof blockedTasks>, names: Map<number, string>): Attention[] {
+  return tasks.map(({ issue, days, memberId }) => ({
     kind: "blocked",
     title: `${issue.key} ${issue.summary}`,
     detail: `Blocked for ${inDays(days)}.`,
     href: issue.url,
     external: true,
+    who: memberId === null ? undefined : names.get(memberId),
+    days,
   }));
 }
 
-function reviewItems(waiting: ReturnType<typeof waitingForReview>): Attention[] {
+function reviewItems(waiting: ReturnType<typeof waitingForReview>, logins: Map<string, string>): Attention[] {
   return waiting.map((w) => ({
     kind: "review",
     title: w.pull.title,
     detail: `Pull request waiting ${inDays(w.days)} for a reviewer.`,
     href: w.pull.url,
     external: true,
+    who: logins.get(loginKey(w.pull.author)),
+    days: w.days,
   }));
 }
 
-function slowItems(slow: ReturnType<typeof overdue>): Attention[] {
+function slowItems(slow: ReturnType<typeof overdue>, names: Map<number, string>): Attention[] {
   return slow.map(({ flow, usual }) => ({
     kind: "slow",
     title: `${flow.issue.key} ${flow.issue.summary}`,
     detail: `Under way for ${inDays(flow.ageDays)}. Similar work takes up to ${usual.toFixed(1)} days.`,
     href: flow.issue.url,
     external: true,
+    who: names.get(flow.memberId),
+    days: flow.ageDays,
   }));
 }
 
@@ -162,7 +184,11 @@ export function workItems(s: Snapshot, now: Date = new Date()): Attention[] {
   const blocked = firstPerTask(blockedTasks(s, flows, now), (x) => x.issue.key, shown);
   const review = firstPerTask(waitingForReview(s, now), (w) => w.pull.issueKey, shown);
   const slow = firstPerTask(overdue(s, flows, day), (x) => x.flow.issue.key, shown);
-  return [...blockedItems(blocked), ...reviewItems(review), ...slowItems(slow)];
+  // Only active people are named: a task of someone who has left stays on the list, without a name.
+  const active = s.members.filter((m) => m.active);
+  const names = new Map(active.map((m) => [m.id, m.name] as const));
+  const logins = new Map(active.flatMap((m) => (m.githubLogin ? [[loginKey(m.githubLogin), m.name] as const] : [])));
+  return [...blockedItems(blocked, names), ...reviewItems(review, logins), ...slowItems(slow, names)];
 }
 
 /** Most urgent first. `next` is the plan for the coming sprint, if there is one. */
