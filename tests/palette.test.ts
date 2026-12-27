@@ -176,9 +176,23 @@ describe("voiceColors", () => {
 describe("tickets in the palette", () => {
   const site = "https://acme.atlassian.net/browse";
   const tickets = [
-    { key: "ORB-52", title: "Invoice export", owner: "Dana Cohen", status: "In Progress", url: `${site}/ORB-52`, done: false },
+    {
+      key: "ORB-52",
+      title: "Invoice export",
+      owner: "Dana Cohen",
+      status: "In Progress",
+      url: `${site}/ORB-52`,
+      done: false,
+    },
     { key: "ORB-520", title: "Login page", owner: "Noa Brown", status: "To Do", url: `${site}/ORB-520`, done: false },
-    { key: "ORB-7", title: "Retro follow-up", owner: "Unassigned", status: "In Review", url: `${site}/ORB-7`, done: false },
+    {
+      key: "ORB-7",
+      title: "Retro follow-up",
+      owner: "Unassigned",
+      status: "In Review",
+      url: `${site}/ORB-7`,
+      done: false,
+    },
   ];
   const items = paletteItems(members, meetings, 0, tickets);
   const ids = (list: { id: string }[]) => list.map((i) => i.id);
