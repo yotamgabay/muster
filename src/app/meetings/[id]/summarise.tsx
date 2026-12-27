@@ -188,6 +188,14 @@ export function Summarise({
           ))}
         </select>
       </div>
+      {offer.problem && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="max-w-[70ch] text-dim">{offer.problem}</p>
+          <Button disabled={busy || starting} onClick={onCheck}>
+            Check again
+          </Button>
+        </div>
+      )}
       <p className="mt-3 text-sm text-dim">
         {unnamed ? "Tasks go to the right person when the voices have names. " : ""}
         {again

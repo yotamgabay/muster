@@ -24,10 +24,15 @@ export async function listModels(chosen?: unknown): Promise<Offer> {
   let problem = "";
   const [lite, local] = await Promise.all([
     access
-      ? chatModels(access).catch((e) => {
-          problem = e instanceof SyncError ? e.message : "LiteLLM gave an answer Muster could not read.";
-          return [];
-        })
+      ? chatModels(access)
+          .then((names) => {
+            if (!names.length) problem = "Your LiteLLM key cannot use any model that writes text.";
+            return names;
+          })
+          .catch((e) => {
+            problem = e instanceof SyncError ? e.message : "LiteLLM gave an answer Muster could not read.";
+            return [];
+          })
       : [],
     localModels(),
   ]);
