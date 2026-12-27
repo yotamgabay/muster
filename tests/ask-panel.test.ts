@@ -206,6 +206,14 @@ describe("understand", () => {
     });
   });
 
+  it("still answers a blocked question that says tickets", () => {
+    const chips = { what: "tickets", filter: "blocked", period: "today", view: "list" };
+    for (const text of ["blocked tickets", "which tickets are blocked"]) {
+      expect(understood(text), text).toEqual({ kind: "ask", chips: { ...chips, who: "team" } });
+    }
+    expect(understood("Ana blocked tickets")).toEqual({ kind: "ask", chips: { ...chips, who: [1] } });
+  });
+
   it("passes on a sentence about a named person that says something else", () => {
     for (const text of ["Ana reviews last 30 days", "Ana meetings", "show Ana tasks", "Ben blocked pull requests"]) {
       expect(understood(text), text).toEqual({ kind: "unknown" });
