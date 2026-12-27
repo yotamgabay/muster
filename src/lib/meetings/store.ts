@@ -120,8 +120,10 @@ export function deleteMeeting(id: number) {
   db().prepare("DELETE FROM meeting WHERE id=?").run(id);
 }
 
-/** The name is stored next to the link so the transcript still reads well after someone leaves the team. */
-/** False when no voice has that id, so an old page can be told so. */
+/**
+ * The name is stored next to the link so the transcript still reads well after someone leaves the team.
+ * False when no voice has that id, so an old page can be told so.
+ */
 export function nameVoice(id: number, who: { member: Member } | { name: string }): boolean {
   const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, who.name];
   return Number(db().prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(memberId, name, id).changes) > 0;
