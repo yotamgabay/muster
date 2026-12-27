@@ -280,7 +280,10 @@ describe("follow-ups", () => {
       ...responseOf(
         part(
           "Jira",
-          answerOf("tickets", [ticket("ORB-3", "blocked", { worked: 2 }), ticket("ORB-7", "inProgress", { worked: 9 })]),
+          answerOf("tickets", [
+            ticket("ORB-3", "blocked", { worked: 2 }),
+            ticket("ORB-7", "inProgress", { worked: 9 }),
+          ]),
         ),
       ),
       sort: "longest",

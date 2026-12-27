@@ -741,7 +741,9 @@ export function AskPanel({
                   close();
                   // Syncing is on the Connections tab; the history window is on the Workflow tab.
                   router.push(
-                    reachLabel === "Sync in Settings" ? "/settings?tab=connections" : "/settings?tab=workflow#historyDays",
+                    reachLabel === "Sync in Settings"
+                      ? "/settings?tab=connections"
+                      : "/settings?tab=workflow#historyDays",
                   );
                 }}
               >
