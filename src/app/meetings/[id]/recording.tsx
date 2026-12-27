@@ -234,6 +234,13 @@ export function Again({ rec, label, warn, from }: { rec: Recording; label: strin
   );
 }
 
+/** Only while a transcript is written in another tab or process: it looks for progress, and the router is needed for that alone. */
+function Looking() {
+  // Never while recording: when Muster does not answer, a refresh reloads the page and ends the recording.
+  useProgress(true, 3000);
+  return null;
+}
+
 /** `children` show below a recording that is going on in this tab. */
 export function RecordingPanel({
   rec,
@@ -255,8 +262,6 @@ export function RecordingPanel({
   const recorder = useRecorder();
   const [busy, start] = useTransition();
   const live = recorder.id === rec.meetingId;
-  // Never while recording: when Muster does not answer, a refresh reloads the page and ends the recording.
-  useProgress(rec.state === "working" && !live, 3000);
   if (live)
     return (
       <>
@@ -278,6 +283,7 @@ export function RecordingPanel({
             })
           }
         />
+        <Looking />
       </Panel>
     );
   const early = rec.state === "recording";
