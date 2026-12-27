@@ -3,12 +3,14 @@ import Link from "next/link";
 import { LoadBar, TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { SourceMark } from "@/components/source";
+import { TicketText } from "@/components/ticket-text";
 import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
 import { sizeTable } from "@/lib/metrics";
 import { loadFacts, loadWords, planSprint } from "@/lib/planner";
+import { ticketLinks } from "@/lib/tickets";
 import { lastDays, nText, type Search } from "../flow/shared";
 import { RangeForm } from "./range-form";
 import { MAX_DAYS, openSprints, select } from "./select";
@@ -19,6 +21,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const q = await searchParams;
   const s = loadSnapshot();
   const sel = select(s, q);
+  const links = ticketLinks(s.issues);
   const names = new Map(s.members.filter((m) => m.active).map((m) => [m.id, m.name]));
   if (!names.size) {
     return (
@@ -182,10 +185,12 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 {plan.advice.slice(0, 4).map((a) => (
                   <li key={a.title + a.detail} className="py-3">
                     <p className="font-medium">
-                      {a.title}
+                      <TicketText text={a.title} links={links} />
                       {a.from && <SourceMark from={a.from} />}
                     </p>
-                    <p className="text-sm text-dim">{a.detail}</p>
+                    <p className="text-sm text-dim">
+                      <TicketText text={a.detail} links={links} />
+                    </p>
                   </li>
                 ))}
               </ul>

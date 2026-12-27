@@ -13,6 +13,7 @@ import {
 import { DialogButton } from "@/components/dialog-button";
 import { ReviewPanel } from "@/components/reviews";
 import { type From, reviewFrom, SourceMark } from "@/components/source";
+import { TicketText } from "@/components/ticket-text";
 import { Trends } from "@/components/trends";
 import { Empty, Initials, PageHead, Panel, PRESENCE_META, PresenceTag } from "@/components/ui";
 import { talkingPoints } from "@/lib/brief";
@@ -20,6 +21,7 @@ import { formatDay, formatDays, today } from "@/lib/dates";
 import { listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, memberStats, presenceCounts, sizeTable, weeklyTrend } from "@/lib/metrics";
 import { reviewFigures, reviewPeriods } from "@/lib/reviews";
+import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
 import { type Dist, PRESENCE } from "@/lib/types";
 import { finishedIn, lastDays, median, nText, parseDays, type Search } from "../../flow/shared";
@@ -94,6 +96,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
   ].filter((x) => x.n > 0);
   const hasWork = s.issues.length > 0;
   const points = talkingPoints(s, member.id);
+  const links = ticketLinks(s.issues);
   // GitHub review figures: the period against the earlier one. Activity is read once; each period is counted once.
   const activity = listPullActivity();
   const periods = reviewPeriods(s, new Date());
@@ -383,7 +386,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <ul className="mb-4 grid gap-2">
               {points.map((x) => (
                 <li key={x.text} className="rounded-md bg-ground px-3 py-2">
-                  {x.text}
+                  <TicketText text={x.text} links={links} />
                   {x.from && <SourceMark from={x.from} />}
                 </li>
               ))}

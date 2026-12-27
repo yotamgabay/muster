@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { type From, SourceMark } from "@/components/source";
+import { TicketText } from "@/components/ticket-text";
 import { buttonClass, Initials, PresenceTag } from "@/components/ui";
 import { type Attention, inDays, type TeamGroup, type TeamRow } from "@/lib/brief";
 
@@ -32,14 +33,14 @@ const ACTION: Record<Attention["kind"], string> = {
 /** Built from what the item says, so the key stays with the item when the list reorders. */
 const attentionKey = (x: Attention) => `${x.kind}|${x.href}|${x.title}`;
 
-function AttentionRow({ item }: { item: Attention }) {
+function AttentionRow({ item, links }: { item: Attention; links?: Record<string, string> }) {
   const from = FROM[item.kind];
   return (
     <li className="flex items-center gap-3 py-3">
       <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${DOT[item.kind]}`} />
       <div className="min-w-0 flex-1">
         <bdi className="block break-words font-semibold">
-          {item.title}
+          <TicketText text={item.title} links={links} />
           {from && <SourceMark from={from} />}
         </bdi>
         <p className="text-sm text-dim">{item.detail}</p>
@@ -58,7 +59,16 @@ function AttentionRow({ item }: { item: Attention }) {
 }
 
 /** Work and people to look at, most urgent first. The first five show; the rest fold away. `hidden` means some items sit in other panels. */
-export function AttentionList({ items, hidden }: { items: Attention[]; hidden?: boolean }) {
+export function AttentionList({
+  items,
+  hidden,
+  links,
+}: {
+  items: Attention[];
+  hidden?: boolean;
+  /** Jira keys to link, from ticketLinks. */
+  links?: Record<string, string>;
+}) {
   return (
     <section>
       <h2 className="mb-2 text-xs font-semibold text-dim">Needs attention</h2>
@@ -68,7 +78,7 @@ export function AttentionList({ items, hidden }: { items: Attention[]; hidden?: 
         <>
           <ul className="divide-y divide-line">
             {items.slice(0, 5).map((x) => (
-              <AttentionRow key={attentionKey(x)} item={x} />
+              <AttentionRow key={attentionKey(x)} item={x} links={links} />
             ))}
           </ul>
           {items.length > 5 && (
@@ -76,7 +86,7 @@ export function AttentionList({ items, hidden }: { items: Attention[]; hidden?: 
               <summary className="cursor-pointer text-sm font-medium">{items.length - 5} more</summary>
               <ul className="divide-y divide-line">
                 {items.slice(5).map((x) => (
-                  <AttentionRow key={attentionKey(x)} item={x} />
+                  <AttentionRow key={attentionKey(x)} item={x} links={links} />
                 ))}
               </ul>
             </details>

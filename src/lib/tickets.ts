@@ -1,4 +1,4 @@
-/** Unfinished Jira tickets for the Find or do palette. Pure: the caller reads the rows, so client code can import the type. */
+/** Synced Jira tickets for the Find or do palette and for linking ticket keys in the app. Pure: the caller reads the rows, so client code can import the type. */
 import { isDoneIssue } from "./metrics";
 import type { DirectoryUser, Issue, Member, Settings } from "./types";
 
@@ -9,10 +9,12 @@ export interface Ticket {
   owner: string;
   status: string;
   url: string;
+  /** Finished, so the palette lists it only for its exact key. */
+  done: boolean;
 }
 
-/** Unfinished synced tickets with a Jira link, sorted by key (ORB-9 before ORB-10). */
-export function openTickets(
+/** Synced tickets with a Jira link, finished ones too, sorted by key (ORB-9 before ORB-10). */
+export function findTickets(
   issues: Issue[],
   settings: Settings,
   members: Member[],
@@ -25,13 +27,23 @@ export function openTickets(
     return member?.name ?? jira.get(assigneeId) ?? "Unknown assignee";
   };
   return issues
-    .filter((i) => !isDoneIssue({ settings }, i) && i.url.startsWith("https://"))
+    .filter((i) => i.url.startsWith("https://"))
     .map((i) => ({
       key: i.key,
       title: i.summary ?? "",
       owner: owner(i.assigneeId),
       status: i.status,
       url: i.url,
+      done: isDoneIssue({ settings }, i),
     }))
     .sort((a, b) => a.key.localeCompare(b.key, "en", { numeric: true }));
+}
+
+/** Upper-case key to Jira URL, for every synced ticket with an https link, finished ones included. */
+export function ticketLinks(issues: Issue[]): Record<string, string> {
+  const links: Record<string, string> = {};
+  for (const i of issues) {
+    if (i.url.startsWith("https://")) links[i.key.toUpperCase()] = i.url;
+  }
+  return links;
 }

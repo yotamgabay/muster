@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TextLink } from "@/components/charts";
 import { type From, SourceMark } from "@/components/source";
+import { TicketText } from "@/components/ticket-text";
 import { Empty, Initials, PageHead, Panel, PRESENCE_META } from "@/components/ui";
 import { inDays, standup, standupText } from "@/lib/brief";
 import { formatDay, today } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
+import { ticketLinks } from "@/lib/tickets";
 import { CopyButton } from "./copy";
 
 export const metadata: Metadata = { title: "Standup" };
@@ -17,6 +19,7 @@ function Line({
   note,
   strong,
   from,
+  links,
 }: {
   tag: string;
   name: string;
@@ -25,6 +28,8 @@ function Line({
   strong?: boolean;
   /** Which system the item comes from. */
   from: From;
+  /** Jira keys to link, from ticketLinks. */
+  links?: Record<string, string>;
 }) {
   return (
     <li className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 py-1">
@@ -34,7 +39,12 @@ function Line({
           {name}
         </a>
         <SourceMark from={from} />
-        {note && <span className="text-dim"> · {note}</span>}
+        {note && (
+          <span className="text-dim">
+            {" "}
+            · <TicketText text={note} links={links} />
+          </span>
+        )}
       </span>
     </li>
   );
@@ -43,6 +53,7 @@ function Line({
 export default function StandupPage() {
   const s = loadSnapshot();
   const st = standup(s);
+  const links = ticketLinks(s.issues);
   const anySlow = st.rows.some((r) => r.now.some((f) => f.late));
   return (
     <>
@@ -79,6 +90,7 @@ export default function StandupPage() {
                         href={f.issue.url}
                         note={f.issue.key}
                         from="jira"
+                        links={links}
                       />
                     ))}
                     {r.opened.map((p) => (
@@ -92,6 +104,7 @@ export default function StandupPage() {
                         name={f.issue.summary}
                         href={f.issue.url}
                         from="jira"
+                        links={links}
                         note={`${f.issue.key}${f.late && f.inReview ? ", in review" : ""}${f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`}${f.late ? " so far" : ""}`}
                       />
                     ))}

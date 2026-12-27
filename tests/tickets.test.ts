@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openTickets } from "@/lib/tickets";
+import { findTickets, ticketLinks } from "@/lib/tickets";
 import type { DirectoryUser, Issue, Member, Settings } from "@/lib/types";
 
 const settings: Settings = {
@@ -66,17 +66,22 @@ function issue(over: Partial<Issue> & { key: string }): Issue {
   };
 }
 
-const run = (issues: Issue[]) => openTickets(issues, settings, members, directory);
+const run = (issues: Issue[]) => findTickets(issues, settings, members, directory);
 
-describe("openTickets", () => {
-  it("leaves out finished issues by category or by a done status in any case", () => {
+describe("findTickets", () => {
+  it("keeps finished issues too, and marks them done by category or by a done status in any case", () => {
     const out = run([
       issue({ key: "ORB-1", statusCategory: "done", status: "Finished" }),
       issue({ key: "ORB-2", statusCategory: "doing", status: " closed " }),
       issue({ key: "ORB-3", statusCategory: "todo", status: "To Do" }),
       issue({ key: "ORB-4", statusCategory: "doing", status: "In Progress" }),
     ]);
-    expect(out.map((t) => t.key)).toEqual(["ORB-3", "ORB-4"]);
+    expect(out.map((t) => [t.key, t.done])).toEqual([
+      ["ORB-1", true],
+      ["ORB-2", true],
+      ["ORB-3", false],
+      ["ORB-4", false],
+    ]);
   });
 
   it("resolves the owner: member, Jira directory, unknown and unassigned", () => {
@@ -106,7 +111,7 @@ describe("openTickets", () => {
     expect(out.map((t) => t.key)).toEqual(["ORB-3"]);
   });
 
-  it("maps the five fields, with a null summary as an empty title", () => {
+  it("maps the six fields, with a null summary as an empty title", () => {
     const [t] = run([issue({ key: "ORB-7", summary: null as unknown as string, assigneeId: "acc-dana" })]);
     expect(t).toEqual({
       key: "ORB-7",
@@ -114,6 +119,20 @@ describe("openTickets", () => {
       owner: "Dana Cohen",
       status: "In Progress",
       url: "https://acme.atlassian.net/browse/ORB-7",
+      done: false,
+    });
+  });
+
+  it("links each key to its https url, upper-cased, finished ones included", () => {
+    const links = ticketLinks([
+      issue({ key: "orb-7" }),
+      issue({ key: "ORB-8", statusCategory: "done", status: "Done" }),
+      issue({ key: "ORB-9", url: "http://acme.atlassian.net/browse/ORB-9" }),
+      issue({ key: "ORB-10", url: "" }),
+    ]);
+    expect(links).toEqual({
+      "ORB-7": "https://acme.atlassian.net/browse/orb-7",
+      "ORB-8": "https://acme.atlassian.net/browse/ORB-8",
     });
   });
 

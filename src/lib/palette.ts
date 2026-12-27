@@ -10,6 +10,8 @@ export interface Item {
   search?: string;
   /** The Jira key, for a ticket. */
   ticket?: string;
+  /** A finished ticket: found only by its exact key. */
+  done?: boolean;
   /** Opens in a new tab, not in the app. */
   external?: boolean;
 }
@@ -112,6 +114,7 @@ export function paletteItems(
       href: t.url,
       search: label,
       ticket: t.key,
+      done: t.done,
       external: true,
     });
   }
@@ -121,12 +124,14 @@ export function paletteItems(
 /**
  * Every word of the query must appear in the label or the hint (ignoring case). Keeps the order.
  * Tickets are listed only once something is typed, and an exact key comes first.
+ * A finished ticket is listed only for its exact key, so the list stays short.
  */
 export function filterItems(items: Item[], query: string): Item[] {
   const q = query.trim().toLowerCase();
   const words = q.split(/\s+/).filter(Boolean);
   const matched = items.filter((it) => {
     if (it.ticket !== undefined && words.length === 0) return false;
+    if (it.done && it.ticket?.toLowerCase() !== q) return false;
     const text = (it.search ?? `${it.label} ${it.hint}`).toLowerCase();
     return words.every((w) => text.includes(w));
   });
