@@ -154,4 +154,3 @@ export async function saveHistory(form: FormData): Promise<Result> {
   saveSettings({ historyDays });
   return done("History window saved.");
 }
-
