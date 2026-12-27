@@ -213,7 +213,7 @@ export function asText(sentence: string, response: Response, members: Names): st
     }
     for (const r of part.answer.reviews?.rows ?? []) {
       lines.push(
-        `- ${who(r.memberId)}: ${r.reviewsGiven} reviews given, ${r.commentsGiven} comments given, ${r.commentsReceived} comments received, ${r.unanswered} unanswered`,
+        `- ${who(r.memberId)}: ${plural(r.reviewsGiven, "review")} given, ${plural(r.commentsGiven, "comment")} given, ${plural(r.commentsReceived, "comment")} received, ${r.unanswered} unanswered`,
       );
     }
   }
