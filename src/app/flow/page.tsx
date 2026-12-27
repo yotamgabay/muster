@@ -46,6 +46,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         <DialogButton label="By person" title="Reviews by person" mark={<SourceMark from="github" />} variant="wide">
           <ReviewByPerson
             partial={periods.partial}
+            resync={periods.resync}
             people={now.map((r) => ({
               id: r.memberId,
               name: names.get(r.memberId) ?? r.githubLogin,

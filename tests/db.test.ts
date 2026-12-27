@@ -53,6 +53,12 @@ it("rolls a failed write back as a whole", () => {
   expect(() => db.saveMember({ ...ana, jiraAccountId: "j3", githubLogin: "BO" })).toThrow(/UNIQUE/);
 });
 
+it("remembers how far back the last GitHub sync looked, so widening the setting does not change it", () => {
+  db.saveGithub({ pulls: [], users: [], historyDays: 30 });
+  db.saveSettings({ historyDays: 90 });
+  expect(db.loadSnapshot().settings).toMatchObject({ historyDays: 90, githubSyncedDays: 30 });
+});
+
 it("keeps settings and secrets, readable by the owner only", () => {
   db.saveSettings({ workWeek: [0, 1], jiraBoardId: null });
   expect(db.getSettings()).toMatchObject({ workWeek: [0, 1], jiraBoardId: null, historyDays: 90 });

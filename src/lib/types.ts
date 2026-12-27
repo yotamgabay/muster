@@ -126,6 +126,8 @@ export interface Settings {
   blockedStatuses: string[];
   /** How far back statistics and sync look. */
   historyDays: number;
+  /** How far back the last GitHub sync looked. Unset until one has run; widening historyDays does not change it. */
+  githubSyncedDays?: number;
   jiraSite: string; // "acme.atlassian.net"
   jiraEmail: string;
   jiraProjects: string[];

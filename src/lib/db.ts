@@ -378,7 +378,13 @@ export function saveJira(data: {
   });
 }
 /** Review activity is kept as JSON: it is read whole, and only for the review figures. Deleting a pull removes its activity. */
-export function saveGithub(data: { pulls: PullRequest[]; users: DirectoryUser[]; activity?: PullActivity[] }) {
+export function saveGithub(data: {
+  pulls: PullRequest[];
+  users: DirectoryUser[];
+  activity?: PullActivity[];
+  /** The history window the pulls were fetched for. */
+  historyDays?: number;
+}) {
   const d = db();
   tx(d, () => {
     d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';"); // pull_activity cascades
@@ -390,6 +396,7 @@ export function saveGithub(data: { pulls: PullRequest[]; users: DirectoryUser[];
       ["pullId"],
       (data.activity ?? []).map((a) => ({ pullId: a.pullId, data: JSON.stringify(a) })),
     );
+    if (data.historyDays !== undefined) saveSettings({ githubSyncedDays: data.historyDays });
   });
 }
 export function listPullActivity(): PullActivity[] {

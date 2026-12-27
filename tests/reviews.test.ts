@@ -329,6 +329,11 @@ describe("review periods", () => {
     expect(reviewPeriods(short, NOW).comparable).toBe(false);
   });
 
+  it("is not comparable when the last GitHub sync reached less far back than the setting", () => {
+    const widened = snap({ sprints: [], settings: { ...snap().settings, historyDays: 90, githubSyncedDays: 30 } });
+    expect(reviewPeriods(widened, NOW)).toMatchObject({ comparable: false, partial: false, resync: true });
+  });
+
   it("is partial when the current period starts before the history kept", () => {
     const longSprint = sprintAt(5, "Long", noon(2025, 11, 11), noon(2026, 0, 19));
     const settings = { ...snap().settings, historyDays: 30 };
