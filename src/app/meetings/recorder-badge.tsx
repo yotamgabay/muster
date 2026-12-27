@@ -21,7 +21,7 @@ export function RecorderBadge() {
       />
       <span className="font-medium">{words}</span>
       <span className="ml-auto tabular-nums">{stamp(seconds)}</span>
-      {demo && <span className="basis-full text-sm">Switch to your own data to stop</span>}
+      {demo && status !== "saving" && <span className="basis-full text-sm">Switch to your own data to stop</span>}
       {problem && <span className="sr-only">{problem}</span>}
     </Link>
   );

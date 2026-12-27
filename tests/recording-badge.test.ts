@@ -1,17 +1,30 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RecorderBadge } from "@/app/meetings/recorder-badge";
 import { ShellProvider } from "@/components/shell-context";
 
+const recorder = vi.hoisted(() => ({ status: "on" }));
+
 vi.mock("@/app/meetings/recorder", () => ({
-  useRecorder: () => ({ id: 3, status: "on", seconds: 5, problem: "" }),
+  useRecorder: () => ({ id: 3, status: recorder.status, seconds: 5, problem: "" }),
 }));
 
 const render = (demo: boolean, child: ReactNode) =>
   renderToStaticMarkup(createElement(ShellProvider, { demo, team: [] }, child));
 
 describe("RecorderBadge", () => {
+  beforeEach(() => {
+    recorder.status = "on";
+  });
+
+  it("does not ask to switch to stop while the recording is already saving on the sample team", () => {
+    recorder.status = "saving";
+    const html = render(true, createElement(RecorderBadge));
+    expect(html).toContain("Saving");
+    expect(html).not.toContain("Switch to your own data to stop");
+  });
+
   it("links to the recording on your own data", () => {
     const html = render(false, createElement(RecorderBadge));
     expect(html).toContain('href="/meetings/3"');
