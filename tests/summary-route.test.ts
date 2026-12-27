@@ -38,7 +38,6 @@ vi.mock("@/lib/meetings/models", () => ({ listModels: mocks.listModels }));
 const dir = mkdtempSync(join(tmpdir(), "muster-summary-route-"));
 let db: typeof import("@/lib/db");
 let store: typeof import("@/lib/meetings/store");
-let route: typeof import("@/app/api/summary/route");
 let actions: typeof import("@/app/meetings/actions");
 let Summarise: typeof import("@/app/meetings/[id]/summarise").Summarise;
 
@@ -46,7 +45,6 @@ beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
   store = await import("@/lib/meetings/store");
-  route = await import("@/app/api/summary/route");
   actions = await import("@/app/meetings/actions");
   ({ Summarise } = await import("@/app/meetings/[id]/summarise"));
   db.setMode("live");
@@ -65,7 +63,9 @@ const offer: Offer = { models: [{ id: MODEL, name: "team/chat" }], problem: "" }
 async function post(body: unknown, origin: string | null = ORIGIN) {
   const headers = new Headers({ host: "localhost:4747", "content-type": "application/json" });
   if (origin !== null) headers.set("origin", origin);
-  const res = await route.POST(
+  // Imported here, so that without the route the other tests still run and fail for their own reason.
+  const { POST } = await import("@/app/api/summary/route");
+  const res = await POST(
     new Request("http://localhost:4747/api/summary", { method: "POST", headers, body: JSON.stringify(body) }),
   );
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
