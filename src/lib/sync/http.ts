@@ -134,6 +134,8 @@ async function liteJson<T>(res: Response, url: string, net: Net): Promise<T> {
 /** A Jira or GitHub 2xx answer that is not JSON (a sign-in page) fails at once, without the page's text. */
 async function serviceJson<T>(res: Response, service: string, what: string): Promise<T> {
   const text = await res.text();
+  // Nothing is not a page: gh prints only the headers when the connection drops, so request() tries again.
+  if (!text.trim()) throw new Error("empty reply");
   try {
     return JSON.parse(text) as T;
   } catch {

@@ -945,6 +945,12 @@ describe("github hosts", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("retries an empty 200 reply, since a dropped gh connection gives one", async () => {
+    const { net, calls } = fake(() => new Response("", { status: 200 }));
+    await expect(fetchGithub(gh, net, NOW)).rejects.toThrow(/Could not reach GitHub/);
+    expect(calls).toHaveLength(4);
+  });
+
   it("reads a secondary rate limit in a 403 body as a rate limit, once, without repeating the text", async () => {
     for (const message of [
       "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
