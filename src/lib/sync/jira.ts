@@ -234,7 +234,7 @@ async function fetchAssignable(call: Call, projects: string[], what: string): Pr
       empty = page.length ? 0 : empty + 1;
     }
   } catch (e) {
-    if (!(e instanceof SyncError) || e.status === 401) throw e;
+    if (!(e instanceof SyncError) || e.status !== 403) throw e;
   }
   return out;
 }

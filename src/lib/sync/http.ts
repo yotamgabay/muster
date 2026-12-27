@@ -77,7 +77,7 @@ export async function request<T>(
       continue;
     }
     if (limited)
-      throw new SyncError(`${service} rate limit reached while reading ${what}. Try again later.`, res.status);
+      throw new SyncError(`${service} rate limit reached while reading ${what}. Try again later.`, 429);
     if (res.status === 403 && net.hints?.sso && res.headers.get("x-github-sso")?.startsWith("required"))
       throw new SyncError(net.hints.sso, 403);
     if (res.status === 401)
