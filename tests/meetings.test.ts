@@ -1104,6 +1104,39 @@ describe("LiteLLM", () => {
     expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
   });
+  it("Go on with a local model after a LiteLLM run asks only for what has no notes", async () => {
+    db.setSecret("llmKey", "secret-key");
+    db.saveSettings({ llmUrl: server() });
+    // A remote model reads 24,000 characters a part, so 80 lines make two parts; both are saved before the summary fails.
+    const id = await add(80);
+    reply = (a) => (a.text.startsWith("Notes:") ? 500 : PART);
+    await summaries.startSummary(id, "litellm:team/chat", true, "live");
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    asked = [];
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    await summaries.startSummary(id, "ollama:small:4b", false, "live");
+    await settled(id);
+    expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
+  it("Go on with LiteLLM after a local run asks only for what has no notes", async () => {
+    db.setSecret("llmKey", "secret-key");
+    db.saveSettings({ llmUrl: server() });
+    const id = await add(80);
+    reply = (a) => (a.text.startsWith("Notes:") ? 500 : PART);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    asked = [];
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    await summaries.startSummary(id, "litellm:team/chat", false, "live");
+    await settled(id);
+    // A LiteLLM run also asks for word corrections; this test is about the notes.
+    const notes = asked.filter((a) => !a.system.startsWith("You correct"));
+    expect(notes.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
   it("starts a local summary without waiting for LiteLLM", async () => {
     db.saveSettings({ llmUrl: server() });
     const id = await add();

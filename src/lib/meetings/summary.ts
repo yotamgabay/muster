@@ -243,6 +243,38 @@ function sameLines(old: Saved | null, lines: Said[]): boolean {
   const who = JSON.stringify(lines.map((l) => l.who));
   return old !== null && old.to === lines.at(-1)?.n && JSON.stringify(old.who) === who;
 }
+/** The lines from line i to the end of the answer saved under line i, if that answer was for exactly these lines. */
+function savedBlock(lines: Said[], i: number, saved: Map<number, string>): Said[] | null {
+  const raw = saved.get(lines[i]!.n);
+  if (raw === undefined) return null;
+  const old = JSON.parse(raw) as Saved | null;
+  if (!old) return null;
+  const end = lines.findIndex((l, j) => j >= i && l.n === old.to);
+  if (end < 0) return null;
+  const block = lines.slice(i, end + 1);
+  return sameLines(old, block) ? block : null;
+}
+/**
+ * Cuts the lines into parts as `split` does, except that a saved answer for the same lines is a part of its own,
+ * whatever its size. So a run with another model keeps the notes it saved, and cuts only the lines between them.
+ */
+function cut(lines: Said[], saved: Map<number, string>, max: number): Said[][] {
+  const parts: Said[][] = [];
+  let stretch: Said[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const block = savedBlock(lines, i, saved);
+    if (block) {
+      parts.push(...split(stretch, max), block);
+      stretch = [];
+      i += block.length;
+    } else {
+      stretch.push(lines[i]!);
+      i++;
+    }
+  }
+  return [...parts, ...split(stretch, max)];
+}
 function savedFor(job: Job, key: number, lines: Said[]): Saved | null {
   const old = JSON.parse(job.saved.get(key) ?? "null") as Saved | null;
   return sameLines(old, lines) ? old : null;
@@ -344,7 +376,7 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   if (correct) {
     checkRun(job);
     setRecording(mode, m.meetingId, { stage: CORRECTED });
-    parts = split(m.lines, REMOTE_PART_CHARS);
+    parts = cut(m.lines, job.saved, REMOTE_PART_CHARS);
     startJob(mode, m.meetingId, kept + fixes.length + parts.length, false);
   }
   // A model on this computer answers one at a time; a server takes several at once.
@@ -390,7 +422,7 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
         FIX_CHARS,
       )
     : [];
-  const parts = split(m.lines, remote ? REMOTE_PART_CHARS : PART_CHARS);
+  const parts = cut(m.lines, saved, remote ? REMOTE_PART_CHARS : PART_CHARS);
   // Kept correction rows are counted as done by the page, so they are counted in the total too.
   const kept = [...saved.keys()].filter((k) => k >= FIX_FROM).length;
   // Saved rows this run does not use (moved notes, corrections not needed any more) are dropped, not counted.
