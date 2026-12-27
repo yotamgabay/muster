@@ -16,7 +16,7 @@ export function AskTiles({
 }) {
   if (tiles.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Count tiles">
+    <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="Count tiles">
       {tiles.map((t) => {
         const on = selected === t.id;
         return (
@@ -31,6 +31,6 @@ export function AskTiles({
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }

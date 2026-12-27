@@ -285,8 +285,7 @@ export function AskPanel({
   const sentence = loaded ? summary(loaded, chips.who, activeMembers) : null;
   const countTiles = loaded && chips.view !== "chart" ? tiles(loaded) : [];
   const shown = loaded ? filterResponse(loaded, chips.view === "chart" ? null : tile) : null;
-  const hasRows =
-    shown !== null && shown.parts.some((p) => p.answer.items.length > 0 || (p.answer.reviews?.rows.length ?? 0) > 0);
+  const hasRows = shown?.parts.some((p) => p.answer.items.length > 0 || (p.answer.reviews?.rows.length ?? 0) > 0);
   const copyText = shown && hasRows ? asText(summary(shown, chips.who, activeMembers), shown, activeMembers) : "";
   const follow = loaded ? followUps(chips, loaded, activeMembers).slice(0, 2) : [];
 
@@ -500,7 +499,7 @@ export function AskPanel({
           <AskTiles tiles={countTiles} selected={tile} onSelect={(id) => choose({ tile: id })} />
         </div>
       )}
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="View">
+      <fieldset className="mt-3 flex min-w-0 flex-wrap gap-2" aria-label="View">
         {viewsFor(chips.what).map((v) => (
           <button
             key={v}
@@ -512,7 +511,7 @@ export function AskPanel({
             {VIEW_LABEL[v]}
           </button>
         ))}
-      </div>
+      </fieldset>
 
       <div className="mt-5">
         {shown && <AskAnswer response={shown} members={activeMembers} view={chips.view} openId={openId ?? undefined} />}
