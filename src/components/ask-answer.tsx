@@ -577,7 +577,7 @@ function ReviewChart({ rows, names }: { rows: ReviewFigures[]; names: Names }) {
 /** Work counts per person come from the rows, so a ticket and its pull requests count once. */
 function workBars(rows: Row[], parts: Part[], names: Names): Bars {
   return sideColumns(parts, names).map((col) => {
-    const counts: Record<string, number> = { finished: 0, inProgress: 0, blocked: 0 };
+    const counts: Record<State, number> = { finished: 0, inProgress: 0, blocked: 0 };
     for (const r of rows) if (r.memberId === col.id) counts[r.state] += 1;
     return {
       key: col.id === null ? "nobody" : `member-${col.id}`,
