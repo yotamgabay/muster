@@ -231,7 +231,7 @@ describe("jira", () => {
     expect(d.transitions.map((t) => t.to)).toEqual(["In Progress", "Done"]);
     expect(d.sprints.map((s) => s.id)).toEqual([1, 2]);
     expect(d.users.map((u) => u.id).sort()).toEqual(["a1", "b2"]);
-    expect(calls.every((c) => c.url.host === "acme.atlassian.net" && c.init.redirect === "error")).toBe(true);
+    expect(calls.every((c) => c.url.host === "acme.atlassian.net" && c.init.redirect === "manual")).toBe(true);
   });
 
   it("keeps when Jira last changed a ticket, and null when the answer does not say", () => {
@@ -290,6 +290,25 @@ describe("jira", () => {
     expect(e.message).toMatch(/address or sign-in/);
     expect(e.message).not.toContain("<html>");
     expect(calls).toHaveLength(1);
+  });
+
+  it("says when Jira sends the request somewhere else, once and without following it", async () => {
+    const { net, calls } = fake(
+      () => new Response(null, { status: 302, headers: { location: "https://sso.example.com/login" } }),
+    );
+    // Like real fetch: a redirect that is not allowed to be followed is a network error.
+    const strict = {
+      ...net,
+      fetch: (async (input: string, init: RequestInit) => {
+        if (init.redirect === "error") throw new TypeError("fetch failed");
+        return net.fetch(input, init);
+      }) as typeof fetch,
+    };
+    const e = (await fetchJira(cfg, strict).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/sent the request somewhere else/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.init.redirect).toBe("manual");
   });
 
   it("fails the sync when the assignable list cannot be read in full", async () => {
@@ -943,6 +962,25 @@ describe("github hosts", () => {
     expect(e.message).toMatch(/address or sign-in/);
     expect(e.message).not.toContain("<html>");
     expect(calls).toHaveLength(1);
+  });
+
+  it("says when GitHub sends the request somewhere else, once and without following it", async () => {
+    const { net, calls } = fake(
+      () => new Response(null, { status: 302, headers: { location: "https://sso.example.com/login" } }),
+    );
+    // Like real fetch: a redirect that is not allowed to be followed is a network error.
+    const strict = {
+      ...net,
+      fetch: (async (input: string, init: RequestInit) => {
+        if (init.redirect === "error") throw new TypeError("fetch failed");
+        return net.fetch(input, init);
+      }) as typeof fetch,
+    };
+    const e = (await fetchGithub(gh, strict, NOW).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/sent the request somewhere else/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.init.redirect).toBe("manual");
   });
 
   it("retries an empty 200 reply, since a dropped gh connection gives one", async () => {
