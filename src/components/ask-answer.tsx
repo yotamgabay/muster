@@ -5,6 +5,7 @@ import { CopyButton } from "@/app/standup/copy";
 import type { Answer, Item, MeetingItem, Note, PresenceItem, State, TaskItem, View } from "@/lib/ask";
 import type { Part, Response, Sort } from "@/lib/ask-panel";
 import { type Row, workRows } from "@/lib/ask-rows";
+import { plural } from "@/lib/brief";
 import { formatDay, toDay } from "@/lib/dates";
 import type { ReviewFigures } from "@/lib/types";
 import { Bar } from "./charts";
@@ -505,7 +506,7 @@ function SideBySide({
 }
 
 function reviewLine(r: ReviewFigures): string {
-  return `${r.reviewsGiven} given · ${r.commentsGiven} comments · ${r.unanswered} unanswered`;
+  return `${r.reviewsGiven} given · ${plural(r.commentsGiven, "comment")} · ${r.unanswered} unanswered`;
 }
 
 /** Reviews: one row per person, in name order. */
@@ -573,16 +574,17 @@ function ReviewChart({ rows, names }: { rows: ReviewFigures[]; names: Names }) {
     <ul className="mt-3 grid gap-2">
       {sorted.map((r) => {
         const name = nameOf(names, r.memberId);
+        const given = `${plural(r.reviewsGiven, "review")} given`;
         return (
           <li key={r.memberId} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
             <span className="truncate">{name}</span>
             <div>
               <Bar
                 max={max}
-                label={`${name}: ${r.reviewsGiven} reviews given`}
-                segments={[{ value: r.reviewsGiven, color: "bg-brand", title: `${r.reviewsGiven} reviews given` }]}
+                label={`${name}: ${given}`}
+                segments={[{ value: r.reviewsGiven, color: "bg-brand", title: given }]}
               />
-              <p className="tabular-nums">{r.reviewsGiven} reviews given</p>
+              <p className="tabular-nums">{given}</p>
             </div>
           </li>
         );
