@@ -147,6 +147,7 @@ export function AskPanel({
 
   const change = (next: Partial<Chips>) => {
     round.current++;
+    setSaid(null);
     setChips((c) => fix({ ...c, ...next }));
   };
   const close = () => {
