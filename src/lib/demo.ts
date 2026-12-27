@@ -63,13 +63,13 @@ type Random = ReturnType<typeof generator>;
 /** Keyed "memberId:day". */
 type DaysOff = Map<string, PresenceStatus>;
 
-function seedPeople(d: DatabaseSync) {
+function seedPeople(d: DatabaseSync, base: number) {
   upsert(
     d,
     "member",
     ["id"],
     PEOPLE.map((p, i) => ({
-      id: i + 1,
+      id: base + i + 1,
       name: p[0],
       role: p[1],
       focus: i === 0 ? 80 : 100,
@@ -107,14 +107,14 @@ function plannedDaysOff(now: string): DaysOff {
 }
 
 /** Office and home days up to today, plus the time off booked beyond it. */
-function presenceFor(days: string[], now: string, off: DaysOff, { rnd }: Random): PresenceEntry[] {
+function presenceFor(days: string[], now: string, off: DaysOff, { rnd }: Random, base: number): PresenceEntry[] {
   const out: PresenceEntry[] = [];
   for (const day of days) {
     if ([0, 6].includes(weekday(day))) continue;
     PEOPLE.forEach((p, i) => {
       const status = off.get(`${i + 1}:${day}`);
-      if (status) out.push({ memberId: i + 1, day, status });
-      else if (day <= now) out.push({ memberId: i + 1, day, status: rnd() < p[5] / 5 ? "remote" : "office" });
+      if (status) out.push({ memberId: base + i + 1, day, status });
+      else if (day <= now) out.push({ memberId: base + i + 1, day, status: rnd() < p[5] / 5 ? "remote" : "office" });
     });
   }
   return out;
@@ -252,9 +252,11 @@ export function seedDemo(d: DatabaseSync) {
   const start = addDays(weekStart(now, 1), -98);
   const horizon = addDays(weekStart(now, 1), 27);
   const off = plannedDaysOff(now);
+  // Above every member deleted before, so a page opened before a reseed never names a new sample person.
+  const base = Number(d.prepare("SELECT MAX(id) AS m FROM member_gone").get()?.m ?? 0);
 
-  seedPeople(d);
-  upsert(d, "presence", ["memberId", "day"], presenceFor(dayRange(start, horizon), now, off, random));
+  seedPeople(d, base);
+  upsert(d, "presence", ["memberId", "day"], presenceFor(dayRange(start, horizon), now, off, random, base));
   const sprints = sprintsFrom(start, now);
   upsert(d, "sprint", ["id"], sprints);
 
