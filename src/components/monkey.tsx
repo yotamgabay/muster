@@ -105,7 +105,7 @@ export function Monkey() {
         aria-label={muted ? "Wake the monkey" : "Monkey helper"}
         aria-expanded={muted ? undefined : open}
         onClick={() => (muted ? setMuted(false) : setOpen((o) => !o))}
-        className="grid size-12 place-items-center rounded-full"
+        className="block size-12 rounded-full"
       >
         <MonkeyArt mood={muted ? "sleep" : mood} moving={moving} />
       </button>
