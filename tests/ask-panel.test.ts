@@ -406,6 +406,8 @@ describe("AskAnswer", () => {
     expect(render({ ...DEFAULT_CHIPS, filter: "all", period: "d5" })).toContain(
       "Finished 7 Jan to 14 Jan, and open work as it stands now",
     );
-    expect(render({ ...DEFAULT_CHIPS, what: "meetings", filter: "finished" })).toContain("7 Jan to 14 Jan");
+    // Finished work and meetings are bounded by the period, so they keep the plain range.
+    expect(render({ ...DEFAULT_CHIPS, filter: "finished" })).toContain(">7 Jan to 14 Jan<");
+    expect(render({ ...DEFAULT_CHIPS, what: "meetings" })).toContain(">7 Jan to 14 Jan<");
   });
 });
