@@ -21,6 +21,7 @@ describe("periodPhrase", () => {
     ["last 3 months", { from: "2026-09-28", to: null }],
     ["last week", { from: "2026-12-21", to: null }],
     ["yesterday", { from: "2026-12-26", to: "2026-12-26" }],
+    ["on 26 Dec", { from: "2026-12-26", to: "2026-12-26" }],
     ["in the last 90 days", "d90"],
     ["last 30 days", "d30"],
     ["last 5 working days", "d5"],
@@ -57,6 +58,7 @@ describe("periodPhrase", () => {
   it("does not take a month word alone: 'may' needs since, from or in before it", () => {
     expect(periodPhrase("may I see Ana", TODAY)).toBeNull();
     expect(periodPhrase("in May", TODAY)?.period).toEqual({ from: "2026-05-01", to: "2026-05-31" });
+    expect(periodPhrase("on December", TODAY)).toBeNull();
   });
 
   it("gives back the sentence without the phrase", () => {
