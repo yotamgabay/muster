@@ -24,7 +24,7 @@ import {
 import { formatDay } from "@/lib/dates";
 import { paletteItems } from "@/lib/palette";
 import type { Ticket } from "@/lib/tickets";
-import type { Member, PullRequest, Snapshot } from "@/lib/types";
+import type { Member, PullRequest, ReviewTotals, Snapshot } from "@/lib/types";
 import { notUnderstood, understand } from "@/lib/understand";
 
 /** Local time in January 2026. The 14th, the fixed "now", is a Wednesday. Monday the 12th is a holiday. */
@@ -723,6 +723,43 @@ describe("AskAnswer without headings", () => {
     expect(viewChoices({ ...work, who: [1] })).not.toContain("chart");
     expect(viewChoices({ ...work, who: [1, 2] })).toContain("sideBySide");
     expect(viewChoices({ ...work, who: [1, 2] })).toContain("chart");
+  });
+
+  it("reads one review or comment in the singular, and two or none in the plural", () => {
+    const totals = (reviewsGiven: number, commentsGiven: number): ReviewTotals => ({
+      reviewsGiven,
+      response: { n: 0, median: null, p85: null },
+      responseHours: [],
+      commentsGiven,
+      commentsReceived: 0,
+      unanswered: 0,
+      closed: 0,
+      hours: { reviewer: 0, author: 0, checks: 0 },
+      checksKnown: 0,
+      rounds: 0,
+      pullsWithChanges: 0,
+    });
+    const reviewsOf = (reviewsGiven: number, commentsGiven: number, view: View): Response =>
+      responseOf("GitHub", {
+        ...answerOf("reviews", view, []),
+        groups: [{ memberId: 1, name: "Ana Levi", counts: null }],
+        reviews: {
+          rows: [{ memberId: 1, githubLogin: "ana", ...totals(reviewsGiven, commentsGiven) }],
+          total: totals(reviewsGiven, commentsGiven),
+        },
+      });
+
+    for (const view of ["list", "sideBySide"] as const) {
+      const html = render(reviewsOf(1, 1, view), view);
+      expect(html, view).toContain("1 comment ·");
+      expect(html, view).not.toContain("1 comments");
+    }
+    expect(render(reviewsOf(0, 2, "list"), "list")).toContain("2 comments ·");
+
+    const chart = render(reviewsOf(1, 1, "chart"), "chart");
+    expect(chart).toContain("1 review given");
+    expect(chart).not.toContain("1 reviews");
+    expect(render(reviewsOf(2, 0, "chart"), "chart")).toContain("2 reviews given");
   });
 });
 
