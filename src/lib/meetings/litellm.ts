@@ -1,5 +1,5 @@
 /** Models behind a company's LiteLLM proxy. Works with any chat model: nothing here needs a special feature. */
-import { liteError, type Net, request, shown, SyncError } from "../sync/http";
+import { liteError, type Net, request, SyncError, shown } from "../sync/http";
 
 export interface LlmAccess {
   url: string;
