@@ -134,7 +134,7 @@ export const isAuthor = (m: Member, p: PullRequest) =>
 const norm = (v: string) => v.trim().toLowerCase();
 const statusSet = (names: string[]) => new Set(names.map(norm));
 
-export function isDoneIssue(s: Snapshot, issue: Issue): boolean {
+export function isDoneIssue(s: Pick<Snapshot, "settings">, issue: Issue): boolean {
   return issue.statusCategory === "done" || s.settings.doneStatuses.some((x) => norm(x) === norm(issue.status));
 }
 
