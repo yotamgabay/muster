@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { TeamList } from "@/app/team/manage/team-list";
+import { MemberForm, TeamList } from "@/app/team/manage/team-list";
 import { PersonSummary, type TeamRowView, TeamTable } from "@/app/team/team-table";
 import { DialogButton } from "@/components/dialog-button";
 import type { DirectoryUser, Member } from "@/lib/types";
@@ -234,6 +234,55 @@ describe("TeamList embedded", () => {
     expect(out).not.toContain("Who is on the team");
     expect(out).toContain("Manage team");
     expect(out).toContain("Add member");
+  });
+});
+
+describe("MemberForm", () => {
+  const explaining = [
+    "Optional.",
+    "Pick a name",
+    "Type an account ID",
+    "Names appear here",
+    "Pick a login",
+    "Type a login",
+    "Only used until there is enough history",
+  ];
+  const labels = ["Name", "Role", "Group", "Jira account", "GitHub login", "Focus %"];
+  const props = { groups: [], pending: false, error: null, onSave: () => {}, onCancel: () => {} };
+
+  it("shows no sentence under any field when there is no directory data", () => {
+    const out = renderToStaticMarkup(createElement(MemberForm, { ...props, directory: [] }));
+    expect(out).not.toContain("<p");
+    for (const s of explaining) expect(out).not.toContain(s);
+    for (const l of labels) expect(out).toContain(l);
+    expect(out).toContain('placeholder="Account ID"');
+    expect(out).toContain('aria-label="What Focus % means"');
+    expect(out).toMatch(
+      /<span id="[^"]+" popover="auto"[^>]*>Share of a day for sprint work\. Used until there is enough history\.<\/span>/,
+    );
+  });
+
+  it("shows no sentence and no Jira placeholder when editing a member with directory accounts", () => {
+    const member: Member = {
+      id: 7,
+      name: "Dana Cohen",
+      role: "Backend",
+      groupName: "Core",
+      focus: 80,
+      jiraAccountId: "acc-9",
+      githubLogin: "dana",
+      active: true,
+    };
+    const directory: DirectoryUser[] = [
+      { source: "jira", id: "acc-9", name: "Priya Shah" },
+      { source: "github", id: "dana", name: "Dana Cohen" },
+    ];
+    const out = renderToStaticMarkup(createElement(MemberForm, { ...props, directory, member }));
+    expect(out).not.toContain("<p");
+    for (const s of explaining) expect(out).not.toContain(s);
+    for (const l of labels) expect(out).toContain(l);
+    expect(out).not.toContain('placeholder="Account ID"');
+    expect(out).toContain("Save changes");
   });
 });
 

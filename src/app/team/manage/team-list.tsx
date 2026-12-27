@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { type FormEvent, useState, useTransition } from "react";
-import { Button, Empty, Field, Initials, inputClass, PageHead, Panel } from "@/components/ui";
+import { Button, Empty, Field, Info, Initials, inputClass, PageHead, Panel } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { DirectoryUser, Member } from "@/lib/types";
 import {
@@ -283,7 +283,7 @@ function ConfirmDelete({
   );
 }
 
-function MemberForm({
+export function MemberForm({
   member,
   directory,
   groups,
@@ -347,11 +347,7 @@ function MemberForm({
           onChange={(e) => setRole(e.target.value)}
         />
       </Field>
-      <Field
-        label="Group"
-        htmlFor={`${id}-group`}
-        hint="Optional. With two or more groups, Today shows a count for each."
-      >
+      <Field label="Group" htmlFor={`${id}-group`}>
         <input
           id={`${id}-group`}
           list={`${id}-group-list`}
@@ -367,19 +363,12 @@ function MemberForm({
           ))}
         </datalist>
       </Field>
-      <Field
-        label="Jira account"
-        htmlFor={`${id}-jira`}
-        hint={
-          accounts("jira").length
-            ? "Pick a name, or type an account ID."
-            : "Type an account ID. Names appear here after a Jira sync."
-        }
-      >
+      <Field label="Jira account" htmlFor={`${id}-jira`}>
         <input
           id={`${id}-jira`}
           list={`${id}-jira-list`}
           autoComplete="off"
+          placeholder={accounts("jira").length ? undefined : "Account ID"}
           className={inputClass}
           value={jira}
           onChange={(e) => setJira(e.target.value)}
@@ -390,11 +379,7 @@ function MemberForm({
           ))}
         </datalist>
       </Field>
-      <Field
-        label="GitHub login"
-        htmlFor={`${id}-github`}
-        hint={accounts("github").length ? "Pick a login, or type one." : "Type a login."}
-      >
+      <Field label="GitHub login" htmlFor={`${id}-github`}>
         <input
           id={`${id}-github`}
           list={`${id}-github-list`}
@@ -412,22 +397,21 @@ function MemberForm({
           ))}
         </datalist>
       </Field>
-      <Field
-        label="Focus %"
-        htmlFor={`${id}-focus`}
-        hint="Share of a day that goes to sprint work. Only used until there is enough history."
-      >
-        <input
-          id={`${id}-focus`}
-          type="number"
-          min={0}
-          max={100}
-          step={1}
-          required
-          className={inputClass}
-          value={focus}
-          onChange={(e) => setFocus(e.target.value)}
-        />
+      <Field label="Focus %" htmlFor={`${id}-focus`}>
+        <div className="flex items-center gap-2">
+          <input
+            id={`${id}-focus`}
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            required
+            className={inputClass}
+            value={focus}
+            onChange={(e) => setFocus(e.target.value)}
+          />
+          <Info label="What Focus % means">Share of a day for sprint work. Used until there is enough history.</Info>
+        </div>
       </Field>
       <div className="md:col-span-2">
         {error && (
