@@ -74,6 +74,22 @@ describe("full stop in Hebrew", () => {
     const text = "בדקנו את ה-pull request. 2 builds failed";
     expect(unmarked(shown(text))).toBe(text);
   });
+  it("ends a Hebrew sentence before a bracket, # or @", () => {
+    const start = "בדקנו את ה-staging. ";
+    const marked = "בדקנו את ה-\u2060staging.\u200f ";
+    const opening = [
+      "(Then) test",
+      "[Then] test",
+      "#42 failed",
+      "@dana fixed it",
+      "(Then) test נפל",
+      "#42 failed שוב",
+      "@dana אמר",
+    ];
+    for (const rest of opening) expect(shown(start + rest)).toBe(`${marked}\u200e${rest}`);
+    // A Hebrew sentence that only opens with a bracketed term or a number needs no second mark.
+    for (const rest of ["(staging) נפל", "#42 נפל"]) expect(shown(start + rest)).toBe(marked + rest);
+  });
   it("leaves an English sentence quoted in Hebrew in its order", () => {
     const quoted = 'הוא אמר "Ship it. Then test." ואז הלכנו';
     expect(shown(quoted)).toBe(quoted);
