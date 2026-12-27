@@ -303,7 +303,11 @@ describe("a page left open on the other data set", () => {
       await presence.bookRange(ana, day, day, "sick", "demo"),
       await presence.markOfficeToday("demo"),
     ];
-    for (const result of results) expect(result.ok).toBe(false);
+    // The reason matters: some of these would be refused anyway here (no directory account, a day off today).
+    for (const result of results) {
+      expect(result.ok).toBe(false);
+      expect(JSON.stringify(result)).toContain("Muster now shows other data than this page.");
+    }
     expect(db.listMembers()).toEqual(people);
     expect(db.listNotes(ana)).toEqual(ourNotes);
     expect(marked()).toEqual([]);

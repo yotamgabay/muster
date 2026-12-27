@@ -196,7 +196,7 @@ describe("meeting direction", () => {
 
   it("keeps a Hebrew prefix on the line with its English term in a person's note", () => {
     const notes = [{ id: 1, memberId: 1, day: "2026-12-01", text: "סיכום ה-billing ב-API", done: false }];
-    const html = renderToStaticMarkup(createElement(Notes, { memberId: 1, notes }));
+    const html = renderToStaticMarkup(createElement(Notes, { memberId: 1, notes, mode: "live" }));
     expect(html).toContain("סיכום ה-\u2060billing ב-\u2060API");
     expect(html).not.toContain("ה-billing");
   });
