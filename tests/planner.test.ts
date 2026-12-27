@@ -176,7 +176,7 @@ describe("overdue advice", () => {
   const walk = (key: string, steps: [string, string][]): Transition[] =>
     steps.map(([day, to]) => ({ issueKey: key, at: new Date(`${day}T12:00:00`).toISOString(), from: "x", to }));
   const stalled = (key: string, status: string, steps: [string, string][]) => {
-    const s = snap([member(1, "Ana")], [issue(key, { status, statusCategory: "indeterminate", sprintId: 7 })]);
+    const s = snap([member(1, "Ana")], [issue(key, { status, statusCategory: "doing", sprintId: 7 })]);
     s.transitions.push(...walk(key, steps));
     return s;
   };
@@ -201,7 +201,7 @@ describe("overdue advice", () => {
       ["2026-02-02", "In Progress"],
       ["2026-02-05", "In Review"],
     ]);
-    s.issues.push(issue("S-10", { status: "In Progress", statusCategory: "indeterminate", sprintId: 7 }));
+    s.issues.push(issue("S-10", { status: "In Progress", statusCategory: "doing", sprintId: 7 }));
     s.transitions.push(...walk("S-10", [["2026-02-02", "In Progress"]]));
     expect(alert(s, "S-9")!.detail.endsWith(" 1 more ticket is also past the usual time.")).toBe(true);
   });
