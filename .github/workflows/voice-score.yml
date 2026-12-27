@@ -15,6 +15,9 @@ jobs:
   score:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,32 +53,32 @@ jobs:
           node --input-type=module -e "import { getModels } from './src/worker/transcribe.ts'; await getModels(process.argv[1], ['speech', 'voices'])" "$RUNNER_TEMP/voice-data"
 
       - name: Say what is measured
-        run: echo "Far microphone, English, not Hebrew. The app itself is not changed by this job." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Far microphone, English, not Hebrew. The app itself is not changed by this job." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Current voices
         if: always()
-        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" current >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" current | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Current voices, smoothed
         if: always()
-        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" smooth >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" smooth | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Thresholds
         if: always()
-        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" thresholds >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" thresholds | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: TitaNet voice prints
         if: always()
-        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" titanet >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" titanet | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: ResNet293 voice prints
         if: always()
-        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" resnet293 >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" resnet293 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Pyannote segmentation with CAM++ prints
         if: always()
-        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" pyannote-campplus >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" pyannote-campplus | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Pyannote segmentation with TitaNet prints
         if: always()
-        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" pyannote-titanet >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" pyannote-titanet | tee -a "$GITHUB_STEP_SUMMARY"
