@@ -135,7 +135,9 @@ describe("launcher", () => {
       expect(await run({ root, port: held.port, nodeFor: () => process.execPath, timeoutMs: 10_000 })).toBe(1);
       expect(readState(root)).toEqual({ version: 2, previous: 1, pending: true });
       expect(existsSync(join(root, "started.txt"))).toBe(false);
-      expect(errors.mock.calls.map((call) => call.join(" ")).join("\n")).toContain(`Port ${held.port} is already in use`);
+      expect(errors.mock.calls.map((call) => call.join(" ")).join("\n")).toContain(
+        `Port ${held.port} is already in use`,
+      );
     } finally {
       errors.mockRestore();
       await held.close();
