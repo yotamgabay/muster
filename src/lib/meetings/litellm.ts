@@ -67,23 +67,27 @@ const OTHER =
   /(^|[/.])(text-embedding-|gemini-embedding-|textembedding-|multimodalembedding|imagen-\d|imagegeneration|stable-image-|playai-tts|embed-(english|multilingual|v-?\d)|(titan|nomic|mxbai|snowflake-arctic)-embed|titan-image|bge-|(distil-)?whisper(-\d|-large)|tts-\d|dall-e-\d|gpt-image-|(omni|text)-moderation|rerank-(english|multilingual|v\d))|(^|\/)(embed(ding)?s?|whisper|tts|speech|image|dall-e|rerank|moderation|transcri(be|ption))$|(^|\/)(gpt|gemini)-[\w.-]*-(tts|transcribe)(-|$)|(^|\/)(chatgpt-image-|(gemini|grok)-[\w.-]*-image(-|$))|[-_](embed$|embeddings?(-v?\d[\w.:]*)?$|reranker([-_]|$))/i;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** The models of /model/info that write text (mode chat or responses, or none), once each. Their settings are never read. */
-function fromModelInfo(r: unknown): string[] {
+/** The models of /model/info that write text (mode chat or responses, or none), once each. Their settings are never read. `skipped` holds the names dropped for their mode. */
+function fromModelInfo(r: unknown): { names: string[]; skipped: string[] } {
   const data = isObject(r) ? r.data : undefined;
-  if (!Array.isArray(data)) return [];
+  if (!Array.isArray(data)) return { names: [], skipped: [] };
   const names = new Set<string>();
+  const skipped = new Set<string>();
   for (const m of data) {
     const name = isObject(m) ? m.model_name : undefined;
     if (typeof name !== "string") continue;
     const info: Record<string, unknown> = isObject(m) && isObject(m.model_info) ? m.model_info : {};
-    if (typeof info.mode === "string" && info.mode !== "chat" && info.mode !== "responses") continue;
+    if (typeof info.mode === "string" && info.mode !== "chat" && info.mode !== "responses") {
+      skipped.add(name);
+      continue;
+    }
     names.add(name);
   }
-  return [...names];
+  return { names: [...names], skipped: [...skipped] };
 }
 
 /** The names in /v1/models, without the ones that do something else than write. Anything else is an error that says why. */
-function fromV1(r: unknown, a: LlmAccess): string[] {
+function fromV1(r: unknown, a: LlmAccess, skipped: string[]): string[] {
   const address = `${a.url}/v1/models`;
   const facts = {
     address,
@@ -94,20 +98,22 @@ function fromV1(r: unknown, a: LlmAccess): string[] {
     liteError("LiteLLM answered, but not with a list of models.", { ...facts, said: shown(JSON.stringify(r), a.key) });
   const data = isObject(r) ? r.data : undefined;
   if (!Array.isArray(data)) throw notList();
-  if (!data.length)
+  if (!data.length && !skipped.length)
     throw liteError("This key has no models assigned.", {
       ...facts,
       tip: "Ask whoever runs the LiteLLM server to give this key a model.",
     });
   const ids = data.flatMap((m) => (isObject(m) && typeof m.id === "string" ? [m.id] : []));
-  if (!ids.length) throw notList();
-  const usable = ids.filter((id) => !OTHER.test(id));
-  if (!usable.length)
+  if (data.length && !ids.length) throw notList();
+  const usable = ids.filter((id) => !OTHER.test(id) && !skipped.includes(id));
+  if (!usable.length) {
+    const named = [...new Set([...ids, ...skipped])];
     throw liteError("The server lists models, but none of them writes text.", {
       ...facts,
-      said: shown(`Skipped as not writing text: ${ids.join(", ")}`, a.key),
+      said: shown(`Skipped as not writing text: ${named.join(", ")}`, a.key),
       tip: "Ask for a chat model for this key, or type one under Model name in Settings, LiteLLM.",
     });
+  }
   return usable;
 }
 
@@ -122,12 +128,14 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
     const init: RequestInit = { headers: headers(a, style), signal };
     const read = (path: string) =>
       request<unknown>(net(a.key), `${a.url}${path}`, init, "LiteLLM", "the list of models", 8000, 1);
+    let skipped: string[] = [];
     try {
-      const names = fromModelInfo(await read("/model/info"));
-      if (names.length) {
+      const info = fromModelInfo(await read("/model/info"));
+      if (info.names.length) {
         learn(a, style);
-        return names;
+        return info.names;
       }
+      skipped = info.skipped;
     } catch (e) {
       if (noAnswer(e)) throw e;
     }
@@ -141,7 +149,7 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
       continue;
     }
     try {
-      const names = fromV1(list, a);
+      const names = fromV1(list, a, skipped);
       learn(a, style);
       return names;
     } catch (e) {
