@@ -9,7 +9,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 // A fake company gateway: LiteLLM sits behind it, reached through a path that carries the real address.
 const PREFIX = "/forward/https://litellm.example.com";
-type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse" | "bearerRefuse";
+type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse" | "bearerRefuse" | "denyAll";
 type Seen = { url: string; key: string | string[] | undefined; auth: string | undefined };
 const dir = mkdtempSync(join(tmpdir(), "muster-litellm-gateway-"));
 const ANSWER = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
@@ -44,6 +44,7 @@ function gateway(req: IncomingMessage, res: ServerResponse) {
   seen.push({ url, key: xkey, auth });
   if (!url.startsWith(`${PREFIX}/`)) return res.writeHead(404).end("no such page");
   const path = url.slice(PREFIX.length);
+  if (mode === "denyAll") return res.writeHead(403).end('{"error":"team may not use this model"}');
   if (mode === "echo") return res.writeHead(500).end(`{"error":"got ${auth ?? ""} and ${xkey ?? ""}"}`);
   if (mode === "noInfo" && path === "/model/info") return res.writeHead(404).end("no such page");
   // LiteLLM refuses the model for this team; the gateway in front answers Bearer with its own sign-in.
@@ -184,6 +185,60 @@ describe("a refused chat request", () => {
     expect(r.message).toContain("team may not use this model");
     expect(r.message).toContain("Status: 403");
     expect(r.message).not.toContain("rejected the key");
+  });
+});
+
+describe("a 403 is remembered for the next call", () => {
+  it("goes straight to the Bearer style that got the 403, with one request", async () => {
+    mode = "bearerRefuse";
+    await expect(summary()).rejects.toThrow("Status: 403");
+    seen = [];
+    await expect(summary()).rejects.toThrow("Status: 403");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.auth).toBe(`Bearer ${key}`);
+    expect(seen[0]?.key).toBeUndefined();
+  });
+
+  it("goes straight to the key header that got the 403, with one request", async () => {
+    mode = "refuse";
+    await expect(summary()).rejects.toThrow("Status: 403");
+    seen = [];
+    await expect(summary()).rejects.toThrow("Status: 403");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.key).toBe(key);
+    expect(seen[0]?.auth).toBeUndefined();
+  });
+
+  it("keeps the list calls on Bearer, two requests each, and still shows the 403", async () => {
+    mode = "bearerRefuse";
+    await expect(litellm.chatModels(access())).rejects.toThrow("Status: 403");
+    seen = [];
+    await expect(litellm.chatModels(access())).rejects.toThrow("Status: 403");
+    expect(seen.map((s) => s.url)).toEqual([`${PREFIX}/model/info`, `${PREFIX}/v1/models`]);
+    expect(seen.every((s) => s.auth === `Bearer ${key}` && s.key === undefined)).toBe(true);
+  });
+
+  it("uses the other style when the remembered one now fails, and remembers that one", async () => {
+    mode = "bearerRefuse";
+    await expect(summary()).rejects.toThrow("Status: 403");
+    mode = "key";
+    seen = [];
+    expect(await summary()).toEqual(ANSWER);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]?.auth).toBe(`Bearer ${key}`);
+    expect(seen[1]?.key).toBe(key);
+    seen = [];
+    expect(await summary()).toEqual(ANSWER);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.key).toBe(key);
+  });
+
+  it("still tries both styles when both answer 403", async () => {
+    mode = "denyAll";
+    await expect(summary()).rejects.toThrow("Status: 403");
+    seen = [];
+    await expect(summary()).rejects.toThrow("Status: 403");
+    expect(seen).toHaveLength(2);
   });
 });
 
