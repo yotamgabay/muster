@@ -82,12 +82,12 @@ describe("moving lines by hand", () => {
         "INSERT INTO member (id, name, role, focus, jiraAccountId, githubLogin, active) VALUES (1, 'Ana', 'Web', 80, 'j1', 'ana', 1)",
       )
       .run();
-    db.db().prepare("UPDATE voice SET memberId=1, name='Ana', suggested=1 WHERE id=?").run(s1);
+    db.db().prepare("UPDATE voice SET memberId=1, name='Ana', suggested=1 WHERE id=?").run(s1!);
     expect((await actions.mergeVoices(s1!, s2!, "live")).ok).toBe(true);
     expect(store.listVoices(id).find((v) => v.id === s2)).toMatchObject({ memberId: 1, name: "Ana", suggested: 1 });
     expect(store.meetingRows().find((m) => m.id === id)?.people).toEqual([]);
     // A confirmed name merged into an unnamed voice stays confirmed.
-    db.db().prepare("UPDATE voice SET memberId=1, name='Ana', suggested=0 WHERE id=?").run(s2);
+    db.db().prepare("UPDATE voice SET memberId=1, name='Ana', suggested=0 WHERE id=?").run(s2!);
     expect((await actions.mergeVoices(s2!, s3!, "live")).ok).toBe(true);
     expect(store.listVoices(id).find((v) => v.id === s3)).toMatchObject({ memberId: 1, name: "Ana", suggested: 0 });
   });
