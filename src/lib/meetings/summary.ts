@@ -372,12 +372,16 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const parts = split(m.lines, remote ? REMOTE_PART_CHARS : PART_CHARS);
   // Kept correction rows are counted as done by the page, so they are counted in the total too.
   const kept = [...saved.keys()].filter((k) => k >= FIX_FROM).length;
+  // Notes of parts that moved since the run that broke off are never used again, so they are dropped rather than counted.
+  const stale = [...saved.keys()].filter(
+    (k) => k < FIX_FROM && !parts.some((p) => first(p) === k && JSON.parse(saved.get(k) ?? "null")?.to === p.at(-1)?.n),
+  );
   // An earlier run of this meeting is ended here, so its answers cannot land on this one.
   const runKey = `${mode}-${m.meetingId}`;
   runs.get(runKey)?.abort();
   const stop = new AbortController();
   runs.set(runKey, stop);
-  startJob(mode, m.meetingId, kept + fixes.length + parts.length, fresh);
+  startJob(mode, m.meetingId, kept + fixes.length + parts.length, fresh, stale);
   // Stopping goes through the file, because the page and this job may live in separate copies of this module.
   const watch = setInterval(() => {
     if (!stillRunning(mode, m.meetingId)) stop.abort();

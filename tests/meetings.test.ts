@@ -854,6 +854,22 @@ describe("LiteLLM", () => {
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
     expect(store.getRecording(id)?.stage).toBe(summary.CORRECTED);
   });
+  it("Go on counts only the steps of its own total, not a note from a run whose parts have moved", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [1000, 1000, 2500, 2500].map((n, i) => ({ voice: i % 2, at: i * 5, text: "a".repeat(n) })),
+      seconds: 10,
+    });
+    store.savePart("live", id, 1_000_001, JSON.stringify({ to: 4, value: null }));
+    store.savePart("live", id, 3, JSON.stringify({ to: 4, value: null }));
+    reply = () => 500;
+    asked = [];
+    expect(await summaries.startSummary(id, "litellm:team/chat", false, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed", done: 1, total: 2 });
+    expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
+  });
   it("starts a local summary without waiting for LiteLLM", async () => {
     db.saveSettings({ llmUrl: server() });
     const id = await add();
