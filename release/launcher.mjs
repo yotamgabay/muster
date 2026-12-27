@@ -5,6 +5,7 @@
  */
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,6 +45,23 @@ async function answers(base, build) {
   } catch {
     return false;
   }
+}
+
+/** True when another program already holds 127.0.0.1 on this port. Any other error counts as free, as before. */
+export function portBusy(port) {
+  return new Promise((done) => {
+    const probe = createServer();
+    probe.once("error", (error) => done(error.code === "EADDRINUSE"));
+    probe.listen(port, "127.0.0.1", () => probe.close(() => done(false)));
+  });
+}
+
+/** Tells the lead why Muster did not start, and how to fix it. Exit 1 keeps the start window open. */
+function reportBusy(port) {
+  console.error(
+    `Port ${port} is already in use. Muster may already be running: open http://localhost:${port}. Otherwise close the program that uses the port and start Muster again.`,
+  );
+  return 1;
 }
 
 const defaultNode = (dir) => join(dir, process.platform === "win32" ? "node.exe" : "node");
@@ -118,6 +136,9 @@ export async function run({ root, port = 4747, nodeFor = defaultNode, timeoutMs 
   for (;;) {
     const state = readState(root);
     const build = state.version;
+    if (await portBusy(port)) return reportBusy(port);
+    // Stopped while the port was checked: do not start a version that nobody will stop.
+    if (stopping) return 0;
     running = start(root, build, port, nodeFor);
     const ended = waitExit(running);
 
@@ -130,6 +151,8 @@ export async function run({ root, port = 4747, nodeFor = defaultNode, timeoutMs 
           return 0;
         }
         await stopChild(running, ended);
+        // Another program may have taken the port while this child started; its answer is not this version's.
+        if (await portBusy(port)) return reportBusy(port);
         if (state.previous === undefined) return 1; // nothing to go back to; the file stays as it is
         writeState(root, { version: state.previous, failed: build });
         continue;

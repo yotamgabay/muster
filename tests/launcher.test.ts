@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { folderOf, readState, run, stop, writeState } from "../release/launcher.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "muster-launcher-"));
@@ -66,6 +66,23 @@ async function freePort(): Promise<number> {
   });
 }
 
+/** Another program that holds 127.0.0.1 on `port` (or any free port) until `close` is called. */
+async function hold(port = 0): Promise<{ port: number; close: () => Promise<void> }> {
+  // A version's health check may have connected and be waiting; server.close() would wait for it forever.
+  const sockets: Socket[] = [];
+  const server = createServer((socket) => sockets.push(socket));
+  await new Promise<void>((ok) => server.listen(port, "127.0.0.1", ok));
+  const { port: bound } = server.address() as { port: number };
+  return {
+    port: bound,
+    close: () =>
+      new Promise<void>((ok) => {
+        server.close(() => ok());
+        for (const socket of sockets) socket.destroy();
+      }),
+  };
+}
+
 const launch = async (root: string, timeoutMs: number) =>
   run({ root, port: await freePort(), nodeFor: () => process.execPath, timeoutMs });
 
@@ -112,6 +129,54 @@ describe("launcher", () => {
       expect(readFileSync(data, "utf8")).toBe("keep me");
     }, 30_000);
   }
+
+  it("does not start or mark as failed a new version when another program holds its port", async () => {
+    const root = rootWith(
+      [
+        [1, fakeServer(1, "ok", 1500)],
+        [2, fakeServer(2, "ok", 4000)],
+      ],
+      { version: 2, previous: 1, pending: true },
+    );
+    const held = await hold();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await run({ root, port: held.port, nodeFor: () => process.execPath, timeoutMs: 10_000 })).toBe(1);
+      expect(readState(root)).toEqual({ version: 2, previous: 1, pending: true });
+      expect(existsSync(join(root, "started.txt"))).toBe(false);
+      expect(errors.mock.calls.map((call) => call.join(" ")).join("\n")).toContain(
+        `Port ${held.port} is already in use`,
+      );
+    } finally {
+      errors.mockRestore();
+      await held.close();
+    }
+  }, 30_000);
+
+  it("does not roll back when another program takes the port while a new version starts", async () => {
+    const root = rootWith(
+      [
+        [1, fakeServer(1, "ok", 1500)],
+        [2, fakeServer(2, "hang")],
+      ],
+      { version: 2, previous: 1, pending: true },
+    );
+    const port = await freePort();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    let held: { close: () => Promise<void> } | undefined;
+    const taking = setTimeout(async () => {
+      held = await hold(port);
+    }, 500);
+    try {
+      expect(await run({ root, port, nodeFor: () => process.execPath, timeoutMs: 2000 })).toBe(1);
+      expect(readState(root)).toEqual({ version: 2, previous: 1, pending: true });
+      expect(errors.mock.calls.map((call) => call.join(" ")).join("\n")).toContain(`Port ${port} is already in use`);
+    } finally {
+      clearTimeout(taking);
+      errors.mockRestore();
+      await held?.close();
+    }
+  }, 30_000);
 
   it("stops without marking a new version as failed when Muster is stopped while it starts", async () => {
     const root = rootWith(
