@@ -594,6 +594,31 @@ describe("the summary", () => {
     expect(store.getMeeting(a)?.summary).toBe("");
     expect(store.runningJob()).toBeNull();
   });
+  it("writes nothing from a stopped summary, even when a new one has started", async () => {
+    const [a, b] = [await add(), await add()];
+    const held: ((s: string) => void)[] = [];
+    reply = (x) => (x.text.startsWith("Notes:") ? new Promise<string>((ok) => held.push(ok)) : PART);
+    await summaries.startSummary(a, "ollama:small:4b", true, "live");
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    await actions.stopSummary(a, "live");
+    held[0]!(FINAL);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(store.getMeeting(a)?.summary).toBe("");
+    expect(store.jobView(a)).toMatchObject({ state: "failed", message: "Stopped." });
+
+    await summaries.startSummary(b, "ollama:small:4b", true, "live");
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    await actions.stopSummary(b, "live");
+    expect((await summaries.startSummary(b, "ollama:small:4b", true, "live")).ok).toBe(true);
+    await vi.waitFor(() => expect(held).toHaveLength(3));
+    held[1]!(FINAL);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(store.getMeeting(b)?.summary).toBe("");
+    expect(store.jobView(b)).toMatchObject({ state: "running" });
+    held[2]!(FINAL);
+    await settled(b);
+    expect(store.getMeeting(b)?.summary).toBe("All in all, reviews.");
+  });
   it("never offers a model that runs in the cloud", async () => {
     const { localModels } = await import("@/lib/meetings/ollama");
     expect(await localModels()).toEqual(["small:4b"]);

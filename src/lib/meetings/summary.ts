@@ -213,10 +213,15 @@ interface Job {
   mode: Mode;
   m: Input;
   ask: Asker;
+  stop: AbortController;
   signal: AbortSignal;
   /** Answers from an earlier run that broke off, by part number. */
   saved: Map<number, string>;
 }
+/** The run each meeting has now, so a newer one can end an older one even when both are in this process. */
+const shared = globalThis as { musterSummaries?: Map<string, AbortController> };
+shared.musterSummaries ??= new Map();
+const runs = shared.musterSummaries;
 /** Parts are filed under their first line; corrections from here up, so both kinds fit in one list. */
 const FIX_FROM = 1_000_000;
 
@@ -228,6 +233,11 @@ function savedFor(job: Job, key: number, lines: Said[]): { value: unknown } | nu
 const keep = (job: Job, key: number, lines: Said[], value: unknown) =>
   savePart(job.mode, job.m.meetingId, key, JSON.stringify({ to: lines.at(-1)?.n, value }));
 const first = (lines: Said[]) => lines[0]?.n ?? 0;
+/** Called right before each write: a run that was stopped, or replaced by a newer one, writes nothing more. */
+function checkRun({ mode, m, stop }: Job) {
+  if (!stillRunning(mode, m.meetingId)) stop.abort();
+  stop.signal.throwIfAborted();
+}
 
 async function fixPart(job: Job, lines: Said[]) {
   const { mode, m, ask, signal } = job;
@@ -235,7 +245,7 @@ async function fixPart(job: Job, lines: Said[]) {
   const names = [...new Set(m.lines.map((l) => l.who))].filter((w) => !/^(Speaker \d+|Unknown voice)$/.test(w));
   const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
   const answer = await twice(() => ask({ system: fixPrompt(names), text, schema: FIX_SCHEMA, signal }));
-  signal.throwIfAborted();
+  checkRun(job);
   const rows = isObj(answer) && Array.isArray(answer.lines) ? answer.lines.filter(isObj) : [];
   const fixed = rows.flatMap((r) => {
     const line = lines.find((l) => l.n === r.line);
@@ -268,7 +278,7 @@ async function readPartOf(job: Job, lines: Said[]): Promise<Part | null> {
   const part = await twice(async () =>
     readPart(await ask({ system: partPrompt(m.kind), text, schema: partSchema(raised), signal }), known, raised),
   );
-  signal.throwIfAborted();
+  checkRun(job);
   keep(job, first(lines), lines, part);
   return part;
 }
@@ -296,15 +306,18 @@ async function conclude({ m, ask, signal }: Job, good: Part[]) {
 }
 
 async function work(job: Job, fixes: Said[][], parts: Said[][]) {
-  const { mode, m, signal } = job;
+  const { mode, m } = job;
   await inLanes(fixes, LANES, (lines) => fixPart(job, lines));
-  if (fixes.length) setRecording(mode, m.meetingId, { stage: CORRECTED });
+  if (fixes.length) {
+    checkRun(job);
+    setRecording(mode, m.meetingId, { stage: CORRECTED });
+  }
   // A model on this computer answers one at a time; a server takes several at once.
   const notes = await inLanes(parts, isRemote(m.model) ? LANES : 1, (lines) => readPartOf(job, lines));
   const good = notes.filter((p) => p !== null);
   if (!good.length) throw new ModelError("This model could not summarise the meeting. Try another one.");
   const { summary, results } = await conclude(job, good);
-  signal.throwIfAborted();
+  checkRun(job);
   const voices = new Map(m.lines.map((l) => [l.who, l.voiceId]));
   finishJob(mode, m.meetingId, {
     summary,
@@ -332,20 +345,26 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   // A small local model does more harm than good here, and would take an hour over it.
   const fixes = m.fix && remote ? split(m.lines, FIX_CHARS) : [];
   const parts = split(m.lines, remote ? REMOTE_PART_CHARS : PART_CHARS);
-  startJob(mode, m.meetingId, fixes.length + parts.length, fresh);
+  // An earlier run of this meeting is ended here, so its answers cannot land on this one.
+  const runKey = `${mode}-${m.meetingId}`;
+  runs.get(runKey)?.abort();
   const stop = new AbortController();
+  runs.set(runKey, stop);
+  startJob(mode, m.meetingId, fixes.length + parts.length, fresh);
   // Stopping goes through the file, because the page and this job may live in separate copies of this module.
   const watch = setInterval(() => {
     if (!stillRunning(mode, m.meetingId)) stop.abort();
   }, 2000);
-  const job = { mode, m, ask: asker(m.model), signal: stop.signal, saved: savedParts(mode, m.meetingId) };
+  const job = { mode, m, ask: asker(m.model), stop, signal: stop.signal, saved: savedParts(mode, m.meetingId) };
   try {
     await work(job, fixes, parts);
   } catch (e) {
     const known = e instanceof ModelError || e instanceof SyncError;
-    if (!stop.signal.aborted) failJob(mode, m.meetingId, known ? e.message : "The summary stopped unexpectedly.");
+    if (!stop.signal.aborted && stillRunning(mode, m.meetingId))
+      failJob(mode, m.meetingId, known ? e.message : "The summary stopped unexpectedly.");
     stop.abort(); // the other corrections may still be running
   } finally {
     clearInterval(watch);
+    if (runs.get(runKey) === stop) runs.delete(runKey);
   }
 }
