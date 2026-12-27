@@ -142,6 +142,25 @@ export function isReviewIssue(s: Snapshot, issue: Issue): boolean {
   return statusSet(s.settings.reviewStatuses).has(norm(issue.status));
 }
 
+/** Unfinished tickets under way in a status that no stage lists, with how many tickets sit in each. */
+export function unlistedStatuses(s: Pick<Snapshot, "issues" | "settings">): { status: string; tickets: number }[] {
+  const listed = statusSet([
+    ...s.settings.devStatuses,
+    ...s.settings.reviewStatuses,
+    ...s.settings.doneStatuses,
+    ...s.settings.blockedStatuses,
+  ]);
+  const found = new Map<string, { status: string; tickets: number }>();
+  for (const issue of s.issues) {
+    const key = norm(issue.status);
+    if (issue.statusCategory !== "doing" || !key || listed.has(key) || isDoneIssue(s, issue)) continue;
+    const g = found.get(key);
+    if (g) g.tickets++;
+    else found.set(key, { status: issue.status.trim(), tickets: 1 });
+  }
+  return [...found.values()].sort((a, b) => a.status.localeCompare(b.status));
+}
+
 function groupBy<T>(items: T[], key: (item: T) => string | null): Map<string, T[]> {
   const out = new Map<string, T[]>();
   for (const item of items) {

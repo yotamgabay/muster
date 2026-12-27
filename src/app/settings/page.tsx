@@ -5,6 +5,7 @@ import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { UpdatePanel } from "@/components/update";
 import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
+import { unlistedStatuses } from "@/lib/metrics";
 import type { Holiday, Settings, SyncRun, WordsModel } from "@/lib/types";
 import {
   addHoliday,
@@ -290,10 +291,12 @@ function HistoryWindow({ days }: { days: number }) {
 
 export default function Page() {
   const mode = getMode();
-  const { settings: s, issues, transitions } = loadSnapshot();
+  const snapshot = loadSnapshot();
+  const { settings: s, issues, transitions } = snapshot;
   const seen = [...new Set([...issues.map((i) => i.status), ...transitions.flatMap((t) => [t.from, t.to])])]
     .filter(Boolean)
     .sort();
+  const unlisted = unlistedStatuses(snapshot);
 
   return (
     // Keyed so forms drop their typed values when the data set changes.
@@ -309,6 +312,18 @@ export default function Page() {
             label: "Workflow",
             content: (
               <div className="grid gap-2">
+                {unlisted.length > 0 && (
+                  <p className="rounded-md bg-warn-soft px-3 py-2 break-words">
+                    In no stage, so their tickets are missing from Team, Standup and person pages:{" "}
+                    {unlisted.map((u, i) => (
+                      <Fragment key={u.status}>
+                        {i > 0 && ", "}
+                        <bdi>{u.status}</bdi> ({u.tickets} {u.tickets === 1 ? "ticket" : "tickets"})
+                      </Fragment>
+                    ))}
+                    . Add each under Workflow stages.
+                  </p>
+                )}
                 <Section
                   title="Workflow stages"
                   value={`work starts at ${s.devStatuses[0] ?? "none"}, ends at ${s.doneStatuses[0] ?? "none"}`}
