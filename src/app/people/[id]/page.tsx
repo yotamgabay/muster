@@ -33,6 +33,7 @@ import { getMode, listDirectory, listMembers, listNotes, listPullActivity, loadS
 import {
   amount,
   dist,
+  isAuthor,
   issueFlows,
   isWorkingDay,
   memberStats,
@@ -42,7 +43,7 @@ import {
   weeklyTrend,
   workingDaysBetween,
 } from "@/lib/metrics";
-import { reviewFigures, reviewPeriods } from "@/lib/reviews";
+import { allUnread, coverageOf, reviewFigures, reviewPeriods, teamPulls } from "@/lib/reviews";
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
 import { type Dist, PRESENCE } from "@/lib/types";
@@ -150,10 +151,16 @@ export default async function PersonPage({ params, searchParams }: Props) {
   // GitHub review figures: the period against the earlier one. Activity is read once; each period is counted once.
   const periods = reviewPeriods(s, new Date());
   const reviewNow = activity.length ? reviewFigures(s, activity, periods.start, periods.end) : [];
+  // An earlier period with no activity read at all would compare against false zeros, so it is left out.
+  const earlierUnread = allUnread(coverageOf(s, activity, periods.before.start, periods.before.end, teamPulls(s)));
   const reviewBefore =
-    activity.length && periods.comparable ? reviewFigures(s, activity, periods.before.start, periods.before.end) : null;
+    activity.length && periods.comparable && !earlierUnread
+      ? reviewFigures(s, activity, periods.before.start, periods.before.end)
+      : null;
   const reviewMine = reviewNow.find((x) => x.memberId === member.id);
   const reviewPrev = reviewBefore?.find((x) => x.memberId === member.id) ?? null;
+  const mineUnread = coverageOf(s, activity, periods.start, periods.end, (p) => isAuthor(member, p));
+  const othersUnread = coverageOf(s, activity, periods.start, periods.end, (p) => !isAuthor(member, p));
 
   return (
     <>
@@ -512,7 +519,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <TextLink href="/team/manage">Link their GitHub login</TextLink> to see their reviews.
           </Empty>
         ) : (
-          <ReviewPanel now={reviewMine} before={reviewPrev} period={periods} />
+          <ReviewPanel now={reviewMine} before={reviewPrev} period={periods} mine={mineUnread} others={othersUnread} />
         )}
       </div>
       {hasWork && (

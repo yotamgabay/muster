@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SourceMark } from "@/components/source";
 import { Chip, Info, Note, Panel } from "@/components/ui";
 import { dayRange, formatDay, formatDays } from "@/lib/dates";
-import type { ReviewPeriods } from "@/lib/reviews";
+import { allUnread, type Coverage, type ReviewPeriods } from "@/lib/reviews";
 import type { ReviewTotals } from "@/lib/types";
 
 /** Fewer answers than this, and a figure says it is too few to judge. */
@@ -62,7 +62,13 @@ function periodNote(p: ReviewPeriods): string {
   return `${name}, ${dates}`;
 }
 
-/** One figure as a tile: its name, the figure, a small sample, and how it stood before. Words sit behind the "i" mark. */
+/** The words for pull requests with no activity stored: all of them, or how many of how many. */
+const gap = (c: Coverage) => (c.unread > 0 ? `No review data for ${c.unread} of ${c.total}` : undefined);
+
+/**
+ * One figure as a tile: its name, the figure, a small sample, and how it stood before. Words sit behind the "i" mark.
+ * When every pull request behind it is unread, the figure is replaced by "No review data".
+ */
 function Row({
   label,
   value,
@@ -71,6 +77,7 @@ function Row({
   what,
   earlier,
   trend,
+  coverage,
   wide = false,
   children,
 }: {
@@ -85,35 +92,44 @@ function Row({
   earlier: string | null;
   /** This period's and the earlier period's raw figures, compared for the arrow. */
   trend?: readonly [number | null, number | null] | null;
+  /** The pull requests behind this figure: unread ones are not counted in it. */
+  coverage?: Coverage;
   wide?: boolean;
   children?: ReactNode;
 }) {
-  const [now, before] = trend ?? [null, null];
+  const missing = coverage !== undefined && allUnread(coverage);
+  const [now, before] = !missing && trend ? trend : [null, null];
   const step = now === null || before === null ? null : Math.sign(now - before);
+  const shownValue = missing ? undefined : value;
+  const shownEarlier = missing ? null : earlier;
+  const shownSample = missing
+    ? "No review data"
+    : [sample, coverage && gap(coverage)].filter(Boolean).join(" · ") || undefined;
+  const shownThin = missing ? undefined : thin;
   return (
     <li className={`grid content-start gap-1 rounded-lg bg-sunk p-3 ${wide ? "sm:col-span-2 xl:col-span-3" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm text-dim">{label}</span>
         <Info>{what}</Info>
       </div>
-      {(value !== undefined || earlier) && (
+      {(shownValue !== undefined || shownEarlier) && (
         <div className="flex flex-wrap items-baseline gap-x-2">
-          {value !== undefined && <span className="text-3xl font-medium tabular-nums">{value}</span>}
-          {earlier && (
-            <span title={earlier} className="text-lg font-medium text-dim">
+          {shownValue !== undefined && <span className="text-3xl font-medium tabular-nums">{shownValue}</span>}
+          {shownEarlier && (
+            <span title={shownEarlier} className="text-lg font-medium text-dim">
               {step !== null && <span aria-hidden>{step > 0 ? "▲" : step < 0 ? "▼" : "＝"}</span>}
-              <span className="sr-only">{earlier}</span>
+              <span className="sr-only">{shownEarlier}</span>
             </span>
           )}
         </div>
       )}
-      {(sample || thin) && (
+      {(shownSample || shownThin) && (
         <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
-          {sample}
-          {thin && <Chip title={thin}>Too few</Chip>}
+          {shownSample}
+          {shownThin && <Chip title={shownThin}>Too few</Chip>}
         </p>
       )}
-      {children}
+      {!missing && children}
     </li>
   );
 }
@@ -129,6 +145,8 @@ export function ReviewPanel({
   team = false,
   title = "Reviews",
   actions,
+  mine,
+  others,
 }: {
   now: ReviewTotals;
   before: ReviewTotals | null;
@@ -136,6 +154,10 @@ export function ReviewPanel({
   team?: boolean;
   title?: string;
   actions?: ReactNode;
+  /** The person's own pull requests in the period: comments received, time to close and rounds rest on them. */
+  mine?: Coverage;
+  /** Everyone else's pull requests in the period: reviews given, response, comments given and never answered. */
+  others?: Coverage;
 }) {
   const label = earlierLabel(period);
   const e = (text: (r: ReviewTotals) => string): string | null => (before ? `${label}: ${text(before)}` : null);
@@ -196,6 +218,7 @@ export function ReviewPanel({
           }
           trend={pair((r) => r.reviewsGiven)}
           earlier={e((r) => String(r.reviewsGiven))}
+          coverage={others}
         />
         <Row
           label="Response time (median)"
@@ -209,6 +232,7 @@ export function ReviewPanel({
           earlier={e((r) =>
             r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
           )}
+          coverage={others}
         />
         {team ? (
           <Row
@@ -217,6 +241,7 @@ export function ReviewPanel({
             what="On other people’s pull requests"
             trend={pair((r) => r.commentsGiven)}
             earlier={e((r) => String(r.commentsGiven))}
+            coverage={others}
           />
         ) : (
           <>
@@ -226,6 +251,7 @@ export function ReviewPanel({
               what="On other people’s pull requests"
               trend={pair((r) => r.commentsGiven)}
               earlier={e((r) => String(r.commentsGiven))}
+              coverage={others}
             />
             <Row
               label="Comments received"
@@ -233,6 +259,7 @@ export function ReviewPanel({
               what="From others, on their own pull requests"
               trend={pair((r) => r.commentsReceived)}
               earlier={e((r) => String(r.commentsReceived))}
+              coverage={mine}
             />
           </>
         )}
@@ -242,6 +269,7 @@ export function ReviewPanel({
           what="Requests in this period with no review, on pull requests now merged or closed"
           trend={pair((r) => r.unanswered)}
           earlier={e((r) => String(r.unanswered))}
+          coverage={others}
         />
         <Row
           label="Time to close (average)"
@@ -249,6 +277,7 @@ export function ReviewPanel({
           thin={few(closed)}
           what={closeWhat}
           earlier={e((r) => (r.closed === 0 ? "no data" : timeText(r)))}
+          coverage={mine}
           wide
         >
           {closed > 0 && (
@@ -281,6 +310,7 @@ export function ReviewPanel({
           }
           trend={pair((r) => r.rounds)}
           earlier={e((r) => String(r.rounds))}
+          coverage={mine}
         />
       </ul>
     </Panel>

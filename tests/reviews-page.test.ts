@@ -521,6 +521,24 @@ describe("Reviews page", () => {
     expect(nav).not.toContain("By person");
     expect(nav).toContain('href="/reviews"');
   });
+
+  it("says no review data, not None reviewed, when every team pull request in the period is unread", async () => {
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#7", { author: "ana", createdAt: ago(5), mergedAt: ago(3), closedAt: ago(3) }),
+        pull("acme/web#8", { author: "ana", createdAt: ago(70), mergedAt: ago(60), closedAt: ago(60) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#8", { readyAt: ago(70), reviews: [{ author: "ben", state: "approved", at: ago(69) }] }),
+      ],
+      historyDays: 90,
+    });
+    const html = await page();
+    expect(html).toContain("No review data");
+    expect(html).not.toContain("None reviewed");
+    expect(html).not.toContain("None merged");
+  });
 });
 
 describe("Reviews page with sample data", () => {
