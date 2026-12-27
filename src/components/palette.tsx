@@ -9,7 +9,7 @@ import type { Ticket } from "@/lib/tickets";
 
 /**
  * The sidebar button and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, starts something,
- * or opens an unfinished ticket in Jira in a new tab.
+ * or opens a ticket in Jira in a new tab.
  */
 export function Palette({
   members,

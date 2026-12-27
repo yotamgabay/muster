@@ -176,12 +176,45 @@ describe("voiceColors", () => {
 describe("tickets in the palette", () => {
   const site = "https://acme.atlassian.net/browse";
   const tickets = [
-    { key: "ORB-52", title: "Invoice export", owner: "Dana Cohen", status: "In Progress", url: `${site}/ORB-52` },
-    { key: "ORB-520", title: "Login page", owner: "Noa Brown", status: "To Do", url: `${site}/ORB-520` },
-    { key: "ORB-7", title: "Retro follow-up", owner: "Unassigned", status: "In Review", url: `${site}/ORB-7` },
+    { key: "ORB-52", title: "Invoice export", owner: "Dana Cohen", status: "In Progress", url: `${site}/ORB-52`, done: false },
+    { key: "ORB-520", title: "Login page", owner: "Noa Brown", status: "To Do", url: `${site}/ORB-520`, done: false },
+    { key: "ORB-7", title: "Retro follow-up", owner: "Unassigned", status: "In Review", url: `${site}/ORB-7`, done: false },
   ];
   const items = paletteItems(members, meetings, 0, tickets);
   const ids = (list: { id: string }[]) => list.map((i) => i.id);
+  const finished = {
+    key: "ORB-527",
+    title: "Retire old export",
+    owner: "Noa Brown",
+    status: "Done",
+    url: `${site}/ORB-527`,
+    done: true,
+  };
+
+  it("lists a finished ticket for its full key in any case, padded or not, first and as external", () => {
+    for (const query of ["orb-527", " ORB-527 "]) {
+      const [first] = filterItems(paletteItems([], [], 0, [finished]), query);
+      expect(first).toMatchObject({
+        id: "ticket:ORB-527",
+        external: true,
+        hint: "Noa Brown · Done",
+        href: `${site}/ORB-527`,
+      });
+    }
+  });
+
+  it("does not list a finished ticket for an empty query, a partial key, a word of its title, or its status", () => {
+    const all = paletteItems([], [], 0, [finished]);
+    for (const query of ["", "ORB-52", "orb", "Retire", "done"]) {
+      expect(ids(filterItems(all, query))).not.toContain("ticket:ORB-527");
+    }
+    expect(ids(filterItems(items, "orb-527"))).toEqual([]);
+  });
+
+  it("still finds unfinished tickets by part of the key and by title", () => {
+    expect(ids(filterItems(items, "orb-5"))).toContain("ticket:ORB-52");
+    expect(ids(filterItems(items, "Invoice"))).toEqual(["ticket:ORB-52"]);
+  });
 
   it("finds a ticket by its full key in any case, by part of the key, and by words from its title", () => {
     expect(ids(filterItems(items, "orb-7"))).toContain("ticket:ORB-7");

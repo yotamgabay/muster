@@ -11,7 +11,7 @@ import { UpdateNotice } from "@/components/update";
 import { getMode, getSettings, listDirectory, listIssues, listMembers } from "@/lib/db";
 import { listMeetings } from "@/lib/meetings/store";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
-import { openTickets } from "@/lib/tickets";
+import { findTickets } from "@/lib/tickets";
 import "./globals.css";
 import { RecorderBadge } from "./meetings/recorder-badge";
 import { dirOf, shown } from "./meetings/shared";
@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const members = listMembers().map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active }));
   const team = [...listMembers()].sort((a, b) => a.id - b.id).map((m) => m.name);
   const palette = meetings.map((m) => ({ id: m.id, title: m.title, day: m.day }));
-  const tickets = openTickets(listIssues(), getSettings(), listMembers(), listDirectory());
+  const tickets = findTickets(listIssues(), getSettings(), listMembers(), listDirectory());
   return (
     <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
       <body>
