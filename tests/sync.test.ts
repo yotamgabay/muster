@@ -873,6 +873,8 @@ describe("github", () => {
     expect(a).toEqual({
       pullId: "acme/web#9",
       readyAt: null,
+      firstReadyAt: null,
+      redrafts: [],
       requests: [],
       reviews: [],
       comments: [],
