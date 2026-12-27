@@ -66,8 +66,7 @@ function activity(pullId: string, over: Partial<PullActivity> = {}): PullActivit
   return { pullId, readyAt: ago(45), requests: [], reviews: [], comments: [], commits: [], ...over };
 }
 
-const page = async () =>
-  renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({ period: "30" }) }));
+const page = async () => renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({ period: "30" }) }));
 
 describe("Reviews page: People hover in the earlier period", () => {
   it("shows the earlier count when a member reviewed an outsider's pull request and the team's were unread", async () => {
@@ -75,9 +74,7 @@ describe("Reviews page: People hover in the earlier period", () => {
     db.saveGithub({
       pulls: [pull("acme/web#41", "ana"), pull("acme/web#42", "outsider")],
       users: [],
-      activity: [
-        activity("acme/web#42", { reviews: [{ author: "ana", state: "approved", at: ago(41) }] }),
-      ],
+      activity: [activity("acme/web#42", { reviews: [{ author: "ana", state: "approved", at: ago(41) }] })],
       historyDays: 90,
     });
     const html = await page();
