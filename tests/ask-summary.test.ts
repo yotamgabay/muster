@@ -12,8 +12,8 @@ import type {
   What,
 } from "@/lib/ask";
 import { type Chips, DEFAULT_CHIPS, type Part, type Response } from "@/lib/ask-panel";
-import { formatDay } from "@/lib/dates";
 import { asText, filterResponse, followUps, summary, tiles } from "@/lib/ask-summary";
+import { formatDay } from "@/lib/dates";
 import type { PresenceStatus, ReviewFigures, ReviewTotals } from "@/lib/types";
 
 const period = { start: "2026-01-07", end: "2026-01-14" };
