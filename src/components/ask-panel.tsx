@@ -73,11 +73,10 @@ const TALK_MS = 2400;
 interface Picked {
   scope: string;
   tile: string | null;
-  openId: string | null;
-  /** Counts each press that names a row, so a press opens that row again after the lead closed it. */
-  asked: number;
+  /** The row a press named. A press makes a new object, so a press opens that row again after the lead closed it. */
+  named: { id: string } | null;
 }
-const NO_PICK: Picked = { scope: "", tile: null, openId: null, asked: 0 };
+const NO_PICK: Picked = { scope: "", tile: null, named: null };
 
 type Load =
   | { status: "loading" }
@@ -135,13 +134,13 @@ export function AskPanel({
   const scope = JSON.stringify([chips.who, chips.what, chips.period, chips.filter]);
   const sameQuestion = pick.scope === scope;
   const tile = sameQuestion ? pick.tile : null;
-  const openId = sameQuestion ? pick.openId : null;
+  const named = sameQuestion ? pick.named : null;
+  const openId = named?.id ?? null;
   const choose = (next: { tile?: string | null; openId?: string | null }) =>
     setPick({
       scope,
       tile: next.tile !== undefined ? next.tile : tile,
-      openId: next.openId !== undefined ? next.openId : openId,
-      asked: next.openId !== undefined ? pick.asked + 1 : pick.asked,
+      named: next.openId !== undefined ? (next.openId === null ? null : { id: next.openId }) : named,
     });
 
   useEffect(() => {
@@ -191,12 +190,12 @@ export function AskPanel({
 
   // A row a follow-up opened is opened again if the lead closed it, and brought into view at once (no smooth scroll).
   useEffect(() => {
-    if (openId === null || load.status !== "ok") return;
-    const row = document.querySelector<HTMLDetailsElement>(`[data-row="${CSS.escape(openId)}"]`);
+    if (named === null || load.status !== "ok") return;
+    const row = document.querySelector<HTMLDetailsElement>(`[data-row="${CSS.escape(named.id)}"]`);
     if (!row) return;
     row.open = true;
     row.scrollIntoView({ block: "nearest" });
-  }, [openId, load, pick.asked]);
+  }, [named, load]);
 
   const change = (next: Partial<Chips>) => {
     round.current++;
