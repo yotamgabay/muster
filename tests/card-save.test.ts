@@ -105,7 +105,9 @@ let connection: Node;
 const card = (): Node =>
   render(() => (connection.type as (p: Record<string, unknown>) => Node)(connection.props), cardSlots);
 
-const llmSave = vi.fn((_form: FormData): Promise<Result> => Promise.resolve({ ok: true, message: "Saved.", saved: true }));
+const llmSave = vi.fn(
+  (_form: FormData): Promise<Result> => Promise.resolve({ ok: true, message: "Saved.", saved: true }),
+);
 /** The LiteLLM form on screen right now, with a check after each save. */
 const llmForm = (): Node =>
   render(() => SaveForm({ action: llmSave, check: true, label: "Save and check", children: null }), saveSlots);
@@ -116,7 +118,15 @@ beforeEach(() => {
   mocks.saveGithubConnection.mockResolvedValue({ ok: true, message: "GitHub saved." });
   llmSave.mockReset();
   llmSave.mockResolvedValue({ ok: true, saved: true, message: "Saved." });
-  vi.stubGlobal("FormData", class { set() {} get() { return null; } });
+  vi.stubGlobal(
+    "FormData",
+    class {
+      set() {}
+      get() {
+        return null;
+      }
+    },
+  );
   vi.stubGlobal(
     "fetch",
     vi.fn(() => new Promise((resolve, reject) => asked.push({ resolve, reject }))),
