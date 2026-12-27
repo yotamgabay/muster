@@ -334,13 +334,13 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
     // The card is still on the page here, so focus inside it can be moved before it goes.
     if (wrap.current?.contains(document.activeElement)) box.current?.focus();
     setTalk(null);
-  }, [path]);
+  }, [path, box]);
   // A card also closes when its item goes, or when Shlomi is quiet.
   useEffect(() => {
     if (talk === null || !(quiet || (talk.kind === "heads" && talk.item.id !== headsUpId))) return;
     if (wrap.current?.contains(document.activeElement)) box.current?.focus();
     setTalk(null);
-  }, [talk, quiet, headsUpId]);
+  }, [talk, quiet, headsUpId, box]);
 
   // Escape closes the card and the focus goes back to the box. Ctrl/Cmd+K closes it too, and the palette opens.
   // A click outside closes it.
@@ -362,7 +362,7 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
     };
-  }, [talk]);
+  }, [talk, box]);
 
   // A click on the face closes an open card, or else opens the heads-up.
   const onFace = () => {
