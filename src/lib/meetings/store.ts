@@ -140,7 +140,17 @@ export function deleteMeeting(id: number) {
  */
 export function nameVoice(id: number, who: { member: Member } | { name: string }): boolean {
   const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, who.name];
-  return Number(db().prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(memberId, name, id).changes) > 0;
+  const d = db();
+  return tx(d, () => {
+    const updated = d.prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(memberId, name, id);
+    const changed = Number(updated.changes) > 0;
+    // Notes from a summary that broke off still name the old voice. Word corrections stay: they do not depend on names.
+    d.prepare("DELETE FROM summary_part WHERE meetingId = (SELECT meetingId FROM voice WHERE id=?) AND n < ?").run(
+      id,
+      FIX_FROM,
+    );
+    return changed;
+  });
 }
 /** True while the meeting of this voice is written again, so the voice is about to be replaced. */
 export function writingVoice(id: number): boolean {
