@@ -320,7 +320,7 @@ export function Monkey() {
       <button
         ref={button}
         type="button"
-        aria-label={muted ? "Wake the monkey" : headsUp ? "Monkey helper, 1 heads-up" : "Monkey helper"}
+        aria-label={muted ? "Wake Shlomi" : headsUp ? "Shlomi, 1 heads-up" : "Shlomi"}
         aria-expanded={muted ? undefined : headsUp ? bubbleOpen : open}
         onClick={() => {
           setShown(null);
@@ -335,7 +335,7 @@ export function Monkey() {
       {open && !muted && !headsUp && (
         <div className="absolute right-0 top-full z-20 mt-1 whitespace-nowrap rounded-md border border-line bg-panel p-1 shadow-sm">
           <button type="button" onClick={mute} className="rounded px-3 py-2 text-left text-sm hover:bg-sunk">
-            Mute the monkey
+            Mute Shlomi
           </button>
         </div>
       )}
@@ -447,7 +447,7 @@ export function MonkeySwitch() {
         onChange={(e) => setMuted(!e.target.checked)}
         className="size-4 accent-ink"
       />
-      <span>Monkey helper awake</span>
+      <span>Shlomi is awake</span>
     </label>
   );
 }
