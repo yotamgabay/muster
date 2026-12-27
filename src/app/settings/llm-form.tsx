@@ -1,18 +1,17 @@
 "use client";
-import { type FormEvent, useState } from "react";
+import { type FormEvent } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import { saveLlm } from "./actions";
 import { requestCheck, SaveForm, Status, useAction } from "./form";
 
 /**
- * The LiteLLM address and key, saved and checked. When the check finds no model that writes text, a model name can be
- * typed by hand and tried once.
+ * The LiteLLM address and key, saved and checked. The model name field is always there once an address is saved: it
+ * shows the name typed by hand, and a new name can be tried once.
  */
-export function LlmForm({ url, saved }: { url: string; saved: boolean }) {
-  const [stuck, setStuck] = useState(false);
+export function LlmForm({ url, saved, model }: { url: string; saved: boolean; model: string }) {
   return (
     <>
-      <SaveForm action={saveLlm} label="Save and check" check onResult={(r) => setStuck(!r.ok && !!r.saved)}>
+      <SaveForm action={saveLlm} label="Save and check" check>
         <div className="grid gap-4 lg:grid-cols-2">
           <Field label="Address" htmlFor="llm-url">
             <input
@@ -38,29 +37,34 @@ export function LlmForm({ url, saved }: { url: string; saved: boolean }) {
           </Field>
         </div>
       </SaveForm>
-      {stuck && <ByHand />}
+      {url && <ByHand key={url} model={model} />}
     </>
   );
 }
 
 /** A model name typed by hand, tried with one tiny request. Saved only when it works. */
-function ByHand() {
+function ByHand({ model }: { model: string }) {
   const { result, runSync, busy } = useAction();
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     void runSync("model", () => requestCheck("llm-model", data));
   };
+  const hint = model && (
+    <span className="block break-words">{`Saved: ${model}. Used when the server's list gives no model.`}</span>
+  );
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 border-t border-line pt-4" noValidate>
       <p className="text-sm text-dim">
-        No model could be used from the check above. Type the name of a model exactly as LiteLLM lists it. It is tried
-        once, and used only if it answers.
+        If the check finds no model that writes text, type the name of one exactly as LiteLLM lists it. It is tried once,
+        and saved only if it answers.
       </p>
-      <Field label="Model name" htmlFor="llm-model">
+      <Field label="Model name" htmlFor="llm-model" hint={hint}>
         <input
+          key={model}
           id="llm-model"
           name="model"
+          defaultValue={model}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -68,7 +72,7 @@ function ByHand() {
         />
       </Field>
       <div>
-        <Button type="submit" kind="primary" disabled={busy("model")}>
+        <Button type="submit" kind="plain" disabled={busy("model")}>
           {busy("model") ? "Trying…" : "Try this model"}
         </Button>
       </div>

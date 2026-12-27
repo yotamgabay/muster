@@ -106,7 +106,7 @@ function fromV1(r: unknown, a: LlmAccess): string[] {
     throw liteError("The server lists models, but none of them writes text.", {
       ...facts,
       said: shown(`Skipped as not writing text: ${ids.join(", ")}`, a.key),
-      tip: "Ask for a chat model for this key, or type a model name in Settings.",
+      tip: "Ask for a chat model for this key, or type one under Model name in Settings, LiteLLM.",
     });
   return usable;
 }

@@ -122,19 +122,19 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
           last={lastSync(runs, "github")}
         />
       </ConnectionCard>
-      <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} />
+      <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} />
     </div>
   );
 }
 
-function LanguageModel({ url, saved }: { url: string; saved: boolean }) {
+function LanguageModel({ url, saved, model }: { url: string; saved: boolean; model: string }) {
   return (
     <ConnectionCard id="llm" name="LiteLLM" connected={!!url}>
       <p className="mb-4 text-sm text-dim">
         Writes meeting summaries and reads Ask Shlomi sentences. It gets transcripts, and a sentence Shlomi&apos;s
         simple rules miss with your team&apos;s names. Recordings are not sent.
       </p>
-      <LlmForm url={url} saved={saved} />
+      <LlmForm url={url} saved={saved} model={model} />
       {url && (
         <div className="mt-3">
           <ActionButton action={removeLlm} pendingLabel="Disconnecting…">
