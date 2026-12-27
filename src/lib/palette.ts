@@ -102,6 +102,7 @@ export function paletteItems(
   } else {
     items.push({ id: "new", label: "New recording", hint: "Action", href: "/meetings?new=1" });
   }
+  items.push({ id: "ask", label: "Ask Shlomi", hint: "Action", href: "#ask" });
   for (const [href, label] of PAGES) items.push({ id: `page:${href}`, label, hint: "Page", href });
   for (const m of members) {
     items.push({

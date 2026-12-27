@@ -39,7 +39,7 @@ export const VIEWS = ["list", "sideBySide", "timeline", "chart"] as const;
 export type View = (typeof VIEWS)[number];
 
 /** The states each subject can be filtered by. */
-const STATES_FOR: Record<What, readonly State[]> = {
+export const STATES_FOR: Record<What, readonly State[]> = {
   tickets: STATES,
   pulls: ["finished", "inProgress"],
   tasks: ["finished", "inProgress"],
@@ -48,7 +48,7 @@ const STATES_FOR: Record<What, readonly State[]> = {
   reviews: [],
 };
 /** The views each subject can be shown in. */
-const VIEWS_FOR: Record<What, readonly View[]> = {
+export const VIEWS_FOR: Record<What, readonly View[]> = {
   tickets: VIEWS,
   pulls: VIEWS,
   presence: VIEWS,

@@ -1,0 +1,343 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { type KeyboardEvent, useEffect, useState } from "react";
+import { useRecorder } from "@/app/meetings/recorder";
+import { AskAnswer } from "@/components/ask-answer";
+import { Dialog } from "@/components/dialog";
+import { useShlomi } from "@/components/monkey";
+import { useDemo } from "@/components/shell-context";
+import { inputClass } from "@/components/ui";
+import {
+  ASK_EVENT,
+  type Chips,
+  DEFAULT_CHIPS,
+  type Filter,
+  filtersFor,
+  fix,
+  type Period,
+  type Response,
+  TOUR_EVENT,
+  viewsFor,
+} from "@/lib/ask-panel";
+import type { View } from "@/lib/ask";
+import { type Item, paletteItems } from "@/lib/palette";
+import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
+import type { Ticket } from "@/lib/tickets";
+import { understand } from "@/lib/understand";
+
+const WHAT_LABEL: Record<Chips["what"], string> = {
+  work: "Tickets and pull requests",
+  tickets: "Tickets",
+  pulls: "Pull requests",
+  reviews: "Reviews",
+  presence: "Presence",
+  meetings: "Meetings",
+  tasks: "Tasks",
+};
+const PERIOD_LABEL: Record<Period, string> = {
+  today: "Today",
+  d5: "Last 5 working days",
+  d10: "Last 10 working days",
+  d30: "Last 30 days",
+  d90: "Last 90 days",
+  sprint: "Sprint so far",
+};
+const FILTER_LABEL: Record<Filter, string> = {
+  all: "All",
+  finished: "Finished",
+  inProgress: "In progress",
+  blocked: "Blocked",
+  quiet: "Quiet 3+ working days",
+};
+const VIEW_LABEL: Record<View, string> = { list: "List", sideBySide: "Side by side", timeline: "Timeline", chart: "Chart" };
+const WHATS: Chips["what"][] = ["work", "tickets", "pulls", "reviews", "presence", "meetings", "tasks"];
+const PERIODS = Object.keys(PERIOD_LABEL) as Period[];
+
+const selectClass = "min-h-9 rounded-md border border-line bg-panel px-2 text-sm";
+
+type Load =
+  | { status: "loading" }
+  | { status: "ok"; response: Exclude<Response, { error: string }> }
+  | { status: "error"; message: string }
+  | { status: "failed" };
+
+/** What the panel says after a sentence that does not lead to a page, a ticket, or a chip change. */
+type Said = { kind: "unknown" } | { kind: "record" } | { kind: "choose"; items: Item[] } | null;
+
+/**
+ * Ask Shlomi: a text box and changeable chips. The answer comes from /api/ask (read only) and says where each part
+ * comes from. Opens on ASK_EVENT. Nothing here changes data; a new recording is only set up, and nothing records
+ * until Record is pressed in the form.
+ */
+export function AskPanel({
+  members,
+  meetings,
+  tickets,
+}: {
+  members: { id: number; name: string; role: string; active: boolean }[];
+  meetings: { id: number; title: string; day: string }[];
+  tickets: Ticket[];
+}) {
+  const router = useRouter();
+  const { id: recordingId, status } = useRecorder();
+  const demo = useDemo();
+  const { muted, setMuted, tour } = useShlomi();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [chips, setChips] = useState<Chips>(DEFAULT_CHIPS);
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [said, setSaid] = useState<Said>(null);
+  const saving = status === "saving";
+  const items = paletteItems(members, meetings, recordingId, tickets, demo, saving);
+  const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
+  const chipsKey = JSON.stringify(chips);
+
+  useEffect(() => {
+    const show = () => {
+      setText("");
+      setSaid(null);
+      setOpen(true);
+    };
+    window.addEventListener(ASK_EVENT, show);
+    return () => window.removeEventListener(ASK_EVENT, show);
+  }, []);
+
+  // Asks the answer engine for the chips on screen. Only the latest reply is kept.
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setLoad({ status: "loading" });
+    fetch(`/api/ask?q=${encodeURIComponent(chipsKey)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const body = (await r.json()) as Response;
+        if (!live) return;
+        if (r.ok && "parts" in body) setLoad({ status: "ok", response: body });
+        else if (r.status === 400 && "error" in body) setLoad({ status: "error", message: body.error });
+        else setLoad({ status: "failed" });
+      })
+      .catch(() => {
+        if (live) setLoad({ status: "failed" });
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, chipsKey, attempt]);
+
+  const change = (next: Partial<Chips>) => setChips((c) => fix({ ...c, ...next }));
+
+  const go = (it: Item) => {
+    setOpen(false);
+    if (it.href === SAMPLE_HREF) {
+      window.dispatchEvent(new Event(SAMPLE_EVENT));
+      return;
+    }
+    if (it.external) {
+      window.open(it.href, "_blank", "noopener,noreferrer");
+      return;
+    }
+    router.push(it.href);
+  };
+
+  const run = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const u = understand(text, { members: activeMembers, items });
+    setSaid(null);
+    if (u.kind === "go") go(u.item);
+    else if (u.kind === "choose") setSaid({ kind: "choose", items: u.items });
+    else if (u.kind === "ask") change(u.chips);
+    else if (u.kind === "record") setSaid({ kind: "record" });
+    else setSaid({ kind: "unknown" });
+  };
+
+  const person = chips.who === "team" ? "team" : String(chips.who[0] ?? "team");
+  const second = chips.who === "team" || chips.who.length < 2 ? "" : String(chips.who[1]);
+  const setWho = (first: string, other: string) => {
+    if (first === "team") change({ who: "team" });
+    else change({ who: [Number(first), ...(other ? [Number(other)] : [])] });
+  };
+
+  return (
+    <Dialog variant="wide" open={open} onClose={() => setOpen(false)} title="Ask Shlomi">
+      <input
+        ref={(el) => {
+          // The dialog focuses the first element with autofocus when it opens.
+          el?.setAttribute("autofocus", "");
+        }}
+        type="text"
+        aria-label="Ask Shlomi"
+        dir="auto"
+        autoComplete="off"
+        placeholder="Ask about your team, or say open Sprint, find ORB-12, what is blocked"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={run}
+        className={inputClass}
+      />
+
+      {said?.kind === "unknown" && (
+        <p className="mt-3 text-sm">
+          I didn&apos;t understand that. Try: open Sprint, find ORB-12, what is blocked, start a recording. I can&apos;t
+          change data.
+        </p>
+      )}
+      {said?.kind === "choose" && (
+        <ul className="mt-3 grid gap-1">
+          {said.items.map((it) => (
+            <li key={it.id}>
+              <button type="button" onClick={() => go(it)} className="w-full rounded-md px-3 py-2 text-left hover:bg-sunk">
+                <bdi>{it.label}</bdi> {it.hint && <bdi className="text-xs text-dim">{it.hint}</bdi>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {said?.kind === "record" && (
+        <div className="mt-3 rounded-md border border-line p-3">
+          {recordingId !== 0 ? (
+            <>
+              <p className="text-sm">A recording is already running.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  router.push(`/meetings/${recordingId}`);
+                }}
+                className="mt-2 rounded-md bg-ink px-3 py-1 text-panel"
+              >
+                Go to recording
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm">
+                Start a recording? This opens the new meeting form. Nothing records until you press Record there.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    router.push(`/meetings?new=${Date.now()}`);
+                  }}
+                  className="rounded-md bg-ink px-3 py-1 text-panel"
+                >
+                  Yes, set it up
+                </button>
+                <button type="button" onClick={() => setSaid(null)} className="rounded-md border border-line px-3 py-1">
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="What to ask about">
+        <label className="grid gap-1 text-xs text-dim">
+          Person
+          <select value={person} onChange={(e) => setWho(e.target.value, "")} className={selectClass}>
+            <option value="team">Team</option>
+            {activeMembers.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {person !== "team" && (
+          <label className="grid gap-1 text-xs text-dim">
+            and
+            <select value={second} onChange={(e) => setWho(person, e.target.value)} className={selectClass}>
+              <option value="">None</option>
+              {activeMembers
+                .filter((m) => String(m.id) !== person)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        <label className="grid gap-1 text-xs text-dim">
+          What
+          <select value={chips.what} onChange={(e) => change({ what: e.target.value as Chips["what"] })} className={selectClass}>
+            {WHATS.map((w) => (
+              <option key={w} value={w}>
+                {WHAT_LABEL[w]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs text-dim">
+          Period
+          <select value={chips.period} onChange={(e) => change({ period: e.target.value as Period })} className={selectClass}>
+            {PERIODS.map((p) => (
+              <option key={p} value={p}>
+                {PERIOD_LABEL[p]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs text-dim">
+          Filter
+          <select value={chips.filter} onChange={(e) => change({ filter: e.target.value as Filter })} className={selectClass}>
+            {filtersFor(chips.what).map((f) => (
+              <option key={f} value={f}>
+                {FILTER_LABEL[f]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs text-dim">
+          View
+          <select value={chips.view} onChange={(e) => change({ view: e.target.value as View })} className={selectClass}>
+            {viewsFor(chips.what).map((v) => (
+              <option key={v} value={v}>
+                {VIEW_LABEL[v]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="mt-5">
+        {load.status === "loading" && <p className="text-dim">Looking…</p>}
+        {load.status === "ok" && <AskAnswer response={load.response} members={activeMembers} view={chips.view} />}
+        {load.status === "error" && <p className="text-dim">{load.message}</p>}
+        {load.status === "failed" && (
+          <p className="flex flex-wrap items-center gap-3 text-dim">
+            Muster did not answer.
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} className="underline">
+              Retry
+            </button>
+          </p>
+        )}
+      </div>
+
+      <footer className="mt-6 flex flex-wrap gap-4 border-t border-line pt-3 text-sm">
+        <button
+          type="button"
+          onClick={() => setMuted(!muted)}
+          className="underline underline-offset-2"
+        >
+          {muted ? "Wake Shlomi" : "Mute Shlomi"}
+        </button>
+        {tour.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              window.dispatchEvent(new Event(TOUR_EVENT));
+            }}
+            className="underline underline-offset-2"
+          >
+            Show me around
+          </button>
+        )}
+      </footer>
+    </Dialog>
+  );
+}

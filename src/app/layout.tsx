@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AskPanel } from "@/components/ask-panel";
 import { Monkey, MonkeyProvider } from "@/components/monkey";
 import { Nav, SettingsLink } from "@/components/nav";
 import { Palette } from "@/components/palette";
@@ -40,6 +41,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <MonkeyProvider muted={monkeyMuted} cheer={cheerFor(listSprints(), new Date())}>
           <ShellProvider demo={getMode() === "demo"} team={team}>
             <SampleLinkDialog />
+            <AskPanel members={members} meetings={palette} tickets={tickets} />
             <div className="lg:grid lg:min-h-screen lg:grid-cols-[224px_minmax(0,1fr)]">
               <aside className="bg-side text-side-ink">
                 <div className="flex flex-wrap items-center justify-between gap-y-2 p-4 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-y-0 lg:overflow-y-auto">

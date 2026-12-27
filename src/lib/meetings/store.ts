@@ -49,6 +49,9 @@ export const listLines = (meetingId: number) =>
 const point = (p: MeetingPoint): MeetingPoint => ({ ...p, auto: !!p.auto, done: !!p.done });
 export const listPoints = (meetingId: number) =>
   all<MeetingPoint>("SELECT * FROM meeting_point WHERE meetingId=? ORDER BY done, id", meetingId).map(point);
+/** Every voice and every to-do point, for Ask Shlomi. Read only. */
+export const listAllVoices = () => all<Voice>("SELECT * FROM voice ORDER BY id");
+export const listAllPoints = () => all<MeetingPoint>("SELECT * FROM meeting_point ORDER BY id").map(point);
 
 export type OpenPoint = MeetingPoint & { title: string; day: string; meetingKind: MeetingKind; who: string };
 /** What meetings left to do and nobody has ticked off yet, from the newest meeting back. */
