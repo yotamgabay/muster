@@ -135,6 +135,38 @@ describe("the meeting page does not wait for the model list", () => {
   });
 });
 
+describe("a LiteLLM problem shows next to the local models", () => {
+  it("says why LiteLLM is missing and offers Check again, with Write the summary still there", () => {
+    const check = vi.fn();
+    const partial: Offer = {
+      models: [{ id: "ollama:small:4b", name: "small:4b (this computer)" }],
+      problem: "Could not reach LiteLLM.",
+    };
+    const slots: unknown[] = [];
+    const page = render(
+      Summarise,
+      {
+        meetingId: 1,
+        job: null,
+        offer: partial,
+        onCheck: check,
+        preferred: "",
+        again: false,
+        unnamed: false,
+        from: "live" as const,
+      },
+      slots,
+    );
+    expect(text(page)).toContain("Could not reach LiteLLM.");
+    const all = elements(page);
+    const again = all.find((el) => el.type === Button && text(el.props.children) === "Check again")!;
+    expect(again).toBeDefined();
+    (again.props.onClick as () => void)();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(all.some((el) => el.type === Button && text(el.props.children) === "Write the summary")).toBe(true);
+  });
+});
+
 describe("the summary start is a route, not a server action", () => {
   it("exports no startSummary from the meeting actions", () => {
     expect(actions).not.toHaveProperty("startSummary");
