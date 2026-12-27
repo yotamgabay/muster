@@ -311,8 +311,14 @@ export function AskPanel({
     setSaid(null);
     setChips((c) => {
       const merged: Chips = { ...c, ...next };
-      // A sort is about work: "the longest one" with another subject asks for work.
-      if (merged.sort && !SORTABLE_WHATS.includes(merged.what)) merged.what = "work";
+      // A sort is about work. A subject that cannot be sorted, chosen now, drops the sort, so the choice sticks; a sort
+      // alone ("the longest one") with such a subject asks for work.
+      if (merged.sort && !SORTABLE_WHATS.includes(merged.what)) {
+        if (next.what !== undefined) {
+          merged.sort = null;
+          merged.limit = null;
+        } else merged.what = "work";
+      }
       return fix(merged);
     });
   };
