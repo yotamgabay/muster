@@ -23,6 +23,8 @@ const SEGMENT: Record<string, string> = {
   sick: PRESENCE_META.sick.bg,
   other: PRESENCE_META.other.bg,
 };
+/** A count's words for the chart: "in progress", not the internal "inProgress". Presence words pass through. */
+const countLabel = (k: string): string => (k in STATE_LABEL ? STATE_LABEL[k as State] : k);
 const SOURCE_FROM: Record<Part["source"], From | null> = { Jira: "jira", GitHub: "github", Muster: null };
 
 type Names = Map<number, string>;
@@ -274,18 +276,18 @@ function ChartBody({ answer, names }: { answer: Answer; names: Names }) {
                 <Bar
                   max={max}
                   label={`${name}: ${Object.entries(g.counts)
-                    .map(([k, v]) => `${v} ${k}`)
+                    .map(([k, v]) => `${v} ${countLabel(k)}`)
                     .join(", ")}`}
                   segments={Object.entries(g.counts).map(([k, v]) => ({
                     value: v,
                     color: SEGMENT[k] ?? "bg-dim",
-                    title: `${v} ${k}`,
+                    title: `${v} ${countLabel(k)}`,
                   }))}
                 />
                 <p className="tabular-nums text-dim">
                   {Object.entries(g.counts)
                     .filter(([, v]) => v > 0)
-                    .map(([k, v]) => `${v} ${k}`)
+                    .map(([k, v]) => `${v} ${countLabel(k)}`)
                     .join(" · ") || "none"}
                 </p>
               </div>
