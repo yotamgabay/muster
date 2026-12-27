@@ -363,7 +363,12 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   // A small local model does more harm than good here, and would take an hour over it.
   const correct = m.fix && remote;
   const done = corrected(saved);
-  const fixes = correct ? split(m.lines.filter((l) => !done.has(l.n)), FIX_CHARS) : [];
+  const fixes = correct
+    ? split(
+        m.lines.filter((l) => !done.has(l.n)),
+        FIX_CHARS,
+      )
+    : [];
   const parts = split(m.lines, remote ? REMOTE_PART_CHARS : PART_CHARS);
   // Kept correction rows are counted as done by the page, so they are counted in the total too.
   const kept = [...saved.keys()].filter((k) => k >= FIX_FROM).length;
