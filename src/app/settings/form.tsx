@@ -36,7 +36,7 @@ export function useAction() {
       after?.(r);
     });
   };
-  const runSync = async (name: string, action: () => Promise<Result>) => {
+  const runSync = async (name: string, action: () => Promise<Result>, onShown?: (r: Result) => void) => {
     const mine = ++latest.current;
     setWhich(name);
     setResult(null);
@@ -50,6 +50,7 @@ export function useAction() {
     if (mine === latest.current) {
       setResult(r);
       setWaiting("");
+      onShown?.(r);
     }
     // The times on Today and the data behind them changed.
     router.refresh();
@@ -133,7 +134,7 @@ export function SaveForm({
     const saveAndCheck = async () => {
       const saved = await runSync("save", () => action(data));
       after(saved);
-      if (saved.saved) onResult?.(await runSync("check", () => requestCheck("llm")));
+      if (saved.saved) await runSync("check", () => requestCheck("llm"), onResult);
     };
     void saveAndCheck();
   };

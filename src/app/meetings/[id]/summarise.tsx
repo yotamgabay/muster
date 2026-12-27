@@ -226,7 +226,8 @@ export function Summarise({
       {offer.problem && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="max-w-[70ch] text-dim">
-            <Explain text={offer.problem} />
+            {/* Called, not rendered: it keeps no state, and the sentence stays part of this page's own tree. */}
+            {Explain({ text: offer.problem })}
           </div>
           <Button disabled={busy || starting} onClick={onCheck}>
             Check again
