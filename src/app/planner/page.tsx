@@ -117,12 +117,11 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             </DialogButton>
             {unit !== "tickets" && (
               <DialogButton
-                label={unit === "days" ? "Ticket sizes" : "Point sizes"}
-                title={unit === "days" ? "How long do estimates take?" : "How many points should a ticket get?"}
+                label="Ticket sizes"
+                title="How long do estimates take?"
                 mark={<SourceMark from="jira" />}
                 variant="drawer"
               >
-                {unit === "points" && <p className="mb-3 text-sm text-dim">What each size has really taken</p>}
                 {sizes.length ? (
                   <ul className="divide-y divide-line">
                     {sizes.map((r) => {
@@ -139,7 +138,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                         <li key={r.points} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 py-2">
                           <span className="text-2xl font-medium tabular-nums">
                             {r.points}
-                            <span className="ml-1 text-sm font-normal text-dim">{unit === "days" ? "d" : "pt"}</span>
+                            <span className="ml-1 text-sm font-normal text-dim">d</span>
                           </span>
                           <span>
                             <span className="font-medium">{n < 5 ? `${fit}, on little evidence` : fit}</span>
@@ -164,7 +163,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             >
               <p className="max-w-[70ch]">
                 {hasHistory
-                  ? `The team should finish ${plan.low} to ${unit === "points" ? `${plan.high} points` : amount(plan.high, unit)}, most likely ${plan.likely}. This uses each person’s finished work over the last ${jiraDays(s.settings)} days and the days they are in.`
+                  ? `The team should finish ${plan.low} to ${amount(plan.high, unit)}, most likely ${plan.likely}. This uses each person’s finished work over the last ${jiraDays(s.settings)} days and the days they are in.`
                   : `No one has enough finished${unit === "tickets" ? "" : ", estimated"} work yet, so there is no team range.`}
               </p>
               {syncNote(s.settings) && <p className="mt-3 max-w-[70ch]">{syncNote(s.settings)}</p>}

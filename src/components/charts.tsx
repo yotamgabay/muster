@@ -99,7 +99,7 @@ function Columns({
 }
 
 /** A unit's plural words. */
-const UNIT_WORDS: Record<Unit, string> = { points: "points", days: "estimated days", tickets: "tickets" };
+const UNIT_WORDS: Record<Unit, string> = { days: "estimated days", tickets: "tickets" };
 const oneDecimal = (n: number) => Math.round(n * 10) / 10;
 
 /** Two separate charts: work done and median cycle time never share an axis. */
@@ -155,7 +155,7 @@ export function SizeChart({ rows, unit }: { rows: SizeRow[]; unit: Unit }) {
             <li key={r.points} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3">
               <span className="text-lg font-medium tabular-nums">
                 {r.points}
-                <span className="ml-1 text-sm font-normal text-dim">{unit === "days" ? "d" : "pt"}</span>
+                <span className="ml-1 text-sm font-normal text-dim">d</span>
               </span>
               <div>
                 <Bar
@@ -208,11 +208,8 @@ export function FinishedTable({
   names?: Map<number, string>;
   unit: Unit;
 }) {
-  const size = unit === "points" ? "Points" : unit === "days" ? "Estimate" : null;
-  const sizeOf = (f: IssueFlow) => {
-    if (unit === "points") return f.issue.points ?? "–";
-    return typeof f.issue.estimate === "number" ? `${oneDecimal(f.issue.estimate)}d` : "–";
-  };
+  const size = unit === "days" ? "Estimate" : null;
+  const sizeOf = (f: IssueFlow) => (typeof f.issue.estimate === "number" ? `${oneDecimal(f.issue.estimate)}d` : "–");
   const num = "whitespace-nowrap py-2 pl-3 text-right tabular-nums";
   const from: Record<string, From> = { Dev: reviewFrom(flows, "devDays"), Review: reviewFrom(flows, "reviewDays") };
   return (
@@ -379,7 +376,7 @@ export function LoadBar({
   unit: Unit;
 }) {
   const max = (scale ?? Math.max(load, high, 1)) * 1.05;
-  const work = unit === "points" ? `${load} points` : amount(load, unit);
+  const work = amount(load, unit);
   const text = `${work} of work, about ${likely} usually finished, ${high} at best`;
   return (
     <div role="img" aria-label={text} title={text} className="relative h-6">

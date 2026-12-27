@@ -21,7 +21,8 @@ const issue = (key: string, over: Partial<Issue>): Issue => ({
   status: "Done",
   statusCategory: "done",
   assigneeId: "j1",
-  points: 5,
+  points: null,
+  estimate: 5,
   createdAt: "2026-01-01T00:00:00Z",
   resolvedAt: null,
   sprintId: null,
@@ -29,7 +30,7 @@ const issue = (key: string, over: Partial<Issue>): Issue => ({
   ...over,
 });
 
-/** One 5 point issue finished every week for 8 weeks by member 1. */
+/** One issue estimated at 5 days, finished every week for 8 weeks by member 1. */
 function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot {
   const issues = [...extra],
     transitions: Transition[] = [];
@@ -72,12 +73,13 @@ function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot 
       summaryModel: "",
       wordsModel: "fast",
       llmModel: "",
+      estimateField: { id: "customfield_9", name: "Estimate" },
     },
   };
 }
 const range = { start: "2026-03-02", end: "2026-03-13", sprintId: 7 };
-const todo = (key: string, assigneeId: string | null, points: number | null) =>
-  issue(key, { status: "To Do", statusCategory: "todo", sprintId: 7, assigneeId, points });
+const todo = (key: string, assigneeId: string | null, estimate: number | null) =>
+  issue(key, { status: "To Do", statusCategory: "todo", sprintId: 7, assigneeId, estimate });
 
 describe("planSprint", () => {
   it("uses own history without focus, team average with it", () => {
@@ -129,14 +131,16 @@ describe("planSprint", () => {
       assigned: 21,
       basis: "own",
     };
-    expect(loadFacts(base, true)).toBe("21 assigned, usually 10");
-    expect(loadFacts({ ...base, assigned: 3 }, true)).toBe("3 assigned, usually 10");
-    expect(loadFacts({ ...base, assigned: 10 }, true)).toBe("10 assigned, usually 10");
-    expect(loadFacts({ ...base, basis: "team", assigned: 5 }, true)).toBe("5 assigned, team average 10");
+    expect(loadFacts(base, true, "days")).toBe("21 estimated days assigned, usually 10");
+    expect(loadFacts({ ...base, assigned: 3 }, true, "days")).toBe("3 estimated days assigned, usually 10");
+    expect(loadFacts({ ...base, assigned: 10 }, true, "days")).toBe("10 estimated days assigned, usually 10");
+    expect(loadFacts({ ...base, basis: "team", assigned: 5 }, true, "days")).toBe(
+      "5 estimated days assigned, team average 10",
+    );
     expect(loadFacts(base, false)).toBe("Usually 10");
     expect(loadFacts({ ...base, basis: "team" }, false)).toBe("Team average 10");
   });
-  it("keeps Away and No history yet, with assigned points beside them when above 0", () => {
+  it("keeps Away and No history yet, with assigned work beside them when above 0", () => {
     const none: MemberPlan = {
       memberId: 1,
       workingDays: 10,
@@ -147,12 +151,12 @@ describe("planSprint", () => {
       assigned: 4,
       basis: "none",
     };
-    expect(loadFacts(none, true)).toBe("4 assigned, no history yet");
-    expect(loadFacts({ ...none, assigned: 0 }, true)).toBe("No history yet");
+    expect(loadFacts(none, true, "days")).toBe("4 estimated days assigned, no history yet");
+    expect(loadFacts({ ...none, assigned: 0 }, true, "days")).toBe("No history yet");
     expect(loadFacts({ ...none, assigned: 4 }, false)).toBe("No history yet");
     const away = { ...none, basis: "own" as const, availableDays: 0, likely: 0, low: 0, high: 0 };
-    expect(loadFacts({ ...away, assigned: 2 }, true)).toBe("Away, 2 assigned");
-    expect(loadFacts({ ...away, assigned: 0 }, true)).toBe("Away");
+    expect(loadFacts({ ...away, assigned: 2 }, true, "days")).toBe("Away, 2 estimated days assigned");
+    expect(loadFacts({ ...away, assigned: 0 }, true, "days")).toBe("Away");
   });
   it("reduces capacity for days off and flags long absences", () => {
     const s = snap([member(1, "Ana")]);
@@ -178,8 +182,8 @@ describe("planSprint", () => {
       [
         ...extra,
         todo("S-8", "j1", 3),
-        issue("S-9", { sprintId: 7, points: null }),
-        issue("S-10", { sprintId: 8, points: null, status: "To Do", statusCategory: "todo" }),
+        issue("S-9", { sprintId: 7, estimate: null }),
+        issue("S-10", { sprintId: 8, estimate: null, status: "To Do", statusCategory: "todo" }),
       ],
     );
     const p = planSprint(s, range, now);
@@ -269,14 +273,24 @@ describe("overdue advice", () => {
 describe("loadWords", () => {
   const range = { low: 17, likely: 20, high: 22 };
   it.each([
-    [23, "S has about 3 points too many", "warn", "Sprint load is 1 point above the team's range"],
+    [23, "S has about 3 estimated days too many", "warn", "Sprint load is 1 estimated day above the team's range"],
     [22, "S is full", "good", "Sprint load is above the usual figure, still within the range"],
     [21, "S is full", "good", "Sprint load is above the usual figure, still within the range"],
     [20, "S is full", "good", "Sprint load matches the usual figure"],
-    [19, "S has room for about 1 point", "good", "Sprint load is below the usual figure, still within the range"],
-    [17, "S has room for about 3 points", "good", "Sprint load is below the usual figure, still within the range"],
-    [16, "S has room for about 4 points", "info", "Sprint has room for about 4 points"],
+    [
+      19,
+      "S has room for about 1 estimated day",
+      "good",
+      "Sprint load is below the usual figure, still within the range",
+    ],
+    [
+      17,
+      "S has room for about 3 estimated days",
+      "good",
+      "Sprint load is below the usual figure, still within the range",
+    ],
+    [16, "S has room for about 4 estimated days", "info", "Sprint has room for about 4 estimated days"],
   ])("load %i reads as %s", (load, verdict, tone, title) => {
-    expect(loadWords("S", load, range)).toEqual({ verdict, tone, title });
+    expect(loadWords("S", load, range, "days")).toEqual({ verdict, tone, title });
   });
 });

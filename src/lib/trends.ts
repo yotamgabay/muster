@@ -9,7 +9,7 @@ import type { IssueFlow, Snapshot } from "./types";
  */
 export interface TrendPoint {
   day: string;
-  /** Points finished per person in a full working week. Days off do not lower it. */
+  /** Work finished per person in a full working week. Days off do not lower it. */
   pace: number | null;
   /** Median working days from start to done. */
   task: number | null;

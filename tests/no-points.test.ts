@@ -3,12 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { sprintGap } from "@/app/planner/gap";
 import { TimeSpent } from "@/app/planner/time-spent";
-import { Burndown, LoadBar, WeeklyTrend } from "@/components/charts";
+import { Burndown, FinishedTable, LoadBar, WeeklyTrend } from "@/components/charts";
+import { Trends } from "@/components/trends";
 import { burndown, sprintHealth, sprintWords } from "@/lib/brief";
 import { readEstimate } from "@/lib/estimate";
-import { amount, sizing, statusDays, withoutPoints } from "@/lib/metrics";
+import { amount, memberStats, sizeTable, sizing, statusDays } from "@/lib/metrics";
 import { loadFacts, loadWords, planSprint } from "@/lib/planner";
-import type { Issue, MemberPlan, Snapshot, SprintPlan, Transition } from "@/lib/types";
+import type { Issue, IssueFlow, MemberPlan, Snapshot, SprintPlan, Transition } from "@/lib/types";
 import type { JiraConfig } from "../src/lib/sync/jira";
 import { fetchJira } from "../src/lib/sync/jira";
 
@@ -200,14 +201,12 @@ describe("sizing", () => {
     expect(sizing(s).unit).toBe("tickets");
   });
 
-  it("counts tickets when nothing is picked and no story points exist", () => {
+  it("counts tickets when nothing is picked, even if story points exist", () => {
     expect(sizing(snap({ issues: [issue("C-1")] })).unit).toBe("tickets");
-    expect(sizing(snap({ issues: [issue("C-1", { points: 3 })] })).unit).toBe("points");
+    expect(sizing(snap({ issues: [issue("C-1", { points: 3 })] })).unit).toBe("tickets");
   });
 
   it("writes each unit in words", () => {
-    expect(amount(1, "points")).toBe("1 point");
-    expect(amount(2, "points")).toBe("2 points");
     expect(amount(2.5, "days")).toBe("2.5 estimated days");
     expect(amount(1, "days")).toBe("1 estimated day");
     expect(amount(3, "tickets")).toBe("3 tickets");
@@ -333,6 +332,70 @@ describe("a sprint without points", () => {
     ].join("\n");
     expect(text).not.toMatch(/\bpoints?\b/i);
   });
+
+  it("counts a points-only team in tickets, with no point figure on any page", () => {
+    const pointsOnly = snap({
+      issues: [...finished, ...open].map((i) => ({ ...i, estimate: null, points: 8 })),
+      transitions: moves,
+      sprints: [sprint],
+    });
+    expect(sizing(pointsOnly).unit).toBe("tickets");
+    const plan = planSprint(pointsOnly, { start: d(19), end: d(23), sprintId: 7 }, now);
+    const person = plan.members[0] as MemberPlan;
+    const load = plan.assigned + plan.unassigned;
+    expect(load).toBe(open.length);
+    expect(burndown(pointsOnly, sprint, now)?.total).toBe(open.length);
+    const stats = memberStats(pointsOnly, d(6), d(11), now)[0];
+    expect(stats?.donePoints).toBe(stats?.doneIssues);
+    expect(sizeTable(pointsOnly, d(6), d(11))).toEqual([]);
+    // Strip SVG point lists first: they are coordinates, not a figure.
+    const bare = (html: string) => html.replace(/ points="[^"]*"/g, "");
+    const flow: IssueFlow & { doneDay: string } = {
+      issue: finished[0] as Issue,
+      memberId: 1,
+      pull: null,
+      devStartedAt: null,
+      blockedSince: null,
+      doneAt: at(6, 12),
+      devDays: 1,
+      reviewDays: 1,
+      cycleDays: 2,
+      ageDays: null,
+      doneDay: d(6),
+    };
+    const text = [
+      ...plan.advice.map((a) => `${a.title} ${a.detail}`),
+      loadFacts(person, true, "tickets"),
+      loadWords("S7", load, plan, "tickets").verdict,
+      loadWords("S7", load, plan, "tickets").title,
+      sprintWords("S7", plan, 3, "tickets").left,
+      bare(renderToStaticMarkup(createElement(LoadBar, { load, likely: 4, high: 5, over: false, unit: "tickets" }))),
+      bare(
+        renderToStaticMarkup(
+          createElement(Burndown, { total: 2, ideal: [2, 0], actual: [2], carry: 1, unit: "tickets" }),
+        ),
+      ),
+      bare(
+        renderToStaticMarkup(
+          createElement(WeeklyTrend, {
+            points: [{ weekStart: d(5), issues: 2, points: 4, medianCycle: 1 }],
+            unit: "tickets",
+          }),
+        ),
+      ),
+      bare(
+        renderToStaticMarkup(
+          createElement(Trends, {
+            points: [{ day: d(19), pace: 1, task: 2, review: 3, linked: false }],
+            name: "Team",
+            unit: "tickets",
+          }),
+        ),
+      ),
+      bare(renderToStaticMarkup(createElement(FinishedTable, { flows: [flow], unit: "tickets" }))),
+    ].join("\n");
+    expect(text).not.toMatch(/\bpoints?\b/i);
+  });
 });
 
 describe("sprintGap", () => {
@@ -377,10 +440,10 @@ describe("wording without points", () => {
     ...over,
   });
 
-  it("says estimated days and tickets, and plain numbers for points", () => {
+  it("says estimated days and tickets, and tickets when no unit is given", () => {
     expect(loadFacts(plan(), true, "days")).toBe("3 estimated days assigned, usually 4");
     expect(loadFacts(plan(), true, "tickets")).toBe("3 tickets assigned, usually 4");
-    expect(loadFacts(plan(), true)).toBe("3 assigned, usually 4");
+    expect(loadFacts(plan(), true)).toBe("3 tickets assigned, usually 4");
   });
 
   it("words the load in the unit it is counted in", () => {
@@ -403,7 +466,7 @@ describe("wording without points", () => {
       advice: [],
     };
     expect(sprintWords("S1", sprint, 0, "days").left).toBe("3 estimated days left and no working days to go.");
-    expect(sprintWords("S1", sprint, 0).left).toBe("3 points left and no working days to go.");
+    expect(sprintWords("S1", sprint, 0).left).toBe("3 tickets left and no working days to go.");
   });
 });
 
@@ -434,28 +497,26 @@ describe("Today's sprint card with stray story points", () => {
   const s = snap({ issues: [...finished, done, ...open], transitions: moves, sprints: [sprint] });
 
   it("counts tickets, not points, when no estimate field is picked", () => {
-    expect(sizing(withoutPoints(s)).unit).toBe("tickets");
+    expect(sizing(s).unit).toBe("tickets");
   });
 
   it("burns down tickets: the total is the ticket count and drops by 1 per finished ticket", () => {
-    const burn = burndown(withoutPoints(s), sprint, now);
+    const burn = burndown(s, sprint, now);
     expect(burn?.total).toBe(3);
     expect(burn?.actual[0]).toBe(3);
     expect(burn?.actual[1]).toBe(2);
-    expect(burndown(s, sprint, now)?.total).toBe(24);
   });
 
   it("plans the open tickets as the load", () => {
-    const plan = planSprint(withoutPoints(s), { start: d(19), end: d(23), sprintId: 7 }, now);
+    const plan = planSprint(s, { start: d(19), end: d(23), sprintId: 7 }, now);
     expect(plan.assigned + plan.unassigned).toBe(2);
   });
 
   it("words and draws the card with no points", () => {
-    const counted = withoutPoints(s);
-    const unit = sizing(counted).unit;
-    const plan = planSprint(counted, { start: d(19), end: d(23), sprintId: 7 }, now);
+    const unit = sizing(s).unit;
+    const plan = planSprint(s, { start: d(19), end: d(23), sprintId: 7 }, now);
     const load = plan.assigned + plan.unassigned;
-    const burn = burndown(counted, sprint, now);
+    const burn = burndown(s, sprint, now);
     const text = [
       sprintWords("S7", plan, 3, unit).left,
       renderToStaticMarkup(createElement(LoadBar, { load, likely: plan.likely, high: plan.high, over: false, unit })),
@@ -478,12 +539,7 @@ describe("Today's sprint card with stray story points", () => {
       issues: [issue("E-1", { estimate: 2, points: 8 })],
       settings: { ...snap().settings, estimateField: { id: "customfield_9", name: "Estimate" } },
     });
-    expect(sizing(withoutPoints(est)).unit).toBe("days");
-  });
-
-  it("does not change the snapshot it is given", () => {
-    withoutPoints(s);
-    expect(s.issues[0]?.points).toBe(8);
+    expect(sizing(est).unit).toBe("days");
   });
 });
 

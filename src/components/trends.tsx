@@ -7,8 +7,8 @@ import { type Series, TrendChart } from "./trend-chart";
 const MEASURES: { key: TrendKey; title: string; unit: string; note: string; up: string; down: string }[] = [
   {
     key: "pace",
-    title: "Points per week",
-    unit: "points",
+    title: "Tickets per week",
+    unit: "tickets",
     note: "Per person, days off left out",
     up: "Up from",
     down: "Down from",
@@ -32,7 +32,6 @@ const MEASURES: { key: TrendKey; title: string; unit: string; note: string; up: 
 ];
 
 const PACE: Record<Unit, { title: string; unit: string }> = {
-  points: { title: "Points per week", unit: "points" },
   days: { title: "Estimated days per week", unit: "estimated days" },
   tickets: { title: "Tickets per week", unit: "tickets" },
 };

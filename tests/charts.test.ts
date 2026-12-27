@@ -14,9 +14,9 @@ function points(n: number): WeekPoint[] {
   }));
 }
 
-/** For each chart (points, then cycle time), the class list of the date in every column; null where there is none. */
+/** For each chart (work done, then cycle time), the class list of the date in every column; null where there is none. */
 function labels(n: number): (string | null)[][] {
-  const html = renderToStaticMarkup(createElement(WeeklyTrend, { points: points(n), unit: "points" }));
+  const html = renderToStaticMarkup(createElement(WeeklyTrend, { points: points(n), unit: "tickets" }));
   return html
     .split("<ol")
     .slice(1)

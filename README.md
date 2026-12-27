@@ -19,7 +19,7 @@ Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitH
 | **Sprint** | What is assigned, what each person usually finishes, and what should change? |
 | **Reviews** | How fast is code review from GitHub, where does the time wait, who reviews whose work, and what took longest? |
 | **Meetings** | Who said what, what was agreed, and what should change? |
-| **Team** | Is the team getting faster or slower? Trends for work finished (points, your estimate field, or ticket counts), ticket time and review time. |
+| **Team** | Is the team getting faster or slower? Trends for work finished (your estimate field, or ticket counts), ticket time and review time. |
 | **A person's page** | How are they doing against their own past, and what should we talk about in our 1:1? |
 
 <picture>
@@ -131,7 +131,7 @@ The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/par
 | Development time | From the first move into a development status until the pull request is ready for review, so draft time counts here. Without a linked pull request, until the first move into a review status |
 | Review time | From the pull request opening (for a draft, from when it is first marked ready) until it merges. Without a linked pull request, Jira's review status is used |
 | Ticket time | From the first move into a development status until done |
-| Capacity | Work finished per available day (points, days from your estimate field, or ticket counts), times the days that person is in during the sprint |
+| Capacity | Work finished per available day (days from your estimate field, or ticket counts), times the days that person is in during the sprint |
 | Trends | One reading a week, each covering the previous four weeks |
 
 Durations are in working days. Weekends, team holidays and the person's own days off don't count.

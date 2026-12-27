@@ -7,14 +7,14 @@ import { TeamTabs } from "@/components/team-tabs";
 import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
-import { issueFlows, memberStats, sizing, weeklyTrend, withoutPoints } from "@/lib/metrics";
+import { issueFlows, memberStats, sizing, weeklyTrend } from "@/lib/metrics";
 import { finishedIn, lastDays, parseDays, partialNote, type Search } from "./shared";
 
 export const metadata: Metadata = { title: "Delivery times" };
 
 export default async function FlowPage({ searchParams }: { searchParams: Promise<Search> }) {
   const days = parseDays((await searchParams).days);
-  const s = withoutPoints(loadSnapshot());
+  const s = loadSnapshot();
   const { start, end } = lastDays(days);
   const partial = partialNote(days, s.settings);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));

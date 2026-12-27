@@ -128,7 +128,7 @@ it("trends: notes sit behind the i mark, and up, down and steady show as arrows"
     createElement(Trends, {
       points: trendPoints({ pace: 2, task: 2, review: 2 }, { pace: 2, task: 3, review: 1 }),
       name: "Team",
-      unit: "points",
+      unit: "tickets",
     }),
   );
   expect(count(html, "From start to done")).toBe(1);

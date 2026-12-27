@@ -22,7 +22,8 @@ function snap(tasks: { day: string; points: number; length: number }[], over: Pa
     status: "Done",
     statusCategory: "done" as const,
     assigneeId: "j1",
-    points: t.points,
+    points: null,
+    estimate: t.points,
     createdAt: at(t.day),
     resolvedAt: null,
     sprintId: null,
@@ -60,6 +61,7 @@ function snap(tasks: { day: string; points: number; length: number }[], over: Pa
       summaryModel: "",
       wordsModel: "fast",
       llmModel: "",
+      estimateField: { id: "customfield_9", name: "Estimate" },
     },
     ...over,
   };

@@ -403,7 +403,7 @@ it("copies the date, headcount, sprint and work as plain text", () => {
       dateLine(7),
       "",
       "3 of 3 in, 0 away, 0 not marked.",
-      "S1 is on track. 14 points left and 3 working days to go.",
+      "S1 is on track. 14 tickets left and 3 working days to go.",
       "",
       "Needs attention:",
       "- A-1 Thing: Blocked for 2 days.",
@@ -478,7 +478,7 @@ it("words the sprint line for a plan with no basis, and for no working days left
   } as unknown as SprintPlan;
   expect(sprintWords("S1", none, 4).title).toBe("S1 is running");
   const one = { assigned: 1, unassigned: 0, likely: 4, high: 5, members: [{ basis: "own" }] } as unknown as SprintPlan;
-  expect(sprintWords("S1", one, 0).left).toBe("1 point left and no working days to go.");
+  expect(sprintWords("S1", one, 0).left).toBe("1 ticket left and no working days to go.");
 });
 
 const grouped = (id: number, name: string, groupName: string, over: Partial<Member> = {}): Member => ({
