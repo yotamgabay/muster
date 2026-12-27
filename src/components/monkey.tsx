@@ -366,8 +366,10 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
 
   // A click on the face closes an open card, or else opens the heads-up.
   const onFace = () => {
-    if (talk !== null) setTalk(null);
-    else if (headsUp) setTalk({ kind: "heads", item: headsUp });
+    if (talk !== null) {
+      setTalk(null);
+      if (!headsUp) box.current?.focus();
+    } else if (headsUp) setTalk({ kind: "heads", item: headsUp });
   };
 
   const mute = () => {
@@ -471,7 +473,7 @@ export function HeadsUpBubble({
     <div
       role="status"
       data-note=""
-      className="pointer-events-auto absolute right-0 top-full z-40 mt-2 max-h-[60vh] w-64 max-w-[calc(100vw-2rem)] overflow-auto break-words rounded-[10px] border border-line bg-panel p-3 text-left text-sm text-ink shadow-card"
+      className="pointer-events-auto absolute left-0 top-full z-40 mt-2 max-h-[60vh] w-64 max-w-[calc(100vw-2rem)] overflow-auto break-words rounded-[10px] border border-line bg-panel p-3 text-left text-sm text-ink shadow-card"
     >
       <p>{item.text}</p>
       {/* Keyed by item, so a clicked link keeps its own address when the tour moves on. The rest stays in place, so

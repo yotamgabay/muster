@@ -182,6 +182,16 @@ it("focus moves to the box before Ask Shlomi from a heads-up opens the panel", (
   expect(hooks.slots[0]).toBeNull();
 });
 
+it("focus moves to the box when the face closes a tour with no heads-up", () => {
+  const talk = { kind: "tour", items: [item("a"), item("b")], at: 0 };
+  context({ headsUp: null });
+  const tree = render([talk, { current: null }]);
+  const face = kids(tree)[0] as { props: { onClick: () => void } };
+  face.props.onClick();
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(hooks.slots[0]).toBeNull();
+});
+
 it("shows the spark dot on his face, labelled, and no card until it is clicked", () => {
   context({ headsUp: item("a") });
   const tree = render([null, { current: null }]);
