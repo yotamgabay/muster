@@ -166,6 +166,10 @@ export interface TicketItem extends Base {
   state: State;
   /** Working days since the last update. Only with quietDays. */
   quiet?: number;
+  /** When Jira last changed the ticket. null for data synced before it was kept. */
+  updated?: string | null;
+  /** The linked pull request, when there is one. */
+  pull?: { title: string; url: string };
 }
 export interface PullItem extends Base {
   kind: "pull";
@@ -398,6 +402,8 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         status: issue.status,
         state,
         ...(quiet === null ? {} : { quiet }),
+        updated: issue.updatedAt ?? null,
+        ...(f.pull ? { pull: { title: f.pull.title, url: f.pull.url } } : {}),
       });
     }
     if (unknown > 0) notes.push({ code: "unknownUpdate", count: unknown });

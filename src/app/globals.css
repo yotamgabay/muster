@@ -154,6 +154,21 @@ main > :not(header, dialog, [data-shlomi]) {
   }
 }
 
+/* Ask Shlomi's rows come in one after another; --i is the row's place (see components/ask-answer.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .ask-row {
+    animation: ask-row-in 0.3s ease-out;
+    animation-delay: calc(var(--i, 0) * 40ms);
+    animation-fill-mode: backwards;
+  }
+}
+@keyframes ask-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 /* The part of the page the monkey's tip is about. */
 [data-tip-on] {
   outline: 2px solid var(--color-accent);

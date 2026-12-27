@@ -1,8 +1,9 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { CopyButton } from "@/app/standup/copy";
 import type { Answer, Item, Note, State, View } from "@/lib/ask";
 import type { Part, Response } from "@/lib/ask-panel";
-import { formatDay } from "@/lib/dates";
+import { formatDay, toDay } from "@/lib/dates";
 import type { ReviewFigures } from "@/lib/types";
 import { Bar } from "./charts";
 import { type From, SourceMark } from "./source";
@@ -85,12 +86,12 @@ function Ref({ href, children }: { href: string; children: ReactNode }) {
 /** "quiet 4 working days": whole days only, so a fraction never shows. */
 const quietText = (days: number): string => `quiet ${Math.floor(days)} working days`;
 
-/** One item as a line of text, with its link. */
-function ItemLine({ item }: { item: Item }) {
+/** One item as a line of text. With `linked`, its words are links; in a row's summary they are plain text. */
+function ItemLine({ item, linked = true }: { item: Item; linked?: boolean }) {
   if (item.kind === "ticket") {
     return (
       <>
-        <Ref href={item.url}>{item.key}</Ref> {item.title}
+        {linked ? <Ref href={item.url}>{item.key}</Ref> : item.key} {item.title}
         <span className="text-dim">
           {" "}
           · {STATE_LABEL[item.state]}, {item.status}
@@ -102,7 +103,7 @@ function ItemLine({ item }: { item: Item }) {
   if (item.kind === "pull") {
     return (
       <>
-        <Ref href={item.url}>{item.title}</Ref>
+        {linked ? <Ref href={item.url}>{item.title}</Ref> : item.title}
         <span className="text-dim">
           {" "}
           · {STATE_LABEL[item.state]}
@@ -118,16 +119,21 @@ function ItemLine({ item }: { item: Item }) {
         {item.text}
         <span className="text-dim">
           {" "}
-          · {item.done ? "done" : "open"} · from <Link href={`/meetings/${item.meetingId}`}>{item.title}</Link>
+          · {item.done ? "done" : "open"} · from{" "}
+          {linked ? <Link href={`/meetings/${item.meetingId}`}>{item.title}</Link> : item.title}
         </span>
       </>
     );
   }
   return (
     <>
-      <Link href={`/meetings/${item.meetingId}`} className="font-medium underline underline-offset-2">
-        {item.title}
-      </Link>
+      {linked ? (
+        <Link href={`/meetings/${item.meetingId}`} className="font-medium underline underline-offset-2">
+          {item.title}
+        </Link>
+      ) : (
+        item.title
+      )}
       {item.tasks.length > 0 && <span className="text-dim"> · {item.tasks.length} to do</span>}
     </>
   );
@@ -156,16 +162,119 @@ function noteKey(n: Note): string {
 const nameOf = (names: Names, id: number | null): string =>
   id === null ? "Nobody" : (names.get(id) ?? "Former member");
 
-/** Items grouped by person in name order, "Nobody" last. Keeps the order the engine gave. */
-function byPerson(items: Item[], names: Names): [string, Item[]][] {
-  const out = new Map<string, Item[]>();
-  for (const i of items) {
-    const key = i.memberId === null ? "" : nameOf(names, i.memberId);
-    const list = out.get(key);
-    if (list) list.push(i);
-    else out.set(key, [i]);
+/** The row's place in its list, for the fade-in delay (see `.ask-row` in globals.css). */
+const rowStyle = (place: number): CSSProperties => ({ "--i": Math.min(place, 12) }) as CSSProperties;
+
+/** The first `limit` rows, and the open one even when it is past them, so a row a follow-up opened always shows. */
+function firstRows<T>(list: T[], limit: number, keyOf: (t: T) => string, openId?: string): T[] {
+  const extra = openId === undefined ? [] : list.slice(limit).filter((t) => keyOf(t) === openId);
+  return [...list.slice(0, limit), ...extra];
+}
+
+/** The facts under an opened row: the status, who, when, and for a ticket its last update and pull request. */
+function Facts({ item, names }: { item: Item; names: Names }) {
+  if (item.kind === "meeting") {
+    return (
+      <div className="grid gap-1">
+        {item.day && <p>{formatDay(item.day)}</p>}
+        {item.tasks.length > 0 && (
+          <ul className="grid gap-1">
+            {item.tasks.map((t) => (
+              <li key={t.pointId}>{`${t.text} · ${t.done ? "done" : "open"}${t.who ? ` · ${t.who}` : ""}`}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
   }
-  return [...out.entries()].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
+  if (item.kind === "task") {
+    return (
+      <>
+        {item.day && <p>{`Meeting day: ${formatDay(item.day)}`}</p>}
+        <p>{`Status: ${item.done ? "done" : "open"}${item.who ? ` · Owner: ${item.who}` : ""}`}</p>
+      </>
+    );
+  }
+  if (item.kind === "presence") return null;
+  const person = item.memberId === null ? null : nameOf(names, item.memberId);
+  const verb =
+    item.state === "finished"
+      ? item.kind === "pull"
+        ? "Merged"
+        : "Finished"
+      : item.kind === "pull"
+        ? "Opened"
+        : item.state === "blocked"
+          ? "Blocked since"
+          : "Started";
+  const updated =
+    item.kind === "ticket" && item.updated && Number.isFinite(Date.parse(item.updated))
+      ? formatDay(toDay(new Date(item.updated)))
+      : null;
+  return (
+    <div className="grid gap-1">
+      <p>{`Status: ${item.kind === "ticket" ? item.status : STATE_LABEL[item.state]}`}</p>
+      {person && <p>{`Person: ${person}`}</p>}
+      {item.day && <p>{`${verb} ${formatDay(item.day)}`}</p>}
+      {item.quiet !== undefined && <p>{quietText(item.quiet)}</p>}
+      {updated && <p>{`Last updated ${updated}`}</p>}
+      {item.kind === "ticket" && item.pull && (
+        <p>
+          Pull request: <Ref href={item.pull.url}>{item.pull.title}</Ref>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The actions under an opened row. The copy link is only for a real https address, never a sample one. */
+function Actions({ item }: { item: Item }) {
+  if (item.kind === "task" || item.kind === "meeting") {
+    return (
+      <Link href={`/meetings/${item.meetingId}`} className="font-medium underline underline-offset-2">
+        Open meeting
+      </Link>
+    );
+  }
+  if (item.kind === "ticket" || item.kind === "pull") {
+    return (
+      <>
+        <Ref href={item.url}>{item.kind === "ticket" ? "Open in Jira" : "Open in GitHub"}</Ref>
+        {/^https:\/\//.test(item.url) && <CopyButton text={item.url} label="Copy link" />}
+      </>
+    );
+  }
+  return null;
+}
+
+/**
+ * A ticket, pull request, task or meeting row: its line, and when opened, its facts and actions.
+ * `open` shows it already open (a follow-up points at it).
+ */
+function ItemRow({ item, names, open }: { item: Item; names: Names; open: boolean }) {
+  return (
+    <details data-row={itemKey(item)} open={open} className="min-w-0">
+      <summary className="cursor-pointer break-words">
+        <ItemLine item={item} linked={false} />
+      </summary>
+      <div className="mt-1 grid gap-2 pl-4 text-sm text-dim">
+        <Facts item={item} names={names} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Actions item={item} />
+        </div>
+      </div>
+    </details>
+  );
+}
+
+/** One row of a list: presence stays a plain line; the others open. */
+function Row({ item, names, openId }: { item: Item; names: Names; openId?: string }) {
+  if (item.kind === "presence") return <ItemLine item={item} />;
+  return <ItemRow item={item} names={names} open={itemKey(item) === openId} />;
+}
+
+function noteSentenceList(answer: Answer, source: string, names: Names): ReactNode {
+  return answer.notes.map((n) => <li key={noteKey(n)}>{noteSentence(n, source, names)}</li>);
 }
 
 function reviewLine(r: ReviewFigures): string {
@@ -205,11 +314,7 @@ function Heading({ part, range, names }: { part: Part; range: string; names: Nam
       </h3>
       <p className="text-sm text-dim">{datesLine(part.answer, range)}</p>
       {part.answer.notes.length > 0 && (
-        <ul className="mt-2 grid gap-1 text-sm text-dim">
-          {part.answer.notes.map((n) => (
-            <li key={noteKey(n)}>{noteSentence(n, part.source, names)}</li>
-          ))}
-        </ul>
+        <ul className="mt-2 grid gap-1 text-sm text-dim">{noteSentenceList(part.answer, part.source, names)}</ul>
       )}
     </div>
   );
@@ -220,17 +325,17 @@ function isEmpty(answer: Answer): boolean {
   return answer.items.length === 0 && (answer.reviews === null || answer.reviews.rows.length === 0);
 }
 
-function ListBody({ answer, names }: { answer: Answer; names: Names }) {
-  const shown = answer.items.slice(0, ROWS);
+function ListBody({ answer, names, openId }: { answer: Answer; names: Names; openId?: string }) {
+  const shown = firstRows(answer.items, ROWS, itemKey, openId);
   const more = answer.items.length - shown.length;
   // Meetings belong to no one person, so they are one plain list.
   if (answer.query.what === "meetings") {
     return (
       <>
         <ul className="mt-3 grid gap-1 text-sm">
-          {shown.map((i) => (
-            <li key={itemKey(i)}>
-              <ItemLine item={i} />
+          {shown.map((i, n) => (
+            <li key={itemKey(i)} className="ask-row" style={rowStyle(n)}>
+              <Row item={i} names={names} openId={openId} />
             </li>
           ))}
         </ul>
@@ -238,23 +343,39 @@ function ListBody({ answer, names }: { answer: Answer; names: Names }) {
       </>
     );
   }
+  let place = 0;
   return (
     <>
       {byPerson(shown, names).map(([name, items]) => (
         <section key={name || "nobody"} className="mt-3">
           <h4 className="text-sm font-medium">{name || "Nobody"}</h4>
           <ul className="mt-1 grid gap-1 text-sm">
-            {items.map((i) => (
-              <li key={itemKey(i)}>
-                <ItemLine item={i} />
-              </li>
-            ))}
+            {items.map((i) => {
+              const n = place++;
+              return (
+                <li key={itemKey(i)} className="ask-row" style={rowStyle(n)}>
+                  <Row item={i} names={names} openId={openId} />
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}
       {more > 0 && <p className="mt-2 text-sm text-dim">and {more} more</p>}
     </>
   );
+}
+
+/** Items grouped by person in name order, "Nobody" last. Keeps the order the engine gave. */
+function byPerson(items: Item[], names: Names): [string, Item[]][] {
+  const out = new Map<string, Item[]>();
+  for (const i of items) {
+    const key = i.memberId === null ? "" : nameOf(names, i.memberId);
+    const list = out.get(key);
+    if (list) list.push(i);
+    else out.set(key, [i]);
+  }
+  return [...out.entries()].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
 }
 
 function ReviewList({ rows, names }: { rows: ReviewFigures[]; names: Names }) {
@@ -354,61 +475,69 @@ function sideColumns(parts: Part[], names: Names): Column[] {
   return cols;
 }
 
-function SideBySide({ parts, names }: { parts: Part[]; names: Names }) {
+function SideBySide({ parts, names, openId }: { parts: Part[]; names: Names; openId?: string }) {
   const columns = sideColumns(parts, names);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {columns.map((col) => (
-        <section key={col.id ?? "nobody"} className="min-w-0">
-          <h4 className="text-sm font-medium">{col.id === null ? "Nobody" : nameOf(names, col.id)}</h4>
-          {parts.map((p) => {
-            const all = p.answer.items.filter((i) => i.memberId === col.id);
-            const mine = all.slice(0, ROWS);
-            const more = all.length - mine.length;
-            const review = p.answer.reviews?.rows.find((r) => r.memberId === col.id);
-            return (
-              <div key={p.source} className="mt-1">
-                <p className="text-xs text-dim">{`From ${p.source}`}</p>
-                {review && <p className="text-sm tabular-nums">{reviewLine(review)}</p>}
-                {mine.length === 0 ? (
-                  !review && <p className="text-sm text-dim">Nothing here.</p>
-                ) : (
-                  <ul className="grid gap-1 text-sm">
-                    {mine.map((i) => (
-                      <li key={itemKey(i)}>
-                        <ItemLine item={i} />
-                      </li>
-                    ))}
-                    {more > 0 && <li className="text-dim">and {more} more</li>}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </section>
-      ))}
+      {columns.map((col) => {
+        let place = 0;
+        return (
+          <section key={col.id ?? "nobody"} className="min-w-0">
+            <h4 className="text-sm font-medium">{col.id === null ? "Nobody" : nameOf(names, col.id)}</h4>
+            {parts.map((p) => {
+              const all = p.answer.items.filter((i) => i.memberId === col.id);
+              const mine = firstRows(all, ROWS, itemKey, openId);
+              const more = all.length - mine.length;
+              const review = p.answer.reviews?.rows.find((r) => r.memberId === col.id);
+              return (
+                <div key={p.source} className="mt-1">
+                  <p className="text-xs text-dim">{`From ${p.source}`}</p>
+                  {review && <p className="text-sm tabular-nums">{reviewLine(review)}</p>}
+                  {mine.length === 0 ? (
+                    !review && <p className="text-sm text-dim">Nothing here.</p>
+                  ) : (
+                    <ul className="grid gap-1 text-sm">
+                      {mine.map((i) => {
+                        const n = place++;
+                        return (
+                          <li key={itemKey(i)} className="ask-row" style={rowStyle(n)}>
+                            <Row item={i} names={names} openId={openId} />
+                          </li>
+                        );
+                      })}
+                      {more > 0 && <li className="text-dim">and {more} more</li>}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
     </div>
   );
 }
 
 /** Timeline: rows by day, each with the person's name and its source. Parts merge by day. */
-function Timeline({ parts, names }: { parts: Part[]; names: Names }) {
+function Timeline({ parts, names, openId }: { parts: Part[]; names: Names; openId?: string }) {
   const all = parts
     .flatMap((p) => p.answer.items.map((item) => ({ item, source: p.source })))
     .sort((a, b) => (a.item.day ?? "").localeCompare(b.item.day ?? "") || a.source.localeCompare(b.source));
-  const rows = all.slice(0, ROWS * parts.length);
+  const rows = firstRows(all, ROWS * parts.length, ({ item }) => itemKey(item), openId);
   return (
     <>
       <ol className="mt-3 grid gap-1 text-sm">
-        {rows.map(({ item, source }) => (
-          <li key={`${source}-${itemKey(item)}`} className="flex flex-wrap gap-x-3">
+        {rows.map(({ item, source }, n) => (
+          <li key={`${source}-${itemKey(item)}`} className="ask-row flex flex-wrap gap-x-3" style={rowStyle(n)}>
             <span className="whitespace-nowrap tabular-nums text-dim">
               {item.day ? formatDay(item.day) : "No date"}
             </span>
-            {item.kind !== "meeting" && <span className="font-medium">{nameOf(names, item.memberId)}</span>}
-            <span className="min-w-0">
-              <ItemLine item={item} />
-            </span>
+            {item.kind !== "meeting" && (
+              <span className="w-36 shrink-0 truncate font-medium">{nameOf(names, item.memberId)}</span>
+            )}
+            <div className="min-w-0 flex-1">
+              <Row item={item} names={names} openId={openId} />
+            </div>
             <span className="text-xs text-dim">{source}</span>
           </li>
         ))}
@@ -420,16 +549,18 @@ function Timeline({ parts, names }: { parts: Part[]; names: Names }) {
 
 /**
  * The answer, from ready-made pieces. Every part says where it comes from: Jira, GitHub or Muster.
- * Presentational: nothing is fetched here.
+ * `openId` is the row to show open (see `itemKey`). Presentational: nothing is fetched here.
  */
 export function AskAnswer({
   response,
   members,
   view,
+  openId,
 }: {
   response: Response;
   members: { id: number; name: string }[];
   view: View;
+  openId?: string;
 }) {
   const names: Names = new Map(members.map((m) => [m.id, m.name] as const));
   const { period, parts } = response;
@@ -449,13 +580,13 @@ export function AskAnswer({
               ) : p.answer.query.what === "reviews" ? (
                 <ReviewList rows={p.answer.reviews?.rows ?? []} names={names} />
               ) : (
-                <ListBody answer={p.answer} names={names} />
+                <ListBody answer={p.answer} names={names} openId={openId} />
               )}
               {isEmpty(p.answer) && <p className="text-dim">{emptyText(openOnly(p.answer))}</p>}
             </section>
           ))}
-      {view === "sideBySide" && <SideBySide parts={parts} names={names} />}
-      {view === "timeline" && <Timeline parts={parts} names={names} />}
+      {view === "sideBySide" && <SideBySide parts={parts} names={names} openId={openId} />}
+      {view === "timeline" && <Timeline parts={parts} names={names} openId={openId} />}
       {combined && parts.every((p) => isEmpty(p.answer)) && (
         <p className="text-dim">{emptyText(parts.every((p) => openOnly(p.answer)))}</p>
       )}
