@@ -12,7 +12,15 @@ import {
   type RawPull,
   toActivity,
 } from "../src/lib/sync/github";
-import { buildJql, currentSprint, fetchJira, findFields, type JiraConfig, toTransitions } from "../src/lib/sync/jira";
+import {
+  buildJql,
+  currentSprint,
+  fetchJira,
+  findFields,
+  type JiraConfig,
+  toSprint,
+  toTransitions,
+} from "../src/lib/sync/jira";
 import { githubGraphqlUrl, normalizeGithubHost, normalizeJiraSite, normalizeRepo } from "../src/lib/sync/validate";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -147,6 +155,24 @@ describe("jira", () => {
     });
     expect(currentSprint([s(1, "closed", "a"), s(2, "future", "c"), s(3, "future", "b")])?.id).toBe(3);
     expect(currentSprint([s(1, "closed", "b"), s(2, "closed", "a")])?.id).toBe(1);
+  });
+
+  it("keeps when a sprint was completed, as well as its planned end", () => {
+    const raw = {
+      id: 1,
+      name: "S1",
+      state: "closed",
+      startDate: "2026-01-07T00:00:00.000Z",
+      endDate: "2026-01-30T00:00:00.000Z",
+    };
+    expect(toSprint({ ...raw, completeDate: "2026-01-12T09:00:00.000+0000" })).toEqual({
+      id: 1,
+      name: "S1",
+      state: "closed",
+      startAt: "2026-01-07T00:00:00.000Z",
+      endAt: "2026-01-30T00:00:00.000Z",
+      completedAt: "2026-01-12T09:00:00.000Z",
+    });
   });
 
   it("keeps status changes only", () => {

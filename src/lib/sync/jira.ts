@@ -34,6 +34,7 @@ export interface RawSprint {
   state?: string;
   startDate?: string;
   endDate?: string;
+  completeDate?: string;
 }
 export interface RawFields {
   summary?: string;
@@ -77,7 +78,14 @@ export function findFields(fields: { id: string; name?: string; schema?: { custo
 export function toSprint(s: RawSprint): Sprint | null {
   const state = s.state?.toLowerCase();
   if (typeof s.id !== "number" || (state !== "active" && state !== "future" && state !== "closed")) return null;
-  return { id: s.id, name: s.name ?? `Sprint ${s.id}`, state, startAt: toIso(s.startDate), endAt: toIso(s.endDate) };
+  return {
+    id: s.id,
+    name: s.name ?? `Sprint ${s.id}`,
+    state,
+    startAt: toIso(s.startDate),
+    endAt: toIso(s.endDate),
+    completedAt: toIso(s.completeDate),
+  };
 }
 
 /** The active sprint, else the next future one, else the last closed one. */

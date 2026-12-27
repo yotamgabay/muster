@@ -250,11 +250,16 @@ export interface ReviewPeriods {
 export function reviewPeriods(s: Snapshot, now: Date): ReviewPeriods {
   const today = toDay(now);
   const closed = s.sprints
-    .flatMap((x) =>
-      x.state === "closed" && x.startAt && x.endAt
-        ? [{ name: x.name, start: toDay(new Date(x.startAt)), end: toDay(new Date(x.endAt)) }]
-        : [],
-    )
+    .flatMap((x) => {
+      if (x.state !== "closed" || !x.startAt || !x.endAt) return [];
+      // A sprint closed early ends when it was completed, and never after today:
+      // data synced before completion dates were kept has none.
+      const planned = toDay(new Date(x.endAt));
+      const done = x.completedAt ? toDay(new Date(x.completedAt)) : planned;
+      const end = [planned, done, today].reduce((a, b) => (b < a ? b : a));
+      const startDay = toDay(new Date(x.startAt));
+      return [{ name: x.name, start: startDay < end ? startDay : end, end }];
+    })
     .sort((a, b) => b.end.localeCompare(a.end));
 
   const windowStart = addDays(today, 1 - PERIOD_DAYS);
