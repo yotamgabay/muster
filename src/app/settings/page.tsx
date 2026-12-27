@@ -341,7 +341,7 @@ export default function Page() {
           { id: "data", label: "Data", content: <DataPanel mode={mode} /> },
         ]}
       />
-      <Panel title="Monkey helper">
+      <Panel title="Monkey helper" className="mt-6">
         <MonkeySwitch />
       </Panel>
       <UpdatePanel />
