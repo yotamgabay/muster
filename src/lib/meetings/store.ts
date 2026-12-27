@@ -506,10 +506,17 @@ export function ownerWarning(meetingId: number): string {
     `To keep the ${n === 1 ? "owner" : "owners"}, name ${many ? "those voices" : "that voice"} under Who is who? on the Summary tab first.`,
   ].join(" ");
 }
-export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text: string }[]) {
+/** Changes words of lines. A note whose part holds a changed line was made from the old words, so it goes too. */
+export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text: string }[]): number[] {
   const d = db(mode);
   const q = d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=?");
-  tx(d, () => {
-    for (const l of lines) q.run(l.text, meetingId, l.n);
-  });
+  const drop = d.prepare(
+    "DELETE FROM summary_part WHERE meetingId=? AND n<? AND n<=? AND json_extract(value,'$.to')>=? RETURNING n",
+  );
+  return tx(d, () =>
+    lines.flatMap((l) => {
+      q.run(l.text, meetingId, l.n);
+      return drop.all(meetingId, FIX_FROM, l.n, l.n).map((r) => Number(r.n));
+    }),
+  );
 }

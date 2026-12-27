@@ -1135,6 +1135,56 @@ describe("LiteLLM", () => {
     expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
   });
+  it("Go on with LiteLLM writes again the notes whose words it corrected", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: ["פתחתי פול ריקווסט אתמול", "בסדר גמור"].map((text, i) => ({ voice: i, at: i * 5, text })),
+      seconds: 10,
+    });
+    reply = (a) => (a.text.startsWith("Notes:") ? 500 : PART);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed" });
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return FINAL;
+      if (a.system.startsWith("You correct")) {
+        return JSON.stringify({ lines: [{ line: 1, text: "פתחתי pull request אתמול" }] });
+      }
+      return PART;
+    };
+    asked = [];
+    expect(await summaries.startSummary(id, "litellm:team/chat", false, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    const part = asked.find((a) => !a.system.startsWith("You correct") && !a.text.startsWith("Notes:"));
+    expect(part?.text).toContain("pull request");
+    expect(asked.at(-1)?.text.startsWith("Notes:")).toBe(true);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
+  it("Go on with LiteLLM keeps the notes when its correction changes no words", async () => {
+    const heard = ["פתחתי פול ריקווסט אתמול", "בסדר גמור"];
+    for (const answer of [{ lines: [] }, { lines: [{ line: 1, text: heard[0] }] }]) {
+      const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+      store.saveTranscript("live", id, {
+        voices: ["Speaker 1", "Speaker 2"],
+        lines: heard.map((text, i) => ({ voice: i, at: i * 5, text })),
+        seconds: 10,
+      });
+      reply = (a) => (a.text.startsWith("Notes:") ? 500 : PART);
+      await summaries.startSummary(id, "ollama:small:4b", true, "live");
+      await settled(id);
+      reply = (a) => {
+        if (a.text.startsWith("Notes:")) return FINAL;
+        if (a.system.startsWith("You correct")) return JSON.stringify(answer);
+        return PART;
+      };
+      asked = [];
+      expect(await summaries.startSummary(id, "litellm:team/chat", false, "live")).toMatchObject({ ok: true });
+      await settled(id);
+      const notCorrection = asked.filter((a) => !a.system.startsWith("You correct"));
+      expect(notCorrection.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
+    }
+  });
   it("Go on with a local model keeps the saved parts and asks only for the lines between them", async () => {
     const id = await add(80);
     const speakers = Array.from({ length: 20 }, (_, i) => (i % 2 ? "Dana" : "S1"));
