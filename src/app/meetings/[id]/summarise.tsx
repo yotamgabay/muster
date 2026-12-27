@@ -12,26 +12,27 @@ import { useProgress } from "../use-progress";
 const FAILED = "That did not work. Is Muster still running?";
 
 /** Asks the browser, not the page, for the model list, so opening a meeting does not wait for LiteLLM. Not asked while a job runs or the transcript is written. */
+const fetchOffer = (): Promise<Offer> =>
+  fetch("/api/models")
+    .then((res) => res.json() as Promise<Offer>)
+    .catch((): Offer => ({ models: [], problem: FAILED }));
+
 export function SummaryOffer({
   ask,
   ...props
 }: Omit<Parameters<typeof Summarise>[0], "offer" | "onCheck"> & { ask: boolean }) {
   const [offer, setOffer] = useState<Offer | null>(null);
-  const [round, setRound] = useState(0);
   useEffect(() => {
     if (!ask) return;
     let current = true;
-    fetch("/api/models")
-      .then((res) => res.json() as Promise<Offer>)
-      .catch((): Offer => ({ models: [], problem: FAILED }))
-      .then((o) => current && setOffer(o));
+    fetchOffer().then((o) => current && setOffer(o));
     return () => {
       current = false;
     };
-  }, [ask, round]);
+  }, [ask]);
   const check = () => {
     setOffer(null);
-    setRound((r) => r + 1);
+    fetchOffer().then((o) => setOffer(o));
   };
   return <Summarise {...props} offer={offer} onCheck={check} />;
 }
@@ -61,6 +62,7 @@ export function Summarise({
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
   const [busy, start] = useTransition();
+  const router = useRouter();
   const running = job?.state === "running";
   const said = job && (job.state === "stopped" ? "Muster was closed before the summary was finished." : job.message);
   useProgress(running);
