@@ -135,7 +135,7 @@ describe("checkLlm says what the server answered", () => {
     routes["/v1/models"] = { status, body: echo };
     const r = await check.checkLlm();
     expect(r.message).toContain(`Status: ${status}`);
-    expect(r.message).toContain("Server said: {\"error\":\"got");
+    expect(r.message).toContain('Server said: {"error":"got');
     expect(r.message).not.toContain(KEY);
     expect(r.message).not.toContain("sk-abcdef12345");
     expect(r.message).not.toContain(KEY_HASH);

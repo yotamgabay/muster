@@ -177,7 +177,9 @@ export function Summarise({
         )}
         <div className="mb-3 max-w-[70ch] text-dim">
           <Explain
-            text={offer.problem || "Connect your LiteLLM server first. The text goes there only when you ask for a summary."}
+            text={
+              offer.problem || "Connect your LiteLLM server first. The text goes there only when you ask for a summary."
+            }
           />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -195,10 +197,10 @@ export function Summarise({
   return (
     <div>
       {said && (
-          <div className="mb-3 max-w-[70ch]">
-            <Explain text={said} />
-          </div>
-        )}
+        <div className="mb-3 max-w-[70ch]">
+          <Explain text={said} />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {half && (
           <Button kind="primary" disabled={busy || starting} onClick={() => begin(false)}>

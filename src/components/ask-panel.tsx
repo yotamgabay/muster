@@ -4,8 +4,8 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { AskAnswer } from "@/components/ask-answer";
 import { Dialog } from "@/components/dialog";
-import { useShlomi } from "@/components/monkey";
 import { Explain } from "@/components/explain";
+import { useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
 import { TalkButton } from "@/components/talk-button";
 import { inputClass } from "@/components/ui";
@@ -182,8 +182,7 @@ export function AskPanel({
           // The sentence first, with the note that the rest still works; the facts after it, under Details.
           const [sentence, ...facts] = free.message.split("\n\n");
           say(`${sentence} ${STILL_WORKS}${facts.length ? `\n\n${facts.join("\n\n")}` : ""}`);
-        }
-        else say(`Muster did not answer. ${STILL_WORKS}`);
+        } else say(`Muster did not answer. ${STILL_WORKS}`);
       })
       .catch(() => say(`Muster did not answer. ${STILL_WORKS}`));
   };

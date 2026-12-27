@@ -21,8 +21,7 @@ const headers = (a: LlmAccess) => ({
 });
 /** Models that do something else than write. */
 const OTHER = /embed|whisper|transcri|tts|speech|rerank|image|dall-e|moderation/i;
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The chat models the key can use. Never an empty list: an empty or unusable list is an error that says why. */
 export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<string[]> {
