@@ -198,8 +198,14 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             85% within {formatDays(x.d.p85)},{" "}
                             {x.d.n < 5 ? (
                               <strong className="font-medium text-ink">
-                                {x.d.n === 0 ? "None" : `Only ${x.d.n}`}{" "}
-                                {x.label === "First review" ? "reviewed" : "finished"}
+                                {x.label === "First review" && activity.length === 0 ? (
+                                  "No review data"
+                                ) : (
+                                  <>
+                                    {x.d.n === 0 ? "None" : `Only ${x.d.n}`}{" "}
+                                    {x.label === "First review" ? "reviewed" : "finished"}
+                                  </>
+                                )}
                               </strong>
                             ) : (
                               nText(x.d.n)

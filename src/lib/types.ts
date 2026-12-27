@@ -275,7 +275,7 @@ export interface MemberStats {
   dev: Dist;
   review: Dist;
   cycle: Dist;
-  /** PR opened -> first review */
+  /** PR ready for review (else opened) -> first review by someone else at or after that */
   firstReview: Dist;
   mergedPulls: number;
   medianPullSize: number | null;
