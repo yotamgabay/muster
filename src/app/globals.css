@@ -110,8 +110,8 @@
 }
 
 /* The header bar is the only child of main that spans the full width; the rest is capped (see layout.tsx).
-   Dialogs set their own width, so they are left out here. */
-main > :not(header, dialog) {
+   Dialogs and Shlomi set their own width, so they are left out here. */
+main > :not(header, dialog, [data-shlomi]) {
   width: 100%;
   max-width: 1320px;
 }
@@ -237,8 +237,24 @@ main > :not(header, dialog) {
 .monkey.sleep .z {
   display: inline;
 }
+/* The idle antics: a banana held up, or a scratch (animated below). */
+.monkey.antic-banana .banana {
+  display: inline;
+}
+.monkey.antic-banana .armR {
+  transform: rotate(-100deg);
+}
+.monkey-lean {
+  transform-origin: 50% 100%;
+}
 
 @media (prefers-reduced-motion: no-preference) {
+  .monkey-bob.moving {
+    animation: monkey-bob 2.8s ease-in-out infinite;
+  }
+  .monkey.moving.antic-scratch .armR {
+    animation: monkey-scratch 0.5s ease-in-out infinite alternate;
+  }
   .monkey.moving .all {
     animation: monkey-breathe 3s ease-in-out infinite;
   }
@@ -301,6 +317,19 @@ main > :not(header, dialog) {
   }
 }
 
+@keyframes monkey-bob {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes monkey-scratch {
+  from {
+    transform: rotate(-140deg);
+  }
+  to {
+    transform: rotate(-160deg);
+  }
+}
 @keyframes monkey-breathe {
   50% {
     transform: scale(1.015, 0.985);

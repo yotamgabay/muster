@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { PresenceStatus } from "@/lib/types";
-import { Monkey } from "./monkey";
 import { DemoNotice } from "./shell-context";
 
 export { Initials } from "./shell-context";
@@ -20,7 +19,7 @@ export function PageHead({
 }) {
   return (
     <>
-      <header className="-order-2 -mx-4 mb-6 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1 sm:-mx-6 sm:px-6">
+      <header className="-order-2 -mx-4 mb-6 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1 sm:-mx-6 sm:px-6 lg:-mr-[168px] lg:pr-[168px]">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
           <h1 className="text-[15px] font-semibold leading-snug">
             <bdi>{title}</bdi>
@@ -28,10 +27,9 @@ export function PageHead({
           </h1>
           {sub && <p className="text-xs text-dim">{sub}</p>}
         </div>
-        <div className="ml-auto flex max-w-full items-center gap-3">
-          {actions && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
-          <Monkey />
-        </div>
+        {actions && (
+          <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>
+        )}
       </header>
       <DemoNotice />
     </>
@@ -44,7 +42,6 @@ export function Panel({
   children,
   tone = "bg-panel",
   className = "",
-  tip,
 }: {
   title?: ReactNode;
   note?: ReactNode;
@@ -53,11 +50,9 @@ export function Panel({
   /** Background class, for a panel whose colour carries its answer. */
   tone?: string;
   className?: string;
-  /** The key of the monkey's tip for this page, on the panel it is about. */
-  tip?: string;
 }) {
   return (
-    <section data-tip={tip} className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 sm:p-5 ${className}`}>
+    <section className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">

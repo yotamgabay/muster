@@ -6,15 +6,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HeadsUpBubble } from "@/components/monkey";
 import {
-  dismiss,
   EMPTY_MEMORY,
   type HeadsUp,
-  later,
   MEMORY_KEEP,
   type Memory,
   note,
+  openItems,
   pickHeadsUp,
   readMemory,
+  snooze,
 } from "@/lib/headsup";
 import { candidates, type HeadsUpSources } from "@/lib/headsup-rules";
 import type { OpenPoint } from "@/lib/meetings/store";
@@ -119,6 +119,8 @@ const item = (id: string, over: Partial<HeadsUp> = {}): HeadsUp => ({
   action: "Open meeting",
   href: "/meetings/1",
   shownOn: [],
+  stamp: "1",
+  ref: "",
   ...over,
 });
 const D1 = day(5);
@@ -135,6 +137,7 @@ describe("thresholds of the rules", () => {
     expect(one).toHaveLength(1);
     expect(one[0]).toMatchObject({ id: "live:review:acme/billing#3", level: 1, shownOn: ["/"] });
     expect(one[0]?.text).toBe("Pull request billing#3 has waited 1 day for a review.");
+    expect(one[0]).toMatchObject({ stamp: at(5), ref: "#3" });
     expect(reviews(at(8))[0]?.level).toBe(2);
   });
 
@@ -158,6 +161,8 @@ describe("thresholds of the rules", () => {
       id: "live:blocked:ORB-1",
       level: 1,
       href: "https://acme.atlassian.net/browse/ORB-1",
+      ref: "ORB-1",
+      stamp: at(5),
     });
     expect(two[0]?.text).toBe("ORB-1 is blocked, with no update for 2 days.");
     expect(two[0]?.shownOn).toEqual(["/", "/standup", "/team", "/people/1"]);
@@ -183,10 +188,12 @@ describe("thresholds of the rules", () => {
     expect(r).toMatchObject({
       id: "live:retro:2026-01-12",
       level: 2,
-      text: "1 retro task still open. Planning is on Monday.",
       action: "Open retro",
       href: "/meetings/4",
+      stamp: "4:1",
+      ref: "",
     });
+    expect(r?.text).toMatch(/^The retro of 5 Jan has had 1 task open for \d+ days?\.$/);
     expect(r?.shownOn).toEqual(["/meetings", "/meetings/4"]);
   });
 
@@ -200,7 +207,8 @@ describe("thresholds of the rules", () => {
       href: "/meetings/7",
       shownOn: ["/meetings", "/meetings/7"],
     });
-    expect(u?.text).toBe("The meeting of 5 Jan has 1 task nobody owns.");
+    expect(u?.text).toMatch(/^The meeting of 5 Jan has had 1 task nobody owns for \d+ days?\.$/);
+    expect(u).toMatchObject({ stamp: "1", ref: "" });
     expect(meetings([todo({ who: "", meetingKind: "other", day: "2025-12-01" })], at(12))).toEqual([]);
     expect(meetings([todo({ who: "Ana Lee", meetingKind: "other" })], at(12))).toEqual([]);
   });
@@ -211,12 +219,16 @@ describe("thresholds of the rules", () => {
     expect(failed([{ meetingId: 3, day: D1, state: "failed", sounding: false }])[0]).toMatchObject({
       id: "live:failed:3",
       level: 2,
-      text: "The transcript of the 5 Jan meeting failed.",
       href: "/meetings/3",
       shownOn: ["/meetings/3"],
+      stamp: "failed",
+      ref: "",
     });
-    expect(failed([{ meetingId: 3, day: D1, state: "recording", sounding: false }])[0]?.text).toBe(
-      "The recording of 5 Jan was not finished.",
+    expect(failed([{ meetingId: 3, day: D1, state: "failed", sounding: false }])[0]?.text).toMatch(
+      /^The transcript of the 5 Jan meeting failed \d+ days? ago\.$/,
+    );
+    expect(failed([{ meetingId: 3, day: D1, state: "recording", sounding: false }])[0]?.text).toMatch(
+      /^The recording of 5 Jan has been unfinished for \d+ days?\.$/,
     );
     expect(failed([{ meetingId: 3, day: D1, state: "recording", sounding: true }])).toEqual([]);
     expect(failed([{ meetingId: 3, day: "2025-12-01", state: "failed", sounding: false }])).toEqual([]);
@@ -267,43 +279,85 @@ describe("the one shown", () => {
     expect(note(mem, high, d2).seen[high.id]).toBe(2);
   });
 
-  it("Later hides an item until the next day, also after a memory round-trip", () => {
-    const a = item("live:failed:3", { kind: "failed", level: 2 });
-    const mem = later(note(EMPTY_MEMORY, a, d1), a.id, d1);
+  it("Snooze hides an item on any day and at any level, until its stamp changes", () => {
+    const a = item("live:failed:3", { kind: "failed", level: 1, stamp: "failed" });
+    const mem = snooze(note(EMPTY_MEMORY, a, d1), a);
     const again = readMemory(JSON.stringify(mem));
     expect(pickHeadsUp([a], again, d1, "/team")).toBeNull();
-    expect(pickHeadsUp([a], again, d2, "/team")).toEqual(a);
+    expect(pickHeadsUp([a], again, d2, "/team")).toBeNull();
+    expect(pickHeadsUp([{ ...a, level: 2 }], again, d2, "/team")).toBeNull();
+    expect(pickHeadsUp([{ ...a, stamp: "recording" }], again, d2, "/team")).toEqual({ ...a, stamp: "recording" });
   });
 
-  it("Dismiss hides an item for good, even at a higher level", () => {
-    const a = item("live:failed:3", { kind: "failed", level: 1 });
-    const mem = dismiss(note(EMPTY_MEMORY, a, d1), a.id);
-    expect(pickHeadsUp([{ ...a, level: 2 }], mem, d2, "/team")).toBeNull();
-    expect(pickHeadsUp([a], readMemory(JSON.stringify(mem)), d2, "/team")).toBeNull();
+  it("Snooze keeps the item out of a tour, and a tour holds at most three of the open ones", () => {
+    const items = [1, 2, 3, 4, 5].map((n) => item(`live:unowned:${n}`));
+    const dismissed = readMemory(JSON.stringify({ dismissed: ["live:unowned:1"] }));
+    const mem = snooze(dismissed, items[1] as HeadsUp);
+    expect(openItems(items, mem).map((x) => x.id)).toEqual(["live:unowned:3", "live:unowned:4", "live:unowned:5"]);
+    expect(openItems(items, EMPTY_MEMORY)).toHaveLength(5);
   });
 
   it("keeps the newest 200 of each part of the memory", () => {
     let mem: Memory = EMPTY_MEMORY;
     for (let i = 0; i < MEMORY_KEEP + 5; i++) {
-      mem = note(mem, item(`live:unowned:${i}`), d1);
-      mem = dismiss(mem, `live:unowned:${i}`);
+      const it = item(`live:unowned:${i}`);
+      mem = snooze(note(mem, it, d1), it);
     }
     expect(Object.keys(mem.seen)).toHaveLength(MEMORY_KEEP);
-    expect(mem.dismissed).toHaveLength(MEMORY_KEEP);
-    expect(mem.dismissed.at(-1)).toBe(`live:unowned:${MEMORY_KEEP + 4}`);
+    expect(Object.keys(mem.snoozed)).toHaveLength(MEMORY_KEEP);
+    expect(Object.keys(mem.snoozed).at(-1)).toBe(`live:unowned:${MEMORY_KEEP + 4}`);
+    const old = readMemory(JSON.stringify({ dismissed: Array.from({ length: MEMORY_KEEP + 5 }, (_, i) => `d${i}`) }));
+    expect(old.dismissed).toHaveLength(MEMORY_KEEP);
+    expect(old.dismissed.at(-1)).toBe(`d${MEMORY_KEEP + 4}`);
   });
 
   it("reads junk as an empty memory, and keeps only the parts that are sound", () => {
     expect(readMemory(null)).toEqual(EMPTY_MEMORY);
     expect(readMemory("not json {")).toEqual(EMPTY_MEMORY);
     expect(readMemory("[]")).toEqual(EMPTY_MEMORY);
-    const part = readMemory('{"seen":{"a":5,"b":2},"later":{"c":"nope"},"dismissed":[1,"d"],"current":3}');
-    expect(part).toMatchObject({ seen: { b: 2 }, later: {}, dismissed: ["d"], current: "" });
+    const part = readMemory('{"seen":{"a":5,"b":2},"later":{"c":"2026-01-05"},"dismissed":[1,"d"],"current":3}');
+    expect(part).toMatchObject({ seen: { b: 2 }, snoozed: {}, dismissed: ["d"], current: "" });
+    expect(readMemory('{"snoozed":{"x":"1","y":3}}').snoozed).toEqual({ x: "1" });
+  });
+
+  it("dismissed from an older version stays hidden, whatever its stamp", () => {
+    const a = item("live:failed:3", { kind: "failed", level: 1 });
+    const mem = readMemory(JSON.stringify({ dismissed: [a.id] }));
+    expect(pickHeadsUp([{ ...a, level: 2 }], mem, d2, "/team")).toBeNull();
+    expect(pickHeadsUp([{ ...a, stamp: "other" }], mem, d2, "/team")).toBeNull();
+  });
+});
+
+describe("the rules' texts", () => {
+  it("every text holds a duration, and each item has its action, href, stamp and ref, never a name", () => {
+    const s = base({ issues: [], transitions: [], pulls: [pull()] });
+    const items = candidates(
+      s,
+      {
+        recordings: [
+          { meetingId: 3, day: D1, state: "failed", sounding: false },
+          { meetingId: 5, day: D1, state: "recording", sounding: false },
+        ],
+        todos: [todo({ who: "" }), todo({ who: "", meetingId: 8, id: 2 })],
+      },
+      new Date(at(12)),
+      "live:",
+    );
+    expect(items.map((x) => x.kind).sort()).toEqual(["failed", "failed", "review", "unowned", "unowned"]);
+    for (const x of items) {
+      expect(x.text, x.id).toMatch(/\b(days?|less than a day)\b/);
+      expect(x.text, x.id).not.toMatch(/Ana|Lee|Secret|pricing/);
+      expect(x.action, x.id).not.toBe("");
+      expect(x.href, x.id).not.toBe("");
+      expect(x.stamp, x.id).not.toBe("");
+    }
   });
 });
 
 describe("HeadsUpBubble", () => {
-  it("shows the text and exactly one button-styled link, and the three text controls", () => {
+  const noop = () => {};
+
+  it("shows the text, one button-styled link, Snooze and Mute, and no Later or Dismiss", () => {
     const html = renderToStaticMarkup(
       createElement(HeadsUpBubble, {
         item: item("live:review:x", {
@@ -312,32 +366,62 @@ describe("HeadsUpBubble", () => {
           action: "Open pull request",
           href: "https://github.com/acme/billing/pull/3",
         }),
-        onLater: () => {},
-        onDismiss: () => {},
-        onMute: () => {},
+        onOpen: noop,
+        onSnooze: noop,
+        onMute: noop,
       }),
     );
     expect(html).toContain("Pull request billing#3 has waited 2 days for a review.");
     expect(html.match(/<a /g)).toHaveLength(1);
     expect(html).toContain('target="_blank"');
     expect(html).toContain(">Open pull request</a>");
-    expect(html).toContain(">Later</button>");
-    expect(html).toContain(">Dismiss</button>");
+    expect(html).toContain(">Snooze</button>");
     expect(html).toContain(">Mute</button>");
-    expect(html).toContain("max-w-[calc(100vw-2rem)]");
+    expect(html).not.toContain("Later");
+    expect(html).not.toContain("Dismiss");
+    expect(html).not.toContain(">Next<");
+    expect(html).toContain("w-[152px]");
+    expect(html).toContain("break-words");
+    expect(html).toContain("max-h-[60vh]");
+    expect(html).toContain("bg-ink text-panel");
   });
 
   it("uses an ordinary link for a page in Muster", () => {
     const html = renderToStaticMarkup(
       createElement(HeadsUpBubble, {
         item: item("live:unowned:7", { href: "/meetings/7", action: "Open meeting" }),
-        onLater: () => {},
-        onDismiss: () => {},
-        onMute: () => {},
+        onOpen: noop,
+        onSnooze: noop,
+        onMute: noop,
       }),
     );
     expect(html).toContain('href="/meetings/7"');
     expect(html).not.toContain("_blank");
+  });
+
+  it("shows Next, or Done on the last item of a tour", () => {
+    const next = renderToStaticMarkup(
+      createElement(HeadsUpBubble, {
+        item: item("live:unowned:7"),
+        next: { label: "Next", onClick: noop },
+        onOpen: noop,
+        onSnooze: noop,
+        onMute: noop,
+      }),
+    );
+    expect(next).toContain(">Next</button>");
+    const done = renderToStaticMarkup(
+      createElement(HeadsUpBubble, {
+        item: item("live:unowned:7"),
+        below: true,
+        next: { label: "Done", onClick: noop },
+        onOpen: noop,
+        onSnooze: noop,
+        onMute: noop,
+      }),
+    );
+    expect(done).toContain(">Done</button>");
+    expect(done).toContain("top-full");
   });
 });
 

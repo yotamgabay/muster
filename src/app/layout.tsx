@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MonkeyProvider } from "@/components/monkey";
+import { Monkey, MonkeyProvider } from "@/components/monkey";
 import { Nav, SettingsLink } from "@/components/nav";
 import { Palette } from "@/components/palette";
 import { SampleLinkDialog } from "@/components/sample-link";
@@ -69,7 +69,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   </div>
                 </div>
               </aside>
-              <main className="flex min-w-0 flex-col px-4 pb-8 sm:px-6">{children}</main>
+              <main className="flex min-w-0 flex-col px-4 pb-8 sm:px-6 lg:pr-[168px]">
+                {children}
+                <Monkey />
+              </main>
             </div>
           </ShellProvider>
         </MonkeyProvider>

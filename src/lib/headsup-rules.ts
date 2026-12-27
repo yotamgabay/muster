@@ -22,12 +22,16 @@ export function candidates(s: Snapshot, src: HeadsUpSources, now: Date, prefix: 
   const items = [
     ...review(s, now, prefix),
     ...blocked(s, now, prefix),
-    ...retro(s, src.todos, day, prefix),
-    ...unowned(src.todos, day, prefix),
-    ...failed(src.recordings, day, prefix),
+    ...retro(s, src.todos, day, now, prefix),
+    ...unowned(s, src.todos, day, now, prefix),
+    ...failed(s, src.recordings, day, now, prefix),
   ];
   return items.sort((a, b) => b.level - a.level || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }
+
+/** Working days from the start of a meeting's day to now: how long something has been so. */
+const sinceDay = (s: Snapshot, day: string, now: Date) =>
+  inDays(workingDaysBetween(s, null, `${day}T00:00:00`, now.toISOString()));
 
 /** A pull request waiting for a reviewer for at least one working day. Two from three working days. */
 function review(s: Snapshot, now: Date, prefix: string): HeadsUp[] {
@@ -39,6 +43,8 @@ function review(s: Snapshot, now: Date, prefix: string): HeadsUp[] {
     action: "Open pull request",
     href: pull.url,
     shownOn: ["/"],
+    stamp: pull.createdAt,
+    ref: `#${pull.number}`,
   }));
 }
 
@@ -59,6 +65,8 @@ function blocked(s: Snapshot, now: Date, prefix: string): HeadsUp[] {
       action: "Open ticket",
       href: f.issue.url,
       shownOn: ["/", "/standup", "/team", ...(f.memberId === null ? [] : [`/people/${f.memberId}`])],
+      stamp: since,
+      ref: f.issue.key,
     });
   }
   return out;
@@ -82,7 +90,7 @@ function planningDay(s: Snapshot, day: string): string | null {
 }
 
 /** Open retro tasks, on the team working day just before planning. */
-function retro(s: Snapshot, todos: OpenPoint[], day: string, prefix: string): HeadsUp[] {
+function retro(s: Snapshot, todos: OpenPoint[], day: string, now: Date, prefix: string): HeadsUp[] {
   const planning = planningDay(s, day);
   // The newest retro only: the count and the link to it must agree.
   const [newest] = todos.filter((t) => t.meetingKind === "retro");
@@ -96,16 +104,18 @@ function retro(s: Snapshot, todos: OpenPoint[], day: string, prefix: string): He
       id: `${prefix}retro:${planning}`,
       kind: "retro",
       level: 2,
-      text: `${plural(open.length, "retro task")} still open. Planning is on ${formatDay(planning, { weekday: "long" })}.`,
+      text: `The retro of ${formatDay(newest.day)} has had ${plural(open.length, "task")} open for ${sinceDay(s, newest.day, now)}.`,
       action: "Open retro",
       href: `/meetings/${newest.meetingId}`,
       shownOn: ["/meetings", `/meetings/${newest.meetingId}`],
+      stamp: `${newest.meetingId}:${open.length}`,
+      ref: "",
     },
   ];
 }
 
 /** Meetings of the last two weeks with open tasks that have no owner at all. One item per meeting. */
-function unowned(todos: OpenPoint[], day: string, prefix: string): HeadsUp[] {
+function unowned(s: Snapshot, todos: OpenPoint[], day: string, now: Date, prefix: string): HeadsUp[] {
   const since = addDays(day, -14);
   const byMeeting = new Map<number, { day: string; n: number }>();
   for (const t of todos) {
@@ -118,22 +128,31 @@ function unowned(todos: OpenPoint[], day: string, prefix: string): HeadsUp[] {
     id: `${prefix}unowned:${meetingId}`,
     kind: "unowned",
     level: 1,
-    text: `The meeting of ${formatDay(at)} has ${plural(n, "task")} nobody owns.`,
+    text: `The meeting of ${formatDay(at)} has had ${plural(n, "task")} nobody owns for ${sinceDay(s, at, now)}.`,
     action: "Open meeting",
     href: `/meetings/${meetingId}`,
     shownOn: ["/meetings", `/meetings/${meetingId}`],
+    stamp: String(n),
+    ref: "",
   }));
 }
 
 /** A transcript that failed, or a recording that was left unfinished, in the last two weeks. */
-function failed(recordings: HeadsUpSources["recordings"], day: string, prefix: string): HeadsUp[] {
+function failed(
+  s: Snapshot,
+  recordings: HeadsUpSources["recordings"],
+  day: string,
+  now: Date,
+  prefix: string,
+): HeadsUp[] {
   const since = addDays(day, -14);
   return recordings.flatMap((r) => {
     if (r.day < since) return [];
     const at = formatDay(r.day);
     let text: string;
-    if (r.state === "failed") text = `The transcript of the ${at} meeting failed.`;
-    else if (r.state === "recording" && !r.sounding) text = `The recording of ${at} was not finished.`;
+    if (r.state === "failed") text = `The transcript of the ${at} meeting failed ${sinceDay(s, r.day, now)} ago.`;
+    else if (r.state === "recording" && !r.sounding)
+      text = `The recording of ${at} has been unfinished for ${sinceDay(s, r.day, now)}.`;
     else return [];
     return [
       {
@@ -144,6 +163,8 @@ function failed(recordings: HeadsUpSources["recordings"], day: string, prefix: s
         action: "Open meeting",
         href: `/meetings/${r.meetingId}`,
         shownOn: [`/meetings/${r.meetingId}`],
+        stamp: r.state,
+        ref: "",
       },
     ];
   });

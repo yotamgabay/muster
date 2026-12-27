@@ -147,7 +147,7 @@ export function Board({
         }
       />
       <div className="space-y-4">
-        <Panel tip="presence">
+        <Panel>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <BrushBar brush={brush} onPick={setBrush} />
             <Button disabled={!days.some((d) => d.today && d.working)} onClick={markEveryone}>

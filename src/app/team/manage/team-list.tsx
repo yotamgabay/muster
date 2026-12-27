@@ -178,7 +178,7 @@ export function TeamList({
             />
           </Panel>
         )}
-        <Panel tip={!embedded && active.length ? "manage" : undefined}>
+        <Panel>
           {active.length ? (
             <ul className="divide-y divide-line">{active.map(row)}</ul>
           ) : (

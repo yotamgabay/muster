@@ -31,13 +31,10 @@ export function Tabs({
   label,
   tabs,
   initial,
-  tip,
 }: {
   label: string;
   tabs: { id: string; label: string; content: ReactNode }[];
   initial?: string;
-  /** The key of the monkey's tip for this page, on the tabs it is about. */
-  tip?: string;
 }) {
   const params = useSearchParams();
   const ids = tabs.map((t) => t.id);
@@ -58,7 +55,7 @@ export function Tabs({
   };
 
   return (
-    <div data-tip={tip}>
+    <div>
       <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line">
         {tabs.map((t) => {
           const on = t.id === current;

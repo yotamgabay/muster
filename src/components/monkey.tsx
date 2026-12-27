@@ -1,36 +1,37 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, type PropsWithChildren, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { toDay } from "@/lib/dates";
 import {
-  dismiss,
   EMPTY_MEMORY,
   HEADS_UP_EVERY_MS,
   HEADS_UP_KEY,
   type HeadsUp,
-  later,
   type Memory,
   note,
+  openItems,
   pickHeadsUp,
   readMemory,
+  snooze,
 } from "@/lib/headsup";
 import {
-  type Bubble,
+  ANTIC_MS,
+  type Antic,
+  CHEER_PARTY_MS,
   type Cheer,
   cheeredCookie,
+  findTarget,
+  flightFrames,
+  landingTop,
   MONKEY_SVG,
-  MOVE_MS,
   type Mood,
   monkeyCookie,
-  pickBubble,
+  nextAntic,
+  type PageHit,
   readCheered,
   readMuted,
-  readSeen,
-  seenCookie,
-  startMoving,
-  TIPS,
 } from "@/lib/monkey";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 
@@ -40,13 +41,13 @@ type MonkeyState = {
   mood: Mood;
   setMood: (mood: Mood) => void;
   moving: boolean;
-  cheer: Cheer | null;
   /** The one heads-up to show now; null when muted, while recording, or when there is none. */
   headsUp: HeadsUp | null;
+  /** Up to three open items for a tour; empty when muted or while recording. */
+  tour: HeadsUp[];
   /** Whether a meeting is being recorded, here or in another tab. */
   recording: boolean;
-  onLater: (id: string) => void;
-  onDismiss: (id: string) => void;
+  onSnooze: (item: HeadsUp) => void;
 };
 
 /** Without a provider the monkey is awake, quiet and still, so pages render on their own. */
@@ -56,11 +57,10 @@ const MonkeyContext = createContext<MonkeyState>({
   mood: "idle",
   setMood: () => {},
   moving: false,
-  cheer: null,
   headsUp: null,
+  tour: [],
   recording: false,
-  onLater: () => {},
-  onDismiss: () => {},
+  onSnooze: () => {},
 });
 
 const writeCookie = (value: string) => {
@@ -95,8 +95,8 @@ function change(ref: { current: Memory }, set: (m: Memory) => void, update: (m: 
 }
 
 /**
- * Holds the mute (kept in a cookie, so the server knows it on first paint), the monkey's mood, the cheer
- * for a sprint that just closed clean, and the one heads-up to show.
+ * Holds the mute (kept in a cookie, so the server knows it on first paint), the monkey's mood, whether he moves,
+ * the heads-ups and the tour. A clean sprint gets a wordless party, once.
  */
 export function MonkeyProvider({
   muted: initial,
@@ -113,23 +113,23 @@ export function MonkeyProvider({
   const path = usePathname() ?? "";
   const recorderId = useRecorder().id;
   const recording = serverRecording || recorderId !== 0;
-  const headsUp = muted || recording ? null : pickHeadsUp(items, memory, toDay(new Date()), path);
+  const quiet = muted || recording;
+  const headsUp = quiet ? null : pickHeadsUp(items, memory, toDay(new Date()), path);
+  const tour = quiet ? [] : openItems(items, memory).slice(0, 3);
   const shown: Mood = muted ? "sleep" : mood !== "idle" ? mood : headsUp ? "alert" : "idle";
+  const cheerId = cheer?.id ?? null;
 
-  // Starts moving only when what is shown changes, so nothing moves on load or on page change.
-  const shownRef = useRef(shown);
+  // He moves while the page is shown, and rests while it is hidden.
   useEffect(() => {
-    if (shownRef.current === shown) return;
-    shownRef.current = shown;
-    return startMoving(document, setMoving, MOVE_MS);
-  }, [shown]);
+    const sync = () => setMoving(!document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
 
-  // Renews the cookies of a muted monkey and of the tips and cheers already seen, and picks up a mute or wake
-  // made in another tab.
+  // Renews the mute cookie of a muted monkey and the cheered sprint, and picks up a mute or wake made in another tab.
   useEffect(() => {
     if (initial) writeCookie(monkeyCookie(true));
-    const seen = readSeen(document.cookie);
-    if (seen.length) writeCookie(seenCookie(seen));
     const cheered = readCheered(document.cookie);
     if (cheered !== null) writeCookie(cheeredCookie(cheered));
     const onVisible = () => {
@@ -138,6 +138,15 @@ export function MonkeyProvider({
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [initial]);
+
+  // A clean sprint not cheered yet gets a wordless party for ten seconds. The cookie is written first, so a second
+  // run (Strict Mode) does not start it again. The timer is not cleared, so the party always ends.
+  useEffect(() => {
+    if (cheerId === null || muted || readCheered(document.cookie) === cheerId) return;
+    writeCookie(cheeredCookie(cheerId));
+    setMood("party");
+    window.setTimeout(() => setMood((m) => (m === "party" ? "idle" : m)), CHEER_PARTY_MS);
+  }, [cheerId, muted]);
 
   // Asks for the heads-ups on load, on each page change, when the tab is shown again, and every few minutes while
   // it is visible. A failed request keeps what was there before.
@@ -149,7 +158,7 @@ export function MonkeyProvider({
         .then((r) => (r.ok ? (r.json() as Promise<{ recording?: unknown; items?: unknown }>) : null))
         .then((data) => {
           if (!live || !data || !Array.isArray(data.items)) return;
-          // Another tab may have shown, put off or dismissed something since.
+          // Another tab may have shown or snoozed something since.
           const stored = readStored(memoryNow.current);
           memoryNow.current = stored;
           setMemory(stored);
@@ -185,12 +194,11 @@ export function MonkeyProvider({
     writeCookie(monkeyCookie(next));
   };
 
-  const onLater = (id: string) => change(memoryNow, setMemory, (m) => later(m, id, toDay(new Date())));
-  const onDismiss = (id: string) => change(memoryNow, setMemory, (m) => dismiss(m, id));
+  const onSnooze = (item: HeadsUp) => change(memoryNow, setMemory, (m) => snooze(m, item));
 
   return (
     <MonkeyContext.Provider
-      value={{ muted, setMuted, mood: shown, setMood, moving, cheer, headsUp, recording, onLater, onDismiss }}
+      value={{ muted, setMuted, mood: shown, setMood, moving, headsUp, tour, recording, onSnooze }}
     >
       {children}
     </MonkeyContext.Provider>
@@ -198,83 +206,166 @@ export function MonkeyProvider({
 }
 
 /** The drawing alone. Its class names drive the animations in globals.css. */
-export function MonkeyArt({ mood, moving }: { mood: Mood; moving: boolean }) {
+export function MonkeyArt({ mood, moving, antic = null }: { mood: Mood; moving: boolean; antic?: Antic | null }) {
+  const pose = antic !== null && mood === "idle" ? ` antic-${antic}` : "";
   return (
     <span
       aria-hidden
-      className={`monkey ${mood}${moving ? " moving" : ""}`}
+      className={`monkey ${mood}${moving ? " moving" : ""}${pose}`}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: the drawing is a constant string, never user input
       dangerouslySetInnerHTML={{ __html: MONKEY_SVG }}
     />
   );
 }
 
+/** What he is talking about: one heads-up, or a tour through up to three open items. */
+type Talk = { kind: "heads"; item: HeadsUp } | { kind: "tour"; items: HeadsUp[]; at: number };
+
 /**
- * The monkey at the right end of a page header. Awake with a heads-up, a click opens its bubble; awake without one, a
- * click opens a menu with Mute; muted, a click wakes it.
+ * The monkey at the bottom right of the page, in a lane of its own. Unprompted he only moves and shows '!'.
+ * A click talks: the heads-up, or else a tour. With nothing to say, a click opens a menu with Mute. Muted, a click
+ * wakes him. On a wide screen he flies to the item he talks about and points at it, and goes home when done.
  */
 export function Monkey() {
-  const { muted, setMuted, mood, setMood, moving, cheer, headsUp, recording, onLater, onDismiss } =
-    useContext(MonkeyContext);
+  const { muted, setMuted, mood, setMood, moving, headsUp, tour, recording, onSnooze } = useContext(MonkeyContext);
+  const path = usePathname() ?? "";
+  const quiet = muted || recording;
+  const headsUpId = headsUp?.id ?? null;
   const [open, setOpen] = useState(false);
-  // The id of the heads-up whose bubble is open. A new item never matches, so it never opens by itself.
-  const [heads, setHeads] = useState<string | null>(null);
-  const [shown, setShown] = useState<{ bubble: Bubble; target: HTMLElement | null } | null>(null);
+  const [talk, setTalk] = useState<Talk | null>(null);
+  const [below, setBelow] = useState(false);
+  const [antic, setAntic] = useState<Antic | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const lean = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const cheerId = cheer?.id ?? null;
-  const cheerName = cheer?.name ?? "";
+  const flight = useRef<Animation | null>(null);
+  const tilt = useRef<Animation | null>(null);
+  // True while he is away from home, so that he only flies home when he has left it.
+  const away = useRef(false);
+  const current: HeadsUp | null =
+    talk === null ? null : talk.kind === "heads" ? talk.item : (talk.items[talk.at] ?? null);
+  const aimHref = current?.href ?? null;
+  const aimName = current?.ref ?? "";
 
-  // Picks what to say when the page opens, and again when a sync brings a new cheer. Nothing is written here,
-  // so running it twice (Strict Mode) picks the same thing. Nothing is picked while recording, so none is marked seen.
-  useEffect(() => {
-    const quiet = muted || recording;
-    const target = quiet ? null : document.querySelector<HTMLElement>("[data-tip]");
-    const cookie = document.cookie;
-    const bubble = pickBubble({
-      muted: quiet,
-      cheer: cheerId === null ? null : { id: cheerId, name: cheerName },
-      cheered: readCheered(cookie),
-      tip: target?.dataset.tip ?? null,
-      seen: readSeen(cookie),
+  // Flies him level with the target, or home when there is none. Wide screens only. Reduced motion sets him in
+  // place, with no lean. `instant` is for scroll and resize, so it follows without restarting the flight.
+  const flyTo = useCallback((target: PageHit | null, instant = false) => {
+    const el = wrap.current;
+    if (!el || !window.matchMedia("(min-width: 1024px)").matches) return;
+    if (target === null && !away.current) return;
+    away.current = target !== null;
+    // Where he is now, also in the middle of a flight.
+    const was = el.getBoundingClientRect().top;
+    flight.current?.cancel();
+    tilt.current?.cancel();
+    flight.current = null;
+    tilt.current = null;
+    // Measured with no transform, so `home` is where he rests.
+    el.style.transform = "";
+    const home = el.getBoundingClientRect().top;
+    const fromDy = was - home;
+    const top = target ? landingTop(target.getBoundingClientRect(), window.innerHeight, el.offsetHeight) : home;
+    const toDy = top - home;
+    setBelow(top < 240);
+    if (instant || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.style.transform = toDy === 0 ? "" : `translateY(${toDy}px)`;
+      return;
+    }
+    flight.current = el.animate(flightFrames(fromDy, toDy), {
+      duration: 1300,
+      easing: "cubic-bezier(.45,.05,.25,1)",
+      fill: "forwards",
     });
-    setShown(bubble ? { bubble, target: bubble.kind === "tip" ? target : null } : null);
-  }, [muted, recording, cheerId, cheerName]);
+    tilt.current =
+      lean.current?.animate(
+        [
+          { transform: "rotate(0deg)" },
+          { transform: `rotate(${toDy < fromDy ? -12 : 12}deg)` },
+          { transform: "rotate(0deg)" },
+        ],
+        { duration: 1300, easing: "ease-in-out" },
+      ) ?? null;
+  }, []);
 
-  // Showing a tip or a cheer marks it at once, so it is never shown twice. While open, the monkey points (a tip)
-  // or cheers (a cheer), and the page's tip is outlined.
+  // Finds what the bubble talks about on the page, scrolls to it if it is off screen, and points at it. Not found:
+  // he talks from home. The outline and the point end with the bubble or the page.
   useEffect(() => {
-    if (!shown) return;
-    const { bubble, target } = shown;
-    writeCookie(
-      bubble.kind === "cheer" ? cheeredCookie(bubble.id) : seenCookie([...readSeen(document.cookie), bubble.key]),
-    );
-    setMood(bubble.kind === "cheer" ? "party" : "point");
-    target?.setAttribute("data-tip-on", "");
+    const main = wrap.current?.closest("main") ?? null;
+    const el = main && aimHref !== null ? findTarget(main, { href: aimHref, ref: aimName }) : null;
+    if (!el) {
+      flyTo(null);
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: "center" });
+    el.setAttribute("data-tip-on", "");
+    setMood("point");
+    // A scroll during the flight waits for it to land, then he settles on the target; otherwise he follows at once.
+    const onMove = () => {
+      if (flight.current?.playState !== "running") flyTo(el, true);
+    };
+    flyTo(el);
+    if (flight.current) flight.current.onfinish = onMove;
+    document.addEventListener("scroll", onMove, { capture: true, passive: true });
+    window.addEventListener("resize", onMove);
     return () => {
+      el.removeAttribute("data-tip-on");
+      document.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
       setMood("idle");
-      target?.removeAttribute("data-tip-on");
     };
-  }, [shown, setMood]);
+  }, [aimHref, aimName, flyTo, setMood]);
 
+  // A new page closes whatever he was saying. A bubble also closes when its item goes, or when he is quiet.
+  const pagePath = useRef(path);
   useEffect(() => {
-    if (!shown) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShown(null);
+    if (pagePath.current === path) return;
+    pagePath.current = path;
+    setOpen(false);
+    setTalk(null);
+  }, [path]);
+  useEffect(() => {
+    setTalk((t) => (quiet || (t?.kind === "heads" && t.item.id !== headsUpId) ? null : t));
+  }, [quiet, headsUpId]);
+
+  // An idle antic now and then, only while the page is shown and he is awake and idle. Nothing runs when hidden.
+  const idle = mood === "idle" && !muted && moving;
+  useEffect(() => {
+    if (!idle) return;
+    let next: ReturnType<typeof setTimeout> | undefined;
+    let end: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      const picked = nextAntic(Math.random);
+      next = setTimeout(() => {
+        setAntic(picked.kind);
+        end = setTimeout(() => {
+          setAntic(null);
+          schedule();
+        }, ANTIC_MS);
+      }, picked.delayMs);
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [shown]);
+    schedule();
+    return () => {
+      clearTimeout(next);
+      clearTimeout(end);
+      setAntic(null);
+    };
+  }, [idle]);
 
+  // Escape closes the menu, and a bubble; either way the focus goes back to him. A click outside closes a bubble.
   useEffect(() => {
-    if (!open) return;
+    if (!open && talk === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setOpen(false);
+      setTalk(null);
       button.current?.focus();
     };
     const onPointer = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+      if (!wrap.current?.contains(e.target as Node)) {
+        setOpen(false);
+        setTalk(null);
+      }
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
@@ -282,126 +373,108 @@ export function Monkey() {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
     };
-  }, [open]);
+  }, [open, talk]);
 
-  // The heads-up bubble closes on Escape or on a click outside; the badge stays.
-  const bubbleOpen = heads !== null && headsUp !== null && heads === headsUp.id;
-  // Forgets the open bubble once its item goes away, so it never opens again by itself.
-  const headsUpId = headsUp?.id ?? null;
-  useEffect(() => {
-    setHeads((h) => (h === headsUpId ? h : null));
-  }, [headsUpId]);
-  useEffect(() => {
-    if (!bubbleOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setHeads(null);
-    };
-    const onPointer = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setHeads(null);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-    };
-  }, [bubbleOpen]);
+  const onButton = () => {
+    setOpen(false);
+    if (muted) {
+      setTalk(null);
+      setMuted(false);
+    } else if (talk !== null) setTalk(null);
+    else if (headsUp) setTalk({ kind: "heads", item: headsUp });
+    else if (tour.length > 0) setTalk({ kind: "tour", items: tour, at: 0 });
+    else setOpen((o) => !o);
+  };
 
   const mute = () => {
     setOpen(false);
+    setTalk(null);
     setMuted(true);
     button.current?.focus();
   };
 
-  const bubble = shown && !open ? shown.bubble : null;
+  // Snooze, or following the link, leaves the item quiet. In a tour he moves on to the next one.
+  const leave = (item: HeadsUp) => {
+    onSnooze(item);
+    if (talk?.kind === "tour") {
+      const rest = talk.items.filter((x) => x.id !== item.id);
+      setTalk(rest.length > 0 ? { kind: "tour", items: rest, at: Math.min(talk.at, rest.length - 1) } : null);
+    } else setTalk(null);
+    button.current?.focus();
+  };
+
+  const next = () => {
+    if (talk?.kind !== "tour") return;
+    if (talk.at >= talk.items.length - 1) {
+      setTalk(null);
+      button.current?.focus();
+    } else setTalk({ ...talk, at: talk.at + 1 });
+  };
 
   return (
-    <div ref={wrap} className="relative shrink-0">
+    <div
+      ref={wrap}
+      data-shlomi=""
+      className="max-lg:relative max-lg:mt-auto max-lg:self-end shrink-0 lg:fixed lg:bottom-2 lg:right-[29px] lg:z-20"
+    >
       <button
         ref={button}
         type="button"
         aria-label={muted ? "Wake Shlomi" : headsUp ? "Shlomi, 1 heads-up" : "Shlomi"}
-        aria-expanded={muted ? undefined : headsUp ? bubbleOpen : open}
-        onClick={() => {
-          setShown(null);
-          if (muted) setMuted(false);
-          else if (headsUp) setHeads((h) => (h === headsUp.id ? null : headsUp.id));
-          else setOpen((o) => !o);
-        }}
-        className="block size-12 rounded-full"
+        aria-expanded={muted ? undefined : talk !== null || open}
+        onClick={onButton}
+        className="block h-[128px] w-[110px] rounded-full"
       >
-        <MonkeyArt mood={muted ? "sleep" : mood} moving={moving} />
+        <span ref={lean} className="monkey-lean block size-full">
+          <span className={`monkey-bob block size-full${moving ? " moving" : ""}`}>
+            <MonkeyArt mood={muted ? "sleep" : mood} moving={moving} antic={antic} />
+          </span>
+        </span>
       </button>
-      {open && !muted && !headsUp && (
-        <div className="absolute right-0 top-full z-20 mt-1 whitespace-nowrap rounded-md border border-line bg-panel p-1 shadow-sm">
+      {open && !muted && (
+        <div
+          className={`absolute left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md border border-line bg-panel p-1 shadow-sm ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
+        >
           <button type="button" onClick={mute} className="rounded px-3 py-2 text-left text-sm hover:bg-sunk">
             Mute Shlomi
           </button>
         </div>
       )}
-      {bubble?.kind === "tip" && (
-        <MonkeyBubble text={TIPS[bubble.key]} button="Got it" onClose={() => setShown(null)} />
-      )}
-      {bubble?.kind === "cheer" && (
-        <MonkeyBubble
-          text={
-            <>
-              <bdi>{bubble.name}</bdi> closed with nothing left over! 🍌
-            </>
-          }
-          button="Nice"
-          onClose={() => setShown(null)}
-        />
-      )}
-      {bubbleOpen && headsUp && (
+      {talk !== null && current !== null && (
         <HeadsUpBubble
-          item={headsUp}
-          onLater={() => {
-            setHeads(null);
-            onLater(headsUp.id);
-          }}
-          onDismiss={() => {
-            setHeads(null);
-            onDismiss(headsUp.id);
-          }}
-          onMute={() => {
-            setHeads(null);
-            setMuted(true);
-          }}
+          item={current}
+          below={below}
+          next={
+            talk.kind === "tour"
+              ? { label: talk.at >= talk.items.length - 1 ? "Done" : "Next", onClick: next }
+              : undefined
+          }
+          onOpen={() => leave(current)}
+          onSnooze={() => leave(current)}
+          onMute={mute}
         />
       )}
-    </div>
-  );
-}
-
-/** A short note from the monkey. It does not take focus; its button or Escape closes it. */
-export function MonkeyBubble({ text, button, onClose }: { text: ReactNode; button: string; onClose: () => void }) {
-  return (
-    <div
-      role="status"
-      className="absolute right-0 top-full z-20 w-64 max-w-[calc(100vw-2rem)] rounded-[10px] bg-ink text-panel p-3 text-sm"
-    >
-      <p>{text}</p>
-      <button type="button" onClick={onClose} className="mt-2 rounded-md bg-panel px-3 py-1 font-medium text-ink">
-        {button}
-      </button>
     </div>
   );
 }
 
 /**
- * A heads-up: its text, one button that goes to the thing, and small text controls. Following the link counts as
- * Later. Outside links open in a new tab; the sample dialog link is local to the page.
+ * One item and what to do about it: its text, one button that goes to the thing, Snooze and Mute, and Next in a
+ * tour. Following the link counts as a snooze. Outside links open in a new tab; the sample dialog link is local.
  */
 export function HeadsUpBubble({
   item,
-  onLater,
-  onDismiss,
+  below = false,
+  next,
+  onOpen,
+  onSnooze,
   onMute,
 }: {
   item: HeadsUp;
-  onLater: () => void;
-  onDismiss: () => void;
+  below?: boolean;
+  next?: { label: string; onClick: () => void };
+  onOpen: () => void;
+  onSnooze: () => void;
   onMute: () => void;
 }) {
   const action = "mt-2 inline-block rounded-md bg-panel px-3 py-1 font-medium text-ink";
@@ -409,24 +482,28 @@ export function HeadsUpBubble({
   return (
     <div
       role="status"
-      className="absolute right-0 top-full z-20 w-64 max-w-[calc(100vw-2rem)] rounded-[10px] bg-ink text-panel p-3 text-sm"
+      className={`absolute left-1/2 z-20 max-h-[60vh] w-[152px] -translate-x-1/2 overflow-auto break-words rounded-[10px] bg-ink text-panel p-3 text-sm ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
     >
       <p>{item.text}</p>
+      {/* Keyed by item, so a clicked link keeps its own address when the tour moves on. The rest stays in place, so
+          Next keeps its focus. */}
       {external ? (
-        <a href={item.href} target="_blank" rel="noreferrer" className={action} onClick={onLater}>
+        <a key={item.id} href={item.href} target="_blank" rel="noreferrer" className={action} onClick={onOpen}>
           {item.action}
         </a>
       ) : (
-        <Link href={item.href} className={action} onClick={onLater}>
+        <Link key={item.id} href={item.href} className={action} onClick={onOpen}>
           {item.action}
         </Link>
       )}
-      <div className="mt-2 flex gap-3 text-xs">
-        <button type="button" onClick={onLater} className="underline">
-          Later
-        </button>
-        <button type="button" onClick={onDismiss} className="underline">
-          Dismiss
+      <div className="mt-2 flex flex-wrap gap-3 text-xs">
+        {next && (
+          <button type="button" onClick={next.onClick} className="rounded-md bg-panel px-3 py-1 font-medium text-ink">
+            {next.label}
+          </button>
+        )}
+        <button type="button" onClick={onSnooze} className="underline">
+          Snooze
         </button>
         <button type="button" onClick={onMute} className="underline">
           Mute

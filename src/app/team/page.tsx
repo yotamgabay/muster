@@ -77,9 +77,7 @@ export default function TeamPage() {
           {syncNote(s.settings) && <p className="mt-3 text-sm text-dim">{syncNote(s.settings)}</p>}
         </section>
       )}
-      <div data-tip={rows.length ? "team" : undefined}>
-        <TeamTable rows={rows} hasWork={hasWork} showToday={isCount(headcount(s, now))} />
-      </div>
+      <TeamTable rows={rows} hasWork={hasWork} showToday={isCount(headcount(s, now))} />
     </>
   );
 }
