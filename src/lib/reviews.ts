@@ -530,7 +530,7 @@ export function reviewPage(
     const from = item.a.readyAt ?? item.p.createdAt;
     let firstAt: string | null = null;
     for (const r of item.a.reviews) {
-      if (loginKey(r.author) === item.key) continue;
+      if (loginKey(r.author) === item.key || ms(r.at) < ms(from)) continue;
       if (firstAt === null || ms(r.at) < ms(firstAt)) firstAt = r.at;
     }
     return [

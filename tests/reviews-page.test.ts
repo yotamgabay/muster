@@ -196,6 +196,31 @@ describe("reviewPage: speed", () => {
     expect(page.speed.firstReview).toMatchObject({ n: 1, median: 24 });
   });
 
+  it("does not count a review made while still a draft; the first one after ready is used", () => {
+    // Ready Tuesday 9:00, reviewed Monday 12:00 as a draft and Wednesday 9:00 after ready: two days, one working day.
+    const P3 = pull("o/r#3", merged(8));
+    const A3 = activity("o/r#3", {
+      readyAt: t(6, 9),
+      reviews: [
+        { author: "Ana", state: "commented", at: t(5, 12) },
+        { author: "Ana", state: "approved", at: t(7, 9) },
+      ],
+    });
+    const page = reviewPage(snap({ pulls: [P3] }), [A3], START, END, NOW);
+    expect(page.speed.firstReview).toEqual({ n: 1, median: 24, p85: 24 });
+  });
+
+  it("leaves out a pull request reviewed only while a draft, from speed and the week it was reviewed", () => {
+    const P3 = pull("o/r#3", merged(8));
+    const A3 = activity("o/r#3", {
+      readyAt: t(6, 9),
+      reviews: [{ author: "Ana", state: "commented", at: t(5, 12) }],
+    });
+    const page = reviewPage(snap({ pulls: [P3] }), [A3], START, END, NOW);
+    expect(page.speed.firstReview.n).toBe(0);
+    expect(page.weekly.find((w) => w.weekStart === "2026-01-05")?.firstReview.n).toBe(0);
+  });
+
   it("gives eight to thirteen weeks, each with its own counts", () => {
     const page = reviewPage(snap({ pulls: [P1] }), [A1], START, END, NOW);
     expect(page.weekly).toHaveLength(8);
