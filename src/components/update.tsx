@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
-import { checkUpdate, installUpdate, type UpdateCheck } from "@/app/settings/actions";
+import { checkUpdate, type Result, type UpdateCheck } from "@/app/settings/actions";
 import { Button, Panel } from "./ui";
 
 const SIX_HOURS = 6 * 60 * 60_000;
@@ -23,9 +23,9 @@ function Install({ tone }: { tone: string }) {
   async function start() {
     setPhase("working");
     setProblem("");
-    let result: Awaited<ReturnType<typeof installUpdate>>;
+    let result: Result & { build?: number };
     try {
-      result = await installUpdate();
+      result = await (await fetch("/api/update", { method: "POST" })).json();
     } catch {
       setPhase("idle");
       setProblem(REQUEST_FAILED);
