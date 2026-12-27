@@ -308,7 +308,7 @@ describe("warning before a task's owner is lost", () => {
     ],
     seconds: 10,
   };
-  const meeting = () => store.addMeeting(about, transcript);
+  const meeting = () => store.addMeeting({ ...about, kind: "retro" as const }, transcript);
   const voice = (id: number, label: string) => store.listVoices(id).find((v) => v.label === label)!;
   const member = (name: string) => {
     const id = db.saveMember({
