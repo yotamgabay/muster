@@ -78,6 +78,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 ## Ask Shlomi box and command palette
 
 - The top bar holds the Ask Shlomi box: his face, the words "Ask Shlomi", and "Ctrl K" at the right on wide screens. Clicking it, or pressing Ctrl+K or Cmd+K, opens the palette dialog titled "Ask Shlomi". Ctrl+K toggles it when it is already open.
+- A `spark` dot on his face means a note. Clicking the face opens it as a card under the box; muted, he shows asleep, and he is woken from the Ask panel or Settings.
 - The dialog is a search field and a list that moves with the arrow keys, Home and End. Enter or a click opens the chosen item.
 - Items, in order: Ask Shlomi (so Enter on an empty box opens Ask), start a standup, a new recording (or "Go to recording" while one runs), every page, every team member, every meeting.
 - Tickets are items too, only once something is typed. An unfinished ticket matches by key or title; a finished one only by its full key. The hint is owner and status; they open in Jira in a new tab. An exact key is listed first.

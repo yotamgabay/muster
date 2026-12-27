@@ -15,8 +15,6 @@ export const CHEER_DAYS = 14;
 export const CHEER_PARTY_MS = 10_000;
 /** While he talks, he alternates between the talking and the happy picture this often. */
 export const BEAT_MS = 2400;
-/** How long a nap lasts. */
-export const NAP_MS = 8000;
 
 export const isMuted = (value?: string): boolean => value === "muted";
 
@@ -66,38 +64,12 @@ export function cheerFor(sprints: Sprint[], now: Date): Cheer | null {
   return { id: latest.id, name: latest.name };
 }
 
-/** The top of the monkey, in pixels, so that he sits level with the middle of a target, inside the viewport. */
-export function landingTop(target: { top: number; bottom: number }, viewportH: number, monkeyH: number): number {
-  const top = (target.top + target.bottom) / 2 - monkeyH / 2;
-  return Math.min(Math.max(top, 8), viewportH - monkeyH - 8);
-}
-
-/**
- * The keyframes of a flight from `fromDy` to `toDy` (pixels down from home). It arcs 24px to the left at the
- * middle, then squashes on landing and springs back. The last frame is at `toDy`.
- */
-export function flightFrames(fromDy: number, toDy: number): { transform: string }[] {
-  const mid = (fromDy + toDy) / 2;
-  return [
-    { transform: `translate(0px, ${fromDy}px)` },
-    { transform: `translate(-24px, ${mid}px)` },
-    { transform: `translate(0px, ${toDy}px)` },
-    { transform: `translate(0px, ${toDy}px) scale(1.08, 0.9)` },
-    { transform: `translate(0px, ${toDy}px)` },
-  ];
-}
-
 /** The picture for a mood. `beat` alternates a talk between the talking and the happy picture. */
 export function poseFor(mood: Mood, beat: boolean): Pose {
   if (mood === "sleep") return "sleeping";
   if (mood === "thinking") return "thinking";
   if (mood === "talking" || mood === "point") return beat ? "happy" : "talking";
   return "happy";
-}
-
-/** The next nap: between 45 and 90 seconds from now. */
-export function nextNap(random: () => number): number {
-  return 45000 + Math.floor(random() * 45001);
 }
 
 /** Clamps to ±limit. Zero is never -0, so a centred pointer gives no tilt at all. */

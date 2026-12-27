@@ -109,6 +109,9 @@
   [data-topbar] dialog :focus-visible {
     outline-color: var(--c-brand);
   }
+  [data-topbar] [data-note] :focus-visible {
+    outline-color: var(--c-brand);
+  }
   h1,
   h2,
   h3 {
@@ -189,6 +192,18 @@ main > :not(dialog, [data-shlomi]) {
   border-radius: 10px;
 }
 
+/* The face in the Ask Shlomi box hops during a clean sprint's party. */
+@media (prefers-reduced-motion: no-preference) {
+  .face-party {
+    animation: face-party 0.7s ease-in-out infinite;
+  }
+}
+@keyframes face-party {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 /* The monkey helper (components/monkey.tsx): four pictures stacked, one shown at a time and cross-faded. Only
    transforms move him. Poses are always on; every animation needs the .moving class and no reduced-motion request. */
 .monkey {
@@ -260,9 +275,6 @@ main > :not(dialog, [data-shlomi]) {
 /* Hand by his ear, while talking to Shlomi. `rotate` adds to the breathing instead of replacing it. */
 .monkey.listening .monkey-breath {
   rotate: 6deg;
-}
-.monkey-lean {
-  transform-origin: 50% 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {

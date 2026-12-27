@@ -381,10 +381,10 @@ describe("HeadsUpBubble", () => {
     expect(html).not.toContain("Later");
     expect(html).not.toContain("Dismiss");
     expect(html).not.toContain(">Next<");
-    expect(html).toContain("w-[152px]");
+    expect(html).toContain("w-64");
     expect(html).toContain("break-words");
     expect(html).toContain("max-h-[60vh]");
-    expect(html).toContain("bg-ink text-panel");
+    expect(html).toContain("bg-panel");
   });
 
   it("uses an ordinary link for a page in Muster", () => {
@@ -414,7 +414,6 @@ describe("HeadsUpBubble", () => {
     const done = renderToStaticMarkup(
       createElement(HeadsUpBubble, {
         item: item("live:unowned:7"),
-        below: true,
         next: { label: "Done", onClick: noop },
         onOpen: noop,
         onSnooze: noop,
@@ -422,7 +421,6 @@ describe("HeadsUpBubble", () => {
       }),
     );
     expect(done).toContain(">Done</button>");
-    expect(done).toContain("top-full");
   });
 });
 
