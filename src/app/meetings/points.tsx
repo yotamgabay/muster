@@ -143,10 +143,12 @@ export function AddPoint({
   const [text, setText] = useState("");
   const [who, setWho] = useState("");
   const { busy, run, alert } = useRun();
+  // The page refreshes while transcribing, so a choice picked earlier may no longer be listed.
+  const chosen = choices?.some((c) => c.value === who) ? who : "";
   const add = (e: FormEvent) => {
     e.preventDefault();
-    const voiceId = who.startsWith("v") ? Number(who.slice(1)) : null;
-    const memberId = who.startsWith("m") ? Number(who.slice(1)) : null;
+    const voiceId = chosen.startsWith("v") ? Number(chosen.slice(1)) : null;
+    const memberId = chosen.startsWith("m") ? Number(chosen.slice(1)) : null;
     run(
       () => createPoint(meetingId, kind, text, voiceId, memberId, from),
       () => {
@@ -188,7 +190,7 @@ export function AddPoint({
       {choices?.length ? (
         <select
           aria-label="Who does it (optional)"
-          value={who}
+          value={chosen}
           onChange={(e) => setWho(e.target.value)}
           className={`${inputClass} mt-2`}
         >
