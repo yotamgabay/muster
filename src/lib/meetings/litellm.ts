@@ -44,9 +44,12 @@ const refused = (e: unknown) =>
   (e.status === 200 || e.status === 401 || e.status === 403 || (e.status >= 300 && e.status < 400));
 /** No HTTP answer at all (unreachable, timed out): asking again only makes the wait longer. */
 const noAnswer = (e: unknown) => !(e instanceof SyncError) || e.status === undefined;
+/** Which refusal to show: the first, except that a 403 (the key was read) says more than a 401. */
+const telling = (first: unknown, next: unknown) =>
+  first === undefined || ((first as SyncError).status === 401 && (next as SyncError).status === 403) ? next : first;
 /**
  * Sends with the remembered style first. The other style is tried only when the server refuses this one.
- * When both are refused, the error is that of the first: the other style is the gateway's, and its answer hides the real reason.
+ * When both are refused, the error shown is LiteLLM's 403 if there is one, else the first refusal: a 401 may come from the style the server does not read.
  */
 async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Promise<T>): Promise<T> {
   let refusal: unknown;
@@ -57,7 +60,7 @@ async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Pr
       return value;
     } catch (e) {
       if (!refused(e)) throw e;
-      refusal ??= e;
+      refusal = telling(refusal, e);
     }
   }
   throw refusal;
@@ -144,7 +147,7 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
       list = await read("/v1/models");
     } catch (e) {
       if (noAnswer(e)) throw e;
-      if (refused(e)) refusal ??= e;
+      if (refused(e)) refusal = telling(refusal, e);
       else problem ??= e;
       continue;
     }
