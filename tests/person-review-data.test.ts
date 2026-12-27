@@ -126,4 +126,20 @@ describe("person page: first review when pull requests are unread", () => {
     const html = await render(ana);
     expect(html).toContain("None reviewed, no review data for 1 of 2");
   });
+
+  it("says there is no review data when this member has no GitHub login, even though others were reviewed", async () => {
+    const cy = db.saveMember({
+      name: "Cy",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    db.saveGithub({ pulls: [pull(2, "ben")], users: [], activity: [read(2)] });
+    const html = await render(cy);
+    expect(html).toContain("No review data");
+    expect(html).not.toContain("None reviewed");
+  });
 });
