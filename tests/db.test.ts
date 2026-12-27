@@ -201,7 +201,13 @@ it("marks a draft that was never ready, but not one that was re-drafted, and sur
     url: "",
   });
   db.saveGithub({
-    pulls: [draft(20), draft(21)],
+    pulls: [
+      draft(20),
+      draft(21),
+      // A draft merged by a push: it was never marked ready, but it is finished work, not an open draft.
+      { ...draft(22), mergedAt: at(8, 9), closedAt: at(8, 9) },
+      { ...draft(23), mergedAt: at(8, 9), closedAt: at(8, 9) },
+    ],
     users: [],
     activity: [
       {
@@ -213,16 +219,26 @@ it("marks a draft that was never ready, but not one that was re-drafted, and sur
         comments: [],
         commits: [],
       },
+      {
+        pullId: "acme/app#23",
+        readyAt: null,
+        requests: [],
+        reviews: [],
+        comments: [],
+        commits: [],
+      },
     ],
   });
   const loaded = db.loadSnapshot().pulls;
   const neverReady = (number: number) => loaded.find((p) => p.number === number)?.neverReady;
-  expect([neverReady(20), neverReady(21)]).toEqual([true, undefined]);
+  expect([20, 21, 22, 23].map(neverReady)).toEqual([true, undefined, undefined, undefined]);
   expect(() => db.saveGithub({ pulls: loaded, users: [], activity: db.listPullActivity() })).not.toThrow();
   const again = db.loadSnapshot().pulls;
   expect(again.map((p) => [p.number, !!p.neverReady]).sort()).toEqual([
     [20, true],
     [21, false],
+    [22, false],
+    [23, false],
   ]);
 });
 

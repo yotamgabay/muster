@@ -492,10 +492,10 @@ export function loadSnapshot(): Snapshot {
     pulls: sampled(all<PullRequest>("SELECT * FROM pull")).map((p) => {
       const a = activity.get(p.id);
       // Without activity there is no ready time, so the stored first review stands. A draft then was never ready.
-      if (!a) return { ...p, draft: !!p.draft, ...(p.draft && { neverReady: true }) };
+      if (!a) return { ...p, draft: !!p.draft, ...(p.draft && !p.mergedAt && { neverReady: true }) };
       const { from, firstAt } = reviewClock(p, a);
       // A pull opened ready and turned back into a draft has redrafts, so it was ready once.
-      const neverReady = !!p.draft && !a.readyAt && !a.firstReadyAt && !a.redrafts?.length;
+      const neverReady = !!p.draft && !p.mergedAt && !a.readyAt && !a.firstReadyAt && !a.redrafts?.length;
       return {
         ...p,
         draft: !!p.draft,
