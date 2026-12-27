@@ -411,6 +411,7 @@ export function Monkey() {
 
   const ask = () => {
     setTalk(null);
+    button.current?.focus();
     window.dispatchEvent(new Event(ASK_EVENT));
   };
 

@@ -122,3 +122,38 @@ it("the bubble stays open, and focus is not moved, while its heads-up is the sam
   expect(focus).not.toHaveBeenCalled();
   expect(after).toBe(talk);
 });
+
+it("focus moves to the monkey before Ask Shlomi from a heads-up opens the panel", () => {
+  const dispatch = vi.fn();
+  vi.stubGlobal("window", { dispatchEvent: dispatch });
+  const talk = { kind: "heads", item: item("a") };
+  hooks.context = {
+    muted: false,
+    setMuted,
+    setMood,
+    mood: "idle",
+    moving: false,
+    headsUp: item("a"),
+    tour: [],
+    recording: false,
+    onSnooze,
+  };
+  hooks.slots = [
+    talk, // talk
+    false, // below
+    null, // antic
+    { current: null }, // wrap
+    { current: null }, // lean
+    { current: { focus } }, // button
+    { current: null }, // flight
+    { current: null }, // tilt
+    { current: false }, // away
+  ];
+  hooks.cursor = 0;
+  // The root is the wrapper: its second child is the bubble, whose Ask Shlomi button calls onAsk.
+  const tree = Monkey() as unknown as { props: { children: { props: { onAsk: () => void } }[] } };
+  tree.props.children[1].props.onAsk();
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(focus.mock.invocationCallOrder[0]).toBeLessThan(dispatch.mock.invocationCallOrder[0]);
+  expect(hooks.slots[0]).toBeNull();
+});
