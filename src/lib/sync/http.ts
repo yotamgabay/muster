@@ -76,7 +76,7 @@ function liteStatus(res: Response, url: string, net: Net, body: string, limited:
   if (s >= 300 && s < 400)
     return liteError("LiteLLM sent the request somewhere else, so no answer was read.", {
       ...facts,
-      said: `Redirects to ${res.headers.get("location") ?? "another address"}`,
+      said: shown(`Redirects to ${res.headers.get("location") ?? "another address"}`, net.secret),
       tip: WEB_TIP,
     });
   const said = shown(body, net.secret);

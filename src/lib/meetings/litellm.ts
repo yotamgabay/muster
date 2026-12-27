@@ -64,7 +64,7 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
 
 /** The text of a chat reply. Anything else is an error that says what came back. */
 function replyText(reply: Chat, a: LlmAccess, address: string): string {
-  const content = reply.choices?.[0]?.message?.content;
+  const content = reply?.choices?.[0]?.message?.content;
   if (typeof content !== "string")
     throw liteError("LiteLLM answered, but not with a chat reply.", {
       address,

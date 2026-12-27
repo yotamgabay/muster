@@ -123,6 +123,13 @@ describe("checkLlm says what the server answered", () => {
     expect(hits).toEqual(["/v1/models"]);
   });
 
+  it("hides the key in a redirect target", async () => {
+    routes["/v1/models"] = { status: 302, body: "", headers: { location: `/login?key=${KEY}` } };
+    const r = await check.checkLlm();
+    expect(r.message).toContain("Redirects to /login?key=[key hidden]");
+    expect(r.message).not.toContain(KEY);
+  });
+
   it.each([401, 403, 404, 500])("gives the server's text, cut, and none of the key (%i)", async (status) => {
     const echo = `{"error":"got Bearer ${KEY} and sk-abcdef12345 and ${KEY_HASH} ${"x".repeat(900)}"}`;
     routes["/v1/models"] = { status, body: echo };
