@@ -196,14 +196,41 @@ describe("overdue advice", () => {
     const s = stalled("S-9", "In Progress", [["2026-02-02", "In Progress"]]);
     expect(alert(s, "S-9")!.detail).toContain("has had it in progress for");
   });
-  it("counts the other overdue tickets in one neutral sentence", () => {
+  it("names the other overdue tickets in one neutral sentence", () => {
     const s = stalled("S-9", "In Review", [
       ["2026-02-02", "In Progress"],
       ["2026-02-05", "In Review"],
     ]);
     s.issues.push(issue("S-10", { status: "In Progress", statusCategory: "doing", sprintId: 7 }));
     s.transitions.push(...walk("S-10", [["2026-02-02", "In Progress"]]));
-    expect(alert(s, "S-9")!.detail.endsWith(" 1 more ticket is also past the usual time.")).toBe(true);
+    expect(alert(s, "S-9")!.detail.endsWith(" 1 more ticket is also past the usual time: S-10.")).toBe(true);
+  });
+  it("names two other overdue tickets, the one further past its usual time first", () => {
+    const s = stalled("S-9", "In Progress", [["2026-02-02", "In Progress"]]);
+    s.issues.push(issue("S-10", { status: "In Progress", statusCategory: "doing", sprintId: 7 }));
+    s.transitions.push(...walk("S-10", [["2026-02-09", "In Progress"]]));
+    s.issues.push(issue("S-11", { status: "In Progress", statusCategory: "doing", sprintId: 7 }));
+    s.transitions.push(...walk("S-11", [["2026-02-04", "In Progress"]]));
+    expect(alert(s, "S-9")!.detail.endsWith(" 2 more tickets are also past the usual time: S-11 and S-10.")).toBe(true);
+  });
+  it("names every other overdue ticket, with no cap and no 'and others'", () => {
+    const s = stalled("S-9", "In Progress", [["2026-02-02", "In Progress"]]);
+    for (let i = 10; i <= 15; i++) {
+      s.issues.push(issue(`S-${i}`, { status: "In Progress", statusCategory: "doing", sprintId: 7 }));
+      s.transitions.push(...walk(`S-${i}`, [["2026-02-02", "In Progress"]]));
+    }
+    const detail = alert(s, "S-9")!.detail;
+    const tail = detail.slice(detail.indexOf("also past the usual time: ") + "also past the usual time: ".length);
+    expect(detail).toContain("6 more tickets are also past the usual time: ");
+    for (let i = 10; i <= 15; i++) expect(tail).toContain(`S-${i}`);
+    expect(tail).not.toContain("S-9");
+    expect(detail).not.toContain("and others");
+  });
+  it("ends with the question when no other ticket is overdue", () => {
+    const s = stalled("S-9", "In Progress", [["2026-02-02", "In Progress"]]);
+    const detail = alert(s, "S-9")!.detail;
+    expect(detail).not.toContain("more ticket");
+    expect(detail.endsWith("Ask what is blocking it.")).toBe(true);
   });
 });
 
