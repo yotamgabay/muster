@@ -161,3 +161,57 @@ INSERT INTO sprint (id, name, state, startAt, endAt, completedAt) VALUES (1, 'Sp
   ]);
   rmSync(cleanDir, { recursive: true, force: true });
 });
+
+it("opens a ticket table from before the update time with its tickets intact, and keeps the update time once synced", async () => {
+  vi.resetModules();
+  const updatedDir = mkdtempSync(join(tmpdir(), "muster-updated-"));
+  process.env.MUSTER_DATA_DIR = updatedDir;
+  const old = new DatabaseSync(join(updatedDir, "muster.db"));
+  old.exec(`
+CREATE TABLE issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT);
+INSERT INTO issue (key, summary, type, status, statusCategory, assigneeId, points, createdAt, resolvedAt, sprintId, url) VALUES ('ORB-1', 'Thing', 'Story', 'Blocked', 'doing', 'j1', 3, '2026-01-05T08:00:00.000Z', NULL, NULL, 'https://acme.atlassian.net/browse/ORB-1');
+`);
+  old.close();
+
+  const db = await import("@/lib/db");
+  db.setMode("live");
+  expect(db.listIssues()).toEqual([
+    {
+      key: "ORB-1",
+      summary: "Thing",
+      type: "Story",
+      status: "Blocked",
+      statusCategory: "doing",
+      assigneeId: "j1",
+      points: 3,
+      createdAt: "2026-01-05T08:00:00.000Z",
+      resolvedAt: null,
+      sprintId: null,
+      url: "https://acme.atlassian.net/browse/ORB-1",
+      updatedAt: null,
+    },
+  ]);
+  db.saveJira({
+    issues: [
+      {
+        key: "ORB-1",
+        summary: "Thing",
+        type: "Story",
+        status: "Blocked",
+        statusCategory: "doing",
+        assigneeId: "j1",
+        points: 3,
+        createdAt: "2026-01-05T08:00:00.000Z",
+        resolvedAt: null,
+        sprintId: null,
+        url: "https://acme.atlassian.net/browse/ORB-1",
+        updatedAt: "2026-01-06T08:00:00.000Z",
+      },
+    ],
+    transitions: [],
+    sprints: [],
+    users: [],
+  });
+  expect(db.listIssues()[0]?.updatedAt).toBe("2026-01-06T08:00:00.000Z");
+  rmSync(updatedDir, { recursive: true, force: true });
+});

@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS note (id INTEGER PRIMARY KEY, memberId INTEGER NOT NU
 CREATE TABLE IF NOT EXISTS note_gone (id INTEGER PRIMARY KEY);
 CREATE TRIGGER IF NOT EXISTS note_deleted AFTER DELETE ON note BEGIN INSERT OR IGNORE INTO note_gone VALUES (OLD.id); END;
 CREATE TABLE IF NOT EXISTS holiday (day TEXT PRIMARY KEY, name TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT);
+CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT, updatedAt TEXT);
 CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
 CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, draft INTEGER NOT NULL DEFAULT 0, issueKey TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS pull_activity (pullId TEXT PRIMARY KEY REFERENCES pull(id) ON DELETE CASCADE, data TEXT NOT NULL);
@@ -86,6 +86,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     pointIdsNeverReused(d);
     addSprintCompletedColumn(d);
     addSprintCleanColumn(d);
+    addIssueUpdatedColumn(d);
     open.set(file, d);
     if (mode === "demo") {
       // A const keeps the narrowed type inside the closure below.
@@ -150,6 +151,14 @@ function addSprintCleanColumn(d: DatabaseSync) {
   tx(d, () => {
     const cols = d.prepare("PRAGMA table_info(sprint)").all();
     if (!cols.some((c) => c.name === "clean")) d.exec("ALTER TABLE sprint ADD COLUMN clean INTEGER");
+  });
+}
+
+/** Tickets synced before the update time was kept get the column; it stays null until the next sync fills it. */
+function addIssueUpdatedColumn(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(issue)").all();
+    if (!cols.some((c) => c.name === "updatedAt")) d.exec("ALTER TABLE issue ADD COLUMN updatedAt TEXT");
   });
 }
 
