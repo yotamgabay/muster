@@ -49,9 +49,9 @@ function weekText(days: number[]) {
 /** A closed section whose summary row already shows the current value. */
 function Section({ title, value, children }: { title: string; value: string; children: ReactNode }) {
   return (
-    <details className="min-w-0 rounded-lg bg-panel">
+    <details className="min-w-0 rounded-[10px] border border-line bg-panel shadow-card">
       <summary className="p-4 break-words sm:px-5">
-        <span className="font-medium">{title}:</span> <span className="text-dim">{value}</span>
+        <span className="font-semibold">{title}:</span> <span className="text-dim">{value}</span>
       </summary>
       <div className="border-t border-line p-4 sm:p-5">{children}</div>
     </details>

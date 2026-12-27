@@ -10,7 +10,7 @@ import { Explain } from "@/components/explain";
 import { useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
 import { TalkButton } from "@/components/talk-button";
-import { Info, inputClass } from "@/components/ui";
+import { buttonClass, Info, inputClass } from "@/components/ui";
 import type { View } from "@/lib/ask";
 import type { Free } from "@/lib/ask-free";
 import {
@@ -207,7 +207,7 @@ function ChipMenu({ value, children }: { value: string; children: (close: () => 
   }, [close]);
   return (
     <details ref={ref} className="relative">
-      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full border border-line bg-panel px-3 text-sm hover:border-ink [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-lg border border-line bg-panel px-3 text-sm hover:border-ink [&::-webkit-details-marker]:hidden">
         {value}
       </summary>
       <div className="absolute left-0 top-full z-20 mt-1 grid max-h-64 min-w-52 gap-1 overflow-y-auto rounded-[10px] border border-line bg-panel p-1 shadow-card">
@@ -434,41 +434,46 @@ export function AskPanel({
 
   return (
     <Dialog variant="card" bare open={open} onClose={close} title="Ask Shlomi">
-      <TalkButton
-        className="pr-10"
-        recording={recordingId !== 0 || shlomiRecording}
-        mood={panelMood({
-          muted,
-          thinking: said?.kind === "thinking" || load.status === "loading",
-          answered: said !== null || talking,
-        })}
-        moving={moving}
-        onText={(heard) => {
-          // What was heard fills the box; Enter still runs it as typed text, so a word can be fixed first.
-          round.current++;
-          setSaid(null);
-          setText(heard.slice(0, 500));
-          field.current?.focus();
-        }}
+      <div
+        data-ask-band
+        className="-mx-4 -mt-4 rounded-t-[10px] bg-side px-4 py-3 text-side-ink [&_[data-talk-rec]]:text-side-dim [&_[role=status]]:text-side-dim sm:-mx-5 sm:-mt-5 sm:px-5"
       >
-        <input
-          ref={(el) => {
-            // The dialog focuses the first element with autofocus when it opens.
-            el?.setAttribute("autofocus", "");
-            field.current = el;
+        <TalkButton
+          className="pr-10"
+          recording={recordingId !== 0 || shlomiRecording}
+          mood={panelMood({
+            muted,
+            thinking: said?.kind === "thinking" || load.status === "loading",
+            answered: said !== null || talking,
+          })}
+          moving={moving}
+          onText={(heard) => {
+            // What was heard fills the box; Enter still runs it as typed text, so a word can be fixed first.
+            round.current++;
+            setSaid(null);
+            setText(heard.slice(0, 500));
+            field.current?.focus();
           }}
-          type="text"
-          aria-label="Ask Shlomi"
-          dir="auto"
-          autoComplete="off"
-          placeholder="Ask about your team"
-          value={text}
-          maxLength={500}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={run}
-          className={`${inputClass} w-full pr-12`}
-        />
-      </TalkButton>
+        >
+          <input
+            ref={(el) => {
+              // The dialog focuses the first element with autofocus when it opens.
+              el?.setAttribute("autofocus", "");
+              field.current = el;
+            }}
+            type="text"
+            aria-label="Ask Shlomi"
+            dir="auto"
+            autoComplete="off"
+            placeholder="Ask about your team"
+            value={text}
+            maxLength={500}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={run}
+            className={`${inputClass} w-full pr-12`}
+          />
+        </TalkButton>
+      </div>
 
       {said?.kind === "thinking" && (
         <p className="mt-3 text-sm text-dim" role="status">
@@ -536,7 +541,7 @@ export function AskPanel({
                   <button
                     type="button"
                     onClick={() => go(recording)}
-                    className="rounded-md bg-ink px-3 py-1 text-panel"
+                    className={buttonClass.primary}
                   >
                     Go to recording
                   </button>
@@ -556,11 +561,11 @@ export function AskPanel({
                     close();
                     router.push(`/meetings?new=${Date.now()}`);
                   }}
-                  className="rounded-md bg-ink px-3 py-1 text-panel"
+                  className={buttonClass.primary}
                 >
                   Yes, set it up
                 </button>
-                <button type="button" onClick={() => setSaid(null)} className="rounded-md border border-line px-3 py-1">
+                <button type="button" onClick={() => setSaid(null)} className={buttonClass.plain}>
                   Cancel
                 </button>
               </div>
@@ -668,14 +673,14 @@ export function AskPanel({
         </ChipMenu>
 
         {chips.sort && (
-          <span className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line bg-panel pl-3 pr-1 text-sm">
+          <span className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-panel pl-3 pr-1 text-sm">
             {`${SORT_LABEL[chips.sort]}${chips.limit ? ` · ${chips.limit}` : ""}`}
             <button
               type="button"
               aria-label="Remove sort"
               title="Remove sort"
               onClick={() => change({ sort: null, limit: null })}
-              className="grid size-7 place-items-center rounded-full text-dim hover:bg-sunk hover:text-ink"
+              className="grid size-7 place-items-center rounded-lg text-dim hover:bg-sunk hover:text-ink"
             >
               ×
             </button>

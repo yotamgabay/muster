@@ -5,6 +5,13 @@ import { DemoNotice } from "./shell-context";
 export { Initials } from "./shell-context";
 
 /** The top of every page: title, a short subtitle, and the main actions on the right. */
+/** Section labels and table headers. */
+export const labelClass = "text-[11px] font-semibold uppercase tracking-wider text-dim";
+/** Big figures. */
+export const figureClass = "font-extrabold tracking-tight tabular-nums";
+/** A small status chip. */
+export const statusClass = "rounded-md px-2 py-0.5 text-xs font-semibold";
+
 export function PageHead({
   title,
   sub,
@@ -29,7 +36,7 @@ export function PageHead({
             {mark}
           </h1>
           {info}
-          {sub && <p className="text-xs text-dim">{sub}</p>}
+          {sub && <p className="text-[13px] font-medium text-dim">{sub}</p>}
         </div>
         {actions && (
           <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>
@@ -60,7 +67,7 @@ export function Panel({
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            {title && <h2 className="text-xs font-semibold text-dim">{title}</h2>}
+            {title && <h2 className={labelClass}>{title}</h2>}
             {note && <p className="text-sm text-dim">{note}</p>}
           </div>
           {actions}
@@ -184,7 +191,7 @@ export function Note({ label, children }: { label: string; children: ReactNode }
 export function Figure({ value, label }: { value: ReactNode; label: ReactNode }) {
   return (
     <div className="grid content-start gap-1 rounded-lg bg-sunk p-3">
-      <p className="text-3xl font-medium tabular-nums">{value}</p>
+      <p className={`text-3xl ${figureClass}`}>{value}</p>
       <p className="text-sm text-dim">{label}</p>
     </div>
   );

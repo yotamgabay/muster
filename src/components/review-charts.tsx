@@ -1,7 +1,7 @@
 /** Hand-made charts for the Reviews page. Every value is also written out as text or in an accessible label. */
 import Link from "next/link";
 import { formatHours } from "@/components/reviews";
-import { Initials } from "@/components/ui";
+import { Initials, labelClass } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { ReviewGrid } from "@/lib/reviews";
 import type { Dist } from "@/lib/types";
@@ -90,7 +90,7 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
       <table className="w-full min-w-[32rem] text-sm">
         <thead className="text-dim">
           <tr className="border-b border-line">
-            <th scope="col" className="whitespace-nowrap py-2 pr-3 text-left align-bottom font-medium">
+            <th scope="col" className={`whitespace-nowrap py-2 pr-3 text-left align-bottom ${labelClass}`}>
               Author
             </th>
             {grid.reviewers.map((r) => (
@@ -102,11 +102,11 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
               </th>
             ))}
             {outside && (
-              <th scope="col" className={head}>
+              <th scope="col" className={`${head} ${labelClass}`}>
                 Outside the team
               </th>
             )}
-            <th scope="col" className="py-2 pl-3 text-right align-bottom font-medium">
+            <th scope="col" className={`py-2 pl-3 text-right align-bottom ${labelClass}`}>
               PRs
             </th>
           </tr>

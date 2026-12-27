@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SourceMark } from "@/components/source";
-import { Chip, Info, Note, Panel } from "@/components/ui";
+import { Chip, figureClass, Info, Note, Panel } from "@/components/ui";
 import { dayRange, formatDay, formatDays } from "@/lib/dates";
 import { allUnread, type Coverage, type ReviewPeriods } from "@/lib/reviews";
 import type { ReviewTotals } from "@/lib/types";
@@ -112,7 +112,7 @@ function Row({
       </div>
       {(shownValue !== undefined || shownEarlier) && (
         <div className="flex flex-wrap items-baseline gap-x-2">
-          {shownValue !== undefined && <span className="text-3xl font-medium tabular-nums">{shownValue}</span>}
+          {shownValue !== undefined && <span className={`text-3xl ${figureClass}`}>{shownValue}</span>}
           {shownEarlier && (
             <span title={shownEarlier} className="text-lg font-medium text-dim">
               {step !== null && <span aria-hidden>{step > 0 ? "▲" : step < 0 ? "▼" : "＝"}</span>}
@@ -312,7 +312,7 @@ export function ReviewPanel({
               {parts.map(([name, days, earlierDays]) => (
                 <div key={name}>
                   <dt className="text-sm text-dim">{name}</dt>
-                  <dd className="text-2xl font-medium tabular-nums">
+                  <dd className={`text-2xl ${figureClass}`}>
                     {formatDays(days)}
                     {dayArrow(days, earlierDays) && (
                       <span aria-hidden className="ml-2 text-lg text-dim">

@@ -13,7 +13,7 @@ import {
   PARTIAL_RESYNC,
 } from "@/components/reviews";
 import { type From, SourceMark } from "@/components/source";
-import { Empty, Info, Initials, PageHead, Panel } from "@/components/ui";
+import { Empty, figureClass, Info, Initials, labelClass, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, formatDays, today } from "@/lib/dates";
 import { listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, jiraDays } from "@/lib/metrics";
@@ -147,7 +147,7 @@ function Tile({
       actions={<Info>{info}</Info>}
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="text-4xl font-medium tabular-nums">{value}</p>
+        <p className={`text-4xl ${figureClass}`}>{value}</p>
         {change}
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">{sample}</p>
@@ -197,7 +197,7 @@ export default async function ReviewsPage({
       info={<Info>Working time leaves out weekends, holidays and days off.</Info>}
       sub={`${periodName}, ${dates}`}
       actions={
-        <nav aria-label="Period" className="flex flex-wrap gap-1 rounded-md bg-panel p-1">
+        <nav aria-label="Period" className="flex flex-wrap gap-1 rounded-lg border border-line bg-panel p-1">
           {PERIODS.map(([k, label]) =>
             available(k) ? (
               <Link
@@ -532,10 +532,10 @@ function WhereTime({ totals, before }: { totals: ReviewTotals; before: ReviewTot
                 {name}
               </p>
               {unknown ? (
-                <p className="text-3xl font-medium">Not known</p>
+                <p className={`text-3xl ${figureClass}`}>Not known</p>
               ) : (
                 <>
-                  <p className="text-3xl font-medium tabular-nums">{now.pct === null ? "–" : `${now.pct}%`}</p>
+                  <p className={`text-3xl ${figureClass}`}>{now.pct === null ? "–" : `${now.pct}%`}</p>
                   <p className="text-sm tabular-nums">{formatDays(now.perPull)} / PR</p>
                 </>
               )}
@@ -564,13 +564,13 @@ function PeopleTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[40rem] text-left">
-        <thead className="text-sm text-dim">
+        <thead className={labelClass}>
           <tr>
-            <th scope="col" className="py-2 pr-4 font-medium">
+            <th scope="col" className="py-2 pr-4">
               Person
             </th>
             {head.map((h) => (
-              <th key={h} scope="col" className="py-2 pr-4 font-medium">
+              <th key={h} scope="col" className="py-2 pr-4">
                 {h}
               </th>
             ))}

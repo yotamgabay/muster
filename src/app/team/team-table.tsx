@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Bar } from "@/components/charts";
 import { Dialog } from "@/components/dialog";
 import { SourceMark } from "@/components/source";
-import { Chip, Figure, Initials, PresenceTag } from "@/components/ui";
+import { Chip, Figure, Initials, PresenceTag, labelClass } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { formatDays } from "@/lib/dates";
 import type { PresenceStatus } from "@/lib/types";
@@ -44,24 +44,24 @@ export function TeamTable({
     <>
       <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
         <table className={`w-full whitespace-nowrap text-left ${hasWork ? "min-w-[56rem]" : "min-w-[36rem]"}`}>
-          <thead className="border-b border-line bg-sunk text-sm text-dim">
+          <thead className={`border-b border-line ${labelClass}`}>
             <tr>
-              <th className="px-4 py-3 font-medium sm:px-5">Person</th>
-              <th className="px-4 py-3 font-medium">Role</th>
-              {showToday && <th className="px-4 py-3 font-medium">Today</th>}
+              <th className="px-4 py-3 sm:px-5">Person</th>
+              <th className="px-4 py-3">Role</th>
+              {showToday && <th className="px-4 py-3">Today</th>}
               {hasWork && (
-                <th className="whitespace-nowrap px-4 py-3 font-medium">
+                <th className="whitespace-nowrap px-4 py-3">
                   Doing
                   <SourceMark from="jira" />
                 </th>
               )}
               {hasWork && (
-                <th className="whitespace-nowrap px-4 py-3 font-medium">
+                <th className="whitespace-nowrap px-4 py-3">
                   Usual ticket time
                   <SourceMark from="jira" />
                 </th>
               )}
-              <th className="px-4 py-3 font-medium">1:1 notes</th>
+              <th className="px-4 py-3">1:1 notes</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -151,7 +151,7 @@ export function PersonSummary({
       )}
       {hasWork && (
         <section>
-          <h3 className="mb-2 text-xs font-semibold text-dim">
+          <h3 className={`mb-2 ${labelClass}`}>
             In progress
             <SourceMark from="jira" />
           </h3>

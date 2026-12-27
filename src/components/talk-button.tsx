@@ -234,7 +234,11 @@ export function TalkButton({
           </svg>
         </button>
       </div>
-      {recording && <span className="text-sm text-dim">{RECORDING}</span>}
+      {recording && (
+        <span data-talk-rec className="text-sm text-dim">
+          {RECORDING}
+        </span>
+      )}
       <p role="status" className="w-full text-sm text-dim">
         {status}
       </p>

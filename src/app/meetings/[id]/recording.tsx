@@ -82,7 +82,7 @@ function Live() {
   const trouble = problem || (quiet ? "It is very quiet. Is this the right microphone?" : "");
   return (
     <div className="grid justify-items-center gap-5 py-4 text-center sm:py-8">
-      <h2 className="flex items-center gap-2 text-lg font-medium">
+      <h2 className="flex items-center gap-2 text-lg font-bold">
         <span
           aria-hidden
           className={`size-3 rounded-full ${status === "on" ? "animate-pulse bg-accent motion-reduce:animate-none" : "border-2 border-dim"}`}
@@ -155,7 +155,7 @@ function Working({ rec, onStop, busy }: { rec: Recording; onStop: () => void; bu
   const label = loading ? "Getting the speech models. This happens once." : (steps[at]?.now ?? "Starting…");
   return (
     <div>
-      <h2 className="mb-4 text-lg font-medium">Writing the transcript</h2>
+      <h2 className="mb-4 text-lg font-bold">Writing the transcript</h2>
       {problem && <p className="mb-3 rounded-md bg-warn-soft px-3 py-2 font-medium">{problem}</p>}
       {at < 0 && <p className="mb-2 font-medium">{label}</p>}
       <ol className="grid gap-1.5">

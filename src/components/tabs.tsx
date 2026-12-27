@@ -74,7 +74,7 @@ export function Tabs({
               tabIndex={on ? 0 : -1}
               onClick={() => choose(t.id)}
               onKeyDown={onKeyDown}
-              className={`-outline-offset-2 min-h-11 shrink-0 border-b-2 px-3 ${on ? "border-brand font-medium text-brand" : "border-transparent text-dim hover:text-ink"}`}
+              className={`-outline-offset-2 min-h-11 shrink-0 border-b-[3px] px-3 ${on ? "border-spark font-semibold text-ink" : "border-transparent text-dim hover:text-ink"}`}
             >
               {t.label}
             </button>

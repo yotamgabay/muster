@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { type TeamRowView, TeamTable } from "@/app/team/team-table";
+import { Figure, Panel } from "@/components/ui";
+import { Tabs } from "@/components/tabs";
+import { toggleClass } from "@/components/ask-tiles";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {} }),
+  usePathname: () => "/team",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+const dana: TeamRowView = {
+  id: 1,
+  name: "Dana Cohen",
+  role: "Backend",
+  status: "office",
+  doing: [{ key: "ENG-1", summary: "Fix login" }],
+  usual: "A task usually takes 2 days",
+  notes: 0,
+};
+
+describe("Troop look: section labels and figures", () => {
+  it("renders a panel title as an 11px uppercase label", () => {
+    const html = renderToStaticMarkup(createElement(Panel, { title: "Reviews" }, "x"));
+    expect(html).toMatch(/<h2 class="[^"]*text-\[11px\][^"]*uppercase[^"]*">Reviews<\/h2>/);
+  });
+
+  it("uppercases the Team table header and drops its grey band", () => {
+    const html = renderToStaticMarkup(createElement(TeamTable, { rows: [dana], hasWork: true }));
+    const thead = html.slice(html.indexOf("<thead"), html.indexOf("</thead>"));
+    expect(thead).toContain("uppercase");
+    expect(thead).not.toContain("bg-sunk");
+  });
+
+  it("gives Today, Meetings, Reviews people and finished tickets an uppercase header", () => {
+    expect(read("../src/app/today.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-left`\}>/);
+    expect(read("../src/app/meetings/meeting-table.tsx")).toMatch(/<thead className=\{labelClass\}>/);
+    expect(read("../src/app/reviews/page.tsx")).toMatch(/<thead className=\{labelClass\}>/);
+    expect(read("../src/components/charts.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-left`\}>/);
+  });
+
+  it("keeps the who-reviews-whom person headers out of uppercase", () => {
+    const src = read("../src/components/review-charts.tsx");
+    const head = src.match(/const head = "([^"]*)";/);
+    expect(head).not.toBeNull();
+    expect(head?.[1]).not.toContain("uppercase");
+    expect(src).toMatch(/className=\{`whitespace-nowrap py-2 pr-3 text-left align-bottom \$\{labelClass\}`\}/);
+  });
+
+  it("renders a big figure extrabold", () => {
+    const html = renderToStaticMarkup(createElement(Figure, { value: "3", label: "Open" }));
+    expect(html).toContain("font-extrabold");
+    expect(html).not.toContain("font-medium tabular-nums");
+  });
+
+  it("keeps the words typed in the meetings search out of uppercase", () => {
+    expect(read("../src/app/meetings/page.tsx")).toMatch(/<bdi className="normal-case[^"]*">\{words\}<\/bdi>/);
+  });
+});
+
+describe("Troop look: in-page tabs", () => {
+  it("marks only the active tab with a spark underline", () => {
+    const html = renderToStaticMarkup(
+      createElement(Tabs, {
+        label: "Views",
+        tabs: [
+          { id: "a", label: "Alpha", content: "x" },
+          { id: "b", label: "Beta", content: "y" },
+        ],
+        initial: "a",
+      }),
+    );
+    const alpha = html.match(/<button[^>]*>Alpha<\/button>/)?.[0] ?? "";
+    const beta = html.match(/<button[^>]*>Beta<\/button>/)?.[0] ?? "";
+    expect(alpha).toContain("border-spark");
+    expect(alpha).toContain("font-semibold");
+    expect(beta).not.toContain("border-spark");
+    expect(html).toContain("border-b-[3px]");
+  });
+});
+
+describe("Troop look: Ask windows", () => {
+  it("puts the Ask panel's box in a purple band", () => {
+    const src = read("../src/components/ask-panel.tsx");
+    expect(src).toMatch(/data-ask-band[\s\S]*?bg-side/);
+    expect(src).toContain("[&_[role=status]]:text-side-dim");
+  });
+
+  it("puts the palette's search box in the same purple band", () => {
+    const src = read("../src/components/palette.tsx");
+    expect(src).toMatch(/data-ask-band[\s\S]*?bg-side/);
+  });
+
+  it("gives the press-on toggle no pill shape and no ink fill", () => {
+    expect(toggleClass).not.toContain("rounded-full");
+    expect(toggleClass).not.toContain("bg-ink");
+    expect(toggleClass).toContain("aria-pressed:bg-brand");
+  });
+});
