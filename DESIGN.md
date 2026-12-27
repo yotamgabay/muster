@@ -59,6 +59,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - Opened by Ctrl+K or Cmd+K, or by the sidebar button. Ctrl+K toggles it when it is already open.
 - A dialog titled "Find or do" with a search field and a list that moves with the arrow keys, Home and End. Enter or a click opens the chosen item.
 - Items: start a standup, a new recording (or "Go to recording" while one runs), every page, every team member, every meeting.
+- Unfinished tickets are items too, only once something is typed. They match by key or title; the hint is owner and status; they open in Jira in a new tab. An exact key is listed first.
 - Typing filters by every word, ignoring case, in the label and the hint. At most 50 items show.
 - No match: "Nothing found".
 

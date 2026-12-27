@@ -5,14 +5,20 @@ import { useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
 import { inputClass } from "@/components/ui";
 import { filterItems, type Item, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
+import type { Ticket } from "@/lib/tickets";
 
-/** The sidebar button and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, or starts something. */
+/**
+ * The sidebar button and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, starts something,
+ * or opens an unfinished ticket in Jira in a new tab.
+ */
 export function Palette({
   members,
   meetings,
+  tickets,
 }: {
   members: { id: number; name: string; role: string; active: boolean }[];
   meetings: { id: number; title: string; day: string }[];
+  tickets: Ticket[];
 }) {
   const router = useRouter();
   const { id: recordingId } = useRecorder();
@@ -20,7 +26,10 @@ export function Palette({
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const base = useId();
-  const items = useMemo(() => paletteItems(members, meetings, recordingId), [members, meetings, recordingId]);
+  const items = useMemo(
+    () => paletteItems(members, meetings, recordingId, tickets),
+    [members, meetings, recordingId, tickets],
+  );
   const shown = filterItems(items, query);
 
   // Every open starts with an empty search and the first item highlighted.
@@ -49,6 +58,10 @@ export function Palette({
 
   const choose = (it: Item) => {
     setOpen(false);
+    if (it.external) {
+      window.open(it.href, "_blank", "noopener,noreferrer");
+      return;
+    }
     // A new recording gets a fresh stamp each time, so the form focuses Record again.
     router.push(it.id === "new" ? `/meetings?new=${Date.now()}` : it.href);
   };
@@ -92,7 +105,7 @@ export function Palette({
           aria-label="Find or do"
           dir="auto"
           autoComplete="off"
-          placeholder="Search pages, people, meetings"
+          placeholder="Search pages, people, meetings, tickets"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

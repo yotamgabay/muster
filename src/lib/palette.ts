@@ -1,10 +1,17 @@
 /** Pure helpers for the Ctrl/Cmd+K palette and for avatar colours. No database imports, so client code can use them. */
+import type { Ticket } from "./tickets";
 
 export interface Item {
   id: string;
   label: string;
   hint: string;
   href: string;
+  /** Text to match instead of label and hint. */
+  search?: string;
+  /** The Jira key, for a ticket. */
+  ticket?: string;
+  /** Opens in a new tab, not in the app. */
+  external?: boolean;
 }
 
 export const PALETTE_MAX = 50;
@@ -76,6 +83,7 @@ export function paletteItems(
   members: { id: number; name: string; role: string; active: boolean }[],
   meetings: { id: number; title: string; day: string }[],
   recordingId: number,
+  tickets: Ticket[] = [],
 ): Item[] {
   const items: Item[] = [{ id: "standup", label: "Start standup", hint: "Action", href: "/standup" }];
   if (recordingId) {
@@ -95,18 +103,36 @@ export function paletteItems(
   for (const m of meetings) {
     items.push({ id: `meeting:${m.id}`, label: m.title, hint: m.day, href: `/meetings/${m.id}` });
   }
+  for (const t of tickets) {
+    const label = `${t.key} ${t.title}`;
+    items.push({
+      id: `ticket:${t.key}`,
+      label,
+      hint: `${t.owner} · ${t.status}`,
+      href: t.url,
+      search: label,
+      ticket: t.key,
+      external: true,
+    });
+  }
   return items;
 }
 
-/** Every word of the query must appear in the label or the hint (ignoring case). Keeps the order. */
+/**
+ * Every word of the query must appear in the label or the hint (ignoring case). Keeps the order.
+ * Tickets are listed only once something is typed, and an exact key comes first.
+ */
 export function filterItems(items: Item[], query: string): Item[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return items
-    .filter((it) => {
-      const text = `${it.label} ${it.hint}`.toLowerCase();
-      return words.every((w) => text.includes(w));
-    })
-    .slice(0, PALETTE_MAX);
+  const q = query.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  const matched = items.filter((it) => {
+    if (it.ticket !== undefined && words.length === 0) return false;
+    const text = (it.search ?? `${it.label} ${it.hint}`).toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+  const exact = matched.find((it) => it.ticket !== undefined && it.ticket.toLowerCase() === q);
+  const ordered = exact ? [exact, ...matched.filter((it) => it !== exact)] : matched;
+  return ordered.slice(0, PALETTE_MAX);
 }
 
 /** The new highlighted index for an arrow, Home or End key (arrows wrap), or null for any other key. */

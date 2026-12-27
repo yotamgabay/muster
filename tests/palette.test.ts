@@ -173,6 +173,65 @@ describe("voiceColors", () => {
   });
 });
 
+describe("tickets in the palette", () => {
+  const site = "https://acme.atlassian.net/browse";
+  const tickets = [
+    { key: "ORB-52", title: "Invoice export", owner: "Dana Cohen", status: "In Progress", url: `${site}/ORB-52` },
+    { key: "ORB-520", title: "Login page", owner: "Noa Brown", status: "To Do", url: `${site}/ORB-520` },
+    { key: "ORB-7", title: "Retro follow-up", owner: "Unassigned", status: "In Review", url: `${site}/ORB-7` },
+  ];
+  const items = paletteItems(members, meetings, 0, tickets);
+  const ids = (list: { id: string }[]) => list.map((i) => i.id);
+
+  it("finds a ticket by its full key in any case, by part of the key, and by words from its title", () => {
+    expect(ids(filterItems(items, "orb-7"))).toContain("ticket:ORB-7");
+    expect(ids(filterItems(items, "ORB-5"))).toContain("ticket:ORB-52");
+    expect(ids(filterItems(items, "invoice"))).toEqual(["ticket:ORB-52"]);
+  });
+
+  it("gives a ticket the hint owner · status, and does not list it for the owner or the status alone", () => {
+    const ticket = items.find((i) => i.id === "ticket:ORB-52");
+    expect(ticket?.label).toBe("ORB-52 Invoice export");
+    expect(ticket?.hint).toBe("Dana Cohen · In Progress");
+    expect(ids(filterItems(items, "Noa"))).not.toContain("ticket:ORB-520");
+    expect(ids(filterItems(items, "progress"))).not.toContain("ticket:ORB-52");
+  });
+
+  it("puts an exact key first, even against a meeting that contains it and a longer key", () => {
+    const busy = [{ id: 9, title: "Chase ORB-52 today", day: "2026-12-20" }];
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      id: 200 + i,
+      title: `ORB-52 chat ${i}`,
+      day: "2026-01-01",
+    }));
+    const list = filterItems(paletteItems(members, [...busy, ...many], 0, tickets), "ORB-52");
+    expect(list[0]?.id).toBe("ticket:ORB-52");
+    expect(list).toHaveLength(50);
+    expect(ids(filterItems(items, "orb-520"))[0]).toBe("ticket:ORB-520");
+  });
+
+  it("lists no tickets for an empty query and keeps the order of the other items", () => {
+    const withTickets = filterItems(items, "   ");
+    expect(withTickets.some((i) => i.ticket !== undefined)).toBe(false);
+    expect(ids(withTickets)).toEqual(ids(filterItems(paletteItems(members, meetings, 0), "")));
+  });
+
+  it("marks a ticket as external, with its Jira URL as href", () => {
+    const ticket = items.find((i) => i.id === "ticket:ORB-7");
+    expect(ticket).toMatchObject({
+      external: true,
+      href: "https://acme.atlassian.net/browse/ORB-7",
+      ticket: "ORB-7",
+    });
+    expect(items.find((i) => i.id === "page:/planner")?.external).toBeUndefined();
+  });
+
+  it("opens a chosen ticket in a new tab and not in the app", () => {
+    const source = read("../src/components/palette.tsx");
+    expect(source).toContain('window.open(it.href, "_blank", "noopener,noreferrer")');
+  });
+});
+
 /** Two names that share an avatarColor, found by search so the test does not depend on the hash. */
 function findSameAvatar(): [string, string] {
   const seen = new Map<string, string>();

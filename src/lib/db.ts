@@ -277,6 +277,7 @@ export function setSecret(name: SecretName, value: string | null) {
 /* synced data */
 export const listSprints = () => all<Sprint>("SELECT * FROM sprint ORDER BY startAt");
 export const listDirectory = () => all<DirectoryUser>("SELECT * FROM directory ORDER BY name");
+export const listIssues = () => all<Issue>("SELECT * FROM issue");
 export function lastSyncs(): SyncRun[] {
   return all<SyncRun>("SELECT * FROM sync_run WHERE id IN (SELECT MAX(id) FROM sync_run GROUP BY source)").map((r) => ({
     ...r,
