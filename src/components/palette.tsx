@@ -1,8 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
+import { ShlomiNotes, useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
 import { inputClass } from "@/components/ui";
 import { ASK_EVENT } from "@/lib/ask-panel";
@@ -26,6 +27,8 @@ export function Palette({
   const router = useRouter();
   const { id: recordingId, status } = useRecorder();
   const demo = useDemo();
+  const box = useRef<HTMLButtonElement>(null);
+  const { muted, party } = useShlomi();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -97,19 +100,23 @@ export function Palette({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={show}
-        className="flex h-10 w-32 items-center gap-2 rounded-lg bg-side-raised px-2 text-side-ink hover:bg-side-raised/80 sm:w-44 xl:w-[270px]"
-      >
-        <img
-          src="/shlomi/happy.webp"
-          alt=""
-          className="size-[26px] shrink-0 rounded-md bg-white object-cover object-[50%_18%]"
-        />
-        <span className="min-w-0 flex-1 truncate text-left">Ask Shlomi</span>
-        <kbd className="rounded border border-side-dim/40 px-1.5 text-xs text-side-dim max-sm:hidden">Ctrl K</kbd>
-      </button>
+      <div className="relative">
+        <button
+          ref={box}
+          type="button"
+          onClick={show}
+          className="flex h-10 w-32 items-center gap-2 rounded-lg bg-side-raised px-2 text-side-ink hover:bg-side-raised/80 sm:w-44 xl:w-[270px]"
+        >
+          <img
+            src={muted ? "/shlomi/sleeping.webp" : "/shlomi/happy.webp"}
+            alt=""
+            className={`size-[26px] shrink-0 rounded-md bg-white object-cover object-[50%_18%]${party && !muted ? " face-party" : ""}`}
+          />
+          <span className="min-w-0 flex-1 truncate text-left">Ask Shlomi</span>
+          <kbd className="rounded border border-side-dim/40 px-1.5 text-xs text-side-dim max-sm:hidden">Ctrl K</kbd>
+        </button>
+        <ShlomiNotes box={box} />
+      </div>
       <Dialog open={open} onClose={() => setOpen(false)} title="Ask Shlomi" bare>
         <div
           data-ask-band

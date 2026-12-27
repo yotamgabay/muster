@@ -344,7 +344,8 @@ describe("palette source", () => {
 
   it("keeps the Ask Shlomi box's face and Ctrl K hint, and the palette title", () => {
     const src = read("../src/components/palette.tsx");
-    expect(src).toContain('src="/shlomi/happy.webp"');
+    expect(src).toContain('"/shlomi/happy.webp"');
+    expect(src).toContain('"/shlomi/sleeping.webp"');
     expect(src).toContain("<kbd");
     expect(src).toContain("Ctrl K");
     expect(src).toContain('title="Ask Shlomi"');

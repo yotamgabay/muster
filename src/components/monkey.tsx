@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type PropsWithChildren, type RefObject, useContext, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { ASK_EVENT, TOUR_EVENT } from "@/lib/ask-panel";
 import { toDay } from "@/lib/dates";
@@ -23,26 +23,22 @@ import {
   type Cheer,
   cheeredCookie,
   findTarget,
-  flightFrames,
-  landingTop,
   type Mood,
   monkeyCookie,
-  NAP_MS,
-  nextNap,
-  type PageHit,
   POSES,
   poseFor,
   readCheered,
   readMuted,
   tiltFor,
 } from "@/lib/monkey";
+import { isPaletteKey } from "@/lib/palette";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 
 type MonkeyState = {
   muted: boolean;
   setMuted: (muted: boolean) => void;
-  mood: Mood;
-  setMood: (mood: Mood) => void;
+  /** The wordless party of a clean sprint: the face in the Ask Shlomi box hops. */
+  party: boolean;
   moving: boolean;
   /** The one heads-up to show now; null when muted, while recording, or when there is none. */
   headsUp: HeadsUp | null;
@@ -53,24 +49,24 @@ type MonkeyState = {
   onSnooze: (item: HeadsUp) => void;
 };
 
-/** The mute, the tour and whether a meeting is being recorded, for the Ask Shlomi panel. */
+/** The mute, the tour, the party and whether a meeting is being recorded, for the Ask Shlomi panel and box. */
 export function useShlomi(): {
   muted: boolean;
   setMuted: (muted: boolean) => void;
   tour: HeadsUp[];
   recording: boolean;
   moving: boolean;
+  party: boolean;
 } {
-  const { muted, setMuted, tour, recording, moving } = useContext(MonkeyContext);
-  return { muted, setMuted, tour, recording, moving };
+  const { muted, setMuted, tour, recording, moving, party } = useContext(MonkeyContext);
+  return { muted, setMuted, tour, recording, moving, party };
 }
 
-/** Without a provider the monkey is awake, quiet and still, so pages render on their own. */
+/** Without a provider Shlomi is awake, quiet and still, so pages render on their own. */
 const MonkeyContext = createContext<MonkeyState>({
   muted: false,
   setMuted: () => {},
-  mood: "idle",
-  setMood: () => {},
+  party: false,
   moving: false,
   headsUp: null,
   tour: [],
@@ -110,8 +106,8 @@ function change(ref: { current: Memory }, set: (m: Memory) => void, update: (m: 
 }
 
 /**
- * Holds the mute (kept in a cookie, so the server knows it on first paint), the monkey's mood, whether he moves,
- * the heads-ups and the tour. A clean sprint gets a wordless party, once.
+ * Holds the mute (kept in a cookie, so the server knows it on first paint), whether he moves, the heads-ups, the tour
+ * and the party. A clean sprint gets a wordless party, once.
  */
 export function MonkeyProvider({
   muted: initial,
@@ -119,7 +115,7 @@ export function MonkeyProvider({
   children,
 }: PropsWithChildren<{ muted: boolean; cheer?: Cheer | null }>) {
   const [muted, setMutedState] = useState(initial);
-  const [mood, setMood] = useState<Mood>("idle");
+  const [party, setParty] = useState(false);
   const [moving, setMoving] = useState(false);
   const [items, setItems] = useState<HeadsUp[]>([]);
   const [serverRecording, setServerRecording] = useState(false);
@@ -131,10 +127,9 @@ export function MonkeyProvider({
   const quiet = muted || recording;
   const headsUp = quiet ? null : pickHeadsUp(items, memory, toDay(new Date()), path);
   const tour = quiet ? [] : openItems(items, memory).slice(0, 3);
-  const shown: Mood = muted ? "sleep" : mood !== "idle" ? mood : headsUp ? "alert" : "idle";
   const cheerId = cheer?.id ?? null;
 
-  // He moves while the page is shown, and rests while it is hidden.
+  // Shlomi moves while the page is shown, and rests while it is hidden.
   useEffect(() => {
     const sync = () => setMoving(!document.hidden);
     sync();
@@ -142,7 +137,7 @@ export function MonkeyProvider({
     return () => document.removeEventListener("visibilitychange", sync);
   }, []);
 
-  // Renews the mute cookie of a muted monkey and the cheered sprint, and picks up a mute or wake made in another tab.
+  // Renews the mute cookie of a muted Shlomi and the cheered sprint, and picks up a mute or wake made in another tab.
   useEffect(() => {
     if (initial) writeCookie(monkeyCookie(true));
     const cheered = readCheered(document.cookie);
@@ -159,8 +154,8 @@ export function MonkeyProvider({
   useEffect(() => {
     if (cheerId === null || muted || readCheered(document.cookie) === cheerId) return;
     writeCookie(cheeredCookie(cheerId));
-    setMood("party");
-    window.setTimeout(() => setMood((m) => (m === "party" ? "idle" : m)), CHEER_PARTY_MS);
+    setParty(true);
+    window.setTimeout(() => setParty(false), CHEER_PARTY_MS);
   }, [cheerId, muted]);
 
   // Asks for the heads-ups on load, on each page change, when the tab is shown again, and every few minutes while
@@ -212,9 +207,7 @@ export function MonkeyProvider({
   const onSnooze = (item: HeadsUp) => change(memoryNow, setMemory, (m) => snooze(m, item));
 
   return (
-    <MonkeyContext.Provider
-      value={{ muted, setMuted, mood: shown, setMood, moving, headsUp, tour, recording, onSnooze }}
-    >
+    <MonkeyContext.Provider value={{ muted, setMuted, party, moving, headsUp, tour, recording, onSnooze }}>
       {children}
     </MonkeyContext.Provider>
   );
@@ -295,100 +288,36 @@ export function MonkeyArt({ mood, moving }: { mood: Mood; moving: boolean }) {
 type Talk = { kind: "heads"; item: HeadsUp } | { kind: "tour"; items: HeadsUp[]; at: number };
 
 /**
- * The monkey at the bottom right of the page, floating over the page. Unprompted he only moves and shows '!'.
- * A click talks: the heads-up. With nothing to say, a click opens Ask Shlomi. Muted, a click wakes him.
- * On a wide screen he flies to the item he talks about and points at it, and goes home when done.
+ * Shlomi's notes, beside the Ask Shlomi box in the top bar. A heads-up shows as a small spark dot on his face; a click
+ * on the face opens it as a card under the box. The footer's "Show me around" opens the card at its first item.
+ * A new page, a vanished item, recording, mute, Escape, a click outside or Ctrl/Cmd+K closes the card.
  */
-export function Monkey() {
-  const { muted, setMuted, mood, setMood, moving, headsUp, tour, recording, onSnooze } = useContext(MonkeyContext);
+export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> }) {
+  const { muted, setMuted, headsUp, tour, recording, onSnooze } = useContext(MonkeyContext);
   const path = usePathname() ?? "";
   const quiet = muted || recording;
   const headsUpId = headsUp?.id ?? null;
   const [talk, setTalk] = useState<Talk | null>(null);
-  const [below, setBelow] = useState(false);
-  const [nap, setNap] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  const lean = useRef<HTMLSpanElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const flight = useRef<Animation | null>(null);
-  const tilt = useRef<Animation | null>(null);
-  // True while he is away from home, so that he only flies home when he has left it.
-  const away = useRef(false);
   const current: HeadsUp | null =
     talk === null ? null : talk.kind === "heads" ? talk.item : (talk.items[talk.at] ?? null);
   const aimHref = current?.href ?? null;
   const aimName = current?.ref ?? "";
 
-  // Flies him level with the target, or home when there is none. Wide screens only. Reduced motion sets him in
-  // place, with no lean. `instant` is for scroll and resize, so it follows without restarting the flight.
-  const flyTo = useCallback((target: PageHit | null, instant = false) => {
-    const el = wrap.current;
-    if (!el || !window.matchMedia("(min-width: 1024px)").matches) return;
-    if (target === null && !away.current) return;
-    away.current = target !== null;
-    // Where he is now, also in the middle of a flight.
-    const was = el.getBoundingClientRect().top;
-    flight.current?.cancel();
-    tilt.current?.cancel();
-    flight.current = null;
-    tilt.current = null;
-    // Measured with no transform, so `home` is where he rests.
-    el.style.transform = "";
-    const home = el.getBoundingClientRect().top;
-    const fromDy = was - home;
-    const top = target ? landingTop(target.getBoundingClientRect(), window.innerHeight, el.offsetHeight) : home;
-    const toDy = top - home;
-    setBelow(top < 240);
-    if (instant || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.style.transform = toDy === 0 ? "" : `translateY(${toDy}px)`;
-      return;
-    }
-    flight.current = el.animate(flightFrames(fromDy, toDy), {
-      duration: 1300,
-      easing: "cubic-bezier(.45,.05,.25,1)",
-      fill: "forwards",
-    });
-    tilt.current =
-      lean.current?.animate(
-        [
-          { transform: "rotate(0deg)" },
-          { transform: `rotate(${toDy < fromDy ? -12 : 12}deg)` },
-          { transform: "rotate(0deg)" },
-        ],
-        { duration: 1300, easing: "ease-in-out" },
-      ) ?? null;
-  }, []);
-
-  // Finds what the bubble talks about on the page, scrolls to it if it is off screen, and points at it. Not found:
-  // he talks from home. The outline and the point end with the bubble or the page.
+  // Finds what the card talks about in the page, scrolls to it when it is off screen on wide screens, and outlines it.
   useEffect(() => {
-    const main = wrap.current?.closest("main") ?? null;
+    const main = document.querySelector("main");
     const el = main && aimHref !== null ? findTarget(main, { href: aimHref, ref: aimName }) : null;
-    if (!el) {
-      flyTo(null);
-      return;
+    if (!el) return;
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: "center" });
     }
-    const r = el.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: "center" });
     el.setAttribute("data-tip-on", "");
-    setMood("point");
-    // A scroll during the flight waits for it to land, then he settles on the target; otherwise he follows at once.
-    const onMove = () => {
-      if (flight.current?.playState !== "running") flyTo(el, true);
-    };
-    flyTo(el);
-    if (flight.current) flight.current.onfinish = onMove;
-    document.addEventListener("scroll", onMove, { capture: true, passive: true });
-    window.addEventListener("resize", onMove);
-    return () => {
-      el.removeAttribute("data-tip-on");
-      document.removeEventListener("scroll", onMove, true);
-      window.removeEventListener("resize", onMove);
-      setMood("idle");
-    };
-  }, [aimHref, aimName, flyTo, setMood]);
+    return () => el.removeAttribute("data-tip-on");
+  }, [aimHref, aimName]);
 
-  // The footer's "Show me around" starts the tour here, where the bubble lives.
+  // The footer's "Show me around" starts the tour here, where the card lives.
   useEffect(() => {
     const start = () => {
       if (tour.length > 0) setTalk({ kind: "tour", items: tour, at: 0 });
@@ -397,52 +326,32 @@ export function Monkey() {
     return () => window.removeEventListener(TOUR_EVENT, start);
   }, [tour]);
 
-  // A new page closes whatever he was saying. A bubble also closes when its item goes, or when he is quiet.
+  // A new page closes the card. Focus inside it moves to the box first.
   const pagePath = useRef(path);
   useEffect(() => {
     if (pagePath.current === path) return;
     pagePath.current = path;
-    // The bubble is still on the page here, so focus inside it can be moved before it goes.
-    if (wrap.current?.contains(document.activeElement)) button.current?.focus();
+    // The card is still on the page here, so focus inside it can be moved before it goes.
+    if (wrap.current?.contains(document.activeElement)) box.current?.focus();
     setTalk(null);
-  }, [path]);
+  }, [path, box]);
+  // A card also closes when its item goes, or when Shlomi is quiet.
   useEffect(() => {
     if (talk === null || !(quiet || (talk.kind === "heads" && talk.item.id !== headsUpId))) return;
-    // The bubble is still on the page here, so focus inside it can be moved before it goes.
-    if (wrap.current?.contains(document.activeElement)) button.current?.focus();
+    if (wrap.current?.contains(document.activeElement)) box.current?.focus();
     setTalk(null);
-  }, [talk, quiet, headsUpId]);
+  }, [talk, quiet, headsUpId, box]);
 
-  // Now and then, while idle, awake and shown, he naps for a few seconds. Only the picture changes. Nothing runs hidden.
-  const idle = mood === "idle" && !muted && moving;
-  useEffect(() => {
-    if (!idle) return;
-    let next: ReturnType<typeof setTimeout> | undefined;
-    let end: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      next = setTimeout(() => {
-        setNap(true);
-        end = setTimeout(() => {
-          setNap(false);
-          schedule();
-        }, NAP_MS);
-      }, nextNap(Math.random));
-    };
-    schedule();
-    return () => {
-      clearTimeout(next);
-      clearTimeout(end);
-      setNap(false);
-    };
-  }, [idle]);
-
-  // Escape closes a bubble and the focus goes back to him. A click outside closes it too.
+  // Escape closes the card and the focus goes back to the box. Ctrl/Cmd+K closes it too, and the palette opens.
+  // A click outside closes it.
   useEffect(() => {
     if (talk === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setTalk(null);
-      button.current?.focus();
+      if (isPaletteKey(e)) setTalk(null);
+      else if (e.key === "Escape") {
+        setTalk(null);
+        box.current?.focus();
+      }
     };
     const onPointer = (e: PointerEvent) => {
       if (!wrap.current?.contains(e.target as Node)) setTalk(null);
@@ -453,27 +362,25 @@ export function Monkey() {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
     };
-  }, [talk]);
+  }, [talk, box]);
 
-  // Muted, a click wakes him. Talking, a click closes the bubble. With a heads-up, it shows; otherwise Ask Shlomi.
-  const onButton = () => {
-    if (muted) {
+  // A click on the face closes an open card, or else opens the heads-up.
+  const onFace = () => {
+    if (talk !== null) {
       setTalk(null);
-      setMuted(false);
-    } else if (talk !== null) setTalk(null);
-    else if (headsUp) setTalk({ kind: "heads", item: headsUp });
-    else window.dispatchEvent(new Event(ASK_EVENT));
+      if (!headsUp) box.current?.focus();
+    } else if (headsUp) setTalk({ kind: "heads", item: headsUp });
   };
 
   const mute = () => {
     setTalk(null);
     setMuted(true);
-    button.current?.focus();
+    box.current?.focus();
   };
 
   const ask = () => {
     setTalk(null);
-    button.current?.focus();
+    box.current?.focus();
     window.dispatchEvent(new Event(ASK_EVENT));
   };
 
@@ -484,60 +391,68 @@ export function Monkey() {
       const rest = talk.items.filter((x) => x.id !== item.id);
       setTalk(rest.length > 0 ? { kind: "tour", items: rest, at: Math.min(talk.at, rest.length - 1) } : null);
     } else setTalk(null);
-    button.current?.focus();
+    box.current?.focus();
   };
 
   const next = () => {
     if (talk?.kind !== "tour") return;
     if (talk.at >= talk.items.length - 1) {
       setTalk(null);
-      button.current?.focus();
+      box.current?.focus();
     } else setTalk({ ...talk, at: talk.at + 1 });
   };
 
-  // Talking shows the talking picture. A nap shows the sleeping one; the label and the click stay as awake.
-  const art: Mood = muted ? "sleep" : talk !== null ? "talking" : nap && mood === "idle" ? "sleep" : mood;
+  // The face button: a spark dot when there is a heads-up. In a tour with no heads-up it is only a label.
+  const face =
+    headsUp || talk !== null ? (
+      <button
+        type="button"
+        aria-label={headsUp ? "Shlomi, 1 heads-up" : "Shlomi"}
+        aria-expanded={talk !== null}
+        onClick={onFace}
+        className="absolute left-2 top-[7px] size-[26px] rounded-md"
+      >
+        {headsUp && (
+          <span
+            aria-hidden
+            data-mark
+            className="absolute -right-1 -top-1 size-2.5 rounded-full bg-spark ring-2 ring-side-raised"
+          />
+        )}
+      </button>
+    ) : null;
+
+  const card =
+    talk !== null && current !== null ? (
+      <HeadsUpBubble
+        item={current}
+        next={
+          talk.kind === "tour"
+            ? { label: talk.at >= talk.items.length - 1 ? "Done" : "Next", onClick: next }
+            : undefined
+        }
+        onOpen={() => leave(current)}
+        onSnooze={() => leave(current)}
+        onMute={mute}
+        onAsk={talk.kind === "heads" ? ask : undefined}
+      />
+    ) : null;
 
   return (
-    <div ref={wrap} data-shlomi="" className="pointer-events-none fixed bottom-2 right-[29px] z-20 origin-bottom">
-      <button
-        ref={button}
-        type="button"
-        aria-label={muted ? "Wake Shlomi" : headsUp ? "Shlomi, 1 heads-up" : "Shlomi"}
-        aria-expanded={muted ? undefined : talk !== null}
-        onClick={onButton}
-        className="pointer-events-none block h-[128px] w-[110px] rounded-full"
-      >
-        <span ref={lean} className="monkey-lean block size-full">
-          <MonkeyArt mood={art} moving={moving} />
-        </span>
-      </button>
-      {talk !== null && current !== null && (
-        <HeadsUpBubble
-          item={current}
-          below={below}
-          next={
-            talk.kind === "tour"
-              ? { label: talk.at >= talk.items.length - 1 ? "Done" : "Next", onClick: next }
-              : undefined
-          }
-          onOpen={() => leave(current)}
-          onSnooze={() => leave(current)}
-          onMute={mute}
-          onAsk={talk.kind === "heads" ? ask : undefined}
-        />
-      )}
+    <div ref={wrap} className="contents">
+      {face}
+      {card}
     </div>
   );
 }
 
 /**
- * One item and what to do about it: its text, one button that goes to the thing, Snooze and Mute, and Next in a
- * tour. Following the link counts as a snooze. Outside links open in a new tab; the sample dialog link is local.
+ * One item and what to do about it, as a card under the Ask Shlomi box: its text, one button that goes to the thing,
+ * Snooze and Mute, and Next in a tour. Following the link counts as a snooze. Outside links open in a new tab; the
+ * sample dialog link is local.
  */
 export function HeadsUpBubble({
   item,
-  below = false,
   next,
   onOpen,
   onSnooze,
@@ -545,7 +460,6 @@ export function HeadsUpBubble({
   onAsk,
 }: {
   item: HeadsUp;
-  below?: boolean;
   next?: { label: string; onClick: () => void };
   onOpen: () => void;
   onSnooze: () => void;
@@ -553,12 +467,13 @@ export function HeadsUpBubble({
   /** Opens Ask Shlomi from a heads-up. Left out in a tour. */
   onAsk?: () => void;
 }) {
-  const action = "mt-2 inline-block rounded-md bg-panel px-3 py-1 font-medium text-ink";
+  const action = "mt-2 inline-block rounded-md bg-brand px-3 py-1 font-medium text-on-brand";
   const external = /^https?:\/\//.test(item.href) || item.href === SAMPLE_HREF;
   return (
     <div
       role="status"
-      className={`pointer-events-auto absolute left-1/2 z-20 max-h-[60vh] w-[152px] -translate-x-1/2 overflow-auto break-words rounded-[10px] bg-ink text-panel p-3 text-sm ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
+      data-note=""
+      className="pointer-events-auto absolute left-0 top-full z-40 mt-2 max-h-[60vh] w-64 max-w-[calc(100vw-2rem)] overflow-auto break-words rounded-[10px] border border-line bg-panel p-3 text-left text-sm text-ink shadow-card"
     >
       <p>{item.text}</p>
       {/* Keyed by item, so a clicked link keeps its own address when the tour moves on. The rest stays in place, so
@@ -574,7 +489,11 @@ export function HeadsUpBubble({
       )}
       <div className="mt-2 flex flex-wrap gap-3 text-xs">
         {next && (
-          <button type="button" onClick={next.onClick} className="rounded-md bg-panel px-3 py-1 font-medium text-ink">
+          <button
+            type="button"
+            onClick={next.onClick}
+            className="rounded-md bg-brand px-3 py-1 font-medium text-on-brand"
+          >
             {next.label}
           </button>
         )}

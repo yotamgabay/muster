@@ -4,19 +4,16 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { HeadsUpBubble, Monkey, MonkeyArt, MonkeyProvider, MonkeySwitch } from "@/components/monkey";
+import { HeadsUpBubble, MonkeyArt, MonkeyProvider, MonkeySwitch, ShlomiNotes } from "@/components/monkey";
 import { PageHead } from "@/components/ui";
 import type { HeadsUp } from "@/lib/headsup";
 import {
   cheeredCookie,
   cheerFor,
   findTarget,
-  flightFrames,
   isMuted,
-  landingTop,
   type Mood,
   monkeyCookie,
-  nextNap,
   type PageHit,
   POSES,
   panelMood,
@@ -40,37 +37,32 @@ const sourceText = () =>
     .map((f) => readFileSync(f, "utf8"))
     .join("\n");
 
-describe("the header and the one floating monkey", () => {
+describe("the top bar box, and no floating monkey", () => {
   it("leaves the header without a monkey", () => {
     const html = renderToStaticMarkup(createElement(PageHead, { title: "Team" }));
     expect(html).not.toContain('class="monkey ');
     expect(html).not.toContain("168px");
   });
 
-  it("gives main room for the floating monkey, and puts the one monkey last in it", () => {
+  it("has no corner monkey in the layout, and main keeps only a small bottom gap", () => {
     const layout = read("../src/app/layout.tsx");
-    expect(layout).not.toContain("168px");
-    expect(layout).toMatch(/<main className="[^"]*\bpb-36\b[^"]*"/);
-    expect(layout).toMatch(/\{children\}\s*<Monkey \/>\s*<\/main>/);
-    expect(layout.match(/<Monkey \/>/g)).toHaveLength(1);
+    // The floating <Monkey /> itself; <MonkeyProvider> stays, the top bar box and Settings need it.
+    expect(layout).not.toMatch(/<Monkey[\s/>]/);
+    expect(layout).not.toContain("pb-36");
+    expect(layout).toMatch(/<main className="[^"]*\bpb-10\b[^"]*"/);
+    expect(layout).not.toMatch(/fixed bottom-2/);
   });
 
-  it("renders exactly one monkey, a 110px button, fixed at the bottom right on every size", () => {
-    const html = renderToStaticMarkup(createElement(MonkeyProvider, { muted: false }, createElement(Monkey)));
-    expect(html.match(/class="monkey /g)).toHaveLength(1);
-    expect(html).toContain("w-[110px]");
-    expect(html).toContain('class="pointer-events-none fixed bottom-2 right-[29px] z-20 origin-bottom"');
-    expect(html).toContain('class="pointer-events-none block h-[128px] w-[110px] rounded-full"');
-    expect(html).not.toContain("lg:");
-    expect(html).not.toContain("max-lg:");
-    expect(html).toContain('class="monkey-lean');
-    // The wrapper carries the attribute the global width rule leaves out, so he keeps his own width.
-    expect(html).toContain('data-shlomi=""');
-    expect(read("../src/app/globals.css")).toContain("main > :not(dialog, [data-shlomi])");
-    expect(html).not.toContain("w-auto");
+  it("renders no mark and no card with nothing to say, awake or muted", () => {
+    for (const muted of [false, true]) {
+      const html = renderToStaticMarkup(
+        createElement(MonkeyProvider, { muted }, createElement(ShlomiNotes, { box: { current: null } })),
+      );
+      expect(html).toBe('<div class="contents"></div>');
+    }
   });
 
-  it("lets the heads-up bubble catch the pointer, so it can be read and clicked", () => {
+  it("lets the heads-up card catch the pointer, so it can be read and clicked", () => {
     const item: HeadsUp = {
       id: "sample-1",
       kind: "review",
@@ -87,6 +79,7 @@ describe("the header and the one floating monkey", () => {
       createElement(HeadsUpBubble, { item, onOpen: noop, onSnooze: noop, onMute: noop }),
     );
     expect(html).toContain('role="status"');
+    expect(html).toContain('data-note=""');
     expect(html).toContain("pointer-events-auto");
   });
 });
@@ -131,13 +124,6 @@ describe("the pictures", () => {
       const html = renderToStaticMarkup(createElement(MonkeyArt, { mood, moving: true }));
       expect(html.includes("monkey-bang")).toBe(mood === "alert");
     }
-  });
-
-  it("shows the sleeping picture whatever the mood, while muted", () => {
-    const html = renderToStaticMarkup(createElement(MonkeyProvider, { muted: true }, createElement(Monkey)));
-    expect(html).toContain('class="monkey sleep"');
-    expect(html).toMatch(/src="\/shlomi\/sleeping\.webp"[^>]*data-on="true"/);
-    expect(html).not.toMatch(/class="monkey (idle|alert|point|party)/);
   });
 
   it("draws no svg: he is pictures, a shadow and a pointer target", () => {
@@ -200,7 +186,7 @@ describe("the monkey CSS", () => {
 });
 
 describe("nothing shows words before a click", () => {
-  it("renders no bubble with a clean sprint cheer, and no bubble at all with nothing new", () => {
+  it("renders no card with a clean sprint cheer, and no card at all with nothing new", () => {
     const sprint: Sprint = {
       id: 3,
       name: "Sprint 3",
@@ -212,7 +198,9 @@ describe("nothing shows words before a click", () => {
     };
     const cheer = cheerFor([sprint], new Date());
     expect(cheer).not.toBeNull();
-    const html = renderToStaticMarkup(createElement(MonkeyProvider, { muted: false, cheer }, createElement(Monkey)));
+    const html = renderToStaticMarkup(
+      createElement(MonkeyProvider, { muted: false, cheer }, createElement(ShlomiNotes, { box: { current: null } })),
+    );
     expect(html).not.toContain('role="status"');
     expect(html).not.toContain("closed with nothing left over");
     expect(html).not.toContain("Got it");
@@ -249,18 +237,7 @@ describe("the mute cookie", () => {
   });
 });
 
-describe("the header button and the Settings switch", () => {
-  it("reads Shlomi when awake and Wake Shlomi when muted", () => {
-    const awake = renderToStaticMarkup(createElement(MonkeyProvider, { muted: false }, createElement(Monkey)));
-    expect(awake).toContain('aria-label="Shlomi"');
-    expect(awake).toContain('aria-expanded="false"');
-    expect(awake).not.toContain("Wake Shlomi");
-
-    const muted = renderToStaticMarkup(createElement(MonkeyProvider, { muted: true }, createElement(Monkey)));
-    expect(muted).toContain('aria-label="Wake Shlomi"');
-    expect(muted).not.toContain("aria-expanded");
-  });
-
+describe("the Settings switch", () => {
   it("leaves the Settings checkbox unchecked when muted", () => {
     const switchFor = (muted: boolean) =>
       renderToStaticMarkup(createElement(MonkeyProvider, { muted }, createElement(MonkeySwitch)));
@@ -321,25 +298,7 @@ describe("cheerFor", () => {
   });
 });
 
-describe("the flight", () => {
-  it("ends at the target, squashes on landing, and arcs at most 24px to the left", () => {
-    const frames = flightFrames(0, 200);
-    expect(frames.at(-1)?.transform).toBe("translate(0px, 200px)");
-    expect(frames.some((f) => f.transform.includes("scale(1.08, 0.9)"))).toBe(true);
-    for (const f of frames) {
-      const x = Number(/translate\((-?[\d.]+)px/.exec(f.transform)?.[1]);
-      expect(x).toBeGreaterThanOrEqual(-24);
-    }
-  });
-
-  it("keeps him inside the viewport, centred on the target when there is room", () => {
-    expect(landingTop({ top: 100, bottom: 200 }, 800, 128)).toBe(86);
-    expect(landingTop({ top: 0, bottom: 10 }, 800, 128)).toBe(8);
-    expect(landingTop({ top: 790, bottom: 800 }, 800, 128)).toBe(664);
-  });
-});
-
-describe("the picture, the nap, the tilt and the Ask panel's mood", () => {
+describe("the picture, the tilt and the Ask panel's mood", () => {
   it("picks the picture for every mood, with the beat only swapping talking and happy", () => {
     const cases: [Mood, string, string][] = [
       ["idle", "happy", "happy"],
@@ -355,13 +314,6 @@ describe("the picture, the nap, the tilt and the Ask panel's mood", () => {
       expect(poseFor(mood, false)).toBe(still);
       expect(poseFor(mood, true)).toBe(beat);
     }
-  });
-
-  it("naps 45 to 90 seconds after the last one", () => {
-    expect(nextNap(() => 0)).toBe(45000);
-    const high = nextNap(() => 0.999);
-    expect(high).toBeGreaterThanOrEqual(45000);
-    expect(high).toBeLessThanOrEqual(90000);
   });
 
   it("tilts toward the pointer, clamped, and not at all when centred", () => {

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
-import { Monkey, MonkeyProvider } from "@/components/monkey";
+import { MonkeyProvider } from "@/components/monkey";
 import { Nav, SettingsLink } from "@/components/nav";
 import { Palette } from "@/components/palette";
 import { SampleLinkDialog } from "@/components/sample-link";
@@ -70,10 +70,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 </div>
               </div>
             </header>
-            <main className="flex min-w-0 flex-col px-4 pb-36 sm:px-6">
-              {children}
-              <Monkey />
-            </main>
+            <main className="flex min-w-0 flex-col px-4 pb-10 sm:px-6">{children}</main>
           </ShellProvider>
         </MonkeyProvider>
       </body>
