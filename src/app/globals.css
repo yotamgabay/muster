@@ -289,6 +289,9 @@ main > :not(header, dialog, [data-shlomi]) {
   .monkey.moving.point .head {
     animation: none;
   }
+  .monkey.moving.listening .head {
+    animation: none;
+  }
   .monkey.moving.party .all {
     animation: monkey-jump 0.7s cubic-bezier(0.3, 0, 0.5, 1) infinite;
   }

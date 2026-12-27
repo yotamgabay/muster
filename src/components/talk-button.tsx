@@ -65,7 +65,7 @@ async function open(h: Hold): Promise<string | null> {
     h.ready = true;
     return null;
   } catch {
-    cancel(h);
+    // start() drops the press when this is returned, so the message stays on screen.
     return "The recording could not start. Reload the page and try again.";
   }
 }
