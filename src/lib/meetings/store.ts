@@ -30,14 +30,15 @@ export const meetingRows = () =>
      FROM meeting m ORDER BY m.day DESC, m.id DESC`,
     RUNNER,
   );
+/** Parts are filed under their first line; word corrections from here up, so both kinds fit in one list. */
+export const FIX_FROM = 1_000_000;
 export function editMeeting(id: number, title: string, kind: MeetingKind) {
   const d = db();
   tx(d, () => {
-    // Notes from a summary that broke off were taken for the old kind.
-    d.prepare("DELETE FROM summary_part WHERE meetingId IN (SELECT id FROM meeting WHERE id=? AND kind<>?)").run(
-      id,
-      kind,
-    );
+    // Notes from a summary that broke off were taken for the old kind. Word corrections stay: they do not depend on it.
+    d.prepare(
+      "DELETE FROM summary_part WHERE meetingId IN (SELECT id FROM meeting WHERE id=? AND kind<>?) AND n < ?",
+    ).run(id, kind, FIX_FROM);
     d.prepare("UPDATE meeting SET title=?, kind=? WHERE id=?").run(title, kind, id);
   });
 }
