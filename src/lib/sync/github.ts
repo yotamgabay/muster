@@ -90,7 +90,7 @@ interface RawThread {
 interface RawCommit {
   commit: {
     committedDate: string;
-    statusCheckRollup?: { state: string; contexts: { nodes: RawContext[] } } | null;
+    statusCheckRollup?: { id: string; state: string; contexts: Page<RawContext> } | null;
   };
 }
 export interface RawDetail {
@@ -101,18 +101,17 @@ export interface RawDetail {
   commits: Page<RawCommit>;
 }
 
-/** Review activity. Connections are read in full with morePages(); contexts are not paged. */
+/** Review activity. Every connection is read in full with morePages(), check contexts included. */
 const PAGE = "pageInfo { hasNextPage endCursor }";
 const ACTOR = "__typename ... on User { login } ... on Mannequin { login }";
 const TIMELINE_TYPES = "[REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT, READY_FOR_REVIEW_EVENT]";
 const COMMENT_SEL = `author { __typename login } createdAt`;
 const THREAD_COMMENT_SEL = `${COMMENT_SEL} pullRequestReview { state }`;
 const THREAD_SEL = `id comments(first: 30) { ${PAGE} nodes { ${THREAD_COMMENT_SEL} } }`;
+const CONTEXT_SEL = "__typename ... on CheckRun { conclusion completedAt } ... on StatusContext { state createdAt }";
 const commitSel = (checks: boolean) =>
   `commit { committedDate ${
-    checks
-      ? "statusCheckRollup { state contexts(first: 50) { nodes { __typename ... on CheckRun { conclusion completedAt } ... on StatusContext { state createdAt } } } }"
-      : ""
+    checks ? `statusCheckRollup { id state contexts(first: 50) { ${PAGE} nodes { ${CONTEXT_SEL} } } }` : ""
   } }`;
 const TIMELINE_SEL = `__typename ... on ReviewRequestedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReviewRequestRemovedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReadyForReviewEvent { createdAt }`;
 
@@ -418,6 +417,20 @@ async function readBatch(
         raw.commits,
         what,
       );
+      for (const { commit } of raw.commits.nodes) {
+        const rollup = commit.statusCheckRollup;
+        if (rollup)
+          rollup.contexts.nodes = await morePages(
+            graphql,
+            rollup.id,
+            "StatusCheckRollup",
+            "contexts",
+            "",
+            CONTEXT_SEL,
+            rollup.contexts,
+            what,
+          );
+      }
       raw.reviewThreads.nodes = await morePages(
         graphql,
         id,
