@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
+import { TeamTabs } from "@/components/team-tabs";
 import { Trends } from "@/components/trends";
 import { PageHead } from "@/components/ui";
 import { headcount, isCount, reviewStat } from "@/lib/brief";
@@ -52,21 +52,13 @@ export default function TeamPage() {
     <>
       <PageHead
         title="Team"
-        sub={
-          hasWork ? (
-            <>
-              Pick a person, or see <TextLink href="/flow">delivery times for everyone</TextLink>.
-            </>
-          ) : (
-            "Pick a person."
-          )
-        }
         actions={
           <DialogButton label="Manage team" title="Manage team" variant="wide" keepMounted>
             <TeamList key={mode} embedded members={listMembers()} directory={listDirectory()} mode={mode} />
           </DialogButton>
         }
       />
+      <TeamTabs current="list" />
       {hasWork && (
         <section aria-label="How the team is doing" className="mb-4">
           <Trends
