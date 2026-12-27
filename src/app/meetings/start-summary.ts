@@ -34,6 +34,7 @@ export async function startSummary(id: unknown, model: unknown, fresh: unknown):
   const lines = store.listLines(meeting.id).map((l) => ({ ...l, who: names.get(l.voiceId) ?? "" }));
   if (!lines.length) return fail("There is no transcript to summarise yet.");
   const rec = store.getRecording(meeting.id);
+  if (rec?.state === "working") return fail("The transcript is being written. Get the summary when it is done.");
   const fix = rec !== null && rec.stage !== CORRECTED;
   void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines, fix }, fresh === true);
   return done();

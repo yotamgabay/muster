@@ -551,6 +551,17 @@ describe("the summary", () => {
     const id = await add();
     expect((await summaries.startSummary(id, "ollama:big:cloud", true)).ok).toBe(false);
   });
+  it("is refused while the transcript is being written again, and allowed once that has failed", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, long(2));
+    store.setRecording("live", id, { state: "working" });
+    expect((await summaries.startSummary(id, "ollama:small:4b", true)).ok).toBe(false);
+    expect(store.jobView(id)).toBeNull();
+    store.setRecording("live", id, { state: "failed" });
+    expect((await summaries.startSummary(id, "ollama:small:4b", true)).ok).toBe(true);
+    await settled(id);
+    store.deleteMeeting(id);
+  });
 });
 
 const form = (fields: Record<string, string>) => {
