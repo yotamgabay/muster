@@ -1,11 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
-import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
-import { listModels } from "@/lib/meetings/models";
+import { getMode, listMembers } from "@/lib/db";
 import { deleteSound, follow, RECORDED, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
-import { CORRECTED, summarise } from "@/lib/meetings/summary";
 import {
   MEETING_KINDS,
   type MeetingKind,
@@ -185,24 +183,6 @@ export async function removePoint(id: unknown): Promise<Result> {
   return done();
 }
 
-export async function startSummary(id: unknown, model: unknown, fresh: unknown): Promise<Result> {
-  const meeting = isId(id) ? store.getMeeting(id) : null;
-  if (!meeting) return fail(GONE);
-  if (store.runningJob() !== null) return fail("Another summary is still running. Try again when it is finished.");
-  const { models, problem } = await listModels();
-  if (typeof model !== "string" || !models.some((m) => m.id === model))
-    return fail(problem || "That model is not available now. Choose another one.");
-  if (store.runningJob() !== null) return fail("Another summary is still running. Try again when it is finished.");
-  if (getSettings().summaryModel !== model) saveSettings({ summaryModel: model });
-  const members = listMembers();
-  const names = new Map(store.listVoices(meeting.id).map((v) => [v.id, store.voiceName(v, members)]));
-  const lines = store.listLines(meeting.id).map((l) => ({ ...l, who: names.get(l.voiceId) ?? "" }));
-  if (!lines.length) return fail("There is no transcript to summarise yet.");
-  const rec = store.getRecording(meeting.id);
-  const fix = rec !== null && rec.stage !== CORRECTED;
-  void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines, fix }, fresh === true);
-  return done();
-}
 /** What is finished so far is kept, so it can go on later. */
 export async function stopSummary(id: unknown): Promise<Result> {
   if (!isId(id)) return fail(GONE);

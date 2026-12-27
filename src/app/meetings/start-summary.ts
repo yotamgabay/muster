@@ -1,0 +1,40 @@
+import { revalidatePath } from "next/cache";
+import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
+import { listModels } from "@/lib/meetings/models";
+import * as store from "@/lib/meetings/store";
+import { CORRECTED, summarise } from "@/lib/meetings/summary";
+import type { Result } from "./actions";
+
+const fail = (message: string): Result => ({ ok: false, message });
+const done = (message = ""): Result => {
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+};
+const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+const GONE = "That meeting no longer exists.";
+
+/**
+ * Starts a summary from api/summary, not a server action: writing one waits for LiteLLM to list its models, and a
+ * server action waits its turn behind the others in the tab. So saves go through while this waits, and the meeting
+ * is read again after the wait.
+ */
+export async function startSummary(id: unknown, model: unknown, fresh: unknown): Promise<Result> {
+  if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
+  if (store.runningJob() !== null) return fail("Another summary is still running. Try again when it is finished.");
+  const mode = getMode();
+  const { models, problem } = await listModels();
+  const meeting = store.getMeeting(id);
+  if (!meeting || getMode() !== mode) return fail(GONE);
+  if (typeof model !== "string" || !models.some((m) => m.id === model))
+    return fail(problem || "That model is not available now. Choose another one.");
+  if (store.runningJob() !== null) return fail("Another summary is still running. Try again when it is finished.");
+  if (getSettings().summaryModel !== model) saveSettings({ summaryModel: model });
+  const members = listMembers();
+  const names = new Map(store.listVoices(meeting.id).map((v) => [v.id, store.voiceName(v, members)]));
+  const lines = store.listLines(meeting.id).map((l) => ({ ...l, who: names.get(l.voiceId) ?? "" }));
+  if (!lines.length) return fail("There is no transcript to summarise yet.");
+  const rec = store.getRecording(meeting.id);
+  const fix = rec !== null && rec.stage !== CORRECTED;
+  void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines, fix }, fresh === true);
+  return done();
+}
