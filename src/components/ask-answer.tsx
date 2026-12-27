@@ -405,7 +405,7 @@ export function AskAnswer({
   members,
   view,
 }: {
-  response: Exclude<Response, { error: string }>;
+  response: Response;
   members: { id: number; name: string }[];
   view: View;
 }) {

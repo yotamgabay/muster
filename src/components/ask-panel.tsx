@@ -62,7 +62,7 @@ const selectClass = "min-h-9 rounded-md border border-line bg-panel px-2 text-sm
 
 type Load =
   | { status: "loading" }
-  | { status: "ok"; response: Exclude<Response, { error: string }> }
+  | { status: "ok"; response: Response }
   | { status: "error"; message: string }
   | { status: "failed" };
 
@@ -116,7 +116,7 @@ export function AskPanel({
     // `try` changes on Retry, so a retry is a new request. The server ignores it.
     fetch(`/api/ask?q=${encodeURIComponent(chipsKey)}&try=${attempt}`, { cache: "no-store" })
       .then(async (r) => {
-        const body = (await r.json()) as Response;
+        const body = (await r.json()) as Response | { error: string };
         if (!live) return;
         if (r.ok && "parts" in body) setLoad({ status: "ok", response: body });
         else if (r.status === 400 && "error" in body) setLoad({ status: "error", message: body.error });

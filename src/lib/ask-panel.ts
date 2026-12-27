@@ -110,7 +110,11 @@ export interface Part {
   answer: Answer;
 }
 
-export type Response = { period: { start: string; end: string }; parts: Part[] } | { error: string };
+/** An answer to the chips. A question that cannot be answered gives { error } instead (see respond). */
+export interface Response {
+  period: { start: string; end: string };
+  parts: Part[];
+}
 
 const SOURCE: Record<What, Part["source"]> = {
   tickets: "Jira",
@@ -132,7 +136,7 @@ function filterInput(filter: Filter): { states: State[]; quiet: boolean } {
  * Answers the chips. "work" gives a Jira part (tickets) and a GitHub part (pull requests); a blocked filter gives
  * tickets only. Each part is checked with parseQuery before it is answered. Numbers of parts are never added together.
  */
-export function respond(input: Chips, data: AnswerData, now: Date): Response {
+export function respond(input: Chips, data: AnswerData, now: Date): Response | { error: string } {
   const chips = fix(input);
   const members = data.snapshot.members;
   const period = periodFor(chips.period, data.snapshot, now);
