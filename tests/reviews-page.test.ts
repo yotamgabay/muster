@@ -1,0 +1,446 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { addDays, today } from "@/lib/dates";
+import { type PeriodKey, pickPeriod, reviewPage } from "@/lib/reviews";
+import type { Issue, Member, PullActivity, PullRequest, Snapshot, Sprint } from "@/lib/types";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", () => ({
+  notFound: () => {},
+  useRouter: () => ({ push() {}, replace() {}, refresh() {} }),
+  usePathname: () => "/reviews",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+/** Local time in January 2026. The 5th is a Monday; the 10th and 11th are a weekend. */
+const t = (day: number, hour = 0, minute = 0) => new Date(2026, 0, day, hour, minute).toISOString();
+const START = "2026-01-01";
+const END = "2026-01-31";
+const NOW = new Date(2026, 0, 31, 12);
+
+const member = (id: number, name: string, githubLogin: string): Member => ({
+  id,
+  name,
+  role: "",
+  groupName: "",
+  focus: 100,
+  jiraAccountId: null,
+  githubLogin,
+  active: true,
+});
+const ANA = member(1, "Ana", "ana");
+const BEN = member(2, "Ben", "ben");
+
+function pull(id: string, over: Partial<PullRequest> = {}): PullRequest {
+  return {
+    id,
+    repo: "o/r",
+    number: Number(id.split("#")[1]),
+    title: id,
+    author: "ben",
+    createdAt: t(5, 9),
+    firstReviewAt: null,
+    mergedAt: null,
+    closedAt: null,
+    additions: 1,
+    deletions: 1,
+    draft: false,
+    issueKey: null,
+    url: "",
+    ...over,
+  };
+}
+const merged = (day: number, hour = 9) => ({ mergedAt: t(day, hour), closedAt: t(day, hour) });
+
+function activity(pullId: string, over: Partial<PullActivity> = {}): PullActivity {
+  return { pullId, readyAt: t(5, 9), requests: [], reviews: [], comments: [], commits: [], ...over };
+}
+
+function snap(over: Partial<Snapshot> = {}): Snapshot {
+  return {
+    members: [ANA, BEN],
+    presence: [],
+    holidays: [],
+    issues: [],
+    transitions: [],
+    pulls: [],
+    sprints: [],
+    settings: {
+      workWeek: [1, 2, 3, 4, 5],
+      devStatuses: ["In Progress"],
+      reviewStatuses: ["In Review"],
+      doneStatuses: ["Done"],
+      blockedStatuses: ["Blocked"],
+      historyDays: 90,
+      jiraSite: "",
+      jiraEmail: "",
+      jiraProjects: [],
+      jiraBoardId: null,
+      githubHost: "github.com",
+      githubAuth: "cli",
+      githubRepos: [],
+      hebrewHolidays: false,
+      llmUrl: "",
+      summaryModel: "",
+      wordsModel: "fast",
+    },
+    ...over,
+  };
+}
+
+const sprint = (over: Partial<Sprint>): Sprint => ({
+  id: 1,
+  name: "S",
+  state: "closed",
+  startAt: null,
+  endAt: null,
+  completedAt: null,
+  ...over,
+});
+const S1 = sprint({
+  id: 1,
+  name: "S1",
+  startAt: new Date(2025, 11, 22).toISOString(),
+  endAt: new Date(2026, 0, 4).toISOString(),
+});
+const S2 = sprint({
+  id: 2,
+  name: "S2",
+  startAt: new Date(2026, 0, 5).toISOString(),
+  endAt: new Date(2026, 0, 18).toISOString(),
+  completedAt: new Date(2026, 0, 16).toISOString(),
+});
+const S3 = sprint({
+  id: 3,
+  name: "S3",
+  state: "active",
+  startAt: new Date(2026, 0, 19).toISOString(),
+  endAt: new Date(2026, 1, 1).toISOString(),
+});
+const TODAY = new Date(2026, 0, 20, 12);
+
+describe("pickPeriod", () => {
+  const pick = (key: PeriodKey, s = snap({ sprints: [S1, S2, S3] })) => pickPeriod(s, TODAY, key);
+
+  it("this sprint: the active sprint so far, against the same days from the latest closed sprint's start", () => {
+    expect(pick("sprint")).toMatchObject({
+      key: "sprint",
+      sprint: "S3",
+      start: "2026-01-19",
+      end: "2026-01-20",
+      before: { start: "2026-01-05", end: "2026-01-06", sprint: "S2" },
+      comparable: true,
+      partial: false,
+    });
+  });
+
+  it("last sprint: the latest closed sprint, against the one before, capped so they never share a day", () => {
+    expect(pick("last")).toMatchObject({
+      key: "last",
+      sprint: "S2",
+      start: "2026-01-05",
+      end: "2026-01-16",
+      before: { start: "2025-12-22", end: "2026-01-04", sprint: "S1" },
+    });
+  });
+
+  it("30 and 90 days end today, against the same number of days just before", () => {
+    const thirty = pick("30");
+    const start = addDays("2026-01-20", -29);
+    expect(thirty).toMatchObject({ key: "30", sprint: null, start, end: "2026-01-20" });
+    expect(thirty.before).toEqual({ start: addDays(start, -30), end: addDays(start, -1), sprint: null });
+  });
+
+  it("falls back to 30 days when the sprint is missing, or the key is unknown", () => {
+    expect(pickPeriod(snap({ sprints: [S1] }), TODAY, "sprint").key).toBe("30");
+    expect(pickPeriod(snap({ sprints: [S3] }), TODAY, "last").key).toBe("30");
+    expect(pickPeriod(snap(), TODAY, "bogus" as PeriodKey).key).toBe("30");
+  });
+
+  it("90 days with history kept for 90 is not comparable, since the earlier period is older", () => {
+    const ninety = pick("90");
+    expect(ninety.start).toBe(addDays("2026-01-20", -89));
+    expect(ninety.comparable).toBe(false);
+    expect(ninety.partial).toBe(false);
+  });
+});
+
+describe("reviewPage: speed", () => {
+  const P1 = pull("o/r#1", merged(8));
+  const A1 = activity("o/r#1", {
+    reviews: [{ author: "Ana", state: "approved", at: t(6, 9) }],
+  });
+
+  it("measures the first review and the merge in working hours", () => {
+    const page = reviewPage(snap({ pulls: [P1] }), [A1], START, END, NOW);
+    // Monday 9:00 to Tuesday 9:00 is one working day; Monday 9:00 to Thursday 9:00 is three.
+    expect(page.speed.firstReview).toEqual({ n: 1, median: 24, p85: 24 });
+    expect(page.speed.merge).toEqual({ n: 1, median: 72, p85: 72 });
+  });
+
+  it("skips self-reviews and weekends", () => {
+    const P2 = pull("o/r#2", { createdAt: t(9, 9), ...merged(12, 9) });
+    const A2 = activity("o/r#2", {
+      readyAt: t(9, 9),
+      reviews: [
+        { author: "ben", state: "commented", at: t(9, 10) },
+        { author: "Ana", state: "approved", at: t(12, 9) },
+      ],
+    });
+    const page = reviewPage(snap({ pulls: [P2] }), [A2], START, END, NOW);
+    // Friday 9:00 to Monday 9:00 is two days, less the weekend: one working day.
+    expect(page.speed.firstReview).toMatchObject({ n: 1, median: 24 });
+  });
+
+  it("gives eight to thirteen weeks, each with its own counts", () => {
+    const page = reviewPage(snap({ pulls: [P1] }), [A1], START, END, NOW);
+    expect(page.weekly).toHaveLength(8);
+    const week = page.weekly.find((w) => w.weekStart === "2026-01-05");
+    expect(week?.firstReview).toMatchObject({ n: 1, median: 24 });
+    expect(week?.merge).toMatchObject({ n: 1, median: 72 });
+  });
+
+  it("never shows a week before the history kept", () => {
+    const short = snap({ pulls: [P1], settings: { ...snap().settings, historyDays: 30 } });
+    const page = reviewPage(short, [A1], START, END, NOW);
+    expect(page.weekly.map((w) => w.weekStart)[0]).toBe("2025-12-29");
+    expect(page.weekly).toHaveLength(5);
+  });
+});
+
+describe("reviewPage: grid", () => {
+  const reviewedBy = (n: number, reviewer: string, at = t(6, 9)) =>
+    activity(`o/r#${n}`, { reviews: [{ author: reviewer, state: "approved", at }] });
+  const threeBen = [1, 2, 3].map((n) => pull(`o/r#${n}`, merged(8)));
+  const pulls = threeBen;
+
+  it("counts distinct pull requests per author and reviewer, and ignores self-reviews", () => {
+    const acts = [
+      activity("o/r#1", {
+        reviews: [
+          { author: "ben", state: "commented", at: t(6, 10) },
+          { author: "Ana", state: "approved", at: t(6, 9) },
+          { author: "Ana", state: "commented", at: t(7, 9) },
+        ],
+      }),
+      reviewedBy(2, "Ana"),
+      reviewedBy(3, "Ana"),
+    ];
+    const { grid } = reviewPage(snap({ pulls }), acts, START, END, NOW);
+    expect(grid.authors).toEqual([{ memberId: 2, name: "Ben" }]);
+    expect(grid.reviewers).toEqual([{ memberId: 1, name: "Ana" }]);
+    expect(grid.cells).toEqual([[3]]);
+    expect(grid.totals).toEqual([3]);
+    expect(grid.others).toEqual([0]);
+    expect(grid.alone).toEqual(["Ana"]);
+  });
+
+  it("puts reviewers outside the team together as others, and then is no one alone", () => {
+    const acts = [reviewedBy(1, "Ana"), reviewedBy(2, "Ana"), reviewedBy(3, "Ana"), reviewedBy(4, "Outsider")];
+    const { grid } = reviewPage(snap({ pulls: [...pulls, pull("o/r#4", merged(8))] }), acts, START, END, NOW);
+    expect(grid.reviewers).toEqual([{ memberId: 1, name: "Ana" }]);
+    expect(grid.others).toEqual([1]);
+    expect(grid.totals).toEqual([4]);
+    expect(grid.alone).toEqual([null]);
+  });
+
+  it("needs three pull requests before saying one person alone reviews", () => {
+    const { grid } = reviewPage(snap({ pulls: [pulls[0] as PullRequest] }), [reviewedBy(1, "Ana")], START, END, NOW);
+    expect(grid.alone).toEqual([null]);
+  });
+});
+
+describe("reviewPage: sizes", () => {
+  it("splits at 100/101, 400/401 and 1000/1001 lines", () => {
+    const sizes = [100, 101, 400, 401, 1000, 1001];
+    const pulls = sizes.map((lines, i) => pull(`o/r#${20 + i}`, { additions: lines, deletions: 0, ...merged(8) }));
+    const acts = pulls.map((p) => activity(p.id));
+    const page = reviewPage(snap({ pulls }), acts, START, END, NOW);
+    expect(page.sizes.map((z) => z.n)).toEqual([1, 2, 2, 1]);
+    expect(page.sizes).toHaveLength(4);
+    expect(page.sizes[0]?.median).toBe(72);
+  });
+});
+
+describe("reviewPage: slowest", () => {
+  // Merged after 1, 2, 3, 4, 5 and 6 working days from ready, the last two on the following week.
+  const days = [6, 7, 8, 9, 12, 13];
+  const pulls = days.map((d, i) => pull(`o/r#${30 + i}`, { createdAt: t(5, 9), ...merged(d) }));
+  const acts = pulls.map((p) => activity(p.id));
+
+  it("lists at most five, longest from ready to close first", () => {
+    const page = reviewPage(snap({ pulls }), acts, START, END, NOW);
+    expect(page.slowest).toHaveLength(5);
+    expect(page.slowest.map((x) => x.hours)).toEqual([144, 120, 96, 72, 48]);
+    expect(page.slowest.every((x) => x.merged && x.reason === "reviewer")).toBe(true);
+    expect(page.slowest[0]?.authorName).toBe("Ben");
+  });
+
+  it("leaves out drafts closed without merge, and links the ticket when it is synced", () => {
+    const draft = pull("o/r#99", { draft: true, issueKey: "ORB-1", closedAt: t(7, 9) });
+    const issue: Issue = {
+      key: "ORB-1",
+      summary: "Export",
+      type: "Story",
+      status: "Done",
+      statusCategory: "done",
+      assigneeId: null,
+      points: 2,
+      createdAt: t(5, 9),
+      resolvedAt: t(13, 9),
+      sprintId: null,
+      url: "https://acme.atlassian.net/browse/ORB-1",
+    };
+    const linked = pull("o/r#40", { issueKey: "ORB-1", ...merged(13) });
+    const page = reviewPage(
+      snap({ pulls: [...pulls, draft, linked], issues: [issue] }),
+      [...acts, activity("o/r#99"), activity("o/r#40")],
+      START,
+      END,
+      NOW,
+    );
+    expect(page.slowest.some((x) => x.pull.id === "o/r#99")).toBe(false);
+    expect(page.slowest.find((x) => x.pull.id === "o/r#40")?.issue?.key).toBe("ORB-1");
+    expect(page.slowest.filter((x) => x.pull.id !== "o/r#40").every((x) => x.issue === null)).toBe(true);
+  });
+});
+
+/* ---------- the page, with data in a temporary database ---------- */
+
+const dir = mkdtempSync(join(tmpdir(), "muster-reviews-page-"));
+let db: typeof import("@/lib/db");
+let ReviewsPage: typeof import("@/app/reviews/page").default;
+let FlowPage: typeof import("@/app/flow/page").default;
+
+beforeAll(async () => {
+  process.env.MUSTER_DATA_DIR = dir;
+  db = await import("@/lib/db");
+  ReviewsPage = (await import("@/app/reviews/page")).default;
+  FlowPage = (await import("@/app/flow/page")).default;
+  db.setMode("live");
+});
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** An instant at local `hour` on the day `n` days before today. */
+function ago(n: number, hour = 9): string {
+  const [y = 0, m = 1, d = 1] = addDays(today(), -n).split("-").map(Number);
+  return new Date(y, m - 1, d, hour).toISOString();
+}
+
+describe("Reviews page", () => {
+  let benId = 0;
+  const page = async () => renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({}) }));
+
+  it("says GitHub is not connected when no repository is set", async () => {
+    const html = await page();
+    expect(html).toContain("GitHub is not connected");
+    expect(html).toContain("Connect GitHub and sync in Settings");
+    expect(html).toContain('href="/settings"');
+  });
+
+  it("says there is no review data yet when GitHub is set but not synced", async () => {
+    db.saveSettings({ githubRepos: ["acme/web"] });
+    const html = await page();
+    expect(html).toContain("No review data from GitHub yet");
+    expect(html).toContain("Sync GitHub in Settings");
+  });
+
+  it("links to Team when no one has a GitHub login", async () => {
+    const base = { role: "", groupName: "", focus: 100, jiraAccountId: null, active: true };
+    benId = db.saveMember({ ...base, name: "Ben", githubLogin: null });
+    db.saveSettings({ githubRepos: ["acme/web"] });
+    db.saveGithub({
+      pulls: [pull("acme/web#1", { createdAt: ago(10), mergedAt: ago(8), closedAt: ago(8) })],
+      users: [],
+      activity: [
+        activity("acme/web#1", { readyAt: ago(10), reviews: [{ author: "ana", state: "approved", at: ago(9) }] }),
+      ],
+      historyDays: 90,
+    });
+    expect(await page()).toContain("Link their GitHub logins");
+  });
+
+  it("shows the six blocks, both marks, and people in name order", async () => {
+    const base = { role: "", groupName: "", focus: 100, jiraAccountId: null, active: true };
+    db.saveMember({ ...base, id: benId, name: "Ben", githubLogin: "ben" });
+    db.saveMember({ ...base, name: "Ana", githubLogin: "ana" });
+    const html = await page();
+    for (const heading of [
+      "How fast is review?",
+      "Where does the time go?",
+      "Who is carrying review?",
+      "Who reviews whose work?",
+      "Are big pull requests slow?",
+      "What took longest, and why?",
+    ]) {
+      expect(html).toContain(heading);
+    }
+    expect(html).toContain('aria-label="From Jira"');
+    expect(html).toContain('aria-label="From GitHub"');
+    expect(html.indexOf(">Ana</a>")).toBeLessThan(html.indexOf(">Ben</a>"));
+  });
+
+  it("shows failing checks as not known, not zero, when no commit reports checks", async () => {
+    // acme/web#1 is closed in the period and has no commits, so no check result is known.
+    const html = await page();
+    expect(html).toMatch(/Failing checks<\/p><p[^>]*>Not known<\/p>/);
+    expect(html).toContain("failing checks not known");
+    expect(html).toContain("before: not known");
+    expect(html).not.toMatch(/Failing checks<\/p><p[^>]*>[^<]*0\.0 days/);
+  });
+
+  it("Delivery times links to Reviews instead of showing review figures", async () => {
+    const nav = renderToStaticMarkup(await FlowPage({ searchParams: Promise.resolve({}) }));
+    expect(nav).not.toContain("Team reviews");
+    expect(nav).not.toContain("By person");
+    expect(nav).toContain('href="/reviews"');
+  });
+});
+
+describe("Reviews page with sample data", () => {
+  const HEADINGS = [
+    "How fast is review?",
+    "Where does the time go?",
+    "Who is carrying review?",
+    "Who reviews whose work?",
+    "Are big pull requests slow?",
+    "What took longest, and why?",
+  ];
+  const render = async (period: string) =>
+    renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({ period }) }));
+
+  beforeAll(() => {
+    db.setMode("demo");
+  });
+  afterAll(() => {
+    // Back to live, so the other blocks of this file keep their state.
+    db.setMode("live");
+  });
+
+  it.each(["sprint", "last", "30", "90"])("shows all six blocks with real content for period %s", async (period) => {
+    const html = await render(period);
+    for (const heading of HEADINGS) expect(html).toContain(heading);
+    expect(html).not.toContain("GitHub is not connected");
+    expect(html).not.toContain("No review data from GitHub yet");
+  });
+
+  it("lists the sample people in name order, with a grid row and weekly medians over 90 days", async () => {
+    const html = await render("90");
+    const names = ["Alex Moran", "Dana Okafor", "Eli Novak", "Maya Lindqvist", "Noor Haddad", "Sam Whitlock"];
+    const at = names.map((n) => html.indexOf(`>${n}</a>`));
+    for (const i of at) expect(i).toBeGreaterThan(-1);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(html).toMatch(/Week of [^<"]+: [^<"]+ median to first review, \d+ pull requests?/);
+    expect(html).toMatch(/<th scope="row"/);
+  });
+
+  it("links the ticket of a slow closed pull request in What took longest", async () => {
+    const html = await render("90");
+    expect(html).toMatch(/<a href="[^"]*" target="_blank" rel="noreferrer"[^>]*>ORB-\d+<\/a>/);
+  });
+});

@@ -22,6 +22,7 @@ describe("paletteItems", () => {
       "Today",
       "Presence",
       "Sprint",
+      "Reviews",
       "Meetings",
       "Team",
       "Manage team",
@@ -35,6 +36,12 @@ describe("paletteItems", () => {
     expect(items.find((i) => i.label === "Planning")).toMatchObject({ href: "/meetings/8", hint: "2026-12-21" });
     const at = (label: string) => items.findIndex((i) => i.label === label);
     expect(at("Dana Cohen")).toBeLessThan(at("Planning"));
+  });
+
+  it("lists Reviews right after Sprint, as the sidebar does", () => {
+    const labels = paletteItems(members, meetings, 0).map((i) => i.label);
+    expect(labels.indexOf("Reviews")).toBe(labels.indexOf("Sprint") + 1);
+    expect(paletteItems([], [], 0).find((i) => i.label === "Reviews")?.href).toBe("/reviews");
   });
 
   it("links the new recording to the form and the standup to /standup", () => {

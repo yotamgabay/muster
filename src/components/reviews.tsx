@@ -1,19 +1,19 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { SourceMark } from "@/components/source";
 import { Panel } from "@/components/ui";
 import { dayRange, formatDay, formatDays } from "@/lib/dates";
 import type { ReviewPeriods } from "@/lib/reviews";
-import type { ReviewFigures, ReviewTotals } from "@/lib/types";
+import type { ReviewTotals } from "@/lib/types";
 
 /** Fewer answers than this, and a figure says it is too few to judge. */
 const FEW = 5;
-const PARTIAL =
+export const PARTIAL =
   "These figures are partial: this period starts before the history kept in Settings, so there is no comparison either.";
 /** When the last GitHub sync reached less far back than Settings now asks for. */
-const PARTIAL_RESYNC =
+export const PARTIAL_RESYNC =
   "These figures are partial: the last GitHub sync did not reach this far back, so there is no comparison either. Sync GitHub again.";
-const NO_COMPARISON_RESYNC =
+export const NO_COMPARISON = "Not enough history to compare with the earlier period.";
+export const NO_COMPARISON_RESYNC =
   "Not enough history to compare with the earlier period: the last GitHub sync did not reach that far back. Sync GitHub again.";
 
 /** Hours as words: "under 1 hour", "3 hours", "1 hour", or days from 24 hours up. */
@@ -46,7 +46,6 @@ function closeExtra(now: ReviewTotals): string | undefined {
   ].filter((x): x is string => x !== undefined);
   return notes.length ? notes.join(". ") : undefined;
 }
-const answeredText = (n: number) => (n === 0 ? "No requests answered" : `${n} answered${few(n) ? ", too few" : ""}`);
 
 function earlierLabel(p: ReviewPeriods): string {
   if (p.before.sprint) return "Sprint before";
@@ -137,11 +136,7 @@ export function ReviewPanel({
       {period.partial ? (
         <p className="mb-2 text-sm text-dim">{period.resync ? PARTIAL_RESYNC : PARTIAL}</p>
       ) : (
-        !before && (
-          <p className="mb-2 text-sm text-dim">
-            {period.resync ? NO_COMPARISON_RESYNC : "Not enough history to compare with the earlier period."}
-          </p>
-        )
+        !before && <p className="mb-2 text-sm text-dim">{period.resync ? NO_COMPARISON_RESYNC : NO_COMPARISON}</p>
       )}
       <ul className="divide-y divide-line">
         <Row
@@ -223,117 +218,5 @@ export function ReviewPanel({
       </ul>
       <p className="mt-3 text-sm text-dim">Working time: weekends, holidays and days off are left out.</p>
     </Panel>
-  );
-}
-
-/** One person's figures for the period, and for the earlier one when it can be compared. */
-export interface PersonReviews {
-  id: number;
-  name: string;
-  now: ReviewFigures;
-  before: ReviewFigures | null;
-}
-
-const Cell = ({ value, sub, before }: { value: string; sub?: string; before: string | null }) => (
-  <>
-    <span className="text-lg font-medium tabular-nums">{value}</span>
-    {sub && <span className="block text-sm text-dim">{sub}</span>}
-    {before !== null && <span className="block text-sm text-dim">before {before}</span>}
-  </>
-);
-
-/** The team's review figures, one row per person in the order given. Nothing is ranked or totalled. */
-export function ReviewByPerson({
-  people,
-  partial = false,
-  resync = false,
-}: {
-  people: PersonReviews[];
-  partial?: boolean;
-  resync?: boolean;
-}) {
-  const head = [
-    "Reviews given",
-    "Response time (median)",
-    "Comments given",
-    "Comments received",
-    "Never answered",
-    "Reviewer / author / checks (average, days)",
-    "Rounds of changes",
-  ];
-  return (
-    <div className="overflow-x-auto">
-      {partial && <p className="mb-3 text-sm text-dim">{resync ? PARTIAL_RESYNC : PARTIAL}</p>}
-      <table className="w-full min-w-[48rem] text-left">
-        <thead className="text-sm text-dim">
-          <tr>
-            <th scope="col" className="py-2 pr-4 font-medium">
-              Person
-            </th>
-            {head.map((h) => (
-              <th key={h} scope="col" className="py-2 pr-4 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {people.map(({ id, name, now, before }) => {
-            const b = (f: (r: ReviewFigures) => string) => (before ? f(before) : null);
-            const avg = (r: ReviewFigures) => [
-              perPull(r.hours.reviewer, r.closed),
-              perPull(r.hours.author, r.closed),
-              checksPerPull(r),
-            ];
-            return (
-              <tr key={id} className="align-top">
-                <td className="whitespace-nowrap py-3 pr-4">
-                  <Link href={`/people/${id}`} className="font-medium hover:underline">
-                    {name}
-                  </Link>
-                </td>
-                <td className="py-3 pr-4">
-                  <Cell value={String(now.reviewsGiven)} before={b((r) => String(r.reviewsGiven))} />
-                </td>
-                <td className="py-3 pr-4">
-                  <Cell
-                    value={formatHours(now.response.median)}
-                    sub={answeredText(now.response.n)}
-                    before={b((r) =>
-                      r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
-                    )}
-                  />
-                </td>
-                <td className="py-3 pr-4">
-                  <Cell value={String(now.commentsGiven)} before={b((r) => String(r.commentsGiven))} />
-                </td>
-                <td className="py-3 pr-4">
-                  <Cell value={String(now.commentsReceived)} before={b((r) => String(r.commentsReceived))} />
-                </td>
-                <td className="py-3 pr-4">
-                  <Cell value={String(now.unanswered)} before={b((r) => String(r.unanswered))} />
-                </td>
-                <td className="py-3 pr-4">
-                  <Cell
-                    value={avg(now).map(daysOnly).join(" / ")}
-                    sub={
-                      now.closed === 0
-                        ? "No pull requests closed"
-                        : `${now.closed} closed${few(now.closed) ? ", too few" : ""}`
-                    }
-                    before={b((r) =>
-                      r.closed === 0 ? "no data" : `${avg(r).map(daysOnly).join(" / ")}, ${r.closed} closed`,
-                    )}
-                  />
-                </td>
-                <td className="py-3 pr-4">
-                  <Cell value={String(now.rounds)} before={b((r) => String(r.rounds))} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
   );
 }

@@ -7,6 +7,7 @@ const LINKS: readonly [string, string, string][] = [
   ["/", "Today", "M3 11 12 4l9 7M5 10v10h14V10"],
   ["/presence", "Presence", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4 3.6-7 8-7s8 3 8 7"],
   ["/planner", "Sprint", "M4 20V10M10 20V4M16 20v-7M22 20H2"],
+  ["/reviews", "Reviews", "M4 5h16v11H9l-5 4V5ZM8 9h8M8 12h5"],
   ["/meetings", "Meetings", "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"],
   [
     "/team",
