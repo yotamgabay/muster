@@ -98,11 +98,13 @@ const insertMeeting = (d: DatabaseSync, m: About) =>
   );
 
 function writeTranscript(d: DatabaseSync, id: number, t: Transcript) {
-  // Voices take their lines with them.
-  d.prepare("DELETE FROM voice WHERE meetingId=?").run(id);
+  // The new voices get ids above the old ones, so an old id on an open page never names a new voice.
+  const top = Number(d.prepare("SELECT COALESCE(MAX(id), 0) AS m FROM voice").get()?.m ?? 0);
   d.prepare("UPDATE meeting SET seconds=? WHERE id=?").run(t.seconds, id);
   const voice = d.prepare("INSERT INTO voice (meetingId, label) VALUES (?,?)");
   const ids = t.voices.map((label) => Number(voice.run(id, label).lastInsertRowid));
+  // Voices take their lines with them, so the lines are written only after this.
+  d.prepare("DELETE FROM voice WHERE meetingId=? AND id<=?").run(id, top);
   const line = d.prepare("INSERT INTO meeting_line (meetingId, n, voiceId, at, text) VALUES (?,?,?,?,?)");
   for (const [n, l] of t.lines.entries()) line.run(id, n + 1, ids[l.voice] ?? null, l.at, l.text);
 }
@@ -118,10 +120,13 @@ export function deleteMeeting(id: number) {
   db().prepare("DELETE FROM meeting WHERE id=?").run(id);
 }
 
-/** The name is stored next to the link so the transcript still reads well after someone leaves the team. */
-export function nameVoice(id: number, who: { member: Member } | { name: string }) {
+/**
+ * The name is stored next to the link so the transcript still reads well after someone leaves the team.
+ * False when no voice has that id, so an old page can be told so.
+ */
+export function nameVoice(id: number, who: { member: Member } | { name: string }): boolean {
   const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, who.name];
-  db().prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(memberId, name, id);
+  return Number(db().prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(memberId, name, id).changes) > 0;
 }
 export function voiceName(v: Voice, members: Member[]): string {
   return members.find((m) => m.id === v.memberId)?.name || v.name || v.label || "Unknown voice";
