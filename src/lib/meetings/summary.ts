@@ -336,12 +336,16 @@ async function conclude({ m, ask, signal }: Job, good: Part[]) {
   return final ?? { summary: good.map((p) => p.notes).join("\n"), results: all };
 }
 
-async function work(job: Job, correct: boolean, fixes: Said[][], parts: Said[][]) {
+async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][], kept: number) {
   const { mode, m } = job;
   await inLanes(fixes, LANES, (lines) => fixPart(job, lines));
+  // The notes are cut from the corrected words, the same way Go on cuts them, so both runs save the same parts.
+  let parts = early;
   if (correct) {
     checkRun(job);
     setRecording(mode, m.meetingId, { stage: CORRECTED });
+    parts = split(m.lines, REMOTE_PART_CHARS);
+    startJob(mode, m.meetingId, kept + fixes.length + parts.length, false);
   }
   // A model on this computer answers one at a time; a server takes several at once.
   const notes = await inLanes(parts, isRemote(m.model) ? LANES : 1, (lines) => readPartOf(job, lines));
@@ -403,7 +407,7 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   }, 2000);
   const job = { mode, m, ask: asker(m.model), stop, signal: stop.signal, saved };
   try {
-    await work(job, correct, fixes, parts);
+    await work(job, correct, fixes, parts, kept);
   } catch (e) {
     const known = e instanceof ModelError || e instanceof SyncError;
     if (!stop.signal.aborted && stillRunning(mode, m.meetingId))
