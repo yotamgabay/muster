@@ -194,6 +194,13 @@ it("keeps the Today page's words and layout hooks in its source", () => {
   expect(source).not.toContain("h-28");
 });
 
+it("counts Today's sprint card without story points", () => {
+  const source = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+  expect(source).toContain("planSprint(counted,");
+  expect(source).toContain("sizing(counted)");
+  expect(source).toContain("burndown(counted,");
+});
+
 it("says what the Team page's review median counts, in words that match the number", () => {
   const source = readFileSync(new URL("../src/app/team/page.tsx", import.meta.url), "utf8");
   expect(source).toContain('`Median of ${plural(review.n, "ticket")} in the last 4 weeks`');
