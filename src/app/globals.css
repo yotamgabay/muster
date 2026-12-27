@@ -154,6 +154,13 @@ main > :not(header, dialog) {
   }
 }
 
+/* The part of the page the monkey's tip is about. */
+[data-tip-on] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
 /* The monkey helper (components/monkey.tsx). Its colours are inside the drawing, so none are set here.
    Poses are always on; every animation needs the .moving class and no reduced-motion request. */
 .monkey {

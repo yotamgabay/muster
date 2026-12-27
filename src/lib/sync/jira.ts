@@ -53,7 +53,7 @@ export interface RawIssue {
 }
 export interface RawHistory {
   created?: string | number;
-  items?: { field?: string; fieldId?: string; fromString?: unknown; toString?: unknown }[];
+  items?: { field?: string; fieldId?: string; fromString?: unknown; toString?: unknown; from?: unknown; to?: unknown }[];
 }
 export interface Fields {
   points: string[];
@@ -144,6 +144,59 @@ export function toTransitions(issueKey: string, histories: RawHistory[]): Transi
     }
   }
   return [...out.values()].sort((a, b) => a.at.localeCompare(b.at));
+}
+
+const ms = (v: unknown): number => {
+  const iso = toIso(v);
+  return iso ? Date.parse(iso) : Number.NaN;
+};
+/** The sprint ids a sprint-field change lists, such as "12, 13". */
+const sprintIdsIn = (v: unknown): number[] =>
+  typeof v === "string"
+    ? v
+        .split(",")
+        .map((x) => Number(x.trim()))
+        .filter((n) => Number.isInteger(n) && n > 0)
+    : [];
+
+/**
+ * Whether a closed sprint ended clean. A ticket is committed when it was in the sprint at its start or is in it now.
+ * Every committed ticket must still be in the sprint, and must have been done by the close. A ticket added and
+ * removed again mid-sprint is not committed, so it does not count.
+ */
+export function closedClean(
+  sprint: Sprint,
+  issues: RawIssue[],
+  histories: Map<string, RawHistory[]>,
+  fields: Fields,
+): boolean {
+  if (sprint.state !== "closed" || !fields.sprint) return false;
+  const startAt = ms(sprint.startAt);
+  const completedAt = ms(sprint.completedAt);
+  if (!Number.isFinite(startAt) || !Number.isFinite(completedAt)) return false;
+  let committed = 0;
+  for (const raw of issues) {
+    const inNow = sprintsOf(raw, fields).some((s) => s.id === sprint.id);
+    // The first sprint change after the start says what the ticket was in at the start.
+    let change: { at: number; from: unknown } | null = null;
+    let lastStatus = Number.NaN;
+    for (const h of histories.get(raw.id) ?? []) {
+      const at = ms(h.created);
+      for (const i of h.items ?? []) {
+        if (i.fieldId === fields.sprint && at > startAt && (!change || at < change.at)) change = { at, from: i.from };
+        if ((i.fieldId ?? i.field) === "status" && Number.isFinite(at) && !(at <= lastStatus)) lastStatus = at;
+      }
+    }
+    const created = ms(raw.fields.created);
+    const inStart = change ? sprintIdsIn(change.from).includes(sprint.id) : inNow;
+    if (!(created <= startAt && inStart) && !inNow) continue;
+    committed++;
+    if (!inNow || raw.fields.status?.statusCategory?.key !== "done") return false;
+    const resolved = ms(raw.fields.resolutiondate);
+    const doneAt = Number.isFinite(resolved) ? resolved : Number.isFinite(lastStatus) ? lastStatus : created;
+    if (!(doneAt <= completedAt)) return false;
+  }
+  return committed > 0;
 }
 
 export function toUsers(users: (RawUser | null | undefined)[]): DirectoryUser[] {
@@ -268,14 +321,15 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
   ];
 
   const raw = await searchIssues(call, jql, want, projectsLabel);
-  const histories = await fetchHistories(call, raw);
+  const histories = await fetchHistories(call, raw, ["status", ...(fields.sprint ? [fields.sprint] : [])]);
   const sprints = await fetchSprints(call, cfg.boardId, raw, fields);
   const assignable = await fetchAssignable(call, cfg.projects, projectsLabel);
 
   return {
     issues: raw.map((r) => toIssue(r, fields, site)),
     transitions: raw.flatMap((r) => toTransitions(r.key, histories.get(r.id) ?? [])),
-    sprints,
+    // Every sprint gets the flag: the rows are saved with the columns of the first one.
+    sprints: sprints.map((s) => ({ ...s, clean: closedClean(s, raw, histories, fields) })),
     users: toUsers([...raw.map((r) => r.fields.assignee), ...assignable]),
   };
 }
@@ -283,7 +337,7 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
 type Histories = Map<string, RawHistory[]>;
 const addHistory = (out: Histories, id: string, h: RawHistory[]) => out.set(id, [...(out.get(id) ?? []), ...h]);
 
-async function bulkHistories(call: Call, issues: RawIssue[]): Promise<Histories> {
+async function bulkHistories(call: Call, issues: RawIssue[], fieldIds: string[]): Promise<Histories> {
   const out: Histories = new Map();
   for (let n = 0; n < issues.length; n += 1000) {
     const ids = issues.slice(n, n + 1000).map((i) => i.id);
@@ -294,7 +348,7 @@ async function bulkHistories(call: Call, issues: RawIssue[]): Promise<Histories>
         nextPageToken?: string;
       } = await call("/rest/api/3/changelog/bulkfetch", "ticket history", {
         issueIdsOrKeys: ids,
-        fieldIds: ["status"],
+        fieldIds,
         maxResults: 1000,
         nextPageToken: token,
       });
@@ -324,10 +378,10 @@ async function historiesOneByOne(call: Call, issues: RawIssue[]): Promise<Histor
   return out;
 }
 
-/** Full status history per issue id: bulk endpoint, or issue by issue where the site does not offer it. */
-async function fetchHistories(call: Call, issues: RawIssue[]): Promise<Histories> {
+/** Status and sprint history per issue id: bulk endpoint, or issue by issue where the site does not offer it. */
+async function fetchHistories(call: Call, issues: RawIssue[], fieldIds: string[]): Promise<Histories> {
   try {
-    return await bulkHistories(call, issues);
+    return await bulkHistories(call, issues, fieldIds);
   } catch (e) {
     if (!(e instanceof SyncError) || e.status !== 404) throw e;
     return historiesOneByOne(call, issues);

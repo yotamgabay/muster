@@ -44,6 +44,7 @@ export function Panel({
   children,
   tone = "bg-panel",
   className = "",
+  tip,
 }: {
   title?: ReactNode;
   note?: ReactNode;
@@ -52,9 +53,11 @@ export function Panel({
   /** Background class, for a panel whose colour carries its answer. */
   tone?: string;
   className?: string;
+  /** The key of the monkey's tip for this page, on the panel it is about. */
+  tip?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 sm:p-5 ${className}`}>
+    <section data-tip={tip} className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">

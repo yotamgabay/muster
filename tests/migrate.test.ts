@@ -118,3 +118,46 @@ INSERT INTO meeting_point (id, meetingId, kind, text, auto, done, owner) VALUES 
   expect(store.setPointDone(7, true)).toBe(false);
   rmSync(pointsDir, { recursive: true, force: true });
 });
+
+it("opens a sprint table from before the clean check with its sprints intact, and saves the flag both ways", async () => {
+  vi.resetModules();
+  const cleanDir = mkdtempSync(join(tmpdir(), "muster-clean-"));
+  process.env.MUSTER_DATA_DIR = cleanDir;
+  const old = new DatabaseSync(join(cleanDir, "muster.db"));
+  old.exec(`
+CREATE TABLE sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT, completedAt TEXT);
+INSERT INTO sprint (id, name, state, startAt, endAt, completedAt) VALUES (1, 'Sprint 1', 'closed', '2026-01-07T00:00:00.000Z', '2026-01-21T00:00:00.000Z', '2026-01-20T12:00:00.000Z');
+`);
+  old.close();
+
+  const db = await import("@/lib/db");
+  db.setMode("live");
+  const [first] = db.listSprints();
+  expect(first).toEqual({
+    id: 1,
+    name: "Sprint 1",
+    state: "closed",
+    startAt: "2026-01-07T00:00:00.000Z",
+    endAt: "2026-01-21T00:00:00.000Z",
+    completedAt: "2026-01-20T12:00:00.000Z",
+    clean: null,
+  });
+  db.saveJira({
+    issues: [],
+    transitions: [],
+    sprints: [
+      { ...first!, clean: true },
+      { id: 2, name: "Sprint 2", state: "active", startAt: null, endAt: null, completedAt: null, clean: false },
+    ],
+    users: [],
+  });
+  const saved = db
+    .listSprints()
+    .map((s) => [s.id, s.clean])
+    .sort();
+  expect(saved).toEqual([
+    [1, true],
+    [2, false],
+  ]);
+  rmSync(cleanDir, { recursive: true, force: true });
+});

@@ -96,6 +96,11 @@ export interface Sprint {
   endAt: string | null;
   /** When the sprint was really completed, which can be before endAt. Null when unknown. */
   completedAt?: string | null;
+  /**
+   * Closed with all committed work done, and none moved out. Null until a sync has checked it.
+   * Stored as 0 or 1; read with `!!`.
+   */
+  clean?: boolean | null;
 }
 
 export interface DirectoryUser {

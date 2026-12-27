@@ -1,6 +1,21 @@
 "use client";
-import { createContext, type PropsWithChildren, useContext, useEffect, useRef, useState } from "react";
-import { MONKEY_SVG, MOVE_MS, type Mood, monkeyCookie, readMuted, startMoving } from "@/lib/monkey";
+import { createContext, type PropsWithChildren, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import {
+  type Bubble,
+  type Cheer,
+  cheeredCookie,
+  MONKEY_SVG,
+  MOVE_MS,
+  type Mood,
+  monkeyCookie,
+  pickBubble,
+  readCheered,
+  readMuted,
+  readSeen,
+  seenCookie,
+  startMoving,
+  TIPS,
+} from "@/lib/monkey";
 
 type MonkeyState = {
   muted: boolean;
@@ -8,6 +23,7 @@ type MonkeyState = {
   mood: Mood;
   setMood: (mood: Mood) => void;
   moving: boolean;
+  cheer: Cheer | null;
 };
 
 /** Without a provider the monkey is awake, quiet and still, so pages render on their own. */
@@ -17,10 +33,23 @@ const MonkeyContext = createContext<MonkeyState>({
   mood: "idle",
   setMood: () => {},
   moving: false,
+  cheer: null,
 });
 
-/** Holds the mute (kept in a cookie, so the server knows it on first paint) and the monkey's mood. */
-export function MonkeyProvider({ muted: initial, children }: PropsWithChildren<{ muted: boolean }>) {
+const writeCookie = (value: string) => {
+  // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing from some current browsers
+  document.cookie = value;
+};
+
+/**
+ * Holds the mute (kept in a cookie, so the server knows it on first paint), the monkey's mood and the cheer
+ * for a sprint that just closed clean.
+ */
+export function MonkeyProvider({
+  muted: initial,
+  cheer = null,
+  children,
+}: PropsWithChildren<{ muted: boolean; cheer?: Cheer | null }>) {
   const [muted, setMutedState] = useState(initial);
   const [mood, setMood] = useState<Mood>("idle");
   const [moving, setMoving] = useState(false);
@@ -34,10 +63,14 @@ export function MonkeyProvider({ muted: initial, children }: PropsWithChildren<{
     return startMoving(document, setMoving, MOVE_MS);
   }, [shown]);
 
-  // Renews the cookie of a muted monkey, and picks up a mute or wake made in another tab.
+  // Renews the cookies of a muted monkey and of the tips and cheers already seen, and picks up a mute or wake
+  // made in another tab.
   useEffect(() => {
-    // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing from some current browsers
-    if (initial) document.cookie = monkeyCookie(true);
+    if (initial) writeCookie(monkeyCookie(true));
+    const seen = readSeen(document.cookie);
+    if (seen.length) writeCookie(seenCookie(seen));
+    const cheered = readCheered(document.cookie);
+    if (cheered !== null) writeCookie(cheeredCookie(cheered));
     const onVisible = () => {
       if (!document.hidden) setMutedState(readMuted(document.cookie));
     };
@@ -47,11 +80,12 @@ export function MonkeyProvider({ muted: initial, children }: PropsWithChildren<{
 
   const setMuted = (next: boolean) => {
     setMutedState(next);
-    // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing from some current browsers
-    document.cookie = monkeyCookie(next);
+    writeCookie(monkeyCookie(next));
   };
 
-  return <MonkeyContext.Provider value={{ muted, setMuted, mood, setMood, moving }}>{children}</MonkeyContext.Provider>;
+  return (
+    <MonkeyContext.Provider value={{ muted, setMuted, mood, setMood, moving, cheer }}>{children}</MonkeyContext.Provider>
+  );
 }
 
 /** The drawing alone. Its class names drive the animations in globals.css. */
@@ -68,10 +102,55 @@ export function MonkeyArt({ mood, moving }: { mood: Mood; moving: boolean }) {
 
 /** The monkey at the right end of a page header. Awake, a click opens a menu with Mute; muted, a click wakes it. */
 export function Monkey() {
-  const { muted, setMuted, mood, moving } = useContext(MonkeyContext);
+  const { muted, setMuted, mood, setMood, moving, cheer } = useContext(MonkeyContext);
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<{ bubble: Bubble; target: HTMLElement | null } | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const cheerId = cheer?.id ?? null;
+  const cheerName = cheer?.name ?? "";
+
+  // Picks what to say when the page opens, and again when a sync brings a new cheer. Nothing is written here,
+  // so running it twice (Strict Mode) picks the same thing.
+  useEffect(() => {
+    const target = muted ? null : document.querySelector<HTMLElement>("[data-tip]");
+    const cookie = document.cookie;
+    const bubble = pickBubble({
+      muted,
+      cheer: cheerId === null ? null : { id: cheerId, name: cheerName },
+      cheered: readCheered(cookie),
+      tip: target?.dataset.tip ?? null,
+      seen: readSeen(cookie),
+    });
+    setShown(bubble ? { bubble, target: bubble.kind === "tip" ? target : null } : null);
+  }, [muted, cheerId, cheerName]);
+
+  // Showing a tip or a cheer marks it at once, so it is never shown twice. While open, the monkey points (a tip)
+  // or cheers (a cheer), and the page's tip is outlined.
+  useEffect(() => {
+    if (!shown) return;
+    const { bubble, target } = shown;
+    writeCookie(
+      bubble.kind === "cheer"
+        ? cheeredCookie(bubble.id)
+        : seenCookie([...readSeen(document.cookie), bubble.key]),
+    );
+    setMood(bubble.kind === "cheer" ? "party" : "point");
+    target?.setAttribute("data-tip-on", "");
+    return () => {
+      setMood("idle");
+      target?.removeAttribute("data-tip-on");
+    };
+  }, [shown, setMood]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShown(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [shown]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +176,8 @@ export function Monkey() {
     button.current?.focus();
   };
 
+  const bubble = shown && !open ? shown.bubble : null;
+
   return (
     <div ref={wrap} className="relative shrink-0">
       <button
@@ -104,7 +185,11 @@ export function Monkey() {
         type="button"
         aria-label={muted ? "Wake the monkey" : "Monkey helper"}
         aria-expanded={muted ? undefined : open}
-        onClick={() => (muted ? setMuted(false) : setOpen((o) => !o))}
+        onClick={() => {
+          setShown(null);
+          if (muted) setMuted(false);
+          else setOpen((o) => !o);
+        }}
         className="block size-12 rounded-full"
       >
         <MonkeyArt mood={muted ? "sleep" : mood} moving={moving} />
@@ -116,6 +201,39 @@ export function Monkey() {
           </button>
         </div>
       )}
+      {bubble?.kind === "tip" && (
+        <MonkeyBubble text={TIPS[bubble.key]} button="Got it" onClose={() => setShown(null)} />
+      )}
+      {bubble?.kind === "cheer" && (
+        <MonkeyBubble
+          text={
+            <>
+              <bdi>{bubble.name}</bdi> closed with nothing left over! 🍌
+            </>
+          }
+          button="Nice"
+          onClose={() => setShown(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A short note from the monkey. It does not take focus; its button or Escape closes it. */
+export function MonkeyBubble({ text, button, onClose }: { text: ReactNode; button: string; onClose: () => void }) {
+  return (
+    <div
+      role="status"
+      className="absolute right-0 top-full z-20 w-64 max-w-[calc(100vw-2rem)] rounded-[10px] bg-ink text-panel p-3 text-sm"
+    >
+      <p>{text}</p>
+      <button
+        type="button"
+        onClick={onClose}
+        className="mt-2 rounded-md bg-panel px-3 py-1 font-medium text-ink"
+      >
+        {button}
+      </button>
     </div>
   );
 }

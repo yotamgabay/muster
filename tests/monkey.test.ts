@@ -1,10 +1,29 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Monkey, MonkeyArt, MonkeyProvider, MonkeySwitch } from "@/components/monkey";
+import { Monkey, MonkeyArt, MonkeyBubble, MonkeyProvider, MonkeySwitch } from "@/components/monkey";
 import { PageHead } from "@/components/ui";
-import { isMuted, MONKEY_SVG, MOVE_MS, type Mood, monkeyCookie, readMuted, startMoving } from "@/lib/monkey";
+import {
+  cheerFor,
+  cheeredCookie,
+  isMuted,
+  MONKEY_SVG,
+  MOVE_MS,
+  type Mood,
+  monkeyCookie,
+  pickBubble,
+  readCheered,
+  readMuted,
+  readSeen,
+  seenCookie,
+  startMoving,
+  TIPS,
+  type TipKey,
+} from "@/lib/monkey";
+import type { Sprint } from "@/lib/types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const MOODS: Mood[] = ["idle", "alert", "point", "party", "sleep"];
@@ -193,5 +212,120 @@ describe("the header button and the Settings switch", () => {
     expect(switchFor(false)).toMatch(/<input[^>]*checked=""/);
     expect(switchFor(true)).not.toMatch(/<input[^>]*checked=""/);
     expect(switchFor(true)).toContain("Monkey helper awake");
+  });
+});
+
+describe("pickBubble", () => {
+  const none = { muted: false, cheer: null, cheered: null, tip: null, seen: [] as string[] };
+  const cheer = { id: 3, name: "Sprint 3" };
+
+  it("shows an unseen tip for the page", () => {
+    expect(pickBubble({ ...none, tip: "today" })).toEqual({ kind: "tip", key: "today" });
+  });
+
+  it("does not show a tip that was seen, nor one the app does not know", () => {
+    expect(pickBubble({ ...none, tip: "today", seen: ["today"] })).toBeNull();
+    expect(pickBubble({ ...none, tip: "nope" })).toBeNull();
+    expect(pickBubble({ ...none })).toBeNull();
+  });
+
+  it("gives nothing while muted", () => {
+    expect(pickBubble({ ...none, muted: true, tip: "today" })).toBeNull();
+    expect(pickBubble({ ...none, muted: true, cheer })).toBeNull();
+  });
+
+  it("puts a cheer before a tip", () => {
+    expect(pickBubble({ ...none, cheer, tip: "today" })).toEqual({ kind: "cheer", id: 3, name: "Sprint 3" });
+  });
+
+  it("does not cheer the same sprint twice, but does cheer a new one", () => {
+    expect(pickBubble({ ...none, cheer, cheered: 3, tip: "today" })).toEqual({ kind: "tip", key: "today" });
+    expect(pickBubble({ ...none, cheer: { id: 4, name: "Sprint 4" }, cheered: 3 })?.kind).toBe("cheer");
+  });
+});
+
+describe("the tip and cheer cookies", () => {
+  it("round-trips several tips and one cheered sprint", () => {
+    const keys: TipKey[] = ["today", "team", "flow"];
+    expect(readSeen(seenCookie(keys))).toEqual(keys);
+    expect(readCheered(cheeredCookie(12))).toBe(12);
+    expect(readSeen(`${monkeyCookie(true)}; ${seenCookie(["settings"])}`)).toEqual(["settings"]);
+    expect(readMuted(`${monkeyCookie(true)}; ${seenCookie(["settings"])}`)).toBe(true);
+  });
+
+  it("reads a missing or junk value as empty", () => {
+    expect(readSeen("")).toEqual([]);
+    expect(readSeen("muster_monkey_seen=zzz.%%.constructor")).toEqual([]);
+    expect(readCheered("")).toBe(null);
+    expect(readCheered("muster_monkey_cheered=abc")).toBe(null);
+  });
+
+  it("keeps the same attributes as the mute cookie", () => {
+    for (const c of [seenCookie(["team"]), cheeredCookie(1)]) {
+      expect(c).toContain("path=/");
+      expect(c).toContain("max-age=34560000");
+      expect(c).toContain("samesite=lax");
+    }
+  });
+});
+
+describe("cheerFor", () => {
+  const NOW = new Date("2026-01-25T00:00:00Z");
+  const sprint = (id: number, completedAt: string | null, clean: boolean | null): Sprint => ({
+    id,
+    name: `Sprint ${id}`,
+    state: "closed",
+    startAt: null,
+    endAt: null,
+    completedAt,
+    clean,
+  });
+
+  it("cheers the latest closed sprint when it was clean", () => {
+    expect(
+      cheerFor([sprint(1, "2026-01-10T00:00:00Z", true), sprint(2, "2026-01-20T00:00:00Z", true)], NOW),
+    ).toEqual({ id: 2, name: "Sprint 2" });
+  });
+
+  it("does not fall back to an older clean sprint when the latest is not clean", () => {
+    expect(
+      cheerFor([sprint(1, "2026-01-10T00:00:00Z", true), sprint(2, "2026-01-20T00:00:00Z", false)], NOW),
+    ).toBeNull();
+    expect(cheerFor([sprint(1, "2026-01-20T00:00:00Z", null)], NOW)).toBeNull();
+  });
+
+  it("is silent for news older than 14 days, and keeps the cheer up to then", () => {
+    expect(cheerFor([sprint(1, "2026-01-05T00:00:00Z", true)], NOW)).toBeNull();
+    expect(cheerFor([sprint(1, "2026-01-11T00:00:00Z", true)], NOW)).toEqual({ id: 1, name: "Sprint 1" });
+  });
+
+  it("is null with no sprints", () => {
+    expect(cheerFor([], NOW)).toBeNull();
+  });
+});
+
+describe("the bubble and the tips", () => {
+  const srcFiles = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? srcFiles(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
+    );
+  const source = srcFiles(fileURLToPath(new URL("../src", import.meta.url)))
+    .map((f) => readFileSync(f, "utf8"))
+    .join("\n");
+
+  it("has the text and the button, and never takes focus", () => {
+    const html = renderToStaticMarkup(createElement(MonkeyBubble, { text: "Hello there", button: "Got it", onClose: () => {} }));
+    expect(html).toContain("Hello there");
+    expect(html).toContain("<button");
+    expect(html).toContain("Got it");
+    expect(html).toContain('role="status"');
+    expect(html).not.toContain("autofocus");
+  });
+
+  it("anchors every tip on a page, and keeps each under 90 characters", () => {
+    for (const key of Object.keys(TIPS) as TipKey[]) {
+      expect(source, key).toMatch(new RegExp(`tip=(\\{[^}]*)?"${key}"`));
+      expect(TIPS[key].length, key).toBeLessThan(90);
+    }
   });
 });

@@ -10,9 +10,9 @@ import { SampleLinkDialog } from "@/components/sample-link";
 import { ShellProvider } from "@/components/shell-context";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { UpdateNotice } from "@/components/update";
-import { getMode, getSettings, listDirectory, listIssues, listMembers } from "@/lib/db";
+import { getMode, getSettings, listDirectory, listIssues, listMembers, listSprints } from "@/lib/db";
 import { listMeetings } from "@/lib/meetings/store";
-import { isMuted, MONKEY_COOKIE } from "@/lib/monkey";
+import { cheerFor, isMuted, MONKEY_COOKIE } from "@/lib/monkey";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { findTickets } from "@/lib/tickets";
 import "./globals.css";
@@ -37,7 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
       <body>
-        <MonkeyProvider muted={monkeyMuted}>
+        <MonkeyProvider muted={monkeyMuted} cheer={cheerFor(listSprints(), new Date())}>
           <ShellProvider demo={getMode() === "demo"} team={team}>
             <SampleLinkDialog />
             <div className="lg:grid lg:min-h-screen lg:grid-cols-[224px_minmax(0,1fr)]">
