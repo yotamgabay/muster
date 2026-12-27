@@ -61,7 +61,7 @@ const SYSTEM = [
   `what is one of ${CHIP_WHATS.join(", ")}. Use "work" when the sentence names no subject.`,
   "period: today; d5 and d10 are the last 5 or 10 working days; d30 and d90 the last 30 or 90 days; sprint the sprint so far.",
   "filter: all by default; quiet means no update for 3 working days or more.",
-  'None of the filters means only open or unfinished work: "all" includes finished work too. When the sentence, in Hebrew or English, asks for open or unfinished work: if what is pulls or tasks use filter "inProgress"; for tickets or work reply {"cannot":true}, unless it asks only for blocked or quiet ones.',
+  'None of the filters means only open or unfinished work: "all" includes finished work too. When the sentence, in Hebrew or English, asks for open or unfinished work: if what is pulls or tasks use filter "inProgress"; for any other subject reply {"cannot":true}, unless it asks only for blocked or quiet tickets or work.',
   'view: list by default. Defaults: what "work", period "d5", filter "all", view "list", who "team".',
   ...CHIP_WHATS.map((w) => `For ${w}: filters ${filtersFor(w).join(", ")}; views ${viewsFor(w).join(", ")}.`),
   'Reply {"cannot":true} if the sentence asks to change data, asks to rank or score people, names someone not in members or a first name two members share, needs a period not in the list, or is about anything else.',

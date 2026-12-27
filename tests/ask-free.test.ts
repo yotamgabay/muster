@@ -139,14 +139,14 @@ describe("what is sent", () => {
     expect(system).toContain("For meetings: filters all; views list, timeline.");
   });
 
-  it("tells the model that open means unfinished work, and refuses it for tickets or work", async () => {
+  it("tells the model that open means unfinished work, and refuses it for every other subject", async () => {
     says(JSON.stringify(ok));
     await ask("what does Ana have open", team);
     const messages = (chatCalls()[0]?.body?.messages ?? []) as { role: string; content: string }[];
     const system = messages[0]?.content ?? "";
     expect(system).toContain('"all" includes finished work');
     expect(system).toContain('asks for open or unfinished work: if what is pulls or tasks use filter "inProgress"');
-    expect(system).toContain('for tickets or work reply {"cannot":true}');
+    expect(system).toContain('for any other subject reply {"cannot":true}');
   });
 
   it("uses a saved LiteLLM model without listing the models", async () => {
