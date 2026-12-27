@@ -27,7 +27,7 @@ const dana: TeamRowView = {
 
 describe("Troop look: section labels and figures", () => {
   it("renders a panel title as an 11px uppercase label", () => {
-    const html = renderToStaticMarkup(createElement(Panel, { title: "Reviews", children: "x" }));
+    const html = renderToStaticMarkup(Panel({ title: "Reviews", children: "x" }));
     expect(html).toMatch(/<h2 class="[^"]*text-\[11px\][^"]*uppercase[^"]*">Reviews<\/h2>/);
   });
 
