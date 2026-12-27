@@ -283,6 +283,15 @@ describe("jira", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("says when a 200 reply is a sign-in page, and does not retry it", async () => {
+    const { net, calls } = fake(() => new Response("<html>Sign in</html>", { status: 200 }));
+    const e = (await fetchJira(cfg, net).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/page instead of data/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(e.message).not.toContain("<html>");
+    expect(calls).toHaveLength(1);
+  });
+
   it("fails the sync when the assignable list cannot be read in full", async () => {
     await expect(
       fetchJira(
@@ -924,6 +933,15 @@ describe("github hosts", () => {
       throw new DOMException("timeout", "TimeoutError");
     });
     await expect(fetchGithub(gh, net, NOW)).rejects.toThrow(/Could not reach GitHub/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("says when a 200 reply is a sign-in page, and does not retry it", async () => {
+    const { net, calls } = fake(() => new Response("<html>Sign in</html>", { status: 200 }));
+    const e = (await fetchGithub(gh, net, NOW).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/page instead of data/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(e.message).not.toContain("<html>");
     expect(calls).toHaveLength(1);
   });
 
