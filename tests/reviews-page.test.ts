@@ -499,13 +499,20 @@ describe("Reviews page", () => {
     const html = await page();
     expect(html).toMatch(/Checks<\/p><p[^>]*>Not known<\/p>/);
     expect(html).toContain("failing checks not known");
-    expect(html).toContain("was not known");
+    expect(html).not.toContain("was not known");
     expect(html).not.toMatch(/Checks<\/p><p[^>]*>[^<]*0\.0 days/);
   });
 
   it("shows the Per ticket figure as a dash, and the page renders, with no Jira data", async () => {
     const html = await page();
     expect(html).toMatch(/Per ticket[\s\S]*?<p class="text-4xl font-medium tabular-nums">–<\/p>/);
+  });
+
+  it("says No comparison, and shows no arrow, when there is no earlier data", async () => {
+    db.saveSettings({ githubRepos: ["acme/web"], historyDays: 30 });
+    const html = await page();
+    expect(html).toContain("No comparison");
+    expect(html).not.toMatch(/[▲▼＝]/);
   });
 
   it("Delivery times links to Reviews instead of showing review figures", async () => {
@@ -538,11 +545,13 @@ describe("Reviews page with sample data", () => {
 
   it("puts the explanations in popovers, not in the page text", async () => {
     const html = await render("90");
-    expect(html).toMatch(/popover="auto"[^>]*>Listed by name\. Nothing is ranked\./);
     expect(html).toMatch(
-      /popover="auto"[^>]*>Distinct pull requests, by author and reviewer\. Self-reviews are not counted\./,
+      /popover="auto"[^>]*>Response: median from review request to first review, then how many were answered\./,
     );
-    expect(html).not.toMatch(/<p[^>]*>Nothing is ranked/);
+    expect(html).toMatch(
+      /popover="auto"[^>]*>Distinct pull requests, without self-reviews\. A ring marks an author&#x27;s only reviewer\./,
+    );
+    expect(html).not.toMatch(/<p[^>]*>Response: median/);
   });
 
   it("shows the change from the earlier period as an arrow or an equals sign, with its words in the title", async () => {
@@ -551,10 +560,13 @@ describe("Reviews page with sample data", () => {
     expect(html).toMatch(/[▲▼＝]/);
   });
 
-  it("gives the blocks a card shadow, defined in the styles and written up in the design notes", () => {
+  it("gives the blocks a card shadow, defined in the styles and written up in the design notes", async () => {
     const root = process.cwd();
     expect(readFileSync(join(root, "src/app/globals.css"), "utf8")).toContain("--shadow-card:");
     expect(readFileSync(join(root, "DESIGN.md"), "utf8")).toContain("shadow-card");
+    const sections = (await render("90")).split("<section").slice(1);
+    expect(sections.length).toBeGreaterThan(0);
+    for (const s of sections) expect(s.slice(0, s.indexOf(">"))).toContain("shadow-card");
   });
 
   it("lists people in name order with one line each, and a dash for an unknown check, never zero", async () => {
@@ -571,9 +583,8 @@ describe("Reviews page with sample data", () => {
     for (const i of at) expect(i).toBeGreaterThan(-1);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(html).toMatch(/Week of [^<"]+: [^<"]+ median to first review, \d+ pull requests?/);
-    expect(html).toMatch(
-      /Week of [^<"]+: [^<"]+ median from dev start to done, \d+ tickets?|Week of [^<"]+: no tickets/,
-    );
+    expect(html).toMatch(/Week of [^<"]+: [^<"]+ median from dev start to done, \d+ tickets?/);
+    expect(html).toMatch(/Per ticket[\s\S]*?>\d+(\.\d)? days</);
     expect(html).toMatch(/<th scope="row"/);
   });
 

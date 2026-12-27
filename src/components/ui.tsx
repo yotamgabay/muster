@@ -152,7 +152,7 @@ export function Info({ label = "How this is measured", children }: { label?: str
       <span
         id={id}
         popover="auto"
-        className="m-auto max-w-sm rounded-[10px] border border-line bg-panel p-4 text-left text-sm font-normal text-ink shadow-card"
+        className="hidden open:block m-auto max-w-sm rounded-[10px] border border-line bg-panel p-4 text-left text-sm font-normal text-ink shadow-card"
       >
         {children}
       </span>

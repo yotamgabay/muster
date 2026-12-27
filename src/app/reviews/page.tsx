@@ -349,16 +349,12 @@ export default async function ReviewsPage({
             </>
           }
           actions={
-            <Info>
-              {totals.closed > 0 && (
-                <>
-                  Working time on closed pull requests, split by who each one waited for. Check results known for{" "}
-                  {totals.checksKnown} of {totals.closed}. Changes requested on {totals.pullsWithChanges} of{" "}
-                  {totals.closed} closed pull requests.
-                </>
-              )}
-              {totals.closed === 0 && "No pull requests closed in this period."}
-            </Info>
+            totals.closed > 0 ? (
+              <Info>
+                Working time on closed pull requests, by who each waited for. Checks known for {totals.checksKnown} of{" "}
+                {totals.closed}. Changes requested on {totals.pullsWithChanges}.
+              </Info>
+            ) : undefined
           }
           className="xl:col-span-2"
         >
@@ -372,12 +368,7 @@ export default async function ReviewsPage({
               <SourceMark from="github" large />
             </>
           }
-          actions={
-            <Info>
-              Listed by name. Nothing is ranked. Response is the median from a review request to the first review, and
-              the number after it is how many were answered.
-            </Info>
-          }
+          actions={<Info>Response: median from review request to first review, then how many were answered.</Info>}
           className="xl:col-span-2"
         >
           <PeopleTable figures={figures} before={before} names={new Map(s.members.map((m) => [m.id, m.name]))} />
@@ -390,7 +381,11 @@ export default async function ReviewsPage({
               <SourceMark from="github" large />
             </>
           }
-          actions={<Info>Distinct pull requests, by author and reviewer. Self-reviews are not counted.</Info>}
+          actions={
+            <Info>
+              Distinct pull requests, without self-reviews. A ring marks an author&apos;s only reviewer.
+            </Info>
+          }
           className="xl:col-span-2"
         >
           {page.grid.authors.length ? <ReviewGridTable grid={page.grid} /> : <p className="text-dim">None reviewed</p>}
@@ -416,7 +411,7 @@ export default async function ReviewsPage({
               <SourceMark from="both" large />
             </>
           }
-          actions={<Info>Closed in this period, longest first. Working time from ready to closed.</Info>}
+          actions={<Info>Working time from ready to closed.</Info>}
           className="xl:col-span-2"
         >
           <Slowest page={page} />
@@ -475,12 +470,8 @@ function WhereTime({ totals, before }: { totals: ReviewTotals; before: ReviewTot
                   <p className="text-sm tabular-nums">{formatDays(now.perPull)} / PR</p>
                 </>
               )}
-              {prev && (
-                <p className="text-sm tabular-nums text-dim">
-                  {k === "checks" && !beforeChecksKnown
-                    ? "was not known"
-                    : `was ${prev.pct === null ? "–" : `${prev.pct}%`}`}
-                </p>
+              {prev && prev.pct !== null && !(k === "checks" && !beforeChecksKnown) && (
+                <p className="text-sm tabular-nums text-dim">was {prev.pct}%</p>
               )}
             </li>
           );
@@ -552,6 +543,11 @@ function PeopleTable({
                   >
                     ·{r.response.n}
                   </span>
+                  {few(r.response.n) && (
+                    <span className="ml-2">
+                      <Chip title={fewTitle(r.response.n)}>Too few</Chip>
+                    </span>
+                  )}
                 </td>
                 <td
                   className="whitespace-nowrap py-2 pr-4 font-medium tabular-nums"

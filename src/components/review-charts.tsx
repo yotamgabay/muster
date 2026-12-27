@@ -26,9 +26,7 @@ export function WeekColumns({
   /** What is counted, for the screen-reader text: "pull request" or "ticket". */
   noun: "pull request" | "ticket";
 }) {
-  if (!weeks.some((w) => w.d.n > 0)) {
-    return <p className="text-sm text-dim">No {noun}s in these weeks.</p>;
-  }
+  if (!weeks.some((w) => w.d.n > 0)) return null;
   const max = Math.max(0, ...weeks.map((w) => w.d.median ?? 0));
   const every = Math.ceil(weeks.length / 6);
   return (
@@ -47,7 +45,9 @@ export function WeekColumns({
             <span className="sr-only">{text}</span>
             <span aria-hidden className="flex h-32 flex-col justify-end">
               <span className="text-center text-xs tabular-nums text-dim">
-                {d.median === null ? "" : format(d.median)}
+                {d.median === null || (weeks.length > 8 && (weeks.length - 1 - i) % every !== 0)
+                  ? ""
+                  : format(d.median)}
               </span>
               <span
                 className={`block rounded-t-sm ${color}`}
