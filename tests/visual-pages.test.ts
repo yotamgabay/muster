@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { TeamTable, type TeamRowView } from "@/app/team/team-table";
+import { type TeamRowView, TeamTable } from "@/app/team/team-table";
 import { formatHours, ReviewPanel } from "@/components/reviews";
 import { Trends } from "@/components/trends";
 import { dist } from "@/lib/metrics";
 import type { ReviewPeriods } from "@/lib/reviews";
-import type { ReviewTotals } from "@/lib/types";
 import type { TrendPoint } from "@/lib/trends";
+import type { ReviewTotals } from "@/lib/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({

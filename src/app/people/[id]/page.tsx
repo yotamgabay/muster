@@ -395,8 +395,16 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     max={(me.dev.median ?? 0) + (me.review.median ?? 0)}
                     label={`Development ${formatDays(me.dev.median)}, review ${formatDays(me.review.median)}`}
                     segments={[
-                      { value: me.dev.median ?? 0, color: "bg-brand", title: `Development ${formatDays(me.dev.median)}` },
-                      { value: me.review.median ?? 0, color: "bg-review", title: `Review ${formatDays(me.review.median)}` },
+                      {
+                        value: me.dev.median ?? 0,
+                        color: "bg-brand",
+                        title: `Development ${formatDays(me.dev.median)}`,
+                      },
+                      {
+                        value: me.review.median ?? 0,
+                        color: "bg-review",
+                        title: `Review ${formatDays(me.review.median)}`,
+                      },
                     ]}
                   />
                   <div className="mt-3">
