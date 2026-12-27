@@ -59,7 +59,7 @@ function AttentionRow({
   const chip = CHIP[item.kind];
   const days = item.days;
   const arrow = (
-    <span aria-label={ACTION[item.kind]} title={ACTION[item.kind]} className="text-base leading-none">
+    <span role="img" aria-label={ACTION[item.kind]} title={ACTION[item.kind]} className="text-base leading-none">
       →
     </span>
   );
