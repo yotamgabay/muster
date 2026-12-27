@@ -526,13 +526,20 @@ describe("a meeting with other teams", () => {
 describe("LiteLLM", () => {
   it("saves the server, checks the key, and never sends that key elsewhere", async () => {
     const { saveLlm } = await import("@/app/settings/actions");
-    expect((await saveLlm(form({ url: "ftp://x", token: "" }))).ok).toBe(false);
-    expect((await saveLlm(form({ url: server(), token: "wrong-key" }))).message).toContain("rejected the key");
+    const bad = await saveLlm(form({ url: "ftp://x", token: "" }));
+    expect(bad.ok).toBe(false);
+    expect(bad.saved).toBeUndefined();
+    const wrong = await saveLlm(form({ url: server(), token: "wrong-key" }));
+    expect(wrong.message).toContain("rejected the key");
+    expect(wrong.saved).toBe(true);
     expect(await saveLlm(form({ url: `${server()}/v1/`, token: "secret-key" }))).toEqual({
       ok: true,
+      saved: true,
       message: "Connected. 1 model to choose from.",
     });
-    expect((await saveLlm(form({ url: "https://other.example.com", token: "" }))).ok).toBe(false);
+    const refused = await saveLlm(form({ url: "https://other.example.com", token: "" }));
+    expect(refused.ok).toBe(false);
+    expect(refused.saved).toBeUndefined();
     expect(db.getSettings().llmUrl).toBe(server());
   });
   it("corrects English words in what Muster heard, once, and summarises the corrected text", async () => {

@@ -253,6 +253,13 @@ describe("settings and shell source", () => {
     expect(layout).toContain("<ShellProvider");
   });
 
+  it("empties the key field after a save stored it, so it is never sent again", () => {
+    const src = read("../src/app/settings/form.tsx");
+    expect(src).toContain("if (r.saved)");
+    expect(src).toContain('namedItem("token")');
+    expect(src).toContain('secret.value = ""');
+  });
+
   it("keeps the Settings header a direct child of the main area, not inside a div", () => {
     const src = read("../src/app/settings/page.tsx");
     expect(src).not.toContain("<div key={mode}>");
