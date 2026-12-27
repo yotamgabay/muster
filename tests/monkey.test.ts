@@ -198,11 +198,7 @@ describe("nothing shows words before a click", () => {
     const cheer = cheerFor([sprint], new Date());
     expect(cheer).not.toBeNull();
     const html = renderToStaticMarkup(
-      createElement(
-        MonkeyProvider,
-        { muted: false, cheer },
-        createElement(ShlomiNotes, { box: { current: null } }),
-      ),
+      createElement(MonkeyProvider, { muted: false, cheer }, createElement(ShlomiNotes, { box: { current: null } })),
     );
     expect(html).not.toContain('role="status"');
     expect(html).not.toContain("closed with nothing left over");
