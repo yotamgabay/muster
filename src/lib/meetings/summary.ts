@@ -306,13 +306,18 @@ function checkRun({ mode, m, stop }: Job) {
   stop.signal.throwIfAborted();
 }
 
-async function fixPart(job: Job, lines: Said[]) {
+/** Returns false when no readable answer came, so the part is not marked done and a later run asks again. */
+async function fixPart(job: Job, lines: Said[]): Promise<boolean> {
   const { mode, m, ask, signal } = job;
   const names = [...new Set(m.lines.map((l) => l.who))].filter((w) => !/^(Speaker \d+|Unknown voice)$/.test(w));
   const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
-  const answer = await twice(() => ask({ system: fixPrompt(names), text, schema: FIX_SCHEMA, signal }));
+  const rows = await twice(async () => {
+    const o = await ask({ system: fixPrompt(names), text, schema: FIX_SCHEMA, signal });
+    if (!isObj(o) || !Array.isArray(o.lines)) throw new SyntaxError("no lines");
+    return o.lines.filter(isObj);
+  });
   checkRun(job);
-  const rows = isObj(answer) && Array.isArray(answer.lines) ? answer.lines.filter(isObj) : [];
+  if (rows === null) return false;
   const fixed = rows.flatMap((r) => {
     const line = lines.find((l) => l.n === r.line);
     const to = words(r.text, 5000);
@@ -322,6 +327,7 @@ async function fixPart(job: Job, lines: Said[]) {
   });
   for (const n of fixLines(mode, m.meetingId, fixed)) job.saved.delete(n);
   keep(job, FIX_FROM + first(lines), lines, null);
+  return true;
 }
 /** Does the parts, a few side by side, and gives the answers back in the order of the parts. */
 async function inLanes<T>(parts: Said[][], lanes: number, one: (lines: Said[]) => Promise<T>): Promise<T[]> {
@@ -389,14 +395,14 @@ async function conclude({ m, ask, signal }: Job, good: Part[]) {
 
 async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][], kept: number) {
   const { mode, m } = job;
-  await inLanes(fixes, LANES, (lines) => fixPart(job, lines));
+  const fixed = await inLanes(fixes, LANES, (lines) => fixPart(job, lines));
   // The notes are cut from the corrected words, the same way Go on cuts them, so both runs save the same parts.
   let parts = early;
   if (correct) {
     checkRun(job);
-    setRecording(mode, m.meetingId, { stage: CORRECTED });
+    if (fixed.every(Boolean)) setRecording(mode, m.meetingId, { stage: CORRECTED });
     parts = cut(m.lines, job.saved, REMOTE_PART_CHARS);
-    startJob(mode, m.meetingId, kept + fixes.length + parts.length, false);
+    startJob(mode, m.meetingId, kept + fixed.filter(Boolean).length + parts.length, false);
   }
   // A model on this computer answers one at a time; a server takes several at once.
   const notes = await inLanes(parts, isRemote(m.model) ? LANES : 1, (lines) => readPartOf(job, lines));
