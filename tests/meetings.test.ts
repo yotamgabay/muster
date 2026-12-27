@@ -526,13 +526,19 @@ describe("a meeting with other teams", () => {
 describe("LiteLLM", () => {
   it("saves the server, checks the key, and never sends that key elsewhere", async () => {
     const { saveLlm } = await import("@/app/settings/actions");
+    const { checkLlm } = await import("@/app/settings/check");
     const bad = await saveLlm(form({ url: "ftp://x", token: "" }));
     expect(bad.ok).toBe(false);
     expect(bad.saved).toBeUndefined();
     const wrong = await saveLlm(form({ url: server(), token: "wrong-key" }));
-    expect(wrong.message).toContain("rejected the key");
-    expect(wrong.saved).toBe(true);
+    expect(wrong).toEqual({ ok: true, saved: true, message: "Saved." });
+    expect((await checkLlm()).message).toContain("rejected the key");
     expect(await saveLlm(form({ url: `${server()}/v1/`, token: "secret-key" }))).toEqual({
+      ok: true,
+      saved: true,
+      message: "Saved.",
+    });
+    expect(await checkLlm()).toEqual({
       ok: true,
       saved: true,
       message: "Connected. 1 model to choose from.",

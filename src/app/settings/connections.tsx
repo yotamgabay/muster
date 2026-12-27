@@ -2,8 +2,8 @@
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import type { Settings } from "@/lib/types";
-import { checkGithubConnection, removeToken, saveGithubConnection, saveJiraConnection } from "./actions";
-import { requestSync, Status, useAction } from "./form";
+import { removeToken, saveGithubConnection, saveJiraConnection } from "./actions";
+import { requestCheck, requestSync, Status, useAction } from "./form";
 
 export interface LastSync {
   ok: boolean;
@@ -50,12 +50,12 @@ function Connection({
 }: {
   source: Source;
   save: typeof saveJiraConnection;
-  check?: typeof checkGithubConnection;
+  check?: boolean;
   removable: boolean;
   last: LastSync | null;
   children: ReactNode;
 }) {
-  const { pending, syncing, result, run, runSync, busy } = useAction();
+  const { pending, waiting, result, run, runSync, busy } = useAction();
   const formRef = useRef<HTMLFormElement>(null);
   const clearToken = () => {
     const field = formRef.current?.elements.namedItem("token") as HTMLInputElement | null;
@@ -79,7 +79,7 @@ function Connection({
   /** Sync saves what is on screen first, so it never runs against stale settings. Neither is a transition. */
   const sync = () =>
     withForm((form) =>
-      runSync(async () => {
+      runSync("sync", async () => {
         const stored = await save(form);
         if (!stored.ok) return stored;
         clearToken();
@@ -92,7 +92,7 @@ function Connection({
       {removable && (
         <button
           type="button"
-          disabled={pending || syncing}
+          disabled={pending || waiting}
           onClick={() => run("remove", () => removeToken(source))}
           className={`text-sm font-medium ${link}`}
         >
@@ -100,14 +100,17 @@ function Connection({
         </button>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" kind="primary" disabled={pending || syncing}>
+        <Button type="submit" kind="primary" disabled={pending || waiting}>
           {busy("save") ? "Saving…" : "Save"}
         </Button>
-        <Button disabled={pending || syncing} onClick={sync}>
+        <Button disabled={pending || waiting} onClick={sync}>
           {busy("sync") ? "Syncing…" : "Sync now"}
         </Button>
         {check && (
-          <Button disabled={pending || syncing} onClick={() => withForm((form) => run("check", () => check(form)))}>
+          <Button
+            disabled={pending || waiting}
+            onClick={() => withForm((form) => runSync("check", () => requestCheck("github", form)))}
+          >
             {busy("check") ? "Checking…" : "Check connection"}
           </Button>
         )}
@@ -233,13 +236,7 @@ export function GithubForm(p: {
       .replace(/^https:\/\//i, "")
       .split("/")[0] || "github.com";
   return (
-    <Connection
-      source="github"
-      save={saveGithubConnection}
-      check={checkGithubConnection}
-      removable={auth === "token" && p.saved}
-      last={p.last}
-    >
+    <Connection source="github" save={saveGithubConnection} check removable={auth === "token" && p.saved} last={p.last}>
       <Field label="Host" htmlFor="github-host" hint="github.com, or your company's GitHub address.">
         <input
           id="github-host"
