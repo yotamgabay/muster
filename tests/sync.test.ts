@@ -181,6 +181,7 @@ describe("jira", () => {
     expect(currentSprint([s(1, "2026-01-30", "2026-01-12"), s(2, "2026-01-25", "2026-01-25")])?.id).toBe(2);
     // Without a completion date the planned end counts.
     expect(currentSprint([s(1, "2026-01-30", "2026-01-12"), s(2, "2026-01-25", null)])?.id).toBe(2);
+    expect(currentSprint([s(1, "2026-01-10", null), s(2, "2026-01-25", "2026-01-25")])?.id).toBe(2);
   });
 
   it("keeps when a sprint was completed, as well as its planned end", () => {
