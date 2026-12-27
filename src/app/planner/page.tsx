@@ -146,7 +146,8 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           <Panel
             title={
               <>
-                Who can take what <SourceMark from="jira" />
+                Who can take what
+                <SourceMark from="jira" />
               </>
             }
           >

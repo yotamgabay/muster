@@ -135,7 +135,8 @@ export default function TodayPage() {
             <Panel
               title={
                 <>
-                  {sprint.title} <SourceMark from="jira" />
+                  {sprint.title}
+                  <SourceMark from="jira" />
                 </>
               }
               actions={<TextLink href="/planner">Plan next</TextLink>}
@@ -166,7 +167,8 @@ export default function TodayPage() {
             <Panel
               title={
                 <>
-                  No sprint is running <SourceMark from="jira" />
+                  No sprint is running
+                  <SourceMark from="jira" />
                 </>
               }
             >

@@ -178,6 +178,11 @@ it("says the review note comes from Jira statuses when there are no pull request
   expect(both).toContain("From pull request to merge");
 });
 
+it("puts no space between a panel title and its source mark", () => {
+  const both = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "both" }));
+  expect(both).not.toMatch(/\s<svg role="img" aria-label="From /);
+});
+
 it("carries a source on each conversation starter, and none on the vacation prompt", () => {
   const s = base({
     issues: [issue("A-1", { status: "Done", statusCategory: "done", assigneeId: "j1", resolvedAt: at(6, 17) })],

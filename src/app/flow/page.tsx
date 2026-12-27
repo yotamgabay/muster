@@ -133,7 +133,8 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         <Panel
           title={
             <>
-              Dev and review time by person <SourceMark from={review} />
+              Dev and review time by person
+              <SourceMark from={review} />
             </>
           }
           note="Median dev plus median review. Listed by name."
@@ -190,7 +191,8 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         <Panel
           title={
             <>
-              Week by week <SourceMark from="jira" />
+              Week by week
+              <SourceMark from="jira" />
             </>
           }
         >
@@ -199,7 +201,8 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         <Panel
           title={
             <>
-              What each estimate really takes <SourceMark from="jira" />
+              What each estimate really takes
+              <SourceMark from="jira" />
             </>
           }
           note="Cycle time by story points, in working days"

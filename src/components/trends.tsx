@@ -67,7 +67,8 @@ export function Trends({
             key={m.key}
             title={
               <>
-                {m.title} <SourceMark from={from} />
+                {m.title}
+                <SourceMark from={from} />
               </>
             }
             note={note}
