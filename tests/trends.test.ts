@@ -109,3 +109,13 @@ it("compares with four weeks earlier and calls small moves steady", () => {
   expect(change(points([3]), "task")?.direction).toBe("unknown");
   expect(change(points([4, null]), "task")).toBeNull();
 });
+
+it("reads only the days the last Jira sync covered", () => {
+  const tasks = [
+    { day: "2026-02-05", points: 4, length: 1 },
+    { day: "2026-02-19", points: 3, length: 2 },
+  ];
+  const short = snap(tasks, { settings: { ...snap([]).settings, historyDays: 30 } });
+  const widened = snap(tasks, { settings: { ...snap([]).settings, historyDays: 90, jiraSyncedDays: 30 } });
+  expect(run(widened)).toEqual(run(short));
+});

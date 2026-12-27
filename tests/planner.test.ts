@@ -185,6 +185,16 @@ describe("planSprint", () => {
     const est = p.advice.find((x) => x.title === "7 sprint tickets have no estimate");
     expect(est!.detail).toBe("S-1, S-2, S-3, S-4, S-5, S-6 and S-7 are not counted in the load above.");
   });
+  it("counts only the days the last Jira sync covered", () => {
+    const s = snap([member(1, "Ana"), member(2, "Bo")]);
+    s.presence = [
+      { memberId: 1, day: "2025-12-01", status: "office" },
+      { memberId: 2, day: "2025-12-01", status: "office" },
+    ];
+    const short = { ...s, settings: { ...s.settings, historyDays: 30 } };
+    const widened = { ...s, settings: { ...s.settings, historyDays: 90, jiraSyncedDays: 30 } };
+    expect(planSprint(widened, range, now)).toEqual(planSprint(short, range, now));
+  });
   it("names a single ticket without an estimate", () => {
     const s = snap([member(1, "Ana"), member(2, "Bo")], [todo("S-1", "j1", null)]);
     const p = planSprint(s, range, now);

@@ -33,7 +33,7 @@ import { reviewFigures, reviewPeriods } from "@/lib/reviews";
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
 import { type Dist, PRESENCE } from "@/lib/types";
-import { finishedIn, lastDays, median, nText, parseDays, partialNote, type Search } from "../../flow/shared";
+import { finishedIn, lastDays, median, nText, parseDays, partialNote, type Search, syncNote } from "../../flow/shared";
 import { Notes } from "./notes";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Search> };
@@ -52,7 +52,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
   // include this person in the statistics even when they are no longer active
   const s = { ...loaded, members: loaded.members.map((m) => (m === member ? { ...m, active: true } : m)) };
   const { start, end } = lastDays(days);
-  const partial = partialNote(days, s.settings.historyDays);
+  const partial = partialNote(days, s.settings);
   const all = memberStats(s, start, end);
   const me = all.find((x) => x.memberId === member.id);
   const teamIds = new Set(all.map((x) => x.memberId));
@@ -444,6 +444,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             points={trend(s, flows, new Date(), member.id)}
             team={trend(loaded, flows, new Date())}
           />
+          {syncNote(s.settings) && <p className="mt-3 text-sm text-dim">{syncNote(s.settings)}</p>}
         </section>
       )}
     </>

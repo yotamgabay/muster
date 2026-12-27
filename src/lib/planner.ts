@@ -7,6 +7,7 @@ import {
   isReviewIssue,
   issueFlows,
   isWorkingDay,
+  jiraDays,
   memberStats,
   overdue,
   quantile,
@@ -97,7 +98,7 @@ export function planSprint(
   // For a sprint already underway the plan still covers the whole range passed in, not just what is left.
   const { start, end, sprintId } = opts;
   const todayDay = toDay(now);
-  const from = addDays(todayDay, -(Math.max(1, s.settings.historyDays) - 1));
+  const from = addDays(todayDay, -(Math.max(1, jiraDays(s.settings)) - 1));
   const active = s.members.filter((m) => m.active);
   const stats = memberStats(s, from, todayDay, now);
   const rated = stats.filter((x) => x.pointsPerDay !== null);

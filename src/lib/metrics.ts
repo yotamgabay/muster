@@ -8,6 +8,7 @@ import type {
   PresenceCount,
   PresenceStatus,
   PullRequest,
+  Settings,
   SizeRow,
   Snapshot,
   Transition,
@@ -67,6 +68,10 @@ function calendar(s: Snapshot): Calendar {
 export function statusOn(s: Snapshot, memberId: number, day: string): PresenceStatus | null {
   return calendar(s).marks.get(memberId)?.get(day) ?? null;
 }
+
+/** Days of Jira history that are really stored: a widened Settings window only counts once a sync has run. */
+export const jiraDays = (s: Pick<Settings, "historyDays" | "jiraSyncedDays">) =>
+  Math.min(s.historyDays, s.jiraSyncedDays ?? s.historyDays);
 
 /** A team working day (work week, not a holiday) that the member, if given, has not taken off. */
 export function isWorkingDay(s: Snapshot, memberId: number | null, day: string): boolean {
@@ -319,7 +324,7 @@ export function usualDays(
   flows: IssueFlow[],
   today: string,
 ): (points: number | null) => { usual: number | null; n: number } {
-  const from = addDays(today, -(Math.max(1, s.settings.historyDays) - 1));
+  const from = addDays(today, -(Math.max(1, jiraDays(s.settings)) - 1));
   const finished = finishedIn(flows, from, today);
   const everything = dist(finished.map((f) => f.cycleDays));
   const limits = new Map<number | null, { usual: number | null; n: number }>();
