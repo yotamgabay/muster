@@ -79,14 +79,14 @@ function shade(n: number, total: number): string {
  */
 export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
   const outside = grid.others.some((n) => n > 0);
-  const head = "whitespace-nowrap px-2 py-2 text-right font-medium";
+  const head = "px-2 py-2 text-right align-bottom font-medium";
   return (
     <>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[32rem] text-sm">
           <thead className="text-dim">
             <tr className="border-b border-line">
-              <th scope="col" className="whitespace-nowrap py-2 pr-3 text-left font-medium">
+              <th scope="col" className="whitespace-nowrap py-2 pr-3 text-left align-bottom font-medium">
                 Author
               </th>
               {grid.reviewers.map((r) => (
@@ -99,7 +99,7 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
                   Outside the team
                 </th>
               )}
-              <th scope="col" className="whitespace-nowrap py-2 pl-3 text-right font-medium">
+              <th scope="col" className="py-2 pl-3 text-right align-bottom font-medium">
                 Pull requests
               </th>
             </tr>
