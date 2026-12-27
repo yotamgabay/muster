@@ -145,6 +145,74 @@ describe("a transcript kept when transcribing again stopped", () => {
   });
 });
 
+describe("namesakes offered as task owners", () => {
+  const about2 = { title: "Planning", day: "2026-01-06", kind: "planning" as const };
+  const member = (name: string) =>
+    db.saveMember({ name, role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active: true });
+  const meeting = () =>
+    store.addMeeting(about2, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [
+        { voice: 0, at: 0, text: "Ship the build on Friday." },
+        { voice: 1, at: 5, text: "Agreed." },
+      ],
+      seconds: 10,
+    });
+  const offered = async (id: number) => {
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    const add = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === AddPoint)!;
+    return (add.props.choices as { value: string }[]).map((c) => c.value);
+  };
+
+  it("offers a namesake that no voice stands for, next to the voice linked to the other", async () => {
+    const dana1 = member("Dana");
+    const dana2 = member("Dana");
+    const id = meeting();
+    const [voice1, voice2] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === dana1)! });
+
+    expect(await offered(id)).toEqual([`v${voice1!.id}`, `v${voice2!.id}`, `m${dana2}`]);
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana1);
+    db.deleteMember(dana2);
+  });
+
+  it("offers both namesakes when a voice is linked to each", async () => {
+    const dana1 = member("Dana");
+    const dana2 = member("Dana");
+    const id = meeting();
+    const [voice1, voice2] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === dana1)! });
+    store.nameVoice(voice2!.id, { member: db.listMembers().find((m) => m.id === dana2)! });
+
+    expect(await offered(id)).toEqual([`v${voice1!.id}`, `v${voice2!.id}`]);
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana1);
+    db.deleteMember(dana2);
+  });
+
+  it("hides both namesakes while a voice has only the typed name Dana", async () => {
+    const dana1 = member("Dana");
+    const dana2 = member("Dana");
+    const id = meeting();
+    const [voice1, voice2] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { name: "Dana" });
+
+    expect(await offered(id)).toEqual([`v${voice1!.id}`, `v${voice2!.id}`]);
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana1);
+    db.deleteMember(dana2);
+  });
+});
+
 describe("a point said at 0:00", () => {
   it("says when it was said, and only a line with no time says 'In the transcript'", async () => {
     const id = store.addMeeting(about, {
