@@ -22,6 +22,7 @@ beforeAll(async () => {
     for await (const c of req) raw += c;
     const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
     seen.push({ url: req.url ?? "", auth: req.headers.authorization, body });
+    if (req.url === "/model/info") return res.writeHead(404).end("{}");
     if (req.url === "/v1/models") {
       if (req.headers.authorization !== "Bearer secret-key") return res.writeHead(401).end("{}");
       return res.end(JSON.stringify({ data: models.map((id) => ({ id })) }));

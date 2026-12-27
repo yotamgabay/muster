@@ -21,6 +21,7 @@ let summary: typeof import("@/lib/meetings/summary");
 
 beforeAll(async () => {
   ollama = createServer(async (req, res) => {
+    if (req.url === "/model/info") return res.writeHead(404).end("{}");
     if (req.url === "/v1/models") {
       if (req.headers.authorization !== "Bearer secret-key") return res.writeHead(401).end("{}");
       return res.end(JSON.stringify({ data: [{ id: "team/chat" }, { id: "text-embedding-3" }, { id: "whisper-1" }] }));
