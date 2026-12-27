@@ -22,7 +22,6 @@ const dir = mkdtempSync(join(tmpdir(), "muster-person-review-data-"));
 let db: typeof import("@/lib/db");
 let Page: typeof import("@/app/people/[id]/page").default;
 let ana: number;
-let ben: number;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
@@ -38,7 +37,7 @@ beforeAll(async () => {
     githubLogin: "ana",
     active: true,
   });
-  ben = db.saveMember({
+  db.saveMember({
     name: "Ben",
     role: "",
     groupName: "",
