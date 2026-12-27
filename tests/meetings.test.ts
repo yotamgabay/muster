@@ -1138,7 +1138,14 @@ describe("LiteLLM", () => {
   it("Go on with a local model keeps the saved parts and asks only for the lines between them", async () => {
     const id = await add(80);
     const speakers = Array.from({ length: 20 }, (_, i) => (i % 2 ? "Dana" : "S1"));
-    store.savePart("live", id, 21, JSON.stringify({ to: 40, who: speakers, value: JSON.parse(PART) }));
+    // Saved the way the summary saves a part: the notes read back, with each list in the app's shape.
+    const value = {
+      notes: "Reviews are slow.",
+      decisions: [],
+      todos: [{ text: "Add an alert", who: "Dana", line: 2 }],
+      raised: [{ text: "Slow reviews", line: 1, who: "" }],
+    };
+    store.savePart("live", id, 21, JSON.stringify({ to: 40, who: speakers, value }));
     asked = [];
     expect(await summaries.startSummary(id, "ollama:small:4b", false, "live")).toMatchObject({ ok: true });
     await settled(id);
