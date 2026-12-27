@@ -377,8 +377,8 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
 export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const mode = getMode();
   const remote = isRemote(m.model);
-  // Answers from an earlier run that broke off. A fresh run starts without them.
-  const saved = fresh ? new Map<number, string>() : savedParts(mode, m.meetingId);
+  // Answers from an earlier run that broke off. A fresh run starts without the notes, but keeps the word corrections.
+  const saved = new Map([...savedParts(mode, m.meetingId)].filter(([k]) => !fresh || k >= FIX_FROM));
   // A small local model does more harm than good here, and would take an hour over it.
   const correct = m.fix && remote;
   const done = corrected(saved);

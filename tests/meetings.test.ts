@@ -900,6 +900,54 @@ describe("LiteLLM", () => {
     expect(sent).not.toContain("[1]");
     expect(sent).not.toContain("[2]");
   });
+  it("a local summary that finishes keeps the corrections it did not use, so LiteLLM asks only for the rest", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [1000, 1000, 2500, 2500].map((n, i) => ({ voice: i % 2, at: i * 5, text: "a".repeat(n) })),
+      seconds: 10,
+    });
+    store.savePart("live", id, 1_000_001, JSON.stringify({ to: 2, value: null }));
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    expect(await summaries.startSummary(id, "ollama:small:4b", false, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect([...store.savedParts("live", id).keys()]).toEqual([1_000_001]);
+    asked = [];
+    expect(await summaries.startSummary(id, "litellm:team/chat", true, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    const sent = asked
+      .filter((a) => a.system.startsWith("You correct"))
+      .map((a) => a.text)
+      .join("\n");
+    expect(sent).toContain("[3]");
+    expect(sent).toContain("[4]");
+    expect(sent).not.toContain("[1]");
+    expect(sent).not.toContain("[2]");
+  });
+  it("Start over with a local model keeps the corrections, so LiteLLM asks only for the rest", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [1000, 1000, 2500, 2500].map((n, i) => ({ voice: i % 2, at: i * 5, text: "a".repeat(n) })),
+      seconds: 10,
+    });
+    store.savePart("live", id, 1_000_001, JSON.stringify({ to: 2, value: null }));
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    expect(await summaries.startSummary(id, "ollama:small:4b", true, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect([...store.savedParts("live", id).keys()]).toEqual([1_000_001]);
+    asked = [];
+    expect(await summaries.startSummary(id, "litellm:team/chat", true, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    const sent = asked
+      .filter((a) => a.system.startsWith("You correct"))
+      .map((a) => a.text)
+      .join("\n");
+    expect(sent).toContain("[3]");
+    expect(sent).toContain("[4]");
+    expect(sent).not.toContain("[1]");
+    expect(sent).not.toContain("[2]");
+  });
   it("Go on asks no correction when a saved one covers every line, and still marks the recording corrected", async () => {
     const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
     store.saveTranscript("live", id, {
