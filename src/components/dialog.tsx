@@ -60,7 +60,8 @@ export function Dialog({
       }}
       onKeyDown={(e) => {
         // Escape closes through the keyboard handler too; the native cancel is then suppressed.
-        if (e.key === "Escape") {
+        // While an Info note inside is open, Escape is left to the browser, which closes only that note.
+        if (e.key === "Escape" && !e.currentTarget.querySelector(":popover-open")) {
           e.preventDefault();
           ref.current?.close();
         }
