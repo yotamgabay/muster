@@ -10,9 +10,9 @@ import {
   FILTERS,
   filtersFor,
   fix,
+  PERIODS,
   parseChips,
   periodFor,
-  PERIODS,
   respond,
   viewsFor,
 } from "@/lib/ask-panel";
@@ -99,8 +99,22 @@ const data = (over: Partial<Snapshot> = {}): AnswerData => ({
 });
 
 const tickets: Ticket[] = [
-  { key: "ORB-12", title: "Login bug", owner: "Ana Levi", status: "In Progress", url: "https://jira.example/ORB-12", done: false },
-  { key: "ORB-40", title: "Old thing", owner: "Ben Katz", status: "Done", url: "https://jira.example/ORB-40", done: true },
+  {
+    key: "ORB-12",
+    title: "Login bug",
+    owner: "Ana Levi",
+    status: "In Progress",
+    url: "https://jira.example/ORB-12",
+    done: false,
+  },
+  {
+    key: "ORB-40",
+    title: "Old thing",
+    owner: "Ben Katz",
+    status: "Done",
+    url: "https://jira.example/ORB-40",
+    done: true,
+  },
 ];
 const meetings = [{ id: 7, title: "Sprint review", day: "2026-01-13" }];
 const palette = (recording = 0) =>
@@ -132,7 +146,12 @@ describe("understand", () => {
     const heb = [...members, member(4, "דנה כהן")];
     const u = understand("מה דנה כהן עשתה היום", {
       members: heb.map((m) => ({ id: m.id, name: m.name })),
-      items: paletteItems(heb.map((m) => ({ id: m.id, name: m.name, role: "", active: true })), [], 0, []),
+      items: paletteItems(
+        heb.map((m) => ({ id: m.id, name: m.name, role: "", active: true })),
+        [],
+        0,
+        [],
+      ),
     });
     expect(u).toEqual({ kind: "ask", chips: { who: [4], what: "work" } });
   });
@@ -177,11 +196,7 @@ describe("respond", () => {
   it("gives a Jira and a GitHub part, groups for both people, and only their items", () => {
     const d = data({ pulls: [pr(1, "Ana", at(13)), pr(2, "Dana", at(13))] });
     d.activity = [];
-    const r = respond(
-      { who: [1, 2], what: "work", period: "d5", filter: "all", view: "sideBySide" },
-      d,
-      NOW,
-    );
+    const r = respond({ who: [1, 2], what: "work", period: "d5", filter: "all", view: "sideBySide" }, d, NOW);
     if ("error" in r) throw new Error(r.error);
     expect(r.parts.map((p) => p.source)).toEqual(["Jira", "GitHub"]);
     expect(r.parts[1]?.answer.groups.map((g) => g.name)).toEqual(["Ana Levi", "Ben Katz"]);
@@ -214,8 +229,10 @@ describe("respond", () => {
         for (const filter of filtersFor(what)) {
           const states = filter === "all" || filter === "quiet" ? [] : [filter];
           const quietDays = filter === "quiet" ? 3 : undefined;
-          expect(parseQuery({ what, period: { start: "2026-01-07", end: "2026-01-14" }, view, states, quietDays }, members).ok)
-            .toBe(true);
+          expect(
+            parseQuery({ what, period: { start: "2026-01-07", end: "2026-01-14" }, view, states, quietDays }, members)
+              .ok,
+          ).toBe(true);
         }
       }
     }
@@ -234,9 +251,22 @@ describe("respond", () => {
 describe("parseChips and the route", () => {
   it("returns an error, never a throw, for bad values", () => {
     const base = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
-    const bad: unknown[] = [null, [], "x", { ...base, extra: 1 }, { ...base, who: [] }, { ...base, who: ["1"] }, { ...base, what: "sprints" }, { ...base, period: "year" }, { ...base, filter: "done" }, { ...base, view: "pie" }];
+    const bad: unknown[] = [
+      null,
+      [],
+      "x",
+      { ...base, extra: 1 },
+      { ...base, who: [] },
+      { ...base, who: ["1"] },
+      { ...base, what: "sprints" },
+      { ...base, period: "year" },
+      { ...base, filter: "done" },
+      { ...base, view: "pie" },
+    ];
     for (const input of bad) expect(parseChips(input), JSON.stringify(input)).toHaveProperty("error");
-    expect(parseChips(base)).toEqual({ chips: { who: "team", what: "work", period: "d5", filter: "all", view: "list" } });
+    expect(parseChips(base)).toEqual({
+      chips: { who: "team", what: "work", period: "d5", filter: "all", view: "list" },
+    });
   });
 
   it("answers bad q with 400 and no throw", async () => {

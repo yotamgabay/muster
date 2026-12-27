@@ -13,8 +13,8 @@ import {
   VIEWS,
   VIEWS_FOR,
   type View,
-  type What,
   WHATS,
+  type What,
 } from "./ask";
 import { addDays, toDay } from "./dates";
 import { isWorkingDay } from "./metrics";
@@ -176,7 +176,11 @@ export function parseChips(input: unknown): { chips: Chips } | { error: string }
 
   let whoOut: Chips["who"];
   if (who === "team") whoOut = "team";
-  else if (Array.isArray(who) && who.length > 0 && who.every((id) => typeof id === "number" && Number.isInteger(id) && id > 0)) {
+  else if (
+    Array.isArray(who) &&
+    who.length > 0 &&
+    who.every((id) => typeof id === "number" && Number.isInteger(id) && id > 0)
+  ) {
     whoOut = [...new Set<number>(who as number[])];
   } else return { error: "Choose the team or one or more people." };
 

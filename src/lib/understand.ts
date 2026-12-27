@@ -3,7 +3,7 @@
  * "unknown". Nothing here changes data. Verbs such as "delete", "mark" or "set" never perform anything.
  */
 import type { Chips, Period } from "./ask-panel";
-import { type Item, filterItems } from "./palette";
+import { filterItems, type Item } from "./palette";
 
 export type Understood =
   | { kind: "go"; item: Item }
@@ -21,7 +21,11 @@ const TICKET_KEY = /^[a-z][a-z0-9]*-\d+$/;
 const RECORD = /^(record|(start|begin|new)(\s+(a|an|new))*\s+(recording|meeting))$/;
 
 /** Words of a name, with punctuation as spaces, so that "Ana's" still counts as "ana". Letters of any script. */
-const words = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const words = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 
 /** Does the phrase appear as whole words in the padded text? Works for Hebrew, where \b does not. */
 const hasWords = (padded: string, phrase: string): boolean => {
@@ -67,11 +71,12 @@ export function periodIn(text: string): Period | undefined {
 }
 
 /** Works out what a sentence means. `items` are the palette items: pages, people, meetings and tickets. */
-export function understand(
-  text: string,
-  { members, items }: { members: Person[]; items: Item[] },
-): Understood {
-  const t = text.trim().toLowerCase().replace(/[?.!]+$/, "").trim();
+export function understand(text: string, { members, items }: { members: Person[]; items: Item[] }): Understood {
+  const t = text
+    .trim()
+    .toLowerCase()
+    .replace(/[?.!]+$/, "")
+    .trim();
   if (t === "") return { kind: "unknown" };
 
   // Start a recording: the form opens, and nothing records until Record is pressed.
@@ -81,7 +86,10 @@ export function understand(
   const teamOrNamed = (): Chips["who"] => (named.length > 0 ? named.map((m) => m.id) : "team");
 
   if (/\bblocked\b/.test(t)) {
-    return { kind: "ask", chips: { what: "tickets", filter: "blocked", period: "today", view: "list", who: teamOrNamed() } };
+    return {
+      kind: "ask",
+      chips: { what: "tickets", filter: "blocked", period: "today", view: "list", who: teamOrNamed() },
+    };
   }
 
   const tickets = items.filter((i) => i.ticket !== undefined);
@@ -109,7 +117,10 @@ export function understand(
   if (named.length > 0 || ambiguous.length > 0) {
     if (named.length === 0) {
       const people = new Set(ambiguous.map((m) => m.id));
-      return { kind: "choose", items: pagesAndPeople.filter((i) => i.id.startsWith("person:") && people.has(Number(i.id.slice(7)))) };
+      return {
+        kind: "choose",
+        items: pagesAndPeople.filter((i) => i.id.startsWith("person:") && people.has(Number(i.id.slice(7)))),
+      };
     }
     const period = periodIn(t);
     const chips: Partial<Chips> = { who: named.map((m) => m.id), what: "work" };

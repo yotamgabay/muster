@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
+import { ASK_EVENT, TOUR_EVENT } from "@/lib/ask-panel";
 import { toDay } from "@/lib/dates";
 import {
   EMPTY_MEMORY,
@@ -33,7 +34,6 @@ import {
   readCheered,
   readMuted,
 } from "@/lib/monkey";
-import { ASK_EVENT, TOUR_EVENT } from "@/lib/ask-panel";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 
 type MonkeyState = {

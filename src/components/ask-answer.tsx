@@ -126,7 +126,8 @@ function ItemLine({ item }: { item: Item }) {
   );
 }
 
-const nameOf = (names: Names, id: number | null): string => (id === null ? "Nobody" : (names.get(id) ?? "Former member"));
+const nameOf = (names: Names, id: number | null): string =>
+  id === null ? "Nobody" : (names.get(id) ?? "Former member");
 
 /** Items grouped by person in name order, "Nobody" last. Keeps the order the engine gave. */
 function byPerson(items: Item[], names: Names): [string, Item[]][] {
@@ -241,7 +242,10 @@ function ChartBody({ answer, names }: { answer: Answer; names: Names }) {
       {groups.map((g) => {
         const name = g.name || "Nobody";
         return (
-          <li key={`${g.memberId}-${g.name}`} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
+          <li
+            key={`${g.memberId}-${g.name}`}
+            className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm"
+          >
             <span className="truncate">{name}</span>
             {g.counts === null ? (
               <p className="text-dim">no figures</p>
@@ -249,7 +253,9 @@ function ChartBody({ answer, names }: { answer: Answer; names: Names }) {
               <div>
                 <Bar
                   max={max}
-                  label={`${name}: ${Object.entries(g.counts).map(([k, v]) => `${v} ${k}`).join(", ")}`}
+                  label={`${name}: ${Object.entries(g.counts)
+                    .map(([k, v]) => `${v} ${k}`)
+                    .join(", ")}`}
                   segments={Object.entries(g.counts).map(([k, v]) => ({
                     value: v,
                     color: SEGMENT[k] ?? "bg-dim",
@@ -329,7 +335,9 @@ function Timeline({ parts, names }: { parts: Part[]; names: Names }) {
       <ol className="mt-3 grid gap-1 text-sm">
         {rows.map(({ item, source }, k) => (
           <li key={`${source}-${item.kind}-${k}`} className="flex flex-wrap gap-x-3">
-            <span className="whitespace-nowrap tabular-nums text-dim">{item.day ? formatDay(item.day) : "No date"}</span>
+            <span className="whitespace-nowrap tabular-nums text-dim">
+              {item.day ? formatDay(item.day) : "No date"}
+            </span>
             <span className="font-medium">{nameOf(names, item.memberId)}</span>
             <span className="min-w-0">
               <ItemLine item={item} />

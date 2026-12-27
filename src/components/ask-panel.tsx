@@ -7,6 +7,7 @@ import { Dialog } from "@/components/dialog";
 import { useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
 import { inputClass } from "@/components/ui";
+import type { View } from "@/lib/ask";
 import {
   ASK_EVENT,
   type Chips,
@@ -19,7 +20,6 @@ import {
   TOUR_EVENT,
   viewsFor,
 } from "@/lib/ask-panel";
-import type { View } from "@/lib/ask";
 import { type Item, paletteItems } from "@/lib/palette";
 import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
 import type { Ticket } from "@/lib/tickets";
@@ -49,7 +49,12 @@ const FILTER_LABEL: Record<Filter, string> = {
   blocked: "Blocked",
   quiet: "Quiet 3+ working days",
 };
-const VIEW_LABEL: Record<View, string> = { list: "List", sideBySide: "Side by side", timeline: "Timeline", chart: "Chart" };
+const VIEW_LABEL: Record<View, string> = {
+  list: "List",
+  sideBySide: "Side by side",
+  timeline: "Timeline",
+  chart: "Chart",
+};
 const WHATS: Chips["what"][] = ["work", "tickets", "pulls", "reviews", "presence", "meetings", "tasks"];
 const PERIODS = Object.keys(PERIOD_LABEL) as Period[];
 
@@ -186,7 +191,11 @@ export function AskPanel({
         <ul className="mt-3 grid gap-1">
           {said.items.map((it) => (
             <li key={it.id}>
-              <button type="button" onClick={() => go(it)} className="w-full rounded-md px-3 py-2 text-left hover:bg-sunk">
+              <button
+                type="button"
+                onClick={() => go(it)}
+                className="w-full rounded-md px-3 py-2 text-left hover:bg-sunk"
+              >
                 <bdi>{it.label}</bdi> {it.hint && <bdi className="text-xs text-dim">{it.hint}</bdi>}
               </button>
             </li>
@@ -263,7 +272,11 @@ export function AskPanel({
         )}
         <label className="grid gap-1 text-xs text-dim">
           What
-          <select value={chips.what} onChange={(e) => change({ what: e.target.value as Chips["what"] })} className={selectClass}>
+          <select
+            value={chips.what}
+            onChange={(e) => change({ what: e.target.value as Chips["what"] })}
+            className={selectClass}
+          >
             {WHATS.map((w) => (
               <option key={w} value={w}>
                 {WHAT_LABEL[w]}
@@ -273,7 +286,11 @@ export function AskPanel({
         </label>
         <label className="grid gap-1 text-xs text-dim">
           Period
-          <select value={chips.period} onChange={(e) => change({ period: e.target.value as Period })} className={selectClass}>
+          <select
+            value={chips.period}
+            onChange={(e) => change({ period: e.target.value as Period })}
+            className={selectClass}
+          >
             {PERIODS.map((p) => (
               <option key={p} value={p}>
                 {PERIOD_LABEL[p]}
@@ -283,7 +300,11 @@ export function AskPanel({
         </label>
         <label className="grid gap-1 text-xs text-dim">
           Filter
-          <select value={chips.filter} onChange={(e) => change({ filter: e.target.value as Filter })} className={selectClass}>
+          <select
+            value={chips.filter}
+            onChange={(e) => change({ filter: e.target.value as Filter })}
+            className={selectClass}
+          >
             {filtersFor(chips.what).map((f) => (
               <option key={f} value={f}>
                 {FILTER_LABEL[f]}
@@ -318,11 +339,7 @@ export function AskPanel({
       </div>
 
       <footer className="mt-6 flex flex-wrap gap-4 border-t border-line pt-3 text-sm">
-        <button
-          type="button"
-          onClick={() => setMuted(!muted)}
-          className="underline underline-offset-2"
-        >
+        <button type="button" onClick={() => setMuted(!muted)} className="underline underline-offset-2">
           {muted ? "Wake Shlomi" : "Mute Shlomi"}
         </button>
         {tour.length > 0 && (
