@@ -120,7 +120,9 @@ export default function TodayPage() {
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-4">
-          <AttentionList items={items} hidden={all.length > items.length} links={ticketLinks(s.issues)} />
+          <div data-tip={items.length ? "today" : undefined}>
+            <AttentionList items={items} hidden={all.length > items.length} links={ticketLinks(s.issues)} />
+          </div>
           <TeamTable
             rows={rows}
             groups={groups}

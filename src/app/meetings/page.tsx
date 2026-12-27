@@ -125,6 +125,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
         <HowItGoes />
       ) : (
         <Tabs
+          tip="meetings"
           label="Meetings"
           tabs={[
             {

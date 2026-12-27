@@ -141,6 +141,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
       {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel
+          tip="flow"
           title={
             <>
               Dev and review time by person

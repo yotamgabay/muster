@@ -466,7 +466,7 @@ export default async function MeetingPage({ params }: Props) {
           </RecordingPanel>
         )}
         {lines.length > 0 && (
-          <Tabs label="Meeting" initial={!m.summary && hasReplay ? "replay" : "summary"} tabs={tabs} />
+          <Tabs label="Meeting" initial={!m.summary && hasReplay ? "replay" : "summary"} tabs={tabs} tip="meeting" />
         )}
       </div>
     </Fragment>

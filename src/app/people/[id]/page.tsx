@@ -361,6 +361,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
               </div>
             </Panel>
             <Panel
+              tip={me.inProgress.length ? "person" : undefined}
               title={
                 <span className="whitespace-nowrap">
                   In progress now

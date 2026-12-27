@@ -14,14 +14,18 @@ import {
 } from "../src/lib/sync/github";
 import {
   buildJql,
+  closedClean,
   currentSprint,
   fetchJira,
   findFields,
   type JiraConfig,
+  type RawHistory,
+  type RawIssue,
   toSprint,
   toTransitions,
 } from "../src/lib/sync/jira";
 import { githubGraphqlUrl, normalizeGithubHost, normalizeJiraSite, normalizeRepo } from "../src/lib/sync/validate";
+import type { Sprint } from "../src/lib/types";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers });
@@ -295,6 +299,110 @@ describe("jira", () => {
       assignable(() => json({}, 403)),
     );
     expect(d.users.map((u) => u.id)).toEqual(["a1"]);
+  });
+
+  it("asks for the sprint history as well, and gives every sprint its clean flag", async () => {
+    const { net, calls } = jira(true);
+    const d = await fetchJira(cfg, net);
+    const bulk = calls.find((c) => c.url.pathname.endsWith("/changelog/bulkfetch"));
+    expect((bulk!.body as unknown as { fieldIds: string[] }).fieldIds).toEqual(["status", "cf_2"]);
+    // Sprint 1 has no completion date, so it cannot be clean; sprint 2 is still open.
+    expect(d.sprints.map((s) => s.clean)).toEqual([false, false]);
+  });
+});
+
+describe("closedClean", () => {
+  const fields = findFields(FIELDS);
+  const closed = {
+    id: 1,
+    name: "S1",
+    state: "closed" as const,
+    startAt: "2026-01-07T00:00:00.000Z",
+    endAt: "2026-01-21T00:00:00.000Z",
+    completedAt: "2026-01-20T12:00:00.000Z",
+  };
+  const sprintRef = (id: number) => ({ id, name: `S${id}`, state: id === 1 ? "closed" : "active" });
+  const ticket = (
+    id: string,
+    o: { created?: string; sprints?: number[]; done?: boolean; resolved?: string | null } = {},
+  ): RawIssue => ({
+    id,
+    key: `ORB-${id}`,
+    fields: {
+      summary: "Thing",
+      issuetype: { name: "Story" },
+      status:
+        o.done === false
+          ? { name: "In Progress", statusCategory: { key: "indeterminate" } }
+          : { name: "Done", statusCategory: { key: "done" } },
+      assignee: null,
+      created: o.created ?? "2026-01-05T10:00:00.000Z",
+      resolutiondate: o.resolved ?? null,
+      cf_2: (o.sprints ?? [1]).map(sprintRef),
+    },
+  });
+  const move = (at: string, from: string, to: string): RawHistory => ({
+    created: at,
+    items: [{ field: "Sprint", fieldId: "cf_2", from, to }],
+  });
+  const done = (at: string): RawHistory => ({
+    created: at,
+    items: [{ field: "status", fieldId: "status", fromString: "In Progress", toString: "Done" }],
+  });
+  const check = (issues: RawIssue[], histories: [string, RawHistory[]][] = [], sprint: Sprint = closed) =>
+    closedClean(sprint, issues, new Map(histories), fields);
+
+  it("is clean when every committed ticket is done by the close", () => {
+    expect(check([ticket("1", { resolved: "2026-01-15T00:00:00.000Z" })])).toBe(true);
+  });
+
+  it("is clean with a ticket added mid-sprint that was done", () => {
+    const added = ticket("2", { created: "2026-01-10T08:00:00.000Z", resolved: "2026-01-14T00:00:00.000Z" });
+    const hist: [string, RawHistory[]][] = [["2", [move("2026-01-10T09:00:00.000Z", "", "1")]]];
+    expect(check([ticket("1", { resolved: "2026-01-15T00:00:00.000Z" }), added], hist)).toBe(true);
+  });
+
+  it("is clean when a ticket added mid-sprint was removed again and the rest are done", () => {
+    const gone = ticket("3", { created: "2026-01-09T08:00:00.000Z", sprints: [], done: false });
+    const hist: [string, RawHistory[]][] = [
+      ["3", [move("2026-01-09T10:00:00.000Z", "", "1"), move("2026-01-10T10:00:00.000Z", "1", "")]],
+    ];
+    expect(check([ticket("1", { resolved: "2026-01-15T00:00:00.000Z" }), gone], hist)).toBe(true);
+  });
+
+  it("is not clean when unfinished work was carried to the next sprint", () => {
+    const carried = ticket("4", { sprints: [2], done: false });
+    expect(check([carried], [["4", [move("2026-01-19T00:00:00.000Z", "1", "2")]]])).toBe(false);
+  });
+
+  it("is not clean when unfinished work went back to the backlog", () => {
+    const backlog = ticket("5", { sprints: [], done: false });
+    expect(check([backlog], [["5", [move("2026-01-19T00:00:00.000Z", "1", "")]]])).toBe(false);
+  });
+
+  it("is not clean when a ticket was removed mid-sprint, even if it was done", () => {
+    const removed = ticket("6", { sprints: [], resolved: "2026-01-12T00:00:00.000Z" });
+    expect(check([removed], [["6", [move("2026-01-10T00:00:00.000Z", "1", "")]]])).toBe(false);
+  });
+
+  it("is not clean when a ticket was done after the close", () => {
+    expect(check([ticket("7", { resolved: "2026-01-21T09:00:00.000Z" })])).toBe(false);
+    const late = ticket("8", { resolved: null });
+    expect(check([late], [["8", [done("2026-01-21T09:00:00.000Z")]]])).toBe(false);
+  });
+
+  it("is not clean with an unfinished ticket still in the sprint", () => {
+    expect(check([ticket("9", { done: false })])).toBe(false);
+  });
+
+  it("is not clean when nothing was committed, or when a date is missing", () => {
+    expect(check([])).toBe(false);
+    expect(check([ticket("1")], [], { ...closed, completedAt: null })).toBe(false);
+    expect(check([ticket("1")], [], { ...closed, startAt: null })).toBe(false);
+  });
+
+  it("is never clean for a sprint that is not closed", () => {
+    expect(check([ticket("1")], [], { ...closed, state: "active" })).toBe(false);
   });
 });
 

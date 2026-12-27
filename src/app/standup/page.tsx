@@ -67,7 +67,7 @@ export default function StandupPage() {
           <TextLink href="/settings">Connect Jira in Settings</TextLink> to fill this in.
         </Empty>
       ) : (
-        <Panel>
+        <Panel tip={st.rows.length ? "standup" : undefined}>
           {st.rows.length ? (
             <ul className="divide-y divide-line">
               {st.rows.map((r) => (

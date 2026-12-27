@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT,
 CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
 CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, draft INTEGER NOT NULL DEFAULT 0, issueKey TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS pull_activity (pullId TEXT PRIMARY KEY REFERENCES pull(id) ON DELETE CASCADE, data TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT, completedAt TEXT);
+CREATE TABLE IF NOT EXISTS sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT, completedAt TEXT, clean INTEGER);
 CREATE TABLE IF NOT EXISTS directory (source TEXT, id TEXT, name TEXT, PRIMARY KEY (source, id));
 CREATE TABLE IF NOT EXISTS sync_run (id INTEGER PRIMARY KEY, source TEXT, finishedAt TEXT, ok INTEGER, message TEXT);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -85,6 +85,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addPointOwnerColumns(d);
     pointIdsNeverReused(d);
     addSprintCompletedColumn(d);
+    addSprintCleanColumn(d);
     open.set(file, d);
     if (mode === "demo") {
       // A const keeps the narrowed type inside the closure below.
@@ -141,6 +142,14 @@ function addSprintCompletedColumn(d: DatabaseSync) {
   tx(d, () => {
     const cols = d.prepare("PRAGMA table_info(sprint)").all();
     if (!cols.some((c) => c.name === "completedAt")) d.exec("ALTER TABLE sprint ADD COLUMN completedAt TEXT");
+  });
+}
+
+/** Sprints synced before the clean check get the column; it stays null until the next sync sets it. */
+function addSprintCleanColumn(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(sprint)").all();
+    if (!cols.some((c) => c.name === "clean")) d.exec("ALTER TABLE sprint ADD COLUMN clean INTEGER");
   });
 }
 
@@ -324,7 +333,11 @@ export function setSecret(name: SecretName, value: string | null) {
 }
 
 /* synced data */
-export const listSprints = () => all<Sprint>("SELECT * FROM sprint ORDER BY startAt");
+export const listSprints = (): Sprint[] =>
+  all<Omit<Sprint, "clean"> & { clean: number | null }>("SELECT * FROM sprint ORDER BY startAt").map((s) => ({
+    ...s,
+    clean: s.clean === null ? null : !!s.clean,
+  }));
 export const listDirectory = () => all<DirectoryUser>("SELECT * FROM directory ORDER BY name");
 /** Sample data links nowhere outside Muster: its tickets and pull requests all open the sample dialog. */
 function sampled<T extends { url: string }>(rows: T[]): T[] {
