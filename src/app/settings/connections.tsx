@@ -100,7 +100,7 @@ function Connection({
         </button>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" kind="primary" disabled={pending || waiting}>
+        <Button type="submit" kind="primary" disabled={pending || (waiting && !busy("check"))}>
           {busy("save") ? "Saving…" : "Save"}
         </Button>
         <Button disabled={pending || waiting} onClick={sync}>
