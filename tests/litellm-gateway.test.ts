@@ -9,7 +9,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 // A fake company gateway: LiteLLM sits behind it, reached through a path that carries the real address.
 const PREFIX = "/forward/https://litellm.example.com";
-type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse" | "bearerRefuse" | "denyAll";
+type Mode =
+  "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse" | "bearerRefuse" | "denyAll" | "redirectKey" | "loginKey";
 type Seen = { url: string; key: string | string[] | undefined; auth: string | undefined };
 const dir = mkdtempSync(join(tmpdir(), "muster-litellm-gateway-"));
 const ANSWER = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
@@ -45,6 +46,12 @@ function gateway(req: IncomingMessage, res: ServerResponse) {
   if (!url.startsWith(`${PREFIX}/`)) return res.writeHead(404).end("no such page");
   const path = url.slice(PREFIX.length);
   if (mode === "denyAll") return res.writeHead(403).end('{"error":"team may not use this model"}');
+  // The gateway sends the LiteLLM header to its sign-in page; Bearer is refused by LiteLLM itself.
+  if (mode === "redirectKey" || mode === "loginKey") {
+    if (auth === `Bearer ${key}`) return res.writeHead(403).end('{"error":"team may not use this model"}');
+    if (mode === "redirectKey") return res.writeHead(302, { location: "/sign-in" }).end();
+    return res.writeHead(200, { "content-type": "text/html" }).end("<html>Sign in</html>");
+  }
   if (mode === "echo") return res.writeHead(500).end(`{"error":"got ${auth ?? ""} and ${xkey ?? ""}"}`);
   if (mode === "noInfo" && path === "/model/info") return res.writeHead(404).end("no such page");
   // LiteLLM refuses the model for this team; the gateway in front answers Bearer with its own sign-in.
@@ -187,6 +194,32 @@ describe("a refused chat request", () => {
     expect(r.message).not.toContain("rejected the key");
   });
 });
+
+for (const [name, gate] of [
+  ["a redirect", "redirectKey"],
+  ["a login page", "loginKey"],
+] as const) {
+  describe(`${name} on the key header, then a 403 on Bearer`, () => {
+    it("shows the 403 of the chat request, not the first answer", async () => {
+      mode = gate;
+      const r = await check.checkLlmModel(form({ model: "team/chat" }));
+      expect(r.ok).toBe(false);
+      expect(r.message).toContain("team may not use this model");
+      expect(r.message).toContain("Status: 403");
+      expect(r.message).not.toContain("sent the request somewhere else");
+      expect(r.message).not.toContain("not with data");
+    });
+
+    it("shows the 403 of the list paths, not the first answer", async () => {
+      mode = gate;
+      const err = await litellm.chatModels(access()).catch((e: unknown) => e);
+      expect(String(err)).toContain("team may not use this model");
+      expect(String(err)).toContain("Status: 403");
+      expect(String(err)).not.toContain("sent the request somewhere else");
+      expect(String(err)).not.toContain("not with data");
+    });
+  });
+}
 
 describe("a 403 is remembered for the next call", () => {
   it("goes straight to the Bearer style that got the 403, with one request", async () => {
