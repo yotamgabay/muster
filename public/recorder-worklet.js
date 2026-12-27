@@ -27,3 +27,5 @@ class Recorder extends AudioWorkletProcessor {
   }
 }
 registerProcessor("recorder", Recorder);
+// The browser loads a worklet as a module; saying so lets the test import it.
+export {};
