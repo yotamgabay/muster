@@ -235,8 +235,19 @@ export function writingVoice(id: number): boolean {
   const row = all<{ meetingId: number }>("SELECT meetingId FROM voice WHERE id=?", id)[0];
   return !!row && getRecording(row.meetingId)?.state === "working";
 }
+/**
+ * The name a member goes by on a meeting. Namesakes are told apart by role, or else by their place among them, so
+ * each keeps one name of their own. Every member is passed, inactive ones too, so a name does not change between lists.
+ */
+export function memberName(m: Member, members: Member[]): string {
+  const same = members.filter((x) => x.name === m.name).sort((a, b) => a.id - b.id);
+  if (same.length < 2) return m.name;
+  if (m.role && same.every((x) => x.id === m.id || x.role !== m.role)) return `${m.name} (${m.role})`;
+  return `${m.name} (${same.findIndex((x) => x.id === m.id) + 1})`;
+}
 export function voiceName(v: Voice, members: Member[]): string {
-  return members.find((m) => m.id === v.memberId)?.name || v.name || v.label || "Unknown voice";
+  const m = members.find((x) => x.id === v.memberId);
+  return (m && memberName(m, members)) || v.name || v.label || "Unknown voice";
 }
 /** The meeting a voice belongs to, or null when no voice has that id. */
 export function meetingOfVoice(id: number): number | null {

@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { lanes } from "@/app/meetings/[id]/lanes";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
@@ -632,6 +633,79 @@ describe("people of a meeting", () => {
   });
 });
 
+describe("two members with one name", () => {
+  const transcript = {
+    voices: ["S1", "S2", "S3"],
+    lines: [
+      { voice: 0, at: 0, text: "zqnamesake alpha" },
+      { voice: 1, at: 5, text: "zqnamesake beta" },
+      { voice: 2, at: 9, text: "gamma" },
+    ],
+    seconds: 12,
+  };
+  const meeting = () => store.addMeeting({ ...about, kind: "retro" as const }, transcript);
+  const member = (name: string, role = "") => {
+    const id = db.saveMember({
+      name,
+      role,
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    return db.listMembers().find((m) => m.id === id)!;
+  };
+  const voice = (id: number, label: string) => store.listVoices(id).find((v) => v.label === label)!;
+  const labelOf = (id: number, label: string) => store.voiceName(voice(id, label), db.listMembers());
+
+  it("labels each namesake apart, and a member's own voices alike", () => {
+    const id = meeting();
+    const [first, second] = [member("Dana"), member("Dana")];
+    store.nameVoice(voice(id, "S1").id, { member: first });
+    store.nameVoice(voice(id, "S2").id, { member: second });
+    store.nameVoice(voice(id, "S3").id, { member: first });
+    expect(["S1", "S2", "S3"].map((l) => labelOf(id, l))).toEqual(["Dana (1)", "Dana (2)", "Dana (1)"]);
+    db.deleteMember(second.id);
+    expect(labelOf(id, "S1")).toBe("Dana");
+    store.deleteMeeting(id);
+    db.deleteMember(first.id);
+  });
+  it("labels namesakes by their roles when the roles differ", () => {
+    const id = meeting();
+    const [qa, dev] = [member("Dana", "QA"), member("Dana", "Dev")];
+    store.nameVoice(voice(id, "S1").id, { member: qa });
+    store.nameVoice(voice(id, "S2").id, { member: dev });
+    expect([labelOf(id, "S1"), labelOf(id, "S2")]).toEqual(["Dana (QA)", "Dana (Dev)"]);
+    store.deleteMeeting(id);
+    for (const m of [qa, dev]) db.deleteMember(m.id);
+  });
+  it("gives each namesake a lane of their own", () => {
+    const id = meeting();
+    const [first, second] = [member("Dana"), member("Dana")];
+    store.nameVoice(voice(id, "S1").id, { member: first });
+    store.nameVoice(voice(id, "S2").id, { member: second });
+    const members = db.listMembers();
+    const names = new Map(store.listVoices(id).map((v) => [v.id, store.voiceName(v, members)]));
+    expect(lanes(store.listLines(id), names, 12).lanes.map((l) => l.name)).toEqual(["Dana (1)", "Dana (2)", "S3"]);
+    store.deleteMeeting(id);
+    for (const m of [first, second]) db.deleteMember(m.id);
+  });
+  it("gives a task to the namesake it was said of", async () => {
+    const id = (await actions.importMeeting(about, long(2))).id!;
+    const [first, second] = [member("Dana"), member("Dana")];
+    store.nameVoice(voice(id, "S1").id, { member: first });
+    store.nameVoice(voice(id, "S2").id, { member: second });
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : echoLine1(a));
+    expect((await summaries.startSummary(id, "ollama:small:4b", true, "live")).ok).toBe(true);
+    await settled(id);
+    const todos = store.listPoints(id).filter((p) => p.kind === "todo");
+    expect(todos.map((t) => [t.text, t.voiceId])).toEqual([["Follow up", voice(id, "S1").id]]);
+    await actions.removeMeeting(id, "live");
+    for (const m of [first, second]) db.deleteMember(m.id);
+  });
+});
+
 describe("the summary", () => {
   it("reads each part, keeps only sources the model could see, and frees the memory at the end", async () => {
     const id = await add(40);
@@ -674,7 +748,7 @@ describe("the summary", () => {
   });
   it("shortens problems in a second round, whole, when a long local meeting has too many for the final request", async () => {
     const id = await add(480);
-    const problem = (n: string, k: number) => `Problem ${n}-${k} `.padEnd(115, "x") + " END";
+    const problem = (n: string, k: number) => `${`Problem ${n}-${k} `.padEnd(115, "x")} END`;
     reply = (a) => {
       if (a.text.startsWith("Notes:")) return FINAL;
       if (a.text.startsWith("Problems:")) {
@@ -716,7 +790,7 @@ describe("the summary", () => {
   });
   it("asks a group again when its answer is unreadable, then keeps its whole original problems", async () => {
     const id = await add(480);
-    const problem = (n: string, k: number) => `Problem ${n}-${k} `.padEnd(115, "x") + " END";
+    const problem = (n: string, k: number) => `${`Problem ${n}-${k} `.padEnd(115, "x")} END`;
     reply = (a) => {
       if (a.text.startsWith("Notes:")) return FINAL;
       if (a.text.startsWith("Problems:")) return '{"problems": [cut';
@@ -747,7 +821,7 @@ describe("the summary", () => {
   });
   it("shortens a long meeting with other teams' questions in whole sentences", async () => {
     const id = (await actions.importMeeting({ ...about, kind: "outside" }, long(80))).id!;
-    const question = (n: string, k: number) => `Question ${n}-${k} `.padEnd(295, "x") + " END";
+    const question = (n: string, k: number) => `${`Question ${n}-${k} `.padEnd(295, "x")} END`;
     reply = (a) => {
       if (a.text.startsWith("Notes:")) {
         const questions = a.text.split("\n").flatMap((l) => {

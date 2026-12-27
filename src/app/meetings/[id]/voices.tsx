@@ -122,7 +122,7 @@ function Merge({ voice, others, from }: { voice: VoiceRow; others: VoiceRow[]; f
           <option value="">Same person as…</option>
           {others.map((o) => (
             <option key={o.id} value={o.id}>
-              {o.name ? `${o.label} (${o.name})` : o.label}
+              {o.name ? `${o.label} · ${o.name}` : o.label}
             </option>
           ))}
         </select>

@@ -198,14 +198,15 @@ describe("namesakes offered as task owners", () => {
     db.deleteMember(dana2);
   });
 
-  it("hides both namesakes while a voice has only the typed name Dana", async () => {
+  it("offers both namesakes while a voice has only the typed name Dana", async () => {
     const dana1 = member("Dana");
     const dana2 = member("Dana");
     const id = meeting();
     const [voice1, voice2] = store.listVoices(id);
     store.nameVoice(voice1!.id, { name: "Dana" });
 
-    expect(await offered(id)).toEqual([`v${voice1!.id}`, `v${voice2!.id}`]);
+    // A typed name stands for no member, so it hides neither of the namesakes.
+    expect(await offered(id)).toEqual([`v${voice1!.id}`, `v${voice2!.id}`, `m${dana1}`, `m${dana2}`]);
 
     store.deleteMeeting(id);
     db.deleteMember(dana1);
