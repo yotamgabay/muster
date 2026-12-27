@@ -204,7 +204,7 @@ export function TodayTable({
     return { key: g.name, title: g.title, list: people.filter((p) => p.member !== null && ids.has(p.member.id)) };
   });
   const all: { key: string; title: string | null; list: TodayPerson[] }[] = groups.length
-    ? [...byGroup, { key: "No owner", title: "No owner", list: people.filter((p) => p.member === null) }]
+    ? [...byGroup, { key: "No owner", title: null, list: people.filter((p) => p.member === null) }]
     : [{ key: "all", title: null, list: people }];
   const sections = all.filter((sec) => sec.list.length > 0);
   const usual = people.some((p) => p.rows.some((r) => r.usual !== null));
