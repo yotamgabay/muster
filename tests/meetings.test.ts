@@ -948,6 +948,20 @@ describe("LiteLLM", () => {
     expect(sent).not.toContain("[1]");
     expect(sent).not.toContain("[2]");
   });
+  it("a fresh run after the corrections are complete drops the old correction rows, so the progress starts at zero", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [1000, 1000, 2500, 2500].map((n, i) => ({ voice: i % 2, at: i * 5, text: "a".repeat(n) })),
+      seconds: 10,
+    });
+    store.savePart("live", id, 1_000_001, JSON.stringify({ to: 4, value: null }));
+    store.setRecording("live", id, { stage: summary.CORRECTED });
+    reply = () => 500;
+    expect(await summaries.startSummary(id, "litellm:team/chat", true, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect(store.jobView(id)).toMatchObject({ state: "failed", done: 0, total: 1 });
+  });
   it("Go on asks no correction when a saved one covers every line, and still marks the recording corrected", async () => {
     const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
     store.saveTranscript("live", id, {

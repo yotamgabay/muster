@@ -377,8 +377,10 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
 export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const mode = getMode();
   const remote = isRemote(m.model);
-  // Answers from an earlier run that broke off. A fresh run starts without the notes, but keeps the word corrections.
-  const saved = new Map([...savedParts(mode, m.meetingId)].filter(([k]) => !fresh || k >= FIX_FROM));
+  // Answers from an earlier run that broke off. A fresh run starts without the notes, and keeps the word corrections
+  // only while some lines still need correcting.
+  const before = savedParts(mode, m.meetingId);
+  const saved = new Map([...before].filter(([k]) => !fresh || (m.fix && k >= FIX_FROM)));
   // A small local model does more harm than good here, and would take an hour over it.
   const correct = m.fix && remote;
   const done = corrected(saved);
@@ -391,9 +393,11 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const parts = split(m.lines, remote ? REMOTE_PART_CHARS : PART_CHARS);
   // Kept correction rows are counted as done by the page, so they are counted in the total too.
   const kept = [...saved.keys()].filter((k) => k >= FIX_FROM).length;
-  // Notes of parts that moved since the run that broke off are never used again, so they are dropped rather than counted.
-  const stale = [...saved.keys()].filter(
-    (k) => k < FIX_FROM && !parts.some((p) => first(p) === k && sameLines(JSON.parse(saved.get(k) ?? "null"), p)),
+  // Saved rows this run does not use (moved notes, corrections not needed any more) are dropped, not counted.
+  const stale = [...before.keys()].filter(
+    (k) =>
+      !saved.has(k) ||
+      (k < FIX_FROM && !parts.some((p) => first(p) === k && sameLines(JSON.parse(saved.get(k) ?? "null"), p))),
   );
   // An earlier run of this meeting is ended here, so its answers cannot land on this one.
   const runKey = `${mode}-${m.meetingId}`;
