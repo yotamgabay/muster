@@ -226,7 +226,7 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
     if (into.memberId === null && into.name === "")
       d.prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(from.memberId ?? null, from.name ?? "", intoId);
     // Notes of a stopped summary name the speakers as they were; the notes are written again. Corrections stay.
-    d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(from.meetingId, FIX_FROM);
+    d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(Number(from.meetingId), FIX_FROM);
     // Last: the lines of this voice would go with it.
     d.prepare("DELETE FROM voice WHERE id=?").run(fromId);
     return true;
