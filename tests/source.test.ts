@@ -110,6 +110,13 @@ it("draws one mark per source, with a matching label and title", () => {
   expect(githubMarks(both)).toBe(1);
 });
 
+it("joins every mark to the word before it with a word joiner, so a line break cannot strand it", () => {
+  for (const from of ["jira", "github", "both"] as const) {
+    const html = renderToStaticMarkup(createElement(SourceMark, { from }));
+    expect(count(html, "\u2060<svg")).toBe(count(html, "<svg"));
+  }
+});
+
 it("takes review figures from GitHub only when there are pull requests", () => {
   const pull = { number: 1 } as unknown as PullRequest;
   expect(reviewFrom([])).toBe("jira");

@@ -11,15 +11,18 @@ const GITHUB =
 function Mark({ name, d, evenodd = false }: { name: "Jira" | "GitHub"; d: string; evenodd?: boolean }) {
   const label = `From ${name}`;
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox="0 0 16 16"
-      className="ms-1 inline-block size-3 shrink-0 fill-current align-[-1px] text-dim"
-    >
-      <title>{label}</title>
-      <path fillRule={evenodd ? "evenodd" : undefined} d={d} />
-    </svg>
+    <>
+      {"\u2060"}
+      <svg
+        role="img"
+        aria-label={label}
+        viewBox="0 0 16 16"
+        className="ms-1 inline-block size-3 shrink-0 fill-current align-[-1px] text-dim"
+      >
+        <title>{label}</title>
+        <path fillRule={evenodd ? "evenodd" : undefined} d={d} />
+      </svg>
+    </>
   );
 }
 
