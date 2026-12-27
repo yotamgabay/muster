@@ -158,6 +158,37 @@ describe("words", () => {
     ]);
     expect(weave([w(0, "a")], [])).toMatchObject([{ speaker: 0, text: "a" }]);
   });
+  it("keeps a voice change under 1 s as the speaker on both sides of it", () => {
+    const w = (at: number, text: string) => ({ at, text });
+    const turns = [
+      { start: 0, end: 5, speaker: 0 },
+      { start: 5, end: 5.4, speaker: 1 },
+      { start: 5.4, end: 10, speaker: 0 },
+    ];
+    const out = weave([w(4.2, "a"), w(5.1, "b"), w(6, "c")], turns);
+    expect(out.map((s) => [s.speaker, s.text])).toEqual([[0, "a b c"]]);
+  });
+  it("gives a voice change of 1 s or more its own line", () => {
+    const w = (at: number, text: string) => ({ at, text });
+    const turns = [
+      { start: 0, end: 5, speaker: 0 },
+      { start: 5, end: 6.2, speaker: 1 },
+      { start: 6.2, end: 10, speaker: 0 },
+    ];
+    const out = weave([w(4.5, "a"), w(5.5, "b"), w(6.5, "c")], turns);
+    expect(out.map((s) => s.speaker)).toEqual([0, 1, 0]);
+  });
+  it("does not change the turns it is given", () => {
+    const w = (at: number, text: string) => ({ at, text });
+    const turns = [
+      { start: 5, end: 5.4, speaker: 1 },
+      { start: 0, end: 5, speaker: 0 },
+      { start: 5.4, end: 10, speaker: 0 },
+    ];
+    const before = structuredClone(turns);
+    weave([w(4.2, "a"), w(5.1, "b"), w(6, "c")], turns);
+    expect(turns).toEqual(before);
+  });
 });
 
 describe("transcript words", () => {

@@ -168,3 +168,26 @@ export function tell(locals: Local[], people: number, alike = ALIKE): Tell {
 export function toTurns(locals: Local[], people: number, alike = ALIKE): Turn[] {
   return tell(locals, people, alike).turns;
 }
+
+/**
+ * A turn shorter than `min` seconds, between two turns of one other speaker, is taken to be that speaker: a flip of
+ * voice that short is a cough or a word of someone else. Turns of one speaker that then touch are joined.
+ */
+export function smooth(turns: Turn[], min = 1): Turn[] {
+  const sorted = turns.toSorted((a, b) => a.start - b.start).map((t) => ({ ...t }));
+  for (let i = 1; i < sorted.length - 1; i++) {
+    const prev = sorted[i - 1];
+    const cur = sorted[i];
+    const next = sorted[i + 1];
+    if (!prev || !cur || !next) continue;
+    if (cur.end - cur.start < min && prev.speaker === next.speaker && cur.speaker !== prev.speaker)
+      cur.speaker = prev.speaker;
+  }
+  const out: Turn[] = [];
+  for (const t of sorted) {
+    const last = out.at(-1);
+    if (last && last.speaker === t.speaker && t.start <= last.end + 0.05) last.end = Math.max(last.end, t.end);
+    else out.push({ ...t });
+  }
+  return out;
+}

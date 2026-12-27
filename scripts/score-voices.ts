@@ -13,8 +13,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { blocks, getModels, hearPrints, speechFinder } from "../src/worker/transcribe.ts";
-import { cluster, type Turn, toTurns } from "../src/worker/voices.ts";
-import { parseRttm, type Ref, type Score, score, smooth } from "./voice-score.ts";
+import { cluster, smooth, type Turn, toTurns } from "../src/worker/voices.ts";
+import { parseRttm, type Ref, type Score, score } from "./voice-score.ts";
 
 type Sherpa = typeof import("sherpa-onnx-node");
 type Print = { from: number; to: number; print: number[] };
