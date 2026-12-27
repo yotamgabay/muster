@@ -656,8 +656,9 @@ describe("Reviews page with sample data", () => {
     db.saveSettings({ historyDays: 90, githubSyncedDays: 90, jiraSyncedDays: 30 });
     try {
       const html = await render("90");
-      const ticketWeeks = html.match(/<li title="Week of [^"]*(no tickets|from dev start to done)"/g) ?? [];
-      const pullWeeks = html.match(/<li title="Week of [^"]*(no pull requests|to first review|to merge)"/g) ?? [];
+      // A column's title ends in "no tickets", or in its median and count: "... from dev start to done, 3 tickets".
+      const ticketWeeks = html.match(/<li title="Week of [^"]*(no|done, \d+) tickets?"/g) ?? [];
+      const pullWeeks = html.match(/<li title="Week of [^"]*(no|review, \d+|merge, \d+) pull requests?"/g) ?? [];
       expect(ticketWeeks.length).toBeGreaterThanOrEqual(1);
       expect(ticketWeeks.length).toBeLessThanOrEqual(6);
       expect(pullWeeks.length).toBeGreaterThan(6);
