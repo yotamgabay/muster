@@ -17,6 +17,8 @@ export interface Net {
 }
 
 const CERT_ERROR = /CERT|SELF_SIGNED|UNABLE_TO_(VERIFY|GET)/;
+/** How GitHub words a secondary rate limit, in a response body. */
+export const SECONDARY_LIMIT = /secondary rate limit|abuse detection/i;
 
 const TRIES = 4;
 const TIMEOUT_MS = 30_000;
@@ -36,6 +38,7 @@ function retryAfterMs(h: Headers): number | null {
 
 /**
  * Fetches JSON with a timeout, retrying 429, 5xx, rate-limit 403 and network failures a few times.
+ * A secondary-limit 403 (named only in its body, with no retry-after) is not retried: GitHub asks for a minute or more.
  * `what` names the thing being read, for error messages.
  */
 export async function request<T>(
@@ -71,8 +74,9 @@ export async function request<T>(
       continue;
     }
     const wait = retryAfterMs(res.headers);
-    const limited = res.status === 429 || (res.status === 403 && wait !== null);
-    if ((limited || res.status >= 500) && attempt < TRIES && (wait ?? 0) <= MAX_WAIT_MS) {
+    const secondary = res.status === 403 && wait === null && SECONDARY_LIMIT.test(await res.text().catch(() => ""));
+    const limited = res.status === 429 || (res.status === 403 && wait !== null) || secondary;
+    if (((limited && !secondary) || res.status >= 500) && attempt < TRIES && (wait ?? 0) <= MAX_WAIT_MS) {
       await sleep(wait ?? backoff);
       continue;
     }

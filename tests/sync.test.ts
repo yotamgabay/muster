@@ -748,6 +748,26 @@ describe("github hosts", () => {
       ),
     ).rejects.toThrow(/single sign-on/);
   });
+
+  it("reads a secondary rate limit in a 403 body as a rate limit, once, without repeating the text", async () => {
+    for (const message of [
+      "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+      "You have triggered an abuse detection mechanism.",
+    ]) {
+      const { net, calls } = fake(() => json({ message }, 403, { "x-ratelimit-remaining": "4999" }));
+      const e = (await checkGithub(gh, net).catch((x: Error) => x)) as Error;
+      expect(e.message).toMatch(/rate limit reached/);
+      expect(e.message).not.toMatch(/secondary|abuse/);
+      expect(e).toHaveProperty("status", 429);
+      expect(calls).toHaveLength(1);
+    }
+  });
+
+  it("reads a secondary rate limit in a GraphQL error that has only a message", async () => {
+    const message = "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.";
+    const { net } = fake(() => json({ errors: [{ message }] }));
+    await expect(checkGithub(gh, net)).rejects.toThrow(/rate limit reached/);
+  });
 });
 
 // The fake is a shell-launched script, which Windows cannot run as "gh".

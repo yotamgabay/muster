@@ -1,6 +1,6 @@
 import type { DirectoryUser, PullActivity, PullRequest, ReviewState, Settings } from "../types";
 import { ghFetch } from "./gh";
-import { isToken, type Net, request, SyncError } from "./http";
+import { isToken, type Net, request, SECONDARY_LIMIT, SyncError } from "./http";
 import { githubGraphqlUrl, normalizeGithubHost, normalizeRepo, PROJECT_KEY } from "./validate";
 
 export interface GithubAccess {
@@ -320,7 +320,11 @@ function client(cfg: GithubAccess, net: Net): Graphql {
       if (net.hints?.sso && res.errors?.some((e) => e.extensions?.saml_failure || /\bSAML\b/.test(e.message ?? "")))
         throw new SyncError(net.hints.sso, 403);
       const types = res.errors?.map((e) => e.type) ?? [];
-      if (types.includes("RATE_LIMITED") || types.includes("RATE_LIMIT"))
+      if (
+        types.includes("RATE_LIMITED") ||
+        types.includes("RATE_LIMIT") ||
+        res.errors?.some((e) => SECONDARY_LIMIT.test(e.message ?? ""))
+      )
         throw new SyncError(`GitHub rate limit reached while reading ${what}. Try again later.`);
       const denied = `No access to ${what} in GitHub. Check the name and your permissions.`;
       if (types.includes("FORBIDDEN")) throw new Refused(denied, 403);
