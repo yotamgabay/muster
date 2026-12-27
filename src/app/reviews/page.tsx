@@ -249,6 +249,9 @@ export default async function ReviewsPage({
   // An earlier period with no activity read at all would compare against false zeros, so it is left out.
   const earlierGone = allUnread(coverageOf(s, activity, period.before.start, period.before.end, isTeam));
   const figures = reviewFigures(s, activity, period.start, period.end);
+  // The People table counts every read pull request, so it stays only when none of them counted anything.
+  const peopleGone =
+    teamGone && figures.every((r) => !r.reviewsGiven && !r.commentsGiven && !r.response.n && !r.unanswered);
   const before =
     period.comparable && !earlierGone ? reviewFigures(s, activity, period.before.start, period.before.end) : null;
   const totals = teamFigures(figures);
@@ -299,7 +302,7 @@ export default async function ReviewsPage({
           {period.resync && <TextLink href="/settings">Sync GitHub again</TextLink>}
         </div>
       )}
-      {teamUnread.unread > 0 && !teamGone && (
+      {teamUnread.unread > 0 && (!teamGone || !peopleGone) && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
           <Chip>{`No review data for ${teamUnread.unread} of ${teamUnread.total} PRs`}</Chip>
         </div>
@@ -421,7 +424,7 @@ export default async function ReviewsPage({
           actions={<Info>Response: median from review request to first review, then how many were answered.</Info>}
           className="xl:col-span-2"
         >
-          {teamGone ? (
+          {peopleGone ? (
             noData
           ) : (
             <PeopleTable figures={figures} before={before} names={new Map(s.members.map((m) => [m.id, m.name]))} />
