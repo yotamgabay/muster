@@ -15,6 +15,8 @@ export const PARTIAL_RESYNC =
 export const NO_COMPARISON = "Not enough history to compare with the earlier period.";
 export const NO_COMPARISON_RESYNC =
   "Not enough history to compare with the earlier period: the last GitHub sync did not reach that far back. Sync GitHub again.";
+/** History is there, but its pull requests have no activity stored: nothing to compare with. */
+export const NO_EARLIER_DATA = "No review data for the earlier period, so there is nothing to compare with.";
 
 /** Hours as words: "under 1 hour", "3 hours", "1 hour", or days from 24 hours up. */
 export function formatHours(h: number | null): string {
@@ -148,6 +150,7 @@ export function ReviewPanel({
   actions,
   mine,
   others,
+  earlierGone = false,
 }: {
   now: ReviewTotals;
   before: ReviewTotals | null;
@@ -155,6 +158,8 @@ export function ReviewPanel({
   team?: boolean;
   title?: string;
   actions?: ReactNode;
+  /** The earlier period has history but no activity read at all, so there is no comparison. */
+  earlierGone?: boolean;
   /** The person's own pull requests in the period: comments received, time to close and rounds rest on them. */
   mine?: Coverage;
   /** Everyone else's pull requests in the period: reviews given, response, comments given and never answered. */
@@ -203,7 +208,15 @@ export function ReviewPanel({
           {period.partial ? (
             <Note label="Partial data">{period.resync ? PARTIAL_RESYNC : PARTIAL}</Note>
           ) : (
-            !before && <Note label="No comparison">{period.resync ? NO_COMPARISON_RESYNC : NO_COMPARISON}</Note>
+            !before && (
+              <Note label="No comparison">
+                {earlierGone && period.comparable
+                  ? NO_EARLIER_DATA
+                  : period.resync
+                    ? NO_COMPARISON_RESYNC
+                    : NO_COMPARISON}
+              </Note>
+            )
           )}
           <Info>Working time: weekends, holidays and days off are left out.</Info>
           {actions}

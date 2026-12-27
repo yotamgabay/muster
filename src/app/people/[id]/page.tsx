@@ -519,7 +519,14 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <TextLink href="/team/manage">Link their GitHub login</TextLink> to see their reviews.
           </Empty>
         ) : (
-          <ReviewPanel now={reviewMine} before={reviewPrev} period={periods} mine={mineUnread} others={othersUnread} />
+          <ReviewPanel
+            now={reviewMine}
+            before={reviewPrev}
+            period={periods}
+            mine={mineUnread}
+            others={othersUnread}
+            earlierGone={earlierUnread}
+          />
         )}
       </div>
       {hasWork && (

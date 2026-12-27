@@ -4,7 +4,14 @@ import type { ReactNode } from "react";
 import { type DoneFlow, finishedIn } from "@/app/flow/shared";
 import { Bar, TextLink } from "@/components/charts";
 import { ReviewGridTable, WeekColumns } from "@/components/review-charts";
-import { formatHours, NO_COMPARISON, NO_COMPARISON_RESYNC, PARTIAL, PARTIAL_RESYNC } from "@/components/reviews";
+import {
+  formatHours,
+  NO_COMPARISON,
+  NO_COMPARISON_RESYNC,
+  NO_EARLIER_DATA,
+  PARTIAL,
+  PARTIAL_RESYNC,
+} from "@/components/reviews";
 import { type From, SourceMark } from "@/components/source";
 import { Empty, Info, Initials, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, formatDays, today } from "@/lib/dates";
@@ -254,9 +261,11 @@ export default async function ReviewsPage({
       : PARTIAL
     : before
       ? null
-      : period.resync
-        ? NO_COMPARISON_RESYNC
-        : NO_COMPARISON;
+      : earlierGone && period.comparable
+        ? NO_EARLIER_DATA
+        : period.resync
+          ? NO_COMPARISON_RESYNC
+          : NO_COMPARISON;
   const noData = <p className="text-dim">No review data</p>;
 
   // Jira tickets: only active members' tickets count, and the history kept may not reach back far enough.
