@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import { setVoice } from "../actions";
 import { dirOf, shown } from "../shared";
 
@@ -13,14 +14,14 @@ export interface VoiceRow {
 }
 const OTHER = "other";
 
-function VoiceName({ voice, team }: { voice: VoiceRow; team: { id: number; name: string }[] }) {
+function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number; name: string }[]; from: Mode }) {
   const [choice, setChoice] = useState(voice.memberId ? String(voice.memberId) : voice.name ? OTHER : "");
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const save = (memberId: number | null, name: string) =>
     start(async () => {
       try {
-        const r = await setVoice(voice.id, memberId, name);
+        const r = await setVoice(voice.id, memberId, name, from);
         setError(r.message);
       } catch {
         setError("Not saved. Is Muster still running?");
@@ -91,11 +92,14 @@ export function Voices({
   voices,
   team,
   sound,
+  from,
 }: {
   voices: VoiceRow[];
   team: { id: number; name: string }[];
   /** There is a recording to listen to. */
   sound: boolean;
+  /** The data the page was drawn from. */
+  from: Mode;
 }) {
   return (
     <ul className="@container divide-y divide-line">
@@ -108,7 +112,7 @@ export function Voices({
             <p className="mb-1 font-medium">
               <bdi>{v.label}</bdi>
             </p>
-            <VoiceName voice={v} team={team} />
+            <VoiceName voice={v} team={team} from={from} />
           </div>
           <ul className="grid gap-2">
             {v.quotes.map((q) => (

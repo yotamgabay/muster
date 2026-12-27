@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Button, buttonClass, inputClass } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import type { Offer } from "@/lib/meetings/models";
 import type { JobView } from "@/lib/meetings/store";
 import { type Result, stopSummary } from "../actions";
@@ -46,6 +47,7 @@ export function Summarise({
   preferred,
   again,
   unnamed,
+  from,
 }: {
   meetingId: number;
   job: JobView | null;
@@ -55,6 +57,8 @@ export function Summarise({
   preferred: string;
   again: boolean;
   unnamed: boolean;
+  /** The data the page was drawn from. */
+  from: Mode;
 }) {
   const models = offer?.models ?? [];
   // Only the user's pick is kept. Until they pick, the preferred model, else the first one offered.
@@ -83,7 +87,7 @@ export function Summarise({
     try {
       const res = await fetch("/api/summary", {
         method: "POST",
-        body: JSON.stringify({ id: meetingId, model, fresh }),
+        body: JSON.stringify({ id: meetingId, model, fresh, from }),
       });
       const r = (await res.json()) as Result;
       setError(r.message);
@@ -106,7 +110,7 @@ export function Summarise({
         </p>
         <Bar share={job.done / (job.total + 1)} label="Summary" />
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={busy} onClick={() => run(() => stopSummary(meetingId))}>
+          <Button disabled={busy} onClick={() => run(() => stopSummary(meetingId, from))}>
             Stop
           </Button>
           <p className="text-sm text-dim">You can close this page. Keep Muster and the computer awake.</p>

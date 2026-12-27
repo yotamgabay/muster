@@ -1,6 +1,7 @@
 "use client";
 import { type FormEvent, Fragment, type ReactNode, useState, useTransition } from "react";
 import { Button, Panel } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import type { Recording } from "@/lib/types";
 import { type Result, startTranscript, stopTranscript } from "../actions";
 import { Bar, Check } from "../bar";
@@ -239,11 +240,14 @@ export function RecordingPanel({
   seconds,
   children,
   warn,
+  from,
 }: {
   rec: Recording;
   seconds: number;
   children?: ReactNode;
   warn?: string;
+  /** The data the page was drawn from. */
+  from: Mode;
 }) {
   const recorder = useRecorder();
   const [busy, start] = useTransition();
@@ -267,7 +271,7 @@ export function RecordingPanel({
           busy={busy}
           onStop={() =>
             start(async () => {
-              await stopTranscript(rec.meetingId).catch(() => null);
+              await stopTranscript(rec.meetingId, from).catch(() => null);
             })
           }
         />

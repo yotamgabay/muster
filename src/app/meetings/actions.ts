@@ -26,6 +26,7 @@ const isTime = (v: unknown): v is number => typeof v === "number" && v >= 0 && v
 const GONE = "That meeting no longer exists.";
 const KINDLESS = "Choose what kind of meeting it was.";
 const NAMELESS = "Give the meeting a name of up to 120 characters.";
+const STALE = "Muster now shows other data than this page. Reload the page.";
 
 /** The browser reads the file, but its result is checked again here. */
 function checked(t: unknown): Transcript | null {
@@ -105,19 +106,22 @@ export async function startTranscript(id: unknown, people: unknown): Promise<Res
   void transcribe(rec.meetingId, people, RECORDED);
   return done();
 }
-export async function stopTranscript(id: unknown): Promise<Result> {
+export async function stopTranscript(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(id)) return fail(GONE);
   stopTranscribing(id);
   return done();
 }
 /** The transcript stays. */
-export async function removeSound(id: unknown): Promise<Result> {
+export async function removeSound(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(id) || store.getRecording(id)?.state === "working") return fail("Wait until the transcript is finished.");
   deleteSound(id);
   return done();
 }
 
-export async function editMeeting(id: unknown, title: unknown, kind: unknown): Promise<Result> {
+export async function editMeeting(id: unknown, title: unknown, kind: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
   const words = clean(title, 120);
   if (!words) return fail(NAMELESS);
@@ -126,7 +130,8 @@ export async function editMeeting(id: unknown, title: unknown, kind: unknown): P
   store.editMeeting(id, words, known);
   return done("Saved.");
 }
-export async function removeMeeting(id: unknown): Promise<Result> {
+export async function removeMeeting(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
   stopTranscribing(id);
   store.deleteMeeting(id);
@@ -135,7 +140,8 @@ export async function removeMeeting(id: unknown): Promise<Result> {
 }
 
 /** `memberId` for someone on the team, else a typed `name`. An empty name clears it. */
-export async function setVoice(voiceId: unknown, memberId: unknown, name: unknown): Promise<Result> {
+export async function setVoice(voiceId: unknown, memberId: unknown, name: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(voiceId)) return fail("That voice no longer exists.");
   if (memberId === null) {
     if (typeof name !== "string" || name.trim().length > 80) return fail("Use a name of up to 80 characters.");
@@ -156,7 +162,9 @@ export async function createPoint(
   text: unknown,
   voiceId: unknown = null,
   memberId: unknown = null,
+  from: unknown,
 ): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
   if (!POINT_KINDS.includes(kind as PointKind)) return fail("Choose where to add it.");
   const words = clean(text, 400);
@@ -172,17 +180,20 @@ export async function createPoint(
   store.addPoint(meetingId, kind as PointKind, words, owned ? (voiceId as number) : null, member);
   return done();
 }
-export async function tickPoint(id: unknown, ticked: unknown): Promise<Result> {
+export async function tickPoint(id: unknown, ticked: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(id) || typeof ticked !== "boolean") return fail("That no longer exists.");
   return store.setPointDone(id, ticked) ? done() : fail("That point no longer exists.");
 }
-export async function removePoint(id: unknown): Promise<Result> {
+export async function removePoint(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(id)) return fail("That no longer exists.");
   return store.deletePoint(id) ? done() : fail("That point no longer exists.");
 }
 
 /** What is finished so far is kept, so it can go on later. */
-export async function stopSummary(id: unknown): Promise<Result> {
+export async function stopSummary(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(id)) return fail(GONE);
   store.failJob(getMode(), id, "Stopped.");
   return done();

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { CopyButton } from "@/app/standup/copy";
 import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
-import { getSettings, listMembers } from "@/lib/db";
+import { getMode, getSettings, listMembers } from "@/lib/db";
 import { RATE, soundBytes } from "@/lib/meetings/recording";
 import {
   getMeeting,
@@ -203,6 +203,8 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 export default async function MeetingPage({ params }: Props) {
   const m = await find(params);
   if (!m) notFound();
+  // The data this page was drawn from. Its requests carry it back, and the server refuses them if it has changed.
+  const from = getMode();
   const members = listMembers();
   const voices = listVoices(m.id);
   const lines = listLines(m.id);
@@ -253,6 +255,7 @@ export default async function MeetingPage({ params }: Props) {
       }))}
       sound={sound}
       team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
+      from={from}
     />
   );
   const writing = rec?.state === "working";
@@ -263,6 +266,7 @@ export default async function MeetingPage({ params }: Props) {
       <SummaryOffer
         key={job?.state ?? "none"}
         meetingId={m.id}
+        from={from}
         job={job}
         ask={!(running || writing || !lines.length)}
         preferred={getSettings().summaryModel}
@@ -281,7 +285,7 @@ export default async function MeetingPage({ params }: Props) {
       g && (
         <Panel title={g.title}>
           {rows.length > 0 ? (
-            <Points tick={kind !== "decision"} remove rows={rows} dir={dir} />
+            <Points tick={kind !== "decision"} remove rows={rows} dir={dir} from={from} />
           ) : (
             <p className="text-dim">Nothing here yet.</p>
           )}
@@ -291,6 +295,7 @@ export default async function MeetingPage({ params }: Props) {
             label={g.add}
             dir={dir}
             choices={kind === "todo" ? choices : undefined}
+            from={from}
           />
         </Panel>
       )
@@ -409,7 +414,7 @@ export default async function MeetingPage({ params }: Props) {
   const changes = (
     <div className="divide-y divide-line">
       <Part title="Name and kind">
-        <Rename key={m.title + m.kind} meetingId={m.id} title={m.title} kind={m.kind} />
+        <Rename key={m.title + m.kind} meetingId={m.id} title={m.title} kind={m.kind} from={from} />
       </Part>
       {m.summary && !unnamed && <Part title="Who is who?">{naming}</Part>}
       {m.summary && <Part title="Write the summary again">{writer}</Part>}
@@ -421,12 +426,12 @@ export default async function MeetingPage({ params }: Props) {
           <Again rec={rec} warn={warn} label="Transcribe again" />
         </Part>
       )}
-      <Deleting meetingId={m.id} sound={sound} />
+      <Deleting meetingId={m.id} sound={sound} from={from} />
     </div>
   );
 
   return (
-    <>
+    <Fragment key={from}>
       <PageHead
         title={shown(m.title)}
         sub={[
@@ -446,7 +451,7 @@ export default async function MeetingPage({ params }: Props) {
       />
       <div className="grid gap-4">
         {rec && rec.state !== "done" && (
-          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn}>
+          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} from={from}>
             <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}
@@ -454,7 +459,7 @@ export default async function MeetingPage({ params }: Props) {
           <Tabs label="Meeting" initial={!m.summary && hasReplay ? "replay" : "summary"} tabs={tabs} />
         )}
       </div>
-    </>
+    </Fragment>
   );
 }
 

@@ -79,15 +79,18 @@ const count = (html: string, s: string) => html.split(s).length - 1;
 describe("meeting direction", () => {
   it("sets the direction on the list of points, as given", () => {
     const rows = [{ id: 1, text: HEBREW, who: "", done: false, source: null }];
-    const rtl = renderToStaticMarkup(createElement(Points, { rows, tick: false, remove: false, dir: "rtl" }));
-    const ltr = renderToStaticMarkup(createElement(Points, { rows, tick: false, remove: false, dir: "ltr" }));
+    const props = { rows, tick: false, remove: false, from: "live" as const };
+    const rtl = renderToStaticMarkup(createElement(Points, { ...props, dir: "rtl" }));
+    const ltr = renderToStaticMarkup(createElement(Points, { ...props, dir: "ltr" }));
     expect(rtl).toContain('<ul dir="rtl"');
     expect(ltr).toContain('<ul dir="ltr"');
   });
 
   it("names a said-at link by the text it shows, so speech control can reach it", () => {
     const rows = [{ id: 1, text: HEBREW, who: "", done: false, source: { href: "#l3", time: "0:39" } }];
-    const html = renderToStaticMarkup(createElement(Points, { rows, tick: false, remove: false, dir: "rtl" }));
+    const html = renderToStaticMarkup(
+      createElement(Points, { rows, tick: false, remove: false, dir: "rtl", from: "live" }),
+    );
     const link = html.match(/<a href="#l3"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
     expect(link).toContain(">Said at 0:39</a>");
     expect(link).not.toContain("aria-label");
@@ -209,6 +212,7 @@ describe("meeting direction", () => {
       createElement(RecordingPanel, {
         rec: { meetingId: 1, state: "recording", people: 0, stage: "", share: 0, message: "" },
         seconds: 6,
+        from: "live",
       }),
     );
     expect(html).toContain(">ה-\u2060staging.\u200f</span>");

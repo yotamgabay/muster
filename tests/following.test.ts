@@ -92,7 +92,7 @@ describe("following a recording", () => {
     await actions.startTranscript(id, 2);
     expect(store.getRecording(id)?.state).toBe("working");
 
-    await actions.stopTranscript(id);
+    await actions.stopTranscript(id, "live");
     expect(store.getRecording(id)).toMatchObject({ state: "failed", message: "Stopped." });
 
     expect((await actions.startTranscript(id, 2)).ok).toBe(true);
@@ -155,7 +155,7 @@ describe("following a recording", () => {
     expect(started.ok).toBe(true);
     expect(store.getRecording(id)?.state).toBe("working");
 
-    await actions.stopTranscript(id);
+    await actions.stopTranscript(id, "live");
   });
 
   it("transcribes a recording without a follower after the switch to the sample team", async () => {
