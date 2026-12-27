@@ -13,7 +13,7 @@ export interface TrendPoint {
   pace: number | null;
   /** Median working days from start to done. */
   task: number | null;
-  /** Median working days from pull request to merge. */
+  /** Median working days from pull request to merge, or review status to done for tickets with no linked pull request. */
   review: number | null;
 }
 export type TrendKey = Exclude<keyof TrendPoint, "day">;
