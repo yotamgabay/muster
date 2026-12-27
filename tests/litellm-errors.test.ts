@@ -111,7 +111,7 @@ describe("checkLlm says what the server answered", () => {
     expect(r.message).toContain("LiteLLM answered, but not with data.");
     expect(r.message).toContain("Status: 200");
     expect(r.message).toContain("Server said: <html><body>Sign in</body></html>");
-    expect(hits.filter((u) => u === "/v1/models")).toHaveLength(1);
+    expect(hits.filter((u) => u === "/v1/models")).toHaveLength(2); // once in each header style
   });
 
   it("names the redirect target and does not follow it", async () => {
@@ -120,7 +120,7 @@ describe("checkLlm says what the server answered", () => {
     const r = await check.checkLlm();
     expect(r.message).toContain("Status: 302");
     expect(r.message).toContain("Redirects to /login");
-    expect(hits).toEqual(["/v1/models"]);
+    expect(hits).not.toContain("/login");
   });
 
   it("hides the key in a redirect target", async () => {
@@ -161,7 +161,7 @@ describe("checkLlm says what the server answered", () => {
     db.saveSettings({ llmUrl: closed });
     const r = await check.checkLlm();
     expect(r.message).toContain("Could not reach LiteLLM.");
-    expect(r.message).toContain(`Address: ${closed}/v1/models`);
+    expect(r.message).toContain(`Address: ${closed}/model/info`);
     expect(r.message).toContain("Status: no HTTP status");
     expect(r.message).toContain("\nTry: ");
   });
@@ -181,7 +181,7 @@ describe("checkLlm says what the server answered", () => {
     db.saveSettings({ llmUrl: saved ?? "" });
     const r = await check.checkLlm();
     expect(r.ok).toBe(true);
-    expect(hits).toEqual(["/v1/models"]);
+    expect(hits).toEqual(["/model/info", "/v1/models"]);
   });
 });
 
@@ -204,7 +204,7 @@ describe("the model list says which case it is", () => {
     routes["/v1/models"] = { status: 200, body: '{"data":[]}' };
     const r = await free.freeQuery("how is the team", team);
     expect(r).toEqual({ kind: "failed", message: expect.stringContaining("This key has no models assigned.") });
-    expect(hits).toEqual(["/v1/models"]);
+    expect(hits).toEqual(["/model/info", "/v1/models", "/model/info", "/v1/models"]);
   });
 
   it("says when a chat reply has no choices", async () => {

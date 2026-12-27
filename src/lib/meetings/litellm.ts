@@ -1,11 +1,13 @@
 /** Models behind a company's LiteLLM proxy. Works with any chat model: nothing here needs a special feature. */
-import { liteError, type Net, request, shown } from "../sync/http";
+import { liteError, type Net, request, shown, SyncError } from "../sync/http";
 
 export interface LlmAccess {
   url: string;
   key: string;
 }
 type Chat = { choices?: { message?: { content?: unknown } }[] };
+/** How the key is sent: the LiteLLM header alone, or Authorization: Bearer. Never both at once. */
+type Style = "key" | "bearer";
 const net = (key: string): Net => ({
   fetch: (...a) => fetch(...a),
   secret: key,
@@ -15,26 +17,66 @@ const net = (key: string): Net => ({
     certificate: "The certificate of your LiteLLM server is not trusted by this computer.",
   },
 });
-const headers = (a: LlmAccess) => ({
-  "content-type": "application/json",
-  ...(a.key ? { authorization: `Bearer ${a.key}` } : {}),
-});
+/** The headers of one style. With no key, none of the key headers. */
+function headers(a: LlmAccess, style: Style): Record<string, string> {
+  const keyHeader = style === "key" ? { "x-litellm-api-key": a.key } : { authorization: `Bearer ${a.key}` };
+  return { "content-type": "application/json", ...(a.key ? keyHeader : {}) };
+}
+/** The style that last worked, per address and key. Kept in memory only: nothing is saved or logged. */
+const worked = new Map<string, Style>();
+const memo = (a: LlmAccess) => `${a.url} ${a.key}`;
+/** The styles to try in order: the one that worked last, then the other. With no key there is only one try. */
+function styles(a: LlmAccess): Style[] {
+  if (!a.key) return ["key"];
+  return worked.get(memo(a)) === "bearer" ? ["bearer", "key"] : ["key", "bearer"];
+}
+function learn(a: LlmAccess, style: Style) {
+  if (a.key) worked.set(memo(a), style);
+}
+/** The server refused this style: a redirect, a 401 or 403, or a 200 that is not data (a login page). The other may work. */
+const refused = (e: unknown) =>
+  e instanceof SyncError &&
+  e.status !== undefined &&
+  (e.status === 200 || e.status === 401 || e.status === 403 || (e.status >= 300 && e.status < 400));
+/** No HTTP answer at all (unreachable, timed out): asking again only makes the wait longer. */
+const noAnswer = (e: unknown) => !(e instanceof SyncError) || e.status === undefined;
+/** Sends with the remembered style first. The other style is tried only when the server refuses this one. */
+async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (const style of styles(a)) {
+    try {
+      const value = await send(headers(a, style));
+      learn(a, style);
+      return value;
+    } catch (e) {
+      if (!refused(e)) throw e;
+      last = e;
+    }
+  }
+  throw last;
+}
 /** Models that do something else than write. */
 const OTHER = /embed|whisper|transcri|tts|speech|rerank|image|dall-e|moderation/i;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** The chat models the key can use. Never an empty list: an empty or unusable list is an error that says why. */
-export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<string[]> {
+/** The models of /model/info that write text (mode chat or responses, or none), once each. Their settings are never read. */
+function fromModelInfo(r: unknown): string[] {
+  const data = isObject(r) ? r.data : undefined;
+  if (!Array.isArray(data)) return [];
+  const names = new Set<string>();
+  for (const m of data) {
+    const name = isObject(m) ? m.model_name : undefined;
+    if (typeof name !== "string") continue;
+    const info: Record<string, unknown> = isObject(m) && isObject(m.model_info) ? m.model_info : {};
+    if (typeof info.mode === "string" && info.mode !== "chat" && info.mode !== "responses") continue;
+    names.add(name);
+  }
+  return [...names];
+}
+
+/** The names in /v1/models, without the ones that do something else than write. Anything else is an error that says why. */
+function fromV1(r: unknown, a: LlmAccess): string[] {
   const address = `${a.url}/v1/models`;
-  const r = await request<unknown>(
-    net(a.key),
-    address,
-    { headers: headers(a), signal },
-    "LiteLLM",
-    "the list of models",
-    8000,
-    1,
-  );
   const facts = {
     address,
     status: "200",
@@ -59,6 +101,46 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
       tip: "Ask for a chat model for this key, or type a model name in Settings.",
     });
   return usable;
+}
+
+/**
+ * The chat models the key can use. The list is read from /model/info, else /v1/models, in each header style in turn.
+ * Never an empty list: an empty or unusable list is an error that says why.
+ */
+export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<string[]> {
+  let problem: unknown; // what /v1/models said, from a style the server did not refuse
+  let refusal: unknown;
+  for (const style of styles(a)) {
+    const init: RequestInit = { headers: headers(a, style), signal };
+    const read = (path: string) =>
+      request<unknown>(net(a.key), `${a.url}${path}`, init, "LiteLLM", "the list of models", 8000, 1);
+    try {
+      const names = fromModelInfo(await read("/model/info"));
+      if (names.length) {
+        learn(a, style);
+        return names;
+      }
+    } catch (e) {
+      if (noAnswer(e)) throw e;
+    }
+    let list: unknown;
+    try {
+      list = await read("/v1/models");
+    } catch (e) {
+      if (noAnswer(e)) throw e;
+      if (refused(e)) refusal ??= e;
+      else problem ??= e;
+      continue;
+    }
+    try {
+      const names = fromV1(list, a);
+      learn(a, style);
+      return names;
+    } catch (e) {
+      problem ??= e;
+    }
+  }
+  throw problem ?? refusal;
 }
 
 /** The text of a chat reply. Anything else is an error that says what came back. */
@@ -90,24 +172,26 @@ export async function askLite(
 ): Promise<unknown> {
   const system = `${o.system}\nAnswer with one JSON object and nothing else. It must fit this schema: ${JSON.stringify(o.schema)}`;
   const address = `${a.url}/v1/chat/completions`;
-  const reply = await request<Chat>(
-    net(a.key),
-    address,
-    {
-      method: "POST",
-      headers: headers(a),
-      signal: o.signal,
-      body: JSON.stringify({
-        model: o.model,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: o.text },
-        ],
-      }),
-    },
-    "LiteLLM",
-    `the answer of ${o.model}`,
-    280_000,
+  const reply = await inStyles(a, (h) =>
+    request<Chat>(
+      net(a.key),
+      address,
+      {
+        method: "POST",
+        headers: h,
+        signal: o.signal,
+        body: JSON.stringify({
+          model: o.model,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: o.text },
+          ],
+        }),
+      },
+      "LiteLLM",
+      `the answer of ${o.model}`,
+      280_000,
+    ),
   );
   const text = replyText(reply, a, address);
   return o.read ? o.read(text) : readJson(text);
@@ -116,18 +200,20 @@ export async function askLite(
 /** One tiny chat request, to see that a model name typed by hand works. Plain text is enough for the reply. */
 export async function checkModel(a: LlmAccess, model: string): Promise<void> {
   const address = `${a.url}/v1/chat/completions`;
-  const reply = await request<Chat>(
-    net(a.key),
-    address,
-    {
-      method: "POST",
-      headers: headers(a),
-      body: JSON.stringify({ model, messages: [{ role: "user", content: "Reply OK" }] }),
-    },
-    "LiteLLM",
-    `the model ${model}`,
-    20_000,
-    1,
+  const reply = await inStyles(a, (h) =>
+    request<Chat>(
+      net(a.key),
+      address,
+      {
+        method: "POST",
+        headers: h,
+        body: JSON.stringify({ model, messages: [{ role: "user", content: "Reply OK" }] }),
+      },
+      "LiteLLM",
+      `the model ${model}`,
+      20_000,
+      1,
+    ),
   );
   replyText(reply, a, address);
 }

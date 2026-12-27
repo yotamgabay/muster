@@ -1,0 +1,157 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+// A fake company gateway: LiteLLM sits behind it, reached through a path that carries the real address.
+const PREFIX = "/forward/https://litellm.example.com";
+type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo";
+type Seen = { url: string; key: string | undefined; auth: string | undefined };
+const dir = mkdtempSync(join(tmpdir(), "muster-litellm-gateway-"));
+const ANSWER = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
+const INFO = {
+  data: [
+    { model_name: "team/chat", model_info: { mode: "chat" }, litellm_params: { api_key: "sk-provider-secret" } },
+    { model_name: "team/answers", model_info: { mode: "responses" } },
+    { model_name: "team/plain" },
+    { model_name: "team/embed", model_info: { mode: "embedding" } },
+    { model_name: "team/chat", model_info: { mode: "chat" } },
+  ],
+};
+const LISTED = ["team/chat", "team/answers", "team/plain"];
+
+let server: Server;
+let base = "";
+let mode: Mode = "key";
+let key = "";
+let v1: { data: { id: string }[] } = { data: [] };
+let seen: Seen[] = [];
+let serial = 0;
+let db: typeof import("@/lib/db");
+let check: typeof import("@/app/settings/check");
+let free: typeof import("@/lib/ask-free");
+let litellm: typeof import("@/lib/meetings/litellm");
+let validate: typeof import("@/lib/sync/validate");
+
+function gateway(req: IncomingMessage, res: ServerResponse) {
+  const url = req.url ?? "";
+  const xkey = req.headers["x-litellm-api-key"];
+  const auth = req.headers.authorization;
+  seen.push({ url, key: xkey, auth });
+  if (!url.startsWith(`${PREFIX}/`)) return res.writeHead(404).end("no such page");
+  const path = url.slice(PREFIX.length);
+  if (mode === "echo") return res.writeHead(500).end(`{"error":"got ${auth ?? ""} and ${xkey ?? ""}"}`);
+  if (mode === "noInfo" && path === "/model/info") return res.writeHead(404).end("no such page");
+  const allowed =
+    mode === "bearer" ? auth === `Bearer ${key}` : mode === "key" ? xkey === key && auth === undefined : xkey === key;
+  if (!allowed) return res.writeHead(401).end("{}");
+  if (path === "/model/info") return res.end(JSON.stringify(INFO));
+  if (path === "/v1/models") return res.end(JSON.stringify(v1));
+  if (path === "/v1/chat/completions")
+    return res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(ANSWER) } }] }));
+  return res.writeHead(404).end("{}");
+}
+
+beforeAll(async () => {
+  server = createServer(gateway);
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  process.env.MUSTER_DATA_DIR = dir;
+  db = await import("@/lib/db");
+  check = await import("@/app/settings/check");
+  free = await import("@/lib/ask-free");
+  litellm = await import("@/lib/meetings/litellm");
+  validate = await import("@/lib/sync/validate");
+  db.setMode("live");
+});
+afterAll(() => {
+  server.closeAllConnections();
+  server.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+beforeEach(() => {
+  serial += 1;
+  // A new invented key per test: the style that worked is remembered per address and key.
+  key = `sk-invented-${serial}-0123456789`;
+  mode = "key";
+  v1 = { data: [] };
+  seen = [];
+  db.setMode("live");
+  db.setSecret("llmKey", key);
+  db.saveSettings({ llmUrl: `${base}${PREFIX}`, summaryModel: "litellm:team/chat", llmModel: "" });
+});
+
+const access = () => ({ url: `${base}${PREFIX}`, key });
+const summary = () => litellm.askLite(access(), { model: "team/chat", system: "Sum up.", text: "Notes", schema: {} });
+const team = [{ id: 1, name: "Ana Levi", active: true }];
+const form = (o: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(o)) f.set(k, v);
+  return f;
+};
+
+describe("a gateway that takes the LiteLLM header alone", () => {
+  it("is connected, and counts only chat, responses and no-mode models", async () => {
+    const r = await check.checkLlm();
+    expect(r).toEqual({ ok: true, saved: true, message: "Connected. 3 models to choose from." });
+    expect(seen.every((s) => s.key === key && s.auth === undefined)).toBe(true);
+  });
+
+  it("gives a summary, a typed model and a question with the header alone", async () => {
+    expect(await summary()).toEqual(ANSWER);
+    const typed = await check.checkLlmModel(form({ model: "team/chat" }));
+    expect(typed).toEqual({ ok: true, saved: true, message: expect.stringContaining("team/chat") });
+    const question = await free.freeQuery("how is the team", team);
+    expect(question.kind).toBe("chips");
+    expect(seen.some((s) => s.auth !== undefined)).toBe(false);
+  });
+
+  it("works with a gateway that ignores Authorization", async () => {
+    mode = "ignore";
+    expect(await litellm.chatModels(access())).toEqual(LISTED);
+    expect(seen.every((s) => s.key === key)).toBe(true);
+  });
+
+  it("never shows the key, not even when the gateway echoes it", async () => {
+    mode = "echo";
+    const r = await check.checkLlm();
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("LiteLLM failed on its side.");
+    expect(r.message).toContain("Server said: got");
+    expect(r.message).not.toContain(key);
+    expect(r.message).not.toContain("Bearer sk");
+  });
+});
+
+describe("a server that takes Bearer", () => {
+  it("still works, and the next list call goes straight to Bearer", async () => {
+    mode = "bearer";
+    expect(await litellm.chatModels(access())).toEqual(LISTED);
+    seen = [];
+    expect(await litellm.chatModels(access())).toEqual(LISTED);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.auth).toBe(`Bearer ${key}`);
+    expect(seen[0]?.key).toBeUndefined();
+    expect(await summary()).toEqual(ANSWER);
+  });
+});
+
+describe("the model list", () => {
+  it("falls back to /v1/models when there is no /model/info", async () => {
+    mode = "noInfo";
+    v1 = { data: [{ id: "team/old" }] };
+    expect(await litellm.chatModels(access())).toEqual(["team/old"]);
+    expect(seen.map((s) => s.url)).toContain(`${PREFIX}/v1/models`);
+  });
+
+  it("keeps the address exactly, including the // inside its path", async () => {
+    expect(validate.normalizeLlmUrl(`${base}${PREFIX}`)).toBe(`${base}${PREFIX}`);
+    await check.checkLlm();
+    expect(seen.map((s) => s.url)).toContain(`${PREFIX}/model/info`);
+    expect(seen.every((s) => s.url.startsWith(`${PREFIX}/`))).toBe(true);
+  });
+});
