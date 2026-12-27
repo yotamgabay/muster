@@ -155,7 +155,7 @@ describe("understand", () => {
         [],
       ),
     });
-    expect(u).toEqual({ kind: "ask", chips: { who: [4], what: "work", filter: "all" } });
+    expect(u).toEqual({ kind: "ask", chips: { who: [4], what: "work", filter: "all", period: "today" } });
   });
 
   it("never goes or records for verbs that change data", () => {

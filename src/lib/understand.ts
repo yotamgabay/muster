@@ -66,7 +66,7 @@ export function namedPeople(text: string, members: Person[]): { named: Person[];
 
 /** The period a sentence asks for, if it says one. */
 export function periodIn(text: string): Period | undefined {
-  if (/\btoday\b/.test(text)) return "today";
+  if (/\btoday\b/.test(text) || hasWords(` ${words(text)} `, "היום")) return "today";
   if (/\blast\s+5\s+(working\s+)?days\b/.test(text)) return "d5";
   if (/\blast\s+10\s+(working\s+)?days\b/.test(text)) return "d10";
   if (/\blast\s+30\s+days\b/.test(text)) return "d30";
