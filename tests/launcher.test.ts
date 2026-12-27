@@ -141,4 +141,9 @@ describe("launcher", () => {
     writeState(root, { version: 5, previous: 4 });
     expect(readFileSync(join(root, "current.json"), "utf8")).not.toContain("pending");
   });
+
+  it("keeps the Windows start window open when the launcher fails", () => {
+    const cmd = readFileSync(join(__dirname, "..", "release", "start.cmd"), "utf8");
+    expect(cmd).toMatch(/node\.exe" launcher\.mjs \|\| pause/);
+  });
 });
