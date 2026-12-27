@@ -493,9 +493,7 @@ export function memberStats(
     });
     // Days before someone joined must not dilute their rate.
     const seen = firstSeen(s, m.id, flows);
-    const availableDays = elapsed.filter(
-      (d) => d >= oldest && (!seen || d >= seen) && isWorkingDay(s, m.id, d),
-    ).length;
+    const availableDays = elapsed.filter((d) => d >= oldest && (!seen || d >= seen) && isWorkingDay(s, m.id, d)).length;
     const donePoints = sumPoints(mine, sz);
     // The rate uses only work finished inside the Jira history, to match availableDays.
     const rated = mine.filter((f) => f.doneDay >= oldest);
