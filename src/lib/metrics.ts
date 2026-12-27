@@ -7,6 +7,7 @@ import type {
   MemberStats,
   PresenceCount,
   PresenceStatus,
+  PullActivity,
   PullRequest,
   Settings,
   SizeRow,
@@ -133,6 +134,20 @@ export function dist(values: (number | null)[]): Dist {
 export const loginKey = (login: string) => login.toLowerCase();
 export const isAuthor = (m: Member, p: PullRequest) =>
   !!m.githubLogin && loginKey(p.author) === loginKey(m.githubLogin);
+
+/**
+ * A pull request's review clock: from ready for review (else opened) to the first review by someone else after that,
+ * or null. Earlier reviews, such as on a draft, do not count.
+ */
+export function reviewClock(p: PullRequest, a: PullActivity): { from: string; firstAt: string | null } {
+  const from = a.readyAt ?? p.createdAt;
+  let firstAt: string | null = null;
+  for (const r of a.reviews) {
+    if (loginKey(r.author) === loginKey(p.author) || Date.parse(r.at) < Date.parse(from)) continue;
+    if (firstAt === null || Date.parse(r.at) < Date.parse(firstAt)) firstAt = r.at;
+  }
+  return { from, firstAt };
+}
 
 /* ---------- flows ---------- */
 
@@ -397,12 +412,22 @@ export function firstSeen(s: Snapshot, memberId: number, flows: IssueFlow[]): st
   return first;
 }
 
-/** Inclusive days. Only work finished in the range counts; inProgress is current. One entry per active member. */
-export function memberStats(s: Snapshot, start: string, end: string, now: Date = new Date()): MemberStats[] {
+/**
+ * Inclusive days. Only work finished in the range counts; inProgress is current. One entry per active member.
+ * First review is measured from the review clock in `activity`; a pull request without activity has none.
+ */
+export function memberStats(
+  s: Snapshot,
+  start: string,
+  end: string,
+  now: Date = new Date(),
+  activity: PullActivity[] = [],
+): MemberStats[] {
   const flows = issueFlows(s, now);
   const finished = finishedIn(flows, start, end);
   const todayDay = toDay(now);
   const elapsed = dayRange(start, end < todayDay ? end : todayDay);
+  const byPull = new Map(activity.map((a) => [a.pullId, a]));
 
   return activeMembers(s).map((m) => {
     const mine = finished.filter((f) => f.memberId === m.id);
@@ -424,7 +449,12 @@ export function memberStats(s: Snapshot, start: string, end: string, now: Date =
       review: dist(mine.map((f) => f.reviewDays)),
       cycle: dist(mine.map((f) => f.cycleDays)),
       firstReview: dist(
-        pulls.map((p) => (p.firstReviewAt ? workingDaysBetween(s, m.id, p.createdAt, p.firstReviewAt) : null)),
+        pulls.map((p) => {
+          const a = byPull.get(p.id);
+          if (!a) return null;
+          const { from, firstAt } = reviewClock(p, a);
+          return firstAt ? workingDaysBetween(s, m.id, from, firstAt) : null;
+        }),
       ),
       mergedPulls: pulls.length,
       medianPullSize: dist(pulls.map((p) => p.additions + p.deletions)).median,
