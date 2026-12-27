@@ -28,6 +28,7 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
     "LiteLLM",
     "the list of models",
     8000,
+    1,
   );
   return (r.data ?? []).map((m) => m.id).filter((id): id is string => typeof id === "string" && !OTHER.test(id));
 }
