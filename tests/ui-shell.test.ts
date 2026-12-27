@@ -326,24 +326,18 @@ describe("settings and shell source", () => {
     expect(layout).toContain('bg-side text-side-ink">');
   });
 
-  it("wraps recent meeting titles in full", () => {
+  it("builds the sidebar in the agreed order: palette, nav, then the foot, with no meeting list", () => {
     const layout = read("../src/app/layout.tsx");
-    expect(layout).toMatch(
-      /<bdi dir=\{dirOf\(m\.title\)\} className="block break-words text-left">\s*\{shown\(m\.title\)\}\s*<\/bdi>/,
-    );
-    expect(layout).not.toMatch(/truncate|line-clamp|text-ellipsis|whitespace-nowrap/);
-  });
-
-  it("builds the sidebar in the agreed order: palette, nav, recent meetings, then the foot", () => {
-    const layout = read("../src/app/layout.tsx");
-    const parts = ["224px", "<Palette", "Recent meetings", "<bdi", "slice(0, 3)", "<SettingsLink", "<ThemeSwitch"];
-    for (const part of parts) {
-      expect(layout).toContain(part);
-    }
+    expect(layout).toContain("224px");
+    expect(layout).not.toContain("Recent meetings");
+    expect(layout).not.toContain("slice(0, 3)");
+    expect(layout).not.toContain('href={`/meetings/');
+    expect(layout).not.toContain("./meetings/shared");
+    expect(layout).toContain("meetings={palette}");
     const at = (s: string) => layout.indexOf(s);
     expect(at("<Palette")).toBeLessThan(at("<Nav"));
-    expect(at("<Nav")).toBeLessThan(at("Recent meetings"));
-    expect(at("Recent meetings")).toBeLessThan(at("<SettingsLink"));
+    expect(at("<Nav")).toBeLessThan(at("<RecorderBadge"));
+    expect(at("<RecorderBadge")).toBeLessThan(at("<SettingsLink"));
     expect(at("<SettingsLink")).toBeLessThan(at("<ThemeSwitch"));
   });
 });
