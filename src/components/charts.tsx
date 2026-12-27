@@ -209,8 +209,7 @@ export function FinishedTable({
   unit: Unit;
 }) {
   const size = unit === "days" ? "Estimate" : null;
-  const sizeOf = (f: IssueFlow) =>
-    typeof f.issue.estimate === "number" ? `${oneDecimal(f.issue.estimate)}d` : "–";
+  const sizeOf = (f: IssueFlow) => (typeof f.issue.estimate === "number" ? `${oneDecimal(f.issue.estimate)}d` : "–");
   const num = "whitespace-nowrap py-2 pl-3 text-right tabular-nums";
   const from: Record<string, From> = { Dev: reviewFrom(flows, "devDays"), Review: reviewFrom(flows, "reviewDays") };
   return (
