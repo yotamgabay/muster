@@ -77,6 +77,14 @@ const LITE = "litellm:team/chat";
 const LOCAL = "ollama:small:4b";
 const props = { meetingId: 1, job: null, preferred: "", again: false, unnamed: false, from: "live" as const };
 
+/** Replies are sent by hand, so the test decides which one arrives first. */
+function gate() {
+  const waiting = new Map<string, (r: Response) => void>();
+  vi.stubGlobal("fetch", (input: unknown) => new Promise<Response>((ok) => waiting.set(String(input), ok)));
+  return (url: string, body: Offer & { more?: boolean }) => waiting.get(url)!(Response.json(body));
+}
+const pause = () => new Promise((done) => setTimeout(done, 100));
+
 type Shown = { offer: Offer | null; onCheck: () => void; effects: (() => unknown)[] };
 function render(slots: unknown[]): Shown {
   hooks.slots = slots;
@@ -126,14 +134,6 @@ describe("LiteLLM answers with no model that writes", () => {
 });
 
 describe("replies that arrive out of order", () => {
-  /** Replies are sent by hand, so the test decides which one arrives first. */
-  function gate() {
-    const waiting = new Map<string, (r: Response) => void>();
-    vi.stubGlobal("fetch", (input: unknown) => new Promise<Response>((ok) => waiting.set(String(input), ok)));
-    return (url: string, body: Offer) => waiting.get(url)!(Response.json(body));
-  }
-  const pause = () => new Promise((done) => setTimeout(done, 100));
-
   it("keeps the full list when a late local-only reply comes in", async () => {
     const reply = gate();
     const slots = mount();
@@ -156,5 +156,71 @@ describe("replies that arrive out of order", () => {
     expect(shown(slots)).toBeNull();
     reply("/api/models", { models: [{ id: LITE, name: "team/chat" }], problem: "" });
     await vi.waitFor(() => expect(shown(slots)).toEqual([LITE]));
+  });
+
+  it("ignores an empty local reply that comes after the full one", async () => {
+    const reply = gate();
+    const slots = mount();
+    reply("/api/models", { models: [{ id: LITE, name: "team/chat" }], problem: "" });
+    await vi.waitFor(() => expect(shown(slots)).toEqual([LITE]));
+    reply("/api/models?local=1", { models: [], problem: "", more: true });
+    await pause();
+    expect(shown(slots)).toEqual([LITE]);
+    expect(render(slots).offer?.waiting).toBeUndefined();
+  });
+});
+
+describe("no local model while LiteLLM is silent", () => {
+  beforeEach(() => {
+    tags = [];
+  });
+
+  it("says so within 3 s and still waits for LiteLLM", async () => {
+    const slots = mount();
+    await vi.waitFor(() => expect(render(slots).offer?.waiting).toBe(true), { timeout: 3000 });
+    expect(shown(slots)).toEqual([]);
+  });
+
+  it("says so again after Check again", async () => {
+    const slots = mount();
+    await vi.waitFor(() => expect(render(slots).offer?.waiting).toBe(true), { timeout: 3000 });
+    render(slots).onCheck();
+    await vi.waitFor(() => expect(render(slots).offer?.waiting).toBe(true), { timeout: 3000 });
+  });
+
+  it("offers the LiteLLM model when it arrives", async () => {
+    const reply = gate();
+    const slots = mount();
+    reply("/api/models?local=1", { models: [], problem: "", more: true });
+    await vi.waitFor(() => expect(render(slots).offer?.waiting).toBe(true));
+    reply("/api/models", { models: [{ id: LITE, name: "team/chat" }], problem: "" });
+    await vi.waitFor(() => expect(shown(slots)).toEqual([LITE]));
+    expect(render(slots).offer?.waiting).toBeUndefined();
+  });
+
+  it("shows LiteLLM's problem when its full reply has no model", async () => {
+    const reply = gate();
+    const slots = mount();
+    reply("/api/models?local=1", { models: [], problem: "", more: true });
+    await vi.waitFor(() => expect(render(slots).offer?.waiting).toBe(true));
+    reply("/api/models", { models: [], problem: "x" });
+    await vi.waitFor(() => expect(render(slots).offer?.problem).toBe("x"));
+    expect(render(slots).offer?.waiting).toBeUndefined();
+  });
+});
+
+describe("the local list says whether LiteLLM will be asked", () => {
+  it("is true only with a LiteLLM address", async () => {
+    const get = async () => {
+      const res = await GET(new Request(`${ORIGIN}/api/models?local=1`));
+      return (await res.json()) as Offer & { more?: boolean };
+    };
+    expect((await get()).more).toBe(true);
+    db.saveSettings({ llmUrl: "" });
+    try {
+      expect((await get()).more).toBe(false);
+    } finally {
+      db.saveSettings({ llmUrl: LITE_URL });
+    }
   });
 });

@@ -17,6 +17,8 @@ export interface Offer {
   models: { id: string; name: string }[];
   /** Why LiteLLM offers nothing although it is connected. */
   problem: string;
+  /** No local model was found and LiteLLM has not answered yet. */
+  waiting?: boolean;
 }
 /** `chosen` is the model about to be used: for one in Ollama, LiteLLM is not asked. */
 export async function listModels(chosen?: unknown): Promise<Offer> {
