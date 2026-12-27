@@ -283,6 +283,15 @@ describe("jira", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("says when a 200 reply is a sign-in page, and does not retry it", async () => {
+    const { net, calls } = fake(() => new Response("<html>Sign in</html>", { status: 200 }));
+    const e = (await fetchJira(cfg, net).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/page instead of data/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(e.message).not.toContain("<html>");
+    expect(calls).toHaveLength(1);
+  });
+
   it("fails the sync when the assignable list cannot be read in full", async () => {
     await expect(
       fetchJira(
@@ -925,6 +934,21 @@ describe("github hosts", () => {
     });
     await expect(fetchGithub(gh, net, NOW)).rejects.toThrow(/Could not reach GitHub/);
     expect(calls).toHaveLength(1);
+  });
+
+  it("says when a 200 reply is a sign-in page, and does not retry it", async () => {
+    const { net, calls } = fake(() => new Response("<html>Sign in</html>", { status: 200 }));
+    const e = (await fetchGithub(gh, net, NOW).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/page instead of data/);
+    expect(e.message).toMatch(/address or sign-in/);
+    expect(e.message).not.toContain("<html>");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("retries an empty 200 reply, since a dropped gh connection gives one", async () => {
+    const { net, calls } = fake(() => new Response("", { status: 200 }));
+    await expect(fetchGithub(gh, net, NOW)).rejects.toThrow(/Could not reach GitHub/);
+    expect(calls).toHaveLength(4);
   });
 
   it("reads a secondary rate limit in a 403 body as a rate limit, once, without repeating the text", async () => {

@@ -131,6 +131,21 @@ async function liteJson<T>(res: Response, url: string, net: Net): Promise<T> {
   }
 }
 
+/** A Jira or GitHub 2xx answer that is not JSON (a sign-in page) fails at once, without the page's text. */
+async function serviceJson<T>(res: Response, service: string, what: string): Promise<T> {
+  const text = await res.text();
+  // Nothing is not a page: gh prints only the headers when the connection drops, so request() tries again.
+  if (!text.trim()) throw new Error("empty reply");
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new SyncError(
+      `${service} answered with a page instead of data while reading ${what}. Check the address or sign-in.`,
+      res.status,
+    );
+  }
+}
+
 /**
  * Fetches JSON with a timeout, retrying 429, 5xx, rate-limit 403 and network failures a few times.
  * A secondary-limit 403 (named only in its body, with no retry-after) is not retried: GitHub asks for a minute or more.
@@ -159,7 +174,7 @@ export async function request<T>(
         redirect: lite ? "manual" : "error",
         signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(init.signal ? [init.signal] : [])]),
       });
-      if (res.ok) return lite ? await liteJson<T>(res, url, net) : ((await res.json()) as T);
+      if (res.ok) return lite ? await liteJson<T>(res, url, net) : await serviceJson<T>(res, service, what);
     } catch (e) {
       if (e instanceof SyncError) throw e;
       init.signal?.throwIfAborted();
