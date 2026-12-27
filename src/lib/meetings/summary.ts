@@ -239,6 +239,16 @@ function savedFor(job: Job, key: number, lines: Said[]): { value: unknown } | nu
 }
 const keep = (job: Job, key: number, lines: Said[], value: unknown) =>
   savePart(job.mode, job.m.meetingId, key, JSON.stringify({ to: lines.at(-1)?.n, value }));
+/** A correction is keyed by its part's first line and says where the part ends, so it covers every line in between. */
+function corrected(saved: Map<number, string>): Set<number> {
+  const done = new Set<number>();
+  for (const [key, value] of saved) {
+    if (key < FIX_FROM) continue;
+    const { to } = JSON.parse(value) as { to: number };
+    for (let n = key - FIX_FROM; n <= to; n++) done.add(n);
+  }
+  return done;
+}
 const first = (lines: Said[]) => lines[0]?.n ?? 0;
 /** Called right before each write: a run that was stopped, or replaced by a newer one, writes nothing more. */
 function checkRun({ mode, m, stop }: Job) {
@@ -248,7 +258,6 @@ function checkRun({ mode, m, stop }: Job) {
 
 async function fixPart(job: Job, lines: Said[]) {
   const { mode, m, ask, signal } = job;
-  if (savedFor(job, FIX_FROM + first(lines), lines)) return;
   const names = [...new Set(m.lines.map((l) => l.who))].filter((w) => !/^(Speaker \d+|Unknown voice)$/.test(w));
   const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
   const answer = await twice(() => ask({ system: fixPrompt(names), text, schema: FIX_SCHEMA, signal }));
@@ -312,10 +321,10 @@ async function conclude({ m, ask, signal }: Job, good: Part[]) {
   return final ?? { summary: good.map((p) => p.notes).join("\n"), results: all };
 }
 
-async function work(job: Job, fixes: Said[][], parts: Said[][]) {
+async function work(job: Job, correct: boolean, fixes: Said[][], parts: Said[][]) {
   const { mode, m } = job;
   await inLanes(fixes, LANES, (lines) => fixPart(job, lines));
-  if (fixes.length) {
+  if (correct) {
     checkRun(job);
     setRecording(mode, m.meetingId, { stage: CORRECTED });
   }
@@ -349,22 +358,28 @@ async function work(job: Job, fixes: Said[][], parts: Said[][]) {
 export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const mode = getMode();
   const remote = isRemote(m.model);
+  // Answers from an earlier run that broke off. A fresh run starts without them.
+  const saved = fresh ? new Map<number, string>() : savedParts(mode, m.meetingId);
   // A small local model does more harm than good here, and would take an hour over it.
-  const fixes = m.fix && remote ? split(m.lines, FIX_CHARS) : [];
+  const correct = m.fix && remote;
+  const done = corrected(saved);
+  const fixes = correct ? split(m.lines.filter((l) => !done.has(l.n)), FIX_CHARS) : [];
   const parts = split(m.lines, remote ? REMOTE_PART_CHARS : PART_CHARS);
+  // Kept correction rows are counted as done by the page, so they are counted in the total too.
+  const kept = [...saved.keys()].filter((k) => k >= FIX_FROM).length;
   // An earlier run of this meeting is ended here, so its answers cannot land on this one.
   const runKey = `${mode}-${m.meetingId}`;
   runs.get(runKey)?.abort();
   const stop = new AbortController();
   runs.set(runKey, stop);
-  startJob(mode, m.meetingId, fixes.length + parts.length, fresh);
+  startJob(mode, m.meetingId, kept + fixes.length + parts.length, fresh);
   // Stopping goes through the file, because the page and this job may live in separate copies of this module.
   const watch = setInterval(() => {
     if (!stillRunning(mode, m.meetingId)) stop.abort();
   }, 2000);
-  const job = { mode, m, ask: asker(m.model), stop, signal: stop.signal, saved: savedParts(mode, m.meetingId) };
+  const job = { mode, m, ask: asker(m.model), stop, signal: stop.signal, saved };
   try {
-    await work(job, fixes, parts);
+    await work(job, correct, fixes, parts);
   } catch (e) {
     const known = e instanceof ModelError || e instanceof SyncError;
     if (!stop.signal.aborted && stillRunning(mode, m.meetingId))

@@ -818,6 +818,42 @@ describe("LiteLLM", () => {
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
+  it("Go on never resends a corrected line when lengths have changed", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [1000, 1000, 2500, 2500].map((n, i) => ({ voice: i % 2, at: i * 5, text: "a".repeat(n) })),
+      seconds: 10,
+    });
+    store.savePart("live", id, 1_000_001, JSON.stringify({ to: 2, value: null }));
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    asked = [];
+    expect(await summaries.startSummary(id, "litellm:team/chat", false, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    const sent = asked
+      .filter((a) => a.system.startsWith("You correct"))
+      .map((a) => a.text)
+      .join("\n");
+    expect(sent).toContain("[3]");
+    expect(sent).toContain("[4]");
+    expect(sent).not.toContain("[1]");
+    expect(sent).not.toContain("[2]");
+  });
+  it("Go on asks no correction when a saved one covers every line, and still marks the recording corrected", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [1000, 1000, 2500, 2500].map((n, i) => ({ voice: i % 2, at: i * 5, text: "a".repeat(n) })),
+      seconds: 10,
+    });
+    store.savePart("live", id, 1_000_001, JSON.stringify({ to: 4, value: null }));
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    asked = [];
+    expect(await summaries.startSummary(id, "litellm:team/chat", false, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
+    expect(store.getRecording(id)?.stage).toBe(summary.CORRECTED);
+  });
   it("starts a local summary without waiting for LiteLLM", async () => {
     db.saveSettings({ llmUrl: server() });
     const id = await add();
