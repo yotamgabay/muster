@@ -401,8 +401,7 @@ export function usualDays(
     const size = sz.of(issue);
     const known = limits.get(size);
     if (known) return known;
-    const same =
-      size === null ? null : dist(finished.filter((f) => sz.of(f.issue) === size).map((f) => f.cycleDays));
+    const same = size === null ? null : dist(finished.filter((f) => sz.of(f.issue) === size).map((f) => f.cycleDays));
     let out = { usual: everything.n >= 5 ? everything.p85 : null, n: everything.n };
     if (same && same.n >= 3) out = { usual: same.p85, n: same.n };
     if (out.usual === null) out = { usual: null, n: 0 };

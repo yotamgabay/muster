@@ -12,8 +12,8 @@ import {
   memberStats,
   overdue,
   quantile,
-  sizeTable,
   type Sizing,
+  sizeTable,
   sizing,
   type Unit,
 } from "./metrics";
@@ -94,7 +94,12 @@ function planMember(team: Team, m: Member): MemberPlan {
     low: Math.round(Math.min(low, likely)),
     likely: Math.round(likely),
     high: Math.round(Math.max(high, likely)),
-    assigned: round1(sumPoints(team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId), team.sz)),
+    assigned: round1(
+      sumPoints(
+        team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId),
+        team.sz,
+      ),
+    ),
     basis,
   };
 }
@@ -136,7 +141,12 @@ export function planSprint(
     likely: total("likely"),
     high: total("high"),
     assigned: round1(total("assigned")),
-    unassigned: round1(sumPoints(team.open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId)), team.sz)),
+    unassigned: round1(
+      sumPoints(
+        team.open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId)),
+        team.sz,
+      ),
+    ),
   };
 
   return { ...plan, advice: advise(team, active, plan, sprintId !== null) };

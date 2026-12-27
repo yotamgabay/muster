@@ -21,7 +21,7 @@ import {
 import { addDays, dayRange, formatDay, formatDays, toDay, today } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
-import { amount, dist, isWorkingDay, issueFlows, jiraDays, sizing } from "@/lib/metrics";
+import { amount, dist, issueFlows, isWorkingDay, jiraDays, sizing } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
 import { WORKING_STATUSES } from "@/lib/types";
