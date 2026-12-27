@@ -33,7 +33,7 @@ const dir = mkdtempSync(join(tmpdir(), "muster-update-actions-"));
 let db: typeof import("@/lib/db");
 let store: typeof import("@/lib/meetings/store");
 let recording: typeof import("@/lib/meetings/recording");
-let settings: typeof import("@/app/settings/actions");
+let check: typeof import("@/app/settings/check");
 let route: typeof import("@/app/api/update/route");
 const flags = globalThis as {
   musterUpdating?: boolean;
@@ -47,7 +47,7 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   store = await import("@/lib/meetings/store");
   recording = await import("@/lib/meetings/recording");
-  settings = await import("@/app/settings/actions");
+  check = await import("@/app/settings/check");
   route = await import("@/app/api/update/route");
   db.setMode("live");
   env.root = join(dir, "muster");
@@ -88,7 +88,7 @@ describe("checkUpdate", () => {
     env.root = "";
     const fetched = vi.spyOn(globalThis, "fetch");
     try {
-      expect(await settings.checkUpdate(true)).toEqual({ build: null, latest: null, failed: null });
+      expect(await check.checkUpdate(true)).toEqual({ build: null, latest: null, failed: null });
       expect(fetched).not.toHaveBeenCalled();
       expect((await update()).body).toEqual({ ok: false, message: "Updates are for an installed Muster." });
     } finally {
@@ -99,15 +99,15 @@ describe("checkUpdate", () => {
 
   it("remembers a failed check for an hour unless it is asked to check now", async () => {
     env.offline = true;
-    expect(await settings.checkUpdate(true)).toMatchObject({
+    expect(await check.checkUpdate(true)).toMatchObject({
       build: 37,
       latest: null,
       error: expect.stringMatching(/Could not check/),
     });
-    expect(await settings.checkUpdate()).toMatchObject({ latest: null, error: expect.any(String) });
+    expect(await check.checkUpdate()).toMatchObject({ latest: null, error: expect.any(String) });
     expect(env.calls).toBe(1);
     env.offline = false;
-    expect(await settings.checkUpdate(true)).toEqual({ build: 37, latest: 38, failed: null });
+    expect(await check.checkUpdate(true)).toEqual({ build: 37, latest: 38, failed: null });
     expect(env.calls).toBe(2);
   });
 });

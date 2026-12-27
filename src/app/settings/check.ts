@@ -3,6 +3,7 @@ import { chatModels } from "@/lib/meetings/litellm";
 import { checkGithub, githubNet } from "@/lib/sync/github";
 import { isToken, SyncError } from "@/lib/sync/http";
 import { normalizeGithubHost, normalizeRepo } from "@/lib/sync/validate";
+import { failedBuild, installed, latestBuild, systemOf } from "@/lib/update";
 import type { Result } from "./actions";
 
 /**
@@ -12,6 +13,34 @@ import type { Result } from "./actions";
 const fail = (message: string): Result => ({ ok: false, message });
 export const DEMO = "Connections are off while you are looking at the sample team. Switch to your own data first.";
 export const BAD_TOKEN = "That does not look like a token. Paste it again without spaces.";
+
+/** `latest` is null when the newest release could not be read; `error` then says so. */
+export type UpdateCheck = { build: number | null; latest: number | null; failed: number | null; error?: string };
+const UPDATE_CHECK_FAILED = "Could not check for updates. Check the internet connection, then try again.";
+const SIX_HOURS = 6 * 60 * 60_000;
+const ONE_HOUR = 60 * 60_000;
+/**
+ * Global, because pages can get their own copy of this module. A failed check (`latest` null) is kept too, so that
+ * a network which drops GitHub does not hold up every page load.
+ */
+const shared = globalThis as { musterLatest?: { at: number; latest: number | null } };
+
+/** The newest build on GitHub, checked at most every six hours unless `force` is true. Nothing is sent from a source checkout. */
+export async function checkUpdate(force?: unknown): Promise<UpdateCheck> {
+  const me = installed();
+  if (!me || !systemOf()) return { build: null, latest: null, failed: null };
+  const failed = failedBuild(me.root);
+  const answer = (latest: number | null): UpdateCheck =>
+    latest === null
+      ? { build: me.build, latest: null, failed, error: UPDATE_CHECK_FAILED }
+      : { build: me.build, latest, failed };
+  const cached = shared.musterLatest;
+  if (force !== true && cached && Date.now() - cached.at < (cached.latest === null ? ONE_HOUR : SIX_HOURS))
+    return answer(cached.latest);
+  const latest = await latestBuild().catch(() => null);
+  shared.musterLatest = { at: Date.now(), latest };
+  return answer(latest);
+}
 
 /** Arguments arrive from the network, so nothing is trusted to have the declared type. */
 export const text = (f: unknown, name: string) => {
