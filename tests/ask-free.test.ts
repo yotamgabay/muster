@@ -129,6 +129,15 @@ describe("what is sent", () => {
     expect(JSON.stringify(call?.body)).not.toContain("Old One");
   });
 
+  it("tells the model that sideBySide is only for subjects that have it", async () => {
+    says(JSON.stringify(ok));
+    await ask("מה חסום", team);
+    const messages = (chatCalls()[0]?.body?.messages ?? []) as { role: string; content: string }[];
+    const system = messages[0]?.content ?? "";
+    expect(system).toContain("when the subject has that view");
+    expect(system).toContain("For meetings: filters all; views list, timeline.");
+  });
+
   it("uses a saved LiteLLM model without listing the models", async () => {
     db.saveSettings({ summaryModel: "litellm:other/chat" });
     says(JSON.stringify(ok));
