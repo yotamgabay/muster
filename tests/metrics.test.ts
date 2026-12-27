@@ -175,6 +175,30 @@ describe("issueFlows", () => {
     });
     expect(issueFlows(s)[0]!.doneAt).toBe(at(13, 12));
   });
+  it("ends dev time when a draft is first ready for review, so draft days count", () => {
+    // Opened as a draft Tue 6th, ready Wed 7th, merged Thu 8th.
+    const [f] = issueFlows(snap({ ...base, pulls: [pull(1, 6, 8, { clockFrom: at(7, 12) })] }));
+    expect([f!.devDays, f!.reviewDays]).toEqual([2, 1]);
+  });
+  it("has no dev time while the only linked pull request is a draft never ready", () => {
+    const [f] = issueFlows(snap({ ...base, pulls: [pull(1, 6, null, { draft: true, neverReady: true })] }));
+    expect(f!.devDays).toBeNull();
+  });
+  it("ends dev time at the first ready pull request, not a never-ready draft", () => {
+    const [f] = issueFlows(
+      snap({ ...base, pulls: [pull(1, 6, null, { draft: true, neverReady: true }), pull(2, 7, 8)] }),
+    );
+    expect(f!.devDays).toBe(2);
+  });
+  it("ends dev time at the earlier ready time when the later-created pull request is ready first", () => {
+    const [f] = issueFlows(
+      snap({
+        ...base,
+        pulls: [pull(1, 6, 9, { draft: true, clockFrom: at(8, 12) }), pull(2, 7, 8)],
+      }),
+    );
+    expect(f!.devDays).toBe(2);
+  });
 });
 
 describe("aggregates", () => {

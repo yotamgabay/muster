@@ -25,6 +25,6 @@ it("tells the GitHub lead to choose Save after Check connection", () => {
 it("says when development time ends without a linked pull request", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   const row = readme.split("\n").find((line) => line.startsWith("| Development time |")) ?? "";
-  expect(row).toContain("until the pull request opens");
+  expect(row).toContain("until the pull request is ready for review, so draft time counts here");
   expect(row).toContain("Without a linked pull request, until the first move into a review status");
 });

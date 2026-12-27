@@ -181,3 +181,102 @@ it("starts the review clock when the pull request was first ready, not when its 
   const [flow] = issueFlows({ ...db.loadSnapshot(), issues: [done] });
   expect(flow?.reviewDays).toBeCloseTo(1);
 });
+
+it("marks a draft that was never ready, but not one that was re-drafted, and survives saving again", () => {
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString();
+  const draft = (number: number) => ({
+    id: `acme/app#${number}`,
+    repo: "acme/app",
+    number,
+    title: "Draft",
+    author: "g1",
+    createdAt: at(6, 9),
+    firstReviewAt: null,
+    mergedAt: null,
+    closedAt: null,
+    additions: 4,
+    deletions: 1,
+    draft: true,
+    issueKey: null,
+    url: "",
+  });
+  db.saveGithub({
+    pulls: [draft(20), draft(21)],
+    users: [],
+    activity: [
+      {
+        pullId: "acme/app#21",
+        readyAt: null,
+        redrafts: [{ from: at(7, 9), to: null }],
+        requests: [],
+        reviews: [],
+        comments: [],
+        commits: [],
+      },
+    ],
+  });
+  const loaded = db.loadSnapshot().pulls;
+  const neverReady = (number: number) => loaded.find((p) => p.number === number)?.neverReady;
+  expect([neverReady(20), neverReady(21)]).toEqual([true, undefined]);
+  expect(() => db.saveGithub({ pulls: loaded, users: [], activity: db.listPullActivity() })).not.toThrow();
+  const again = db.loadSnapshot().pulls;
+  expect(again.map((p) => [p.number, !!p.neverReady]).sort()).toEqual([
+    [20, true],
+    [21, false],
+  ]);
+});
+
+it("ends dev time at a draft's first ready for review, not when the draft was opened", async () => {
+  const { issueFlows } = await import("@/lib/metrics");
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString();
+  const pull = {
+    id: "acme/app#22",
+    repo: "acme/app",
+    number: 22,
+    title: "Draft, then ready",
+    author: "g1",
+    createdAt: at(6, 9),
+    firstReviewAt: null,
+    mergedAt: at(8, 9),
+    closedAt: at(8, 9),
+    additions: 4,
+    deletions: 1,
+    draft: false,
+    issueKey: "A-2",
+    url: "https://github.com/acme/app/pull/22",
+  };
+  db.saveSettings({ workWeek: [1, 2, 3, 4, 5] });
+  db.saveGithub({
+    pulls: [pull],
+    users: [],
+    activity: [
+      {
+        pullId: pull.id,
+        readyAt: at(7, 9),
+        firstReadyAt: at(7, 9),
+        requests: [],
+        reviews: [],
+        comments: [],
+        commits: [],
+      },
+    ],
+  });
+  const done = {
+    key: "A-2",
+    summary: "A-2",
+    type: "Story",
+    status: "Done",
+    statusCategory: "done" as const,
+    assigneeId: null,
+    points: null,
+    createdAt: at(1, 9),
+    resolvedAt: at(8, 9),
+    sprintId: null,
+    url: "",
+  };
+  const transitions = [{ issueKey: "A-2", at: at(5, 9), from: "To Do", to: "In Progress" }];
+  const [flow] = issueFlows({ ...db.loadSnapshot(), issues: [done], transitions });
+  // Dev: Monday 9:00 to Wednesday 9:00 (the first ready); review: Wednesday to Thursday.
+  expect(flow?.devDays).toBeCloseTo(2);
+  expect(flow?.reviewDays).toBeCloseTo(1);
+});

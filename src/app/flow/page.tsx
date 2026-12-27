@@ -86,7 +86,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               <ul className="max-w-[70ch] list-disc space-y-1 pl-5">
                 <li>Working days exclude weekends, holidays and the person’s days off.</li>
                 <li>
-                  Dev runs from the In progress status to the pull request being opened. Review runs from the pull
+                  Dev runs from the In progress status to the pull request being ready for review, draft time included. Review runs from the pull
                   request being opened (for a draft, from when it is first marked ready) to merge. For a ticket with no
                   linked pull request, Jira times both: Dev ends at the first move into a review status, and Review runs
                   from there to Done.
