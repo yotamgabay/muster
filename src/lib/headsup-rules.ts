@@ -84,22 +84,22 @@ function planningDay(s: Snapshot, day: string): string | null {
 /** Open retro tasks, on the team working day just before planning. */
 function retro(s: Snapshot, todos: OpenPoint[], day: string, prefix: string): HeadsUp[] {
   const planning = planningDay(s, day);
-  const retros = todos.filter((t) => t.meetingKind === "retro");
-  const [newest] = retros;
+  // The newest retro only: the count and the link to it must agree.
+  const [newest] = todos.filter((t) => t.meetingKind === "retro");
   if (!planning || !newest) return [];
   let before = addDays(planning, -1);
   for (let i = 0; i < 14 && !isWorkingDay(s, null, before); i++) before = addDays(before, -1);
   if (before !== day) return [];
-  const meetings = [...new Set(retros.map((t) => t.meetingId))];
+  const open = todos.filter((t) => t.meetingKind === "retro" && t.meetingId === newest.meetingId);
   return [
     {
       id: `${prefix}retro:${planning}`,
       kind: "retro",
       level: 2,
-      text: `${plural(retros.length, "retro task")} still open. Planning is on ${formatDay(planning, { weekday: "long" })}.`,
+      text: `${plural(open.length, "retro task")} still open. Planning is on ${formatDay(planning, { weekday: "long" })}.`,
       action: "Open retro",
       href: `/meetings/${newest.meetingId}`,
-      shownOn: ["/meetings", ...meetings.map((id) => `/meetings/${id}`)],
+      shownOn: ["/meetings", `/meetings/${newest.meetingId}`],
     },
   ];
 }
