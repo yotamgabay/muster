@@ -5,6 +5,7 @@ import {
   needsYou,
   sprintWords,
   standup,
+  standupNote,
   standupText,
   talkingPoints,
   teamGroups,
@@ -351,10 +352,25 @@ it("says in review for work in a review status, slow or not", () => {
   expect(find("A-1")).toMatchObject({ late: true, inReview: true });
   expect(find("A-2")).toMatchObject({ late: false, inReview: true });
   expect(find("A-3")).toMatchObject({ late: false, inReview: false });
+  expect(standupNote(find("A-1"))).toMatch(/^A-1, in review, .+ so far$/);
+  expect(standupNote(find("A-3"))).toMatch(/^A-3, (less than a day|\d+ days?)$/);
   const text = standupText(st, day(7));
   expect(text).toContain("- In review: A-1 Thing (longer than usual)");
   expect(text).toContain("- In review: A-2 Thing");
   expect(text).toContain("- In progress: A-3 Thing");
+});
+
+it("shows on Standup the same blocked time as Today, not the days under way", () => {
+  const s = base({
+    issues: [issue("A-1", { status: "Blocked" })],
+    transitions: [
+      { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
+    ],
+    presence: [...base().presence, { memberId: 1, day: day(6), status: "vacation" }],
+  });
+  expect(standupNote(standup(s, now).rows[0]!.now[0]!)).toBe("A-1, blocked for 2 days");
+  expect(needsYou(s, null, now)).toContainEqual(expect.objectContaining({ detail: "Blocked for 2 days." }));
 });
 
 it("suggests a break only with 90 days of records and no vacation booked", () => {
