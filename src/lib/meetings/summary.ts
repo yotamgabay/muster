@@ -313,11 +313,11 @@ async function fixPart(job: Job, lines: Said[]) {
   const fixed = rows.flatMap((r) => {
     const line = lines.find((l) => l.n === r.line);
     const to = words(r.text, 5000);
-    if (!line || !isCorrection(line.text, to)) return [];
+    if (!line || to === line.text || !isCorrection(line.text, to)) return [];
     line.text = to; // the summary reads the corrected words
     return [{ n: line.n, text: to }];
   });
-  fixLines(mode, m.meetingId, fixed);
+  for (const n of fixLines(mode, m.meetingId, fixed)) job.saved.delete(n);
   keep(job, FIX_FROM + first(lines), lines, null);
 }
 /** Does the parts, a few side by side, and gives the answers back in the order of the parts. */
