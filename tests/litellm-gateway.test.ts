@@ -121,7 +121,7 @@ describe("a gateway that takes the LiteLLM header alone", () => {
     const r = await check.checkLlm();
     expect(r.ok).toBe(false);
     expect(r.message).toContain("LiteLLM failed on its side.");
-    expect(r.message).toContain("Server said: got");
+    expect(r.message).toContain('Server said: {"error":"got and [key hidden]"}');
     expect(r.message).not.toContain(key);
     expect(r.message).not.toContain("Bearer sk");
   });
