@@ -219,3 +219,32 @@ it("opens the card at the first of up to three items when the tour starts", () =
   start();
   expect(hooks.slots[0]).toEqual({ kind: "tour", items: tour, at: 0 });
 });
+
+it("Escape while an Info note is open is left to the browser, so the card stays open and focus does not move", () => {
+  const listeners = new Map<string, (e: unknown) => void>();
+  let noteOpen = true;
+  vi.stubGlobal("document", {
+    activeElement: outside,
+    addEventListener: (type: string, listener: (e: unknown) => void) => listeners.set(type, listener),
+    removeEventListener: vi.fn(),
+    querySelector: (selector: string) => (selector === ":popover-open" && noteOpen ? {} : null),
+  });
+  const talk = { kind: "heads", item: item("a") };
+  context({});
+  render([talk, { current: null }]);
+  const keyEffect = hooks.effects[4];
+  if (keyEffect === undefined) throw new Error("ShlomiNotes renders no keydown effect");
+  keyEffect();
+  const onKey = listeners.get("keydown");
+  if (onKey === undefined) throw new Error("the keydown listener is not added");
+  const escape = { key: "Escape", ctrlKey: false, metaKey: false, altKey: false };
+
+  onKey(escape);
+  expect(hooks.slots[0]).toBe(talk);
+  expect(focus).not.toHaveBeenCalled();
+
+  noteOpen = false;
+  onKey(escape);
+  expect(hooks.slots[0]).toBeNull();
+  expect(focus).toHaveBeenCalledTimes(1);
+});
