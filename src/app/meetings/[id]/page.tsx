@@ -200,7 +200,7 @@ function Step({
           {done ? <Check /> : n}
         </span>
         <div>
-          <h2 className="text-lg font-medium leading-7">{title}</h2>
+          <h2 className="text-lg font-bold leading-7">{title}</h2>
           {note && <p className="text-sm text-dim">{note}</p>}
         </div>
       </div>

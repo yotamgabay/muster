@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Burndown, TextLink } from "@/components/charts";
 import { SourceMark } from "@/components/source";
-import { buttonClass, Empty, Info, PageHead, Panel } from "@/components/ui";
+import { buttonClass, Empty, figureClass, Info, PageHead, Panel } from "@/components/ui";
 import {
   awayAhead,
   burndown,
@@ -108,14 +108,14 @@ export default function TodayPage() {
             <Panel
               title={
                 <>
-                  {active.name}
+                  <bdi className="normal-case tracking-normal">{active.name}</bdi>
                   <SourceMark from="jira" />
                 </>
               }
               actions={<TextLink href="/planner">Plan next</TextLink>}
             >
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-3xl font-semibold tabular-nums">{left}</span>
+                <span className={`text-3xl ${figureClass}`}>{left}</span>
                 <span className="text-sm text-dim">{left === 1 ? "day left" : "days left"}</span>
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

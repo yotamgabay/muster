@@ -4,7 +4,7 @@ import { Bar, Legend, LoadBar, TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
-import { Empty, Figure, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
+import { Empty, Figure, figureClass, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { dayRange, formatDay, formatDays, weekday } from "@/lib/dates";
 import { connectedSources, getMode, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
@@ -136,7 +136,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                               : "Too big, split it";
                       return (
                         <li key={r.points} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 py-2">
-                          <span className="text-2xl font-medium tabular-nums">
+                          <span className={`text-2xl ${figureClass}`}>
                             {r.points}
                             <span className="ml-1 text-sm font-normal text-dim">d</span>
                           </span>

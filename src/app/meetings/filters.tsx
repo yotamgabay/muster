@@ -53,7 +53,7 @@ export function Filters({
                 type="button"
                 aria-pressed={on}
                 onClick={() => chooseKind(k)}
-                className={`-outline-offset-2 min-h-11 shrink-0 border-b-2 px-3 ${on ? "border-brand font-medium text-brand" : "border-transparent text-dim hover:text-ink"}`}
+                className={`-outline-offset-2 min-h-11 shrink-0 border-b-[3px] px-3 ${on ? "border-spark font-semibold text-ink" : "border-transparent text-dim hover:text-ink"}`}
               >
                 {k ? KIND_LABEL[k] : "All"}
               </button>

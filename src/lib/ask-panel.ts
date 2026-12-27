@@ -110,8 +110,10 @@ export function periodFor(period: Period, snapshot: Snapshot, now: Date): { star
   const floor = addDays(today, -MAX_BACK);
   if (typeof period !== "string") {
     const end = period.to === null || period.to > today ? today : period.to;
-    const start = period.from > floor ? period.from : floor;
-    return { start: start > end ? end : start, end };
+    let start = floor;
+    if (period.from > start) start = period.from;
+    if (start > end) start = end;
+    return { start, end };
   }
   const calendar = (n: number) => addDays(today, -(n - 1));
   const working = (n: number): string => {
@@ -221,7 +223,13 @@ export function respond(input: Chips, data: AnswerData, now: Date): Response | {
     p.answer.notes.flatMap((n) => (n.code === "partialHistory" && n.since ? [n.since] : [])),
   );
   if (clamped) kept.push(period.start);
-  const since = kept.length > 0 ? kept.reduce((latest, d) => (d > latest ? d : latest)) : null;
+  const since =
+    kept.length > 0
+      ? kept.reduce((latest, d) => {
+          if (d > latest) return d;
+          return latest;
+        })
+      : null;
   return { period, parts, sort: chips.sort ?? null, limit: chips.limit ?? null, since };
 }
 

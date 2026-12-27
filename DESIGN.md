@@ -33,7 +33,9 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - Font: Geist.
 - Base text 13.5px, 1.5 line height, `tabular-nums` everywhere so numbers line up.
 - Page title: 20px, bold, tight.
-- Section label: 12px, semibold, dim (`text-xs font-semibold text-dim`).
+- Section labels and table headers are 11px uppercase semibold dim (`labelClass`). Big figures are extrabold (`figureClass`). Names and user words keep their case.
+- Active in-page tab: `spark` underline, 3px, semibold ink.
+- Ask windows: a purple band on top (`bg-side`) holds the box; the close button sits in it.
 - Names and meeting titles are wrapped in `<bdi>` so Hebrew and English sit correctly.
 
 ## Shape

@@ -1,5 +1,5 @@
 import { type From, SourceMark } from "@/components/source";
-import { Chip, Info, Panel } from "@/components/ui";
+import { Chip, figureClass, Info, Panel } from "@/components/ui";
 import type { Unit } from "@/lib/metrics";
 import { type Change, change, type TrendKey, type TrendPoint } from "@/lib/trends";
 import { type Series, TrendChart } from "./trend-chart";
@@ -94,7 +94,7 @@ export function Trends({
             <div>
               {c ? (
                 <>
-                  <p className="text-3xl font-medium tabular-nums">
+                  <p className={`text-3xl ${figureClass}`}>
                     {c.now.toFixed(1)}
                     <span className="ml-2 text-base font-normal text-dim">{m.unit}</span>
                   </p>
@@ -112,7 +112,10 @@ export function Trends({
                   )}
                 </>
               ) : (
-                <p className="text-3xl font-medium text-dim" title="Not enough finished work in the last four weeks.">
+                <p
+                  className={`text-3xl ${figureClass} text-dim`}
+                  title="Not enough finished work in the last four weeks."
+                >
                   –<span className="sr-only">Not enough finished work in the last four weeks.</span>
                 </p>
               )}

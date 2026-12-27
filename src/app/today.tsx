@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
-import { buttonClass, Info, Initials, Panel, PRESENCE_META } from "@/components/ui";
+import { buttonClass, Info, Initials, labelClass, Panel, PRESENCE_META, statusClass } from "@/components/ui";
 import { type Attention, type Away, inDays, type TeamGroup, type TodayPerson, type TodayRow } from "@/lib/brief";
 import { addDays, formatDay } from "@/lib/dates";
 import { type PresenceStatus, WORKING_STATUSES } from "@/lib/types";
@@ -116,7 +116,7 @@ function RowCells({ row, links }: { row: TodayRow; links?: Record<string, string
         </div>
       </td>
       <td className="whitespace-nowrap py-2 pr-3 align-middle">
-        <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${chip.tone}`}>{chip.label}</span>
+        <span className={`${statusClass} ${chip.tone}`}>{chip.label}</span>
       </td>
       <td className="whitespace-nowrap py-2 pr-3 align-middle">
         <DaysBar row={row} />
@@ -215,23 +215,23 @@ export function TodayTable({
     <section className="min-w-0">
       <div className="overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
         <table className={`w-full text-sm ${work ? "min-w-[760px]" : ""}`}>
-          <thead className="text-left text-dim">
+          <thead className={`${labelClass} text-left`}>
             <tr className="border-b border-line">
-              <th className="py-2 pl-4 pr-3 text-left font-medium">Person</th>
+              <th className="py-2 pl-4 pr-3 text-left">Person</th>
               {work && (
                 <>
-                  <th colSpan={2} className="whitespace-nowrap py-2 pr-3 text-left font-medium">
+                  <th colSpan={2} className="whitespace-nowrap py-2 pr-3 text-left">
                     Ticket
                     <SourceMark from="jira" />
                   </th>
-                  <th className="py-2 pr-3 text-left font-medium">Status</th>
-                  <th className="whitespace-nowrap py-2 pr-3 text-left font-medium">
+                  <th className="py-2 pr-3 text-left">Status</th>
+                  <th className="whitespace-nowrap py-2 pr-3 text-left">
                     <span className="inline-flex items-center gap-2">
                       Days
                       {usual && <Info>Slow: longer than 85% of similar finished work took.</Info>}
                     </span>
                   </th>
-                  <th className="py-2 pr-4 text-left font-medium">
+                  <th className="py-2 pr-4 text-left">
                     <span className="sr-only">Flags</span>
                   </th>
                 </>
@@ -243,7 +243,7 @@ export function TodayTable({
               {sec.title && (
                 <tbody>
                   <tr className="bg-sunk">
-                    <th colSpan={cols} className="py-1.5 pl-4 pr-4 text-left text-xs font-semibold text-dim">
+                    <th colSpan={cols} className={`py-1.5 pl-4 pr-4 text-left ${labelClass}`}>
                       {sec.title}
                     </th>
                   </tr>

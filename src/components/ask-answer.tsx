@@ -152,11 +152,7 @@ function Facts({ item, names }: { item: Item; names: Names }) {
     );
   }
   if (item.kind === "task") {
-    return (
-      <>
-        <p>{`Status: ${item.done ? "done" : "open"}${item.who ? ` · Owner: ${item.who}` : ""}`}</p>
-      </>
-    );
+    return <p>{`Status: ${item.done ? "done" : "open"}${item.who ? ` · Owner: ${item.who}` : ""}`}</p>;
   }
   if (item.kind === "presence") return null;
   const person = item.memberId === null ? null : nameOf(names, item.memberId);

@@ -62,7 +62,7 @@ export function TimeSpent({ s, sprintId, name, unit }: { s: Snapshot; sprintId: 
     <Panel
       title={
         <>
-          Where the time went: {name}
+          Where the time went: <bdi className="normal-case tracking-normal">{name}</bdi>
           <SourceMark from="jira" />
         </>
       }

@@ -111,30 +111,35 @@ export function Palette({
         <kbd className="rounded border border-side-dim/40 px-1.5 text-xs text-side-dim max-sm:hidden">Ctrl K</kbd>
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Ask Shlomi" bare>
-        <div className="pr-10">
-          <input
-            ref={(el) => {
-              // The dialog focuses the first element with autofocus when it opens.
-              el?.setAttribute("autofocus", "");
-            }}
-            type="text"
-            role="combobox"
-            aria-expanded="true"
-            aria-autocomplete="list"
-            aria-controls={`${base}-list`}
-            aria-activedescendant={active ? `${base}-${index}` : undefined}
-            aria-label="Ask Shlomi"
-            dir="auto"
-            autoComplete="off"
-            placeholder="Search or ask"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setIndex(0);
-            }}
-            onKeyDown={onKey}
-            className={inputClass}
-          />
+        <div
+          data-ask-band
+          className="-mx-4 -mt-4 rounded-t-[10px] bg-side px-4 py-3 text-side-ink sm:-mx-5 sm:-mt-5 sm:px-5"
+        >
+          <div className="pr-10">
+            <input
+              ref={(el) => {
+                // The dialog focuses the first element with autofocus when it opens.
+                el?.setAttribute("autofocus", "");
+              }}
+              type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              aria-controls={`${base}-list`}
+              aria-activedescendant={active ? `${base}-${index}` : undefined}
+              aria-label="Ask Shlomi"
+              dir="auto"
+              autoComplete="off"
+              placeholder="Search or ask"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setIndex(0);
+              }}
+              onKeyDown={onKey}
+              className={inputClass}
+            />
+          </div>
         </div>
         {list.length > 0 && (
           <div

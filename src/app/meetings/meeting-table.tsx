@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Empty } from "@/components/ui";
+import { Empty, labelClass, statusClass } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { MeetingRow } from "@/lib/meetings/store";
 import { matches, picked } from "./filter";
@@ -41,10 +41,10 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
         <>
           <div className="overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
             <table className="w-full min-w-[40rem] border-collapse text-start">
-              <thead>
-                <tr className="border-b border-line text-sm text-dim">
+              <thead className={labelClass}>
+                <tr className="border-b border-line">
                   {["Name", "Kind", "Date", "Length", "What is next"].map((h) => (
-                    <th key={h} scope="col" className="px-4 py-2 text-start font-medium">
+                    <th key={h} scope="col" className="px-4 py-2 text-start">
                       {h}
                     </th>
                   ))}
@@ -65,9 +65,7 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
                     <td className="whitespace-nowrap px-4 py-3">{formatDay(m.day, FULL)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-dim">{m.seconds ? length(m.seconds) : ""}</td>
                     <td className="px-4 py-3">
-                      {NEXT[m.next] && (
-                        <span className="rounded-sm bg-warn-soft px-2 leading-[1.6]">{NEXT[m.next]}</span>
-                      )}
+                      {NEXT[m.next] && <span className={`${statusClass} bg-brand/10 text-brand`}>{NEXT[m.next]}</span>}
                     </td>
                   </tr>
                 ))}

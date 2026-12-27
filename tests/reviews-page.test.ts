@@ -532,7 +532,7 @@ describe("Reviews page", () => {
 
   it("shows the Per ticket figure as a dash, and the page renders, with no Jira data", async () => {
     const html = await page();
-    expect(html).toMatch(/Per ticket[\s\S]*?<p class="text-4xl font-medium tabular-nums">–<\/p>/);
+    expect(html).toMatch(/Per ticket[\s\S]*?<p class="text-4xl font-extrabold tracking-tight tabular-nums">–<\/p>/);
   });
 
   it("says No comparison, and shows no arrow, when there is no earlier data", async () => {
@@ -693,7 +693,9 @@ describe("Reviews page with sample data", () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(html).toMatch(/Week of [^<"]+: [^<"]+ median to first review, \d+ pull requests?/);
     expect(html).toMatch(/Week of [^<"]+: [^<"]+ median from dev start to done, \d+ tickets?/);
-    expect(html).toMatch(/Per ticket[\s\S]*?<p class="text-4xl font-medium tabular-nums">\d+(\.\d)? days<\/p>/);
+    expect(html).toMatch(
+      /Per ticket[\s\S]*?<p class="text-4xl font-extrabold tracking-tight tabular-nums">\d+(\.\d)? days<\/p>/,
+    );
     expect(html).toMatch(/<th scope="row"/);
   });
 

@@ -68,7 +68,8 @@ function Found({ words, only }: { words: string; only?: number[] }) {
     <Panel
       title={
         <>
-          {hits.length ? "" : only ? "No match for " : "Nobody said "}“<bdi>{words}</bdi>”
+          {hits.length ? "" : only ? "No match for " : "Nobody said "}“
+          <bdi className="normal-case tracking-normal">{words}</bdi>”
         </>
       }
       note={hits.length === 50 ? "The 50 most recent places." : undefined}

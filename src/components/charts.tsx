@@ -5,7 +5,7 @@ import { formatDay, formatDays } from "@/lib/dates";
 import { amount, type Unit } from "@/lib/metrics";
 import type { IssueFlow, SizeRow, WeekPoint } from "@/lib/types";
 import { type From, reviewFrom, SourceMark } from "./source";
-import { Info } from "./ui";
+import { Info, labelClass } from "./ui";
 
 export function Legend({ items }: { items: [swatch: string, label: string][] }) {
   return (
@@ -215,16 +215,16 @@ export function FinishedTable({
   return (
     <div className="relative overflow-x-auto">
       <table className="w-full min-w-[560px] text-sm">
-        <thead className="text-left text-dim">
+        <thead className={`${labelClass} text-left`}>
           <tr className="border-b border-line">
-            <th className="whitespace-nowrap py-2 pr-3 font-medium">
+            <th className="whitespace-nowrap py-2 pr-3">
               Ticket
               <SourceMark from="jira" />
             </th>
-            {names && <th className="py-2 pr-3 font-medium">Person</th>}
-            <th className="py-2 font-medium">Finished</th>
+            {names && <th className="py-2 pr-3">Person</th>}
+            <th className="py-2">Finished</th>
             {[...(size ? [size] : []), "Dev", "Review", "Cycle"].map((h) => (
-              <th key={h} className="whitespace-nowrap py-2 pl-3 text-right font-medium">
+              <th key={h} className="whitespace-nowrap py-2 pl-3 text-right">
                 {h}
                 {(h === "Dev" || h === "Review") && from[h] === "both" && <SourceMark from="github" />}
               </th>

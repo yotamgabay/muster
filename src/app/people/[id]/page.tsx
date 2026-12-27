@@ -19,6 +19,7 @@ import {
   Chip,
   Empty,
   Figure,
+  figureClass,
   Info,
   Initials,
   Note,
@@ -234,7 +235,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             {x.label}
                             <SourceMark from={x.from} />
                           </span>
-                          <span className="text-3xl font-medium tabular-nums">{formatDays(x.d.median)}</span>
+                          <span className={`text-3xl ${figureClass}`}>{formatDays(x.d.median)}</span>
                           {x.d.n > 0 && (
                             <span className="col-span-2 text-sm text-dim">
                               85% within {formatDays(x.d.p85)},{" "}
@@ -271,7 +272,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             {label}
                             <SourceMark from={from} />
                           </dt>
-                          <dd className="text-3xl font-medium tabular-nums">{value}</dd>
+                          <dd className={`text-3xl ${figureClass}`}>{value}</dd>
                           {value !== "–" && (
                             <dd className="col-span-2 text-sm text-dim">
                               Team median {team}
