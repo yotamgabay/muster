@@ -220,7 +220,11 @@ export function AskPanel({
               {recording && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {/* The same target as the palette: the sample team goes to Settings, not to a recording. */}
-                  <button type="button" onClick={() => go(recording)} className="rounded-md bg-ink px-3 py-1 text-panel">
+                  <button
+                    type="button"
+                    onClick={() => go(recording)}
+                    className="rounded-md bg-ink px-3 py-1 text-panel"
+                  >
                     Go to recording
                   </button>
                   <span className="text-xs text-dim">{recording.hint}</span>

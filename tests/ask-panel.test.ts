@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/ask/route";
 import { AskAnswer, noteSentence } from "@/components/ask-answer";
-import { type Answer, type AnswerData, type Item as AskItem, parseQuery, type View, VIEWS, WHATS } from "@/lib/ask";
+import { type Answer, type AnswerData, type Item as AskItem, parseQuery, VIEWS, type View, WHATS } from "@/lib/ask";
 import {
   type Chips,
   DEFAULT_CHIPS,
@@ -11,9 +11,9 @@ import {
   filtersFor,
   fix,
   PERIODS,
-  type Response,
   parseChips,
   periodFor,
+  type Response,
   respond,
   viewsFor,
 } from "@/lib/ask-panel";
