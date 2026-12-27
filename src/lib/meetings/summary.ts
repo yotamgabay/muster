@@ -5,8 +5,8 @@ import type { MeetingKind, MeetingLine, MeetingPoint } from "../types";
 import { type Asker, asker, isRemote } from "./models";
 import { ModelError } from "./ollama";
 import {
-  failJob,
   FIX_FROM,
+  failJob,
   finishJob,
   fixLines,
   savedParts,
