@@ -287,6 +287,8 @@ export interface MemberStats {
   /** PR ready for review (else opened) -> first review by someone else at or after that */
   firstReview: Dist;
   mergedPulls: number;
+  /** Merged pull requests in the range that have activity read from GitHub. */
+  readPulls: number;
   medianPullSize: number | null;
   availableDays: number;
   /** donePoints / availableDays; null when there is not enough data */

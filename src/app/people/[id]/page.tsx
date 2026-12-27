@@ -77,6 +77,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
+  // Nothing read at all, or this person's merged pull requests are all unread: either way there is no review data.
+  const noReviewData = activity.length === 0 || (me.mergedPulls > 0 && me.readPulls === 0);
   const durations: { label: string; d: Dist; team: number | null; from: From }[] = (
     [
       ["Dev time", "devDays", me.dev, reviewFrom(teamDone, "devDays")],
@@ -198,7 +200,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             85% within {formatDays(x.d.p85)},{" "}
                             {x.d.n < 5 ? (
                               <strong className="font-medium text-ink">
-                                {x.label === "First review" && activity.length === 0 ? (
+                                {x.label === "First review" && noReviewData ? (
                                   "No review data"
                                 ) : (
                                   <>

@@ -1,0 +1,123 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { PullActivity, PullRequest } from "@/lib/types";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", () => ({
+  notFound: () => {},
+  useRouter: () => ({ push() {}, replace() {}, refresh() {} }),
+  usePathname: () => "/people/1",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
+// The First review row sits inside the "All statistics" dialog, which renders nothing while closed.
+vi.mock("@/components/dialog-button", () => ({ DialogButton: ({ children }: { children: ReactNode }) => children }));
+
+const at = (d: number, h = 9) => new Date(2026, 0, d, h).toISOString();
+const dir = mkdtempSync(join(tmpdir(), "muster-person-review-data-"));
+let db: typeof import("@/lib/db");
+let Page: typeof import("@/app/people/[id]/page").default;
+let ana: number;
+let ben: number;
+
+beforeAll(async () => {
+  process.env.MUSTER_DATA_DIR = dir;
+  db = await import("@/lib/db");
+  Page = (await import("@/app/people/[id]/page")).default;
+  db.setMode("live");
+  ana = db.saveMember({
+    name: "Ana",
+    role: "",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: "j1",
+    githubLogin: "ana",
+    active: true,
+  });
+  ben = db.saveMember({
+    name: "Ben",
+    role: "",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: null,
+    githubLogin: "ben",
+    active: true,
+  });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 0, 20, 10));
+  db.saveJira({
+    issues: [
+      {
+        key: "A-1",
+        summary: "Thing",
+        type: "Story",
+        status: "Done",
+        statusCategory: "done",
+        assigneeId: "j1",
+        points: 1,
+        createdAt: at(5),
+        resolvedAt: at(14),
+        sprintId: null,
+        url: "",
+      },
+    ],
+    transitions: [],
+    sprints: [],
+    users: [],
+  });
+});
+afterAll(() => {
+  vi.useRealTimers();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const pull = (number: number, author: string): PullRequest => ({
+  id: `acme/app#${number}`,
+  repo: "acme/app",
+  number,
+  title: `Change ${number}`,
+  author,
+  createdAt: at(12),
+  firstReviewAt: null,
+  mergedAt: at(15),
+  closedAt: at(15),
+  additions: 4,
+  deletions: 1,
+  draft: false,
+  issueKey: null,
+  url: "",
+});
+const read = (number: number): PullActivity => ({
+  pullId: `acme/app#${number}`,
+  readyAt: at(12),
+  requests: [],
+  reviews: [],
+  comments: [],
+  commits: [],
+});
+
+const render = async (id: number) => {
+  const page = await Page({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve({}) });
+  // React puts comment markers between adjacent text pieces, such as "None" and "reviewed".
+  return renderToStaticMarkup(page).replace(/<!-- -->/g, "");
+};
+
+describe("person page: first review when pull requests are unread", () => {
+  it("says there is no review data when this person's merged pull requests have no activity", async () => {
+    db.saveGithub({ pulls: [pull(1, "ana"), pull(2, "ben")], users: [], activity: [read(2)] });
+    const html = await render(ana);
+    expect(html).toContain("No review data");
+    expect(html).not.toContain("None reviewed");
+  });
+
+  it("keeps None reviewed when this person's pull requests were read and nobody reviewed them", async () => {
+    db.saveGithub({ pulls: [pull(1, "ana"), pull(2, "ben")], users: [], activity: [read(1), read(2)] });
+    const html = await render(ana);
+    expect(html).toContain("None reviewed");
+    expect(html).not.toContain("No review data");
+  });
+});

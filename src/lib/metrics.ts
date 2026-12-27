@@ -464,6 +464,7 @@ export function memberStats(
         }),
       ),
       mergedPulls: pulls.length,
+      readPulls: pulls.filter((p) => byPull.has(p.id)).length,
       medianPullSize: dist(pulls.map((p) => p.additions + p.deletions)).median,
       availableDays,
       pointsPerDay: estimated >= 3 && availableDays >= 5 ? donePoints / availableDays : null,
