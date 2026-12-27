@@ -174,11 +174,12 @@ export function nameVoice(id: number, who: { member: Member } | { name: string }
     const changed = Number(updated.changes) > 0;
     // A typed name is someone outside the team, so nothing is learnt of their voice. Clearing a name keeps it.
     if (changed && memberId === null && name) d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(id);
-    // Notes from a summary that broke off still name the old voice. Word corrections stay: they do not depend on names.
-    d.prepare("DELETE FROM summary_part WHERE meetingId = (SELECT meetingId FROM voice WHERE id=?) AND n < ?").run(
-      id,
-      FIX_FROM,
-    );
+    // Notes from a summary that broke off still name the old voice. A running summary keeps its notes: it still adds to
+    // them. Word corrections stay: they do not depend on names.
+    d.prepare(
+      `DELETE FROM summary_part WHERE meetingId = (SELECT meetingId FROM voice WHERE id=?) AND n < ?
+       AND NOT EXISTS (SELECT 1 FROM summary_job WHERE meetingId = summary_part.meetingId AND state='running' AND runner=?)`,
+    ).run(id, FIX_FROM, RUNNER);
     return changed;
   });
 }
