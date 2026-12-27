@@ -85,6 +85,14 @@ describe("meeting direction", () => {
     expect(ltr).toContain('<ul dir="ltr"');
   });
 
+  it("names a said-at link by the text it shows, so speech control can reach it", () => {
+    const rows = [{ id: 1, text: HEBREW, who: "", done: false, source: { href: "#l3", time: "0:39" } }];
+    const html = renderToStaticMarkup(createElement(Points, { rows, tick: false, remove: false, dir: "rtl" }));
+    const link = html.match(/<a href="#l3"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
+    expect(link).toContain(">Said at 0:39</a>");
+    expect(link).not.toContain("aria-label");
+  });
+
   it("leaves panel and headings left to right, and only the meeting's lines follow Hebrew", () => {
     open({ todos: [point({ id: 1, meetingId: 1, text: HEBREW })] });
     const html = render();
