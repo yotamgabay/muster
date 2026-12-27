@@ -18,7 +18,7 @@ export function Notes({ memberId, notes, mode }: { memberId: number; notes: Note
         setError(r.ok ? "" : r.message);
         if (r.ok) after?.();
       } catch {
-        setError("Not saved. Is Muster still running?");
+        setError("Not saved. Is Troop still running?");
       }
     });
   const add = (e: FormEvent) => {

@@ -693,7 +693,7 @@ function loadSherpa(): Sherpa {
   try {
     return createRequire(import.meta.url)("sherpa-onnx-node");
   } catch {
-    throw new Told("The speech engine is missing. Install Muster again, or run npm install if you run it from source.");
+    throw new Told("The speech engine is missing. Install Troop again, or run npm install if you run it from source.");
   }
 }
 async function main([file, dir, people, threadCount, model]: string[], live: boolean) {
@@ -785,13 +785,13 @@ function fail(e: unknown) {
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  // Muster was closed: nobody is left to hear the answer.
+  // Troop was closed: nobody is left to hear the answer.
   process.stdout.on("error", () => process.exit(1));
   const args = process.argv.slice(2);
   const job = args[0] === "--words" ? "words" : args[0] === "--voices" ? "voices" : null;
   const live = args[0] === "--live";
   const said = args[0] === "--say";
-  // While recording, this waits for hours. It must not outlive Muster.
+  // While recording, this waits for hours. It must not outlive Troop.
   if (live) process.stdin.on("end", () => process.exit(1)).resume();
   const run = said ? say(args.slice(1)) : job ? help(job, args.slice(1)) : main(live ? args.slice(1) : args, live);
   run.then(() => (live || said) && process.exit(0), fail);

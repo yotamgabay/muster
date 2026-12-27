@@ -5,7 +5,7 @@ const config: NextConfig = {
   ...(process.env.MUSTER_RELEASE ? { output: "standalone" as const, outputFileTracingRoot: process.cwd() } : {}),
   devIndicators: false,
   experimental: {
-    // Load a page when it is first opened, so Muster stays small on a work laptop.
+    // Load a page when it is first opened, so Troop stays small on a work laptop.
     preloadEntriesOnStart: false,
     // A two-hour transcript in Hebrew is larger than the default 1 MB.
     serverActions: { bodySizeLimit: "8mb" },

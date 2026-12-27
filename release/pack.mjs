@@ -1,5 +1,5 @@
 /**
- * Packs a finished `MUSTER_RELEASE=1 npm run build` into the archive that Muster installs:
+ * Packs a finished `MUSTER_RELEASE=1 npm run build` into the archive that Troop installs:
  *
  *   node release/pack.mjs <build number>
  *

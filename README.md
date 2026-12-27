@@ -1,4 +1,4 @@
-<h1><img src="src/app/icon.svg" width="36" alt="" align="top"> Muster</h1>
+<h1><img src="src/app/icon.svg" width="36" alt="" align="top"> Troop</h1>
 
 A local control plane for software team leads. Open it, glance at it, and know who is in, whether the sprint is on track and what needs you.
 
@@ -7,7 +7,7 @@ A local control plane for software team leads. Open it, glance at it, and know w
   <img src="docs/today-light.png" alt="The Today page: who is in, whether the sprint is on track, and what needs the lead">
 </picture>
 
-Muster runs on your own computer. It reads Jira Cloud and GitHub (including GitHub Enterprise), keeps everything in local files, and never writes to either service.
+Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHub Enterprise), keeps everything in local files, and never writes to either service.
 
 ## What it does
 
@@ -31,16 +31,18 @@ The people and tickets in these pictures are invented.
 
 ## Quick start
 
-Download the archive for your system from the [latest release](https://github.com/yotamgabay/muster/releases/latest): `muster-win-x64.tar.gz` on Windows, `muster-linux-x64.tar.gz` on Linux. Unpack it where you want Muster to live. Windows 10 and later include `tar`.
+Download the archive for your system from the [latest release](https://github.com/yotamgabay/muster/releases/latest): `muster-win-x64.tar.gz` on Windows, `muster-linux-x64.tar.gz` on Linux. Unpack it where you want Troop to live. Windows 10 and later include `tar`.
 
 - **Windows:** `tar -xzf muster-win-x64.tar.gz`, then double-click `muster\start.cmd`.
 - **Linux:** `tar -xzf muster-linux-x64.tar.gz`, then run `./muster/start.sh`.
 
-Open <http://localhost:4747>. Muster starts with an invented sample team, so you can look around before connecting anything.
+Files and folders keep the old name, `muster`.
 
-Muster checks for new releases a few times a day. When one is out, the top bar shows **Update**; **Settings > Updates** shows the version in use and checks on demand. An update never touches your data, and a new version that does not start brings the previous one back.
+Open <http://localhost:4747>. Troop starts with an invented sample team, so you can look around before connecting anything.
 
-If you already used Muster from source, copy your `data` folder into the `muster` folder before the first start, so your meetings and connections come with you.
+Troop checks for new releases a few times a day. When one is out, the top bar shows **Update**; **Settings > Updates** shows the version in use and checks on demand. An update never touches your data, and a new version that does not start brings the previous one back.
+
+If you already used Troop from source, copy your `data` folder into the `muster` folder before the first start, so your meetings and connections come with you.
 
 ## From source
 
@@ -70,7 +72,7 @@ Open **Settings** and choose **My own data**. Your data and the sample team are 
 
 ### GitHub and GitHub Enterprise
 
-Muster can use the [GitHub CLI](https://cli.github.com) you are already signed in to, so it doesn't need a token of its own.
+Troop can use the [GitHub CLI](https://cli.github.com) you are already signed in to, so it doesn't need a token of its own.
 
 1. Sign in once:
 
@@ -86,7 +88,7 @@ When both are connected, choose **Sync now** to bring in the work. After that, *
 
 ### Link your team
 
-In **Team**, choose **Manage team** to add people and link each one to their Jira and GitHub accounts. Muster suggests matches by name.
+In **Team**, choose **Manage team** to add people and link each one to their Jira and GitHub accounts. Troop suggests matches by name.
 
 Give people a group if you lead more than one team, and Today shows a count for each.
 
@@ -94,11 +96,11 @@ Work is matched when a pull request's branch, title or description contains the 
 
 ## Meetings
 
-Muster records a retro or planning, writes down who said what, and turns it into a summary, a to-do list and suggested changes. It is made for Hebrew meetings with English terms and one microphone in the room.
+Troop records a retro or planning, writes down who said what, and turns it into a summary, a to-do list and suggested changes. It is made for Hebrew meetings with English terms and one microphone in the room.
 
-1. In **Meetings**, choose **New meeting**, say how many people will talk and choose **Record**. Tell them that you are recording. What earlier meetings left open is under **Open items**, so you can go through it together. You can keep using Muster meanwhile, in the same tab.
-2. Choose **Finish**. Muster writes the transcript while you talk and shows the latest words at once, so after Finish it usually needs only a few more minutes. An uploaded file takes longer. By default Muster uses the fast words model, which is about 10 times faster than **Most accurate** (Whisper, about 30 minutes for an hour of recording on 4 cores, and about 2 GB of free memory). The fast one is **less accurate than Whisper**; to switch, choose **Settings > Meetings > Words in transcripts**. Only the chosen words model is downloaded: Fast is 0.65 GB from github.com, Most accurate about 1 GB from huggingface.co. The smaller models for the live words and the voices, about 0.1 GB, always come from huggingface.co. The first transcript has to wait for these downloads, one time only.
-3. Give each voice a name. **Listen** plays what they said. Muster keeps voice prints from your recordings, on this computer only. Once you name a voice as a team member, later meetings suggest the name of a voice that sounds the same; one click confirms or removes it. Deleting a meeting or a team member also removes their prints, and **Settings > Meetings > Remembered voices** lists and deletes them.
+1. In **Meetings**, choose **New meeting**, say how many people will talk and choose **Record**. Tell them that you are recording. What earlier meetings left open is under **Open items**, so you can go through it together. You can keep using Troop meanwhile, in the same tab.
+2. Choose **Finish**. Troop writes the transcript while you talk and shows the latest words at once, so after Finish it usually needs only a few more minutes. An uploaded file takes longer. By default Troop uses the fast words model, which is about 10 times faster than **Most accurate** (Whisper, about 30 minutes for an hour of recording on 4 cores, and about 2 GB of free memory). The fast one is **less accurate than Whisper**; to switch, choose **Settings > Meetings > Words in transcripts**. Only the chosen words model is downloaded: Fast is 0.65 GB from github.com, Most accurate about 1 GB from huggingface.co. The smaller models for the live words and the voices, about 0.1 GB, always come from huggingface.co. The first transcript has to wait for these downloads, one time only.
+3. Give each voice a name. **Listen** plays what they said. Troop keeps voice prints from your recordings, on this computer only. Once you name a voice as a team member, later meetings suggest the name of a voice that sounds the same; one click confirms or removes it. Deleting a meeting or a team member also removes their prints, and **Settings > Meetings > Remembered voices** lists and deletes them.
 4. Choose **Write the summary**. Connect your LiteLLM server under **Settings** first. Any model that writes text will do; it does not need to understand speech.
 
 Choose **With other teams** as the kind for a meeting with product or another lead. Its summary says what the sides agreed on and which questions are still open, instead of what your team should change. While you record one, only points from earlier meetings with other teams are listed. You can change the kind later under **Change this meeting**.
@@ -122,7 +124,7 @@ The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/par
 
 - Everything is stored in `data/`, which git ignores. Set `MUSTER_DATA_DIR` to keep it elsewhere.
 - The files hold your tokens, 1:1 notes, meeting recordings and transcripts, and people's sick days. They are **not encrypted**, but only your user account can read them.
-- Muster has **no login**, so it only listens on your own computer. Don't put it on a network without adding authentication in front of it.
+- Troop has **no login**, so it only listens on your own computer. Don't put it on a network without adding authentication in front of it.
 
 ## How the numbers work
 
@@ -136,7 +138,7 @@ The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/par
 
 Durations are in working days. Weekends, team holidays and the person's own days off don't count.
 
-These numbers describe how work flows, not how good someone is. They can't see harder tasks, mentoring or reviews done for others, so Muster shows how much data is behind them and has no overall score or ranking.
+These numbers describe how work flows, not how good someone is. They can't see harder tasks, mentoring or reviews done for others, so Troop shows how much data is behind them and has no overall score or ranking.
 
 ## Development
 

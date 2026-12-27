@@ -1,7 +1,7 @@
 import { checkGithubForm, checkLlm, checkLlmModel, checkUpdate } from "@/app/settings/check";
 
 /**
- * Checks GitHub, LiteLLM, a model name typed for LiteLLM or the newest Muster build from Muster's own page. A check can
+ * Checks GitHub, LiteLLM, a model name typed for LiteLLM or the newest Troop build from Troop's own page. A check can
  * wait minutes on a server that does not answer, and a server action waits its turn behind the others in the tab, so
  * every save would wait too. A route handler gets no origin check from Next, so the Origin is checked here. Nothing is
  * saved here, except a model name that works.

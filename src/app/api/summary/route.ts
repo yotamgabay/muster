@@ -1,7 +1,7 @@
 import { startSummary } from "@/app/meetings/start-summary";
 
 /**
- * Starts a summary from Muster's own page. Writing one waits for LiteLLM to list its models, and a server action waits
+ * Starts a summary from Troop's own page. Writing one waits for LiteLLM to list its models, and a server action waits
  * its turn behind the others in the tab, so every save would wait too. A route handler gets no origin check from
  * Next, so the Origin is checked here.
  */

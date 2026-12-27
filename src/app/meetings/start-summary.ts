@@ -12,7 +12,7 @@ const done = (message = ""): Result => {
 };
 const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 const GONE = "That meeting no longer exists.";
-const STALE = "Muster now shows other data than this page. Reload the page.";
+const STALE = "Troop now shows other data than this page. Reload the page.";
 
 /**
  * Starts a summary from api/summary, not a server action: writing one waits for LiteLLM to list its models, and a

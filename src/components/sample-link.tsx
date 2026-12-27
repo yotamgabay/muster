@@ -22,7 +22,7 @@ export function SampleLinkDialog() {
     const show = () => setTimeout(() => setOpen(true), 0);
     document.addEventListener("click", click);
     window.addEventListener(SAMPLE_EVENT, show);
-    // A middle or modified click opens a new Muster tab with the hash, so the dialog opens there instead.
+    // A middle or modified click opens a new Troop tab with the hash, so the dialog opens there instead.
     if (window.location.hash === SAMPLE_HREF) {
       setOpen(true);
       history.replaceState(null, "", window.location.pathname + window.location.search);

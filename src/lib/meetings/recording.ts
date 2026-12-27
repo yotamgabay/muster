@@ -93,7 +93,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
     {
       cwd: root,
       env: { ...process.env, NODE_OPTIONS: "", NODE_USE_ENV_PROXY: "1" },
-      // The open input tells a worker that waits for a recording that Muster is still there.
+      // The open input tells a worker that waits for a recording that Troop is still there.
       stdio: [live ? "pipe" : "ignore", "pipe", "ignore"],
     },
   );

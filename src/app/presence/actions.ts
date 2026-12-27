@@ -10,7 +10,7 @@ type Cell = { memberId: number; day: string };
 
 const MAX = 400;
 const fail = (error: string): Result => ({ ok: false, error });
-const STALE = "Muster now shows other data than this page. Reload the page.";
+const STALE = "Troop now shows other data than this page. Reload the page.";
 const isStatus = (v: unknown): v is PresenceStatus | null => v === null || (PRESENCE as readonly unknown[]).includes(v);
 const memberIds = () => new Set(listMembers().map((m) => m.id));
 

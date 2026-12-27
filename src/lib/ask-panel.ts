@@ -147,7 +147,7 @@ export function periodFor(period: Period, snapshot: Snapshot, now: Date): { star
 
 /** One part of an answer: the system it comes from, and the answer. */
 export interface Part {
-  source: "Jira" | "GitHub" | "Muster";
+  source: "Jira" | "GitHub" | "Troop";
   answer: Answer;
 }
 
@@ -167,9 +167,9 @@ const SOURCE: Record<What, Part["source"]> = {
   tickets: "Jira",
   pulls: "GitHub",
   reviews: "GitHub",
-  presence: "Muster",
-  meetings: "Muster",
-  tasks: "Muster",
+  presence: "Troop",
+  meetings: "Troop",
+  tasks: "Troop",
 };
 
 /** The states and quiet flag for one subject, from the chosen filter. */
@@ -216,7 +216,7 @@ export function respond(input: Chips, data: AnswerData, now: Date): Response | {
     parts.push({ source: SOURCE[w.what], answer: answer(checked.query, data, now) });
   }
 
-  // The start of history Muster has kept, for every part that is missing earlier days; a clamped start is one too.
+  // The start of history Troop has kept, for every part that is missing earlier days; a clamped start is one too.
   const kept = parts.flatMap((p) =>
     p.answer.notes.flatMap((n) => (n.code === "partialHistory" && n.since ? [n.since] : [])),
   );

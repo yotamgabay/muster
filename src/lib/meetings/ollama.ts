@@ -26,7 +26,7 @@ function call(path: string, body: object | null, timeout: number, signal?: Abort
           try {
             resolve(JSON.parse(text));
           } catch {
-            reject(new ModelError("Ollama gave an answer Muster could not read."));
+            reject(new ModelError("Ollama gave an answer Troop could not read."));
           }
         });
       },
@@ -80,6 +80,6 @@ export async function ask(o: {
     o.signal,
   )) as { message?: { content?: unknown } };
   const content = reply.message?.content;
-  if (typeof content !== "string") throw new ModelError("Ollama gave an answer Muster could not read.");
+  if (typeof content !== "string") throw new ModelError("Ollama gave an answer Troop could not read.");
   return JSON.parse(content);
 }

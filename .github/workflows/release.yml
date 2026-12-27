@@ -75,4 +75,4 @@ jobs:
           gh release create "$BUILD" \
             out/muster-linux-x64.tar.gz out/muster-linux-x64.tar.gz.sha256 \
             out/muster-win-x64.tar.gz out/muster-win-x64.tar.gz.sha256 \
-            --target "$GITHUB_SHA" --title "Muster version ${{ github.run_number }}" --latest
+            --target "$GITHUB_SHA" --title "Troop version ${{ github.run_number }}" --latest
