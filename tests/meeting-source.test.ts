@@ -94,7 +94,12 @@ describe("naming while the transcript is written again", () => {
     const add = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === AddPoint)!;
     const values = (add.props.choices as { value: string }[]).map((c) => c.value);
     expect(values.filter((v) => v.startsWith("v"))).toEqual([]);
-    expect(values).toEqual(db.listMembers().filter((m) => m.active).map((m) => `m${m.id}`));
+    expect(values).toEqual(
+      db
+        .listMembers()
+        .filter((m) => m.active)
+        .map((m) => `m${m.id}`),
+    );
 
     store.deleteMeeting(id);
     db.deleteMember(noor);
