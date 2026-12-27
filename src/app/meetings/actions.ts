@@ -203,6 +203,15 @@ export async function confirmVoice(voiceId: unknown, from: unknown): Promise<Res
   if (store.writingVoice(voiceId)) return fail("The transcript is being written. Name the voices when it is done.");
   return store.confirmVoice(voiceId) ? done() : fail("That suggestion is no longer there. Reload the page.");
 }
+/** The lead does not agree with a name Muster suggested. A name confirmed or typed since the page was drawn stays. */
+export async function removeSuggestion(voiceId: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(voiceId)) return fail("That voice no longer exists.");
+  if (store.writingVoice(voiceId)) return fail("The transcript is being written. Name the voices when it is done.");
+  return store.nameVoice(voiceId, { name: "" }, true)
+    ? done()
+    : fail("That suggestion is no longer there. Reload the page.");
+}
 
 /**
  * A task can be given to one of the meeting's voices, or to an active team member; nothing else can.

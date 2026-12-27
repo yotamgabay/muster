@@ -165,22 +165,26 @@ export function deleteMeeting(id: number) {
 /**
  * The name is stored next to the link so the transcript still reads well after someone leaves the team.
  * False when no voice has that id, so an old page can be told so.
+ * `onlySuggested`: the change is made only while the voice is still a suggestion, in the same statement as the check.
  */
-export function nameVoice(id: number, who: { member: Member } | { name: string }): boolean {
+export function nameVoice(id: number, who: { member: Member } | { name: string }, onlySuggested = false): boolean {
   const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, who.name];
   const d = db();
   return tx(d, () => {
-    const updated = d.prepare("UPDATE voice SET memberId=?, name=?, suggested=0 WHERE id=?").run(memberId, name, id);
+    const updated = d
+      .prepare("UPDATE voice SET memberId=?, name=?, suggested=0 WHERE id=? AND (? = 0 OR suggested=1)")
+      .run(memberId, name, id, Number(onlySuggested));
     const changed = Number(updated.changes) > 0;
+    if (!changed) return false;
     // A typed name is someone outside the team, so nothing is learnt of their voice. Clearing a name keeps it.
-    if (changed && memberId === null && name) d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(id);
+    if (memberId === null && name) d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(id);
     // Notes from a summary that broke off still name the old voice. A running summary keeps its notes: it still adds to
     // them. Word corrections stay: they do not depend on names.
     d.prepare(
       `DELETE FROM summary_part WHERE meetingId = (SELECT meetingId FROM voice WHERE id=?) AND n < ?
        AND NOT EXISTS (SELECT 1 FROM summary_job WHERE meetingId = summary_part.meetingId AND state='running' AND runner=?)`,
     ).run(id, FIX_FROM, RUNNER);
-    return changed;
+    return true;
   });
 }
 /** The lead has checked a suggested name: it stays, and the voice's print counts from now on. False when there is no suggestion to confirm. */
