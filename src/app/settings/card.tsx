@@ -39,7 +39,7 @@ export function ConnectionCard({
   };
   return (
     <div id={id} className="h-full scroll-mt-8">
-      <Panel title={name} note={connected ? "Connected" : "Not connected"} className="h-full">
+      <Panel title={name} note={connected ? "Connected" : "Not connected"} className="flex h-full flex-col">
         {last !== undefined && (
           <p className="mb-4 text-sm break-words text-dim">
             {last ? (
@@ -52,7 +52,9 @@ export function ConnectionCard({
             )}
           </p>
         )}
-        <Button onClick={() => setOpen(true)}>{connected ? `Manage ${name}` : `Set up ${name}`}</Button>
+        <div className="mt-auto">
+          <Button onClick={() => setOpen(true)}>{connected ? `Manage ${name}` : `Set up ${name}`}</Button>
+        </div>
       </Panel>
       <Dialog open={open} onClose={close} title={name} keepMounted>
         {children}
