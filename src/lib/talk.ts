@@ -13,7 +13,12 @@ export const TRANSCRIBING = "You can't talk to Shlomi while a meeting is being t
 
 /** The pieces of one talk, end to end, cut at MAX_SECONDS. */
 export function join(pieces: Int16Array[]): Int16Array {
-  const out = new Int16Array(Math.min(MAX_SECONDS * RATE, pieces.reduce((n, p) => n + p.length, 0)));
+  const out = new Int16Array(
+    Math.min(
+      MAX_SECONDS * RATE,
+      pieces.reduce((n, p) => n + p.length, 0),
+    ),
+  );
   let at = 0;
   for (const piece of pieces) {
     if (at >= out.length) break;

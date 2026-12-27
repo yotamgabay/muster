@@ -3,13 +3,13 @@ import { EventEmitter } from "node:events";
 import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { PassThrough, Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { sayWords } from "@/worker/transcribe";
 import * as talk from "@/lib/talk";
+import { sayWords } from "@/worker/transcribe";
 
 // The worker is a child process here: spawn is replaced, so no speech model runs and no process is started.
 const mocks = vi.hoisted(() => ({ spawn: vi.fn(), replies: [] as (string | null)[] }));
@@ -69,7 +69,10 @@ beforeEach(() => {
 });
 
 /** Calls POST /api/talk. The Origin is this computer's unless `origin` says otherwise; `null` sends none. */
-async function post(body: Uint8Array, { origin = ORIGIN, signal }: { origin?: string | null; signal?: AbortSignal } = {}) {
+async function post(
+  body: Uint8Array,
+  { origin = ORIGIN, signal }: { origin?: string | null; signal?: AbortSignal } = {},
+) {
   const headers = new Headers({ host: "localhost:4747" });
   if (origin !== null) headers.set("origin", origin);
   // Imported here, so the data folder is set first.
