@@ -459,12 +459,12 @@ export function saveGithub(data: {
   const d = db();
   tx(d, () => {
     d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';"); // pull_activity cascades
-    // readyAt and clockFrom come from the activity when the snapshot loads, not the pull table, so they are left out here.
+    // readyAt, clockFrom and neverReady come from the activity when the snapshot loads, not the pull table, so they are left out here.
     upsert(
       d,
       "pull",
       ["id"],
-      data.pulls.map(({ readyAt: _readyAt, clockFrom: _clockFrom, ...p }) => p),
+      data.pulls.map(({ readyAt: _readyAt, clockFrom: _clockFrom, neverReady: _neverReady, ...p }) => p),
     );
     upsert(d, "directory", ["source", "id"], data.users);
     upsert(
@@ -491,10 +491,19 @@ export function loadSnapshot(): Snapshot {
     transitions: all("SELECT * FROM transition ORDER BY at"),
     pulls: sampled(all<PullRequest>("SELECT * FROM pull")).map((p) => {
       const a = activity.get(p.id);
-      // Without activity there is no ready time, so the stored first review stands.
-      if (!a) return { ...p, draft: !!p.draft };
+      // Without activity there is no ready time, so the stored first review stands. A draft then was never ready.
+      if (!a) return { ...p, draft: !!p.draft, ...(p.draft && !p.mergedAt && { neverReady: true }) };
       const { from, firstAt } = reviewClock(p, a);
-      return { ...p, draft: !!p.draft, readyAt: a.readyAt, clockFrom: from, firstReviewAt: firstAt };
+      // A pull opened ready and turned back into a draft has redrafts, so it was ready once.
+      const neverReady = !!p.draft && !p.mergedAt && !a.readyAt && !a.firstReadyAt && !a.redrafts?.length;
+      return {
+        ...p,
+        draft: !!p.draft,
+        readyAt: a.readyAt,
+        clockFrom: from,
+        firstReviewAt: firstAt,
+        ...(neverReady && { neverReady: true }),
+      };
     }),
     sprints: listSprints(),
     settings,

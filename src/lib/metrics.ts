@@ -337,7 +337,10 @@ function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
   const reviewAt =
     moves.find((t) => ix.review.has(norm(t.to)) && (!devStartedAt || byTime(t.at, devStartedAt) >= 0))?.at ?? null;
 
-  const opened = pulls[0]?.createdAt ?? reviewAt;
+  // Development is over when a pull request is first ready for review: draft days are still development.
+  const ready = pulls.filter((p) => !p.neverReady).map((p) => p.clockFrom ?? p.createdAt);
+  ready.sort(byTime);
+  const handedOver = pulls.length ? (ready[0] ?? null) : reviewAt;
   // With pull requests linked they alone time the review; the Jira statuses are the fallback.
   const reviewStarts = merged.map((p) => p.clockFrom ?? p.createdAt).sort(byTime);
   const [reviewFrom, reviewTo] = pulls.length ? [reviewStarts[0], lastMerged?.mergedAt] : [reviewAt, doneAt];
@@ -354,7 +357,7 @@ function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
       devStartedAt,
       doneAt,
       blockedSince,
-      devDays: devStartedAt && opened ? days(devStartedAt, opened) : null,
+      devDays: devStartedAt && handedOver ? days(devStartedAt, handedOver) : null,
       reviewDays: reviewFrom && reviewTo ? days(reviewFrom, reviewTo) : null,
       cycleDays: devStartedAt && doneAt ? days(devStartedAt, doneAt) : null,
     },

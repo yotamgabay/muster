@@ -128,7 +128,7 @@ The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/par
 
 | Number | Meaning |
 | --- | --- |
-| Development time | From the first move into a development status until the pull request opens. Without a linked pull request, until the first move into a review status |
+| Development time | From the first move into a development status until the pull request is ready for review, so draft time counts here. Without a linked pull request, until the first move into a review status |
 | Review time | From the pull request opening (for a draft, from when it is first marked ready) until it merges. Without a linked pull request, Jira's review status is used |
 | Ticket time | From the first move into a development status until done |
 | Capacity | Work finished per available day (points, days from your estimate field, or ticket counts), times the days that person is in during the sprint |
