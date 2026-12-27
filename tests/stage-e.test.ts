@@ -191,6 +191,15 @@ describe("TeamList embedded", () => {
     expect(out).toContain("Inactive");
     expect(out).toContain("Add from Jira");
     expect(out).toContain("Priya Shah");
+    expect(out).not.toContain("Who is on the team");
+    expect(out.slice(0, out.indexOf("Add member"))).not.toContain("<p");
+  });
+
+  it("has no explaining sentence on the page", () => {
+    const out = renderToStaticMarkup(createElement(TeamList, { members, directory, mode: "live" }));
+    expect(out).not.toContain("Who is on the team");
+    expect(out).toContain("Manage team");
+    expect(out).toContain("Add member");
   });
 });
 
