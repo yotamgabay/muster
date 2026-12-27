@@ -189,7 +189,7 @@ export function TeamTable({
                 </tr>
               )}
               {b.rows.map((r) => (
-                <tr key={r.member.id} className="border-b border-line last:border-0">
+                <tr key={r.member.id} className="border-b border-line last:border-0 [&:has(details[open])>td]:align-top">
                   <td className="whitespace-nowrap py-2 pr-3">
                     <Link
                       href={`/people/${r.member.id}`}
