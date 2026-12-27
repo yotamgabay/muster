@@ -259,7 +259,8 @@ describe("TeamList embedded", () => {
   });
 
   it("shows no active members with a link and no sentence", () => {
-    const out = renderToStaticMarkup(createElement(TeamList, { members: [members[1]], directory: [], mode: "live" }));
+    const inactiveOnly = members.filter((m) => !m.active);
+    const out = renderToStaticMarkup(createElement(TeamList, { members: inactiveOnly, directory: [], mode: "live" }));
     expect(out).toContain("No active members");
     expect(out).toContain('href="/settings"');
     expect(out).not.toContain("to add people from it");
