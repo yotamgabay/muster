@@ -81,7 +81,7 @@ describe("POST /api/check", () => {
     const pending = check(GITHUB);
     await vi.waitFor(() => expect(mocks.checkGithub).toHaveBeenCalledTimes(1));
     expect(await within(pending)).toBe("still waiting");
-    expect(await within(settings.saveWorkWeek(form({ day: "1" })))).toEqual({
+    expect(await within(settings.saveWorkWeek("live", form({ day: "1" })))).toEqual({
       ok: true,
       message: "Working week saved.",
     });
@@ -93,7 +93,7 @@ describe("POST /api/check", () => {
     const pending = check({ what: "update", force: "on" });
     await vi.waitFor(() => expect(mocks.latestBuild).toHaveBeenCalledTimes(1));
     expect(await within(pending)).toBe("still waiting");
-    expect(await within(settings.saveWorkWeek(form({ day: "3" })))).toEqual({
+    expect(await within(settings.saveWorkWeek("live", form({ day: "3" })))).toEqual({
       ok: true,
       message: "Working week saved.",
     });
@@ -107,7 +107,7 @@ describe("POST /api/check", () => {
     const pending = check({ what: "llm" });
     expect(await within(pending)).toBe("still waiting");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(await within(settings.saveWorkWeek(form({ day: "2" })))).toEqual({
+    expect(await within(settings.saveWorkWeek("live", form({ day: "2" })))).toEqual({
       ok: true,
       message: "Working week saved.",
     });

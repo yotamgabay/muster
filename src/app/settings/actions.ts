@@ -10,6 +10,7 @@ import { BAD_TOKEN, DEMO, githubAccess, list, repoList, text } from "./check";
 export type Result = { ok: boolean; message: string; saved?: boolean };
 
 const fail = (message: string): Result => ({ ok: false, message });
+const STALE = "Muster now shows other data than this page. Reload the page.";
 function done(message: string): Result {
   revalidatePath("/", "layout");
   return { ok: true, message };
@@ -89,7 +90,8 @@ export async function removeToken(source: unknown): Promise<Result> {
   return done("Token removed.");
 }
 
-export async function saveStages(form: FormData): Promise<Result> {
+export async function saveStages(page: unknown, form: FormData): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   const stages = ["devStatuses", "reviewStatuses", "doneStatuses", "blockedStatuses"].map((k) =>
     list(text(form, k), /,/),
   );
@@ -124,7 +126,8 @@ export async function saveStages(form: FormData): Promise<Result> {
   return done("Workflow stages saved.");
 }
 
-export async function saveWorkWeek(form: FormData): Promise<Result> {
+export async function saveWorkWeek(page: unknown, form: FormData): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   const raw = form instanceof FormData ? form.getAll("day") : [];
   if (!raw.every((d) => typeof d === "string" && /^[0-6]$/.test(d))) return fail("Choose days of the week.");
   const workWeek = [...new Set(raw.map(Number))].sort((a, b) => a - b);
@@ -134,7 +137,8 @@ export async function saveWorkWeek(form: FormData): Promise<Result> {
 }
 
 /** An unticked box sends nothing, so a missing field means off. */
-export async function saveHebrewHolidays(form: FormData): Promise<Result> {
+export async function saveHebrewHolidays(page: unknown, form: FormData): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   if (!(form instanceof FormData)) return fail("Choose whether to show Hebrew holidays.");
   const value = form.get("hebrewHolidays");
   if (value !== null && value !== "on") return fail("Choose whether to show Hebrew holidays.");
@@ -143,13 +147,15 @@ export async function saveHebrewHolidays(form: FormData): Promise<Result> {
 }
 
 /** Which model writes the words of a transcript. Anything else is refused and the old choice stays. */
-export async function saveWordsModel(value: unknown): Promise<Result> {
+export async function saveWordsModel(page: unknown, value: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   if (value !== "fast" && value !== "accurate") return fail("Choose the fast or the most accurate words model.");
   saveSettings({ wordsModel: value });
   return done("Saved.");
 }
 
-export async function addHoliday(form: FormData): Promise<Result> {
+export async function addHoliday(page: unknown, form: FormData): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   const day = text(form, "day"),
     name = text(form, "name");
   if (!isDay(day) || day < "2000-01-01" || day > "2100-12-31") return fail("Choose a date.");
@@ -158,13 +164,15 @@ export async function addHoliday(form: FormData): Promise<Result> {
   return done("Holiday saved.");
 }
 
-export async function removeHoliday(day: unknown): Promise<Result> {
+export async function removeHoliday(page: unknown, day: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   if (!isDay(day)) return fail("Unknown date.");
   setHoliday(day, null);
   return done("Holiday removed.");
 }
 
-export async function saveHistory(form: FormData): Promise<Result> {
+export async function saveHistory(page: unknown, form: FormData): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
   const historyDays = Number(text(form, "historyDays"));
   if (![30, 60, 90, 180].includes(historyDays)) return fail("Choose 30, 60, 90 or 180 days.");
   saveSettings({ historyDays });

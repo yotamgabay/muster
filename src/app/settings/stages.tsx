@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Field, inputClass } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import { saveStages } from "./actions";
 import { SaveForm } from "./form";
 
@@ -17,7 +18,7 @@ const split = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-export function StagesForm({ initial, seen }: { initial: Record<Key, string[]>; seen: string[] }) {
+export function StagesForm({ initial, seen, page }: { initial: Record<Key, string[]>; seen: string[]; page: Mode }) {
   const [values, setValues] = useState<Record<Key, string>>({
     devStatuses: initial.devStatuses.join(", "),
     reviewStatuses: initial.reviewStatuses.join(", "),
@@ -31,7 +32,7 @@ export function StagesForm({ initial, seen }: { initial: Record<Key, string[]>; 
   );
   const unused = seen.filter((s) => !used.has(s.toLowerCase()));
   return (
-    <SaveForm action={saveStages}>
+    <SaveForm action={saveStages.bind(null, page)}>
       <div className="space-y-4">
         {STAGES.map(([key, label]) => (
           <Field key={key} label={label} htmlFor={key}>
