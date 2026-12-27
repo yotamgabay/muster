@@ -229,7 +229,7 @@ describe("where the time went", () => {
     const html = renderToStaticMarkup(createElement(TimeSpent, { s, sprintId, name: "S7", unit: "days" }));
     expect(html.match(/Not started/g)).toHaveLength(1);
     expect(html).toContain("Done");
-    expect(html).toContain("In Progress");
+    expect(html).toContain("In progress");
   });
 });
 
