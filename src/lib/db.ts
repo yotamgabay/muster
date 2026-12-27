@@ -79,7 +79,6 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     chmodSync(file, 0o600); // holds API tokens and personal absence data
     d.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
     const hadMeetings = !!d.prepare("SELECT 1 FROM sqlite_master WHERE name='meeting'").get();
-    const hadActivity = !!d.prepare("SELECT 1 FROM sqlite_master WHERE name='pull_activity'").get();
     d.exec(SCHEMA);
     addGroupColumn(d);
     addPointOwnerColumns(d);
@@ -93,7 +92,8 @@ export function db(mode: Mode = getMode()): DatabaseSync {
       const conn: DatabaseSync = d;
       seedIfEmpty(conn);
       if (!hadMeetings) addSampleMeeting(conn);
-      if (!hadActivity) tx(conn, () => seedReviewActivity(conn));
+      // Sample files made before review activity existed get it too: seed whenever none is stored.
+      if (!conn.prepare("SELECT 1 FROM pull_activity LIMIT 1").get()) tx(conn, () => seedReviewActivity(conn));
     }
   }
   return d;
