@@ -77,6 +77,14 @@ const LITE = "litellm:team/chat";
 const LOCAL = "ollama:small:4b";
 const props = { meetingId: 1, job: null, preferred: "", again: false, unnamed: false, from: "live" as const };
 
+/** Replies are sent by hand, so the test decides which one arrives first. */
+function gate() {
+  const waiting = new Map<string, (r: Response) => void>();
+  vi.stubGlobal("fetch", (input: unknown) => new Promise<Response>((ok) => waiting.set(String(input), ok)));
+  return (url: string, body: Offer & { more?: boolean }) => waiting.get(url)!(Response.json(body));
+}
+const pause = () => new Promise((done) => setTimeout(done, 100));
+
 type Shown = { offer: Offer | null; onCheck: () => void; effects: (() => unknown)[] };
 function render(slots: unknown[]): Shown {
   hooks.slots = slots;
@@ -126,14 +134,6 @@ describe("LiteLLM answers with no model that writes", () => {
 });
 
 describe("replies that arrive out of order", () => {
-  /** Replies are sent by hand, so the test decides which one arrives first. */
-  function gate() {
-    const waiting = new Map<string, (r: Response) => void>();
-    vi.stubGlobal("fetch", (input: unknown) => new Promise<Response>((ok) => waiting.set(String(input), ok)));
-    return (url: string, body: Offer & { more?: boolean }) => waiting.get(url)!(Response.json(body));
-  }
-  const pause = () => new Promise((done) => setTimeout(done, 100));
-
   it("keeps the full list when a late local-only reply comes in", async () => {
     const reply = gate();
     const slots = mount();
