@@ -374,8 +374,7 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const kept = [...saved.keys()].filter((k) => k >= FIX_FROM).length;
   // Notes of parts that moved since the run that broke off are never used again, so they are dropped rather than counted.
   const stale = [...saved.keys()].filter(
-    (k) =>
-      k < FIX_FROM && !parts.some((p) => first(p) === k && JSON.parse(saved.get(k) ?? "null")?.to === p.at(-1)?.n),
+    (k) => k < FIX_FROM && !parts.some((p) => first(p) === k && JSON.parse(saved.get(k) ?? "null")?.to === p.at(-1)?.n),
   );
   // An earlier run of this meeting is ended here, so its answers cannot land on this one.
   const runKey = `${mode}-${m.meetingId}`;
