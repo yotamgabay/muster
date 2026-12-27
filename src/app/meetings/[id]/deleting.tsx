@@ -49,7 +49,7 @@ export function Deleting({ meetingId, sound, from }: { meetingId: number; sound:
   const router = useRouter();
   const recorder = useRecorder();
   // Not while people are talking: finish the recording first.
-  if (recorder.id === meetingId) return null;
+  if (from === "live" && recorder.id === meetingId) return null;
   return (
     <section className="py-5 first:pt-0 last:pb-0">
       <h3 className="mb-3 font-medium">Delete</h3>
