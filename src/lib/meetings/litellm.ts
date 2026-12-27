@@ -65,6 +65,7 @@ const telling = (first: unknown, next: unknown) =>
 /**
  * Sends with the remembered style first. The other style is tried only when the server refuses this one.
  * When both are refused, the error shown is LiteLLM's 403 if there is one, else the first refusal: a 401 may come from the style the server does not read.
+ * A first 403 also wins over a later error (not a refusal) from the other style.
  * A style that once gave the only 403 is not followed by the other while it keeps answering 403.
  */
 async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Promise<T>): Promise<T> {
@@ -76,7 +77,7 @@ async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Pr
       learn(a, style);
       return value;
     } catch (e) {
-      if (!refused(e)) throw e;
+      if (!refused(e)) throw !noAnswer(e) && (refusal as SyncError | undefined)?.status === 403 ? refusal : e;
       if (final(a, style, e)) throw e;
       tried.push([style, e as SyncError]);
       refusal = telling(refusal, e);
@@ -172,7 +173,7 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
         if (final(a, style, e)) throw e;
         tried.push([style, e as SyncError]);
         refusal = telling(refusal, e);
-      } else problem ??= e;
+      } else if ((refusal as SyncError | undefined)?.status !== 403) problem ??= e;
       continue;
     }
     try {
