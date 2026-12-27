@@ -26,16 +26,31 @@ function headers(a: LlmAccess, style: Style): Record<string, string> {
   }
   return h;
 }
-/** The style that last worked, per address and key. Kept in memory only: nothing is saved or logged. */
-const worked = new Map<string, Style>();
+/**
+ * The style that last worked, per address and key. `denied` is set when the other style got a 401 and this one a 403:
+ * the server reads this header and refuses the team. Kept in memory only: nothing is saved or logged.
+ */
+const worked = new Map<string, { style: Style; denied: boolean }>();
 const memo = (a: LlmAccess) => `${a.url} ${a.key}`;
 /** The styles to try in order: the one that worked last, then the other. With no key there is only one try. */
 function styles(a: LlmAccess): Style[] {
   if (!a.key) return ["key"];
-  return worked.get(memo(a)) === "bearer" ? ["bearer", "key"] : ["key", "bearer"];
+  return worked.get(memo(a))?.style === "bearer" ? ["bearer", "key"] : ["key", "bearer"];
 }
-function learn(a: LlmAccess, style: Style) {
-  if (a.key) worked.set(memo(a), style);
+function learn(a: LlmAccess, style: Style, denied = false) {
+  if (a.key) worked.set(memo(a), { style, denied });
+}
+/** A 403 from the style that was remembered as denied: the other style is not tried, as it would only repeat the refusal. */
+const final = (a: LlmAccess, style: Style, e: unknown) => {
+  const w = worked.get(memo(a));
+  return e instanceof SyncError && e.status === 403 && w?.style === style && w.denied;
+};
+/** Two refusals, one 403 and one 401: the style with the 403 is the one the server reads, so it is remembered as denied. Two 403s show nothing. */
+function rememberDenied(a: LlmAccess, tried: [Style, SyncError][]) {
+  if (tried.length !== 2) return;
+  const forbidden = tried.find(([, e]) => e.status === 403);
+  const unauthorized = tried.find(([, e]) => e.status === 401);
+  if (forbidden && unauthorized) learn(a, forbidden[0], true);
 }
 /** The server refused this style: a redirect, a 401 or 403, or a 200 that is not data (a login page). The other may work. */
 const refused = (e: unknown) =>
@@ -50,9 +65,11 @@ const telling = (first: unknown, next: unknown) =>
 /**
  * Sends with the remembered style first. The other style is tried only when the server refuses this one.
  * When both are refused, the error shown is LiteLLM's 403 if there is one, else the first refusal: a 401 may come from the style the server does not read.
+ * A style that once gave the only 403 is not followed by the other while it keeps answering 403.
  */
 async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Promise<T>): Promise<T> {
   let refusal: unknown;
+  const tried: [Style, SyncError][] = [];
   for (const style of styles(a)) {
     try {
       const value = await send(headers(a, style));
@@ -60,9 +77,12 @@ async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Pr
       return value;
     } catch (e) {
       if (!refused(e)) throw e;
+      if (final(a, style, e)) throw e;
+      tried.push([style, e as SyncError]);
       refusal = telling(refusal, e);
     }
   }
+  rememberDenied(a, tried);
   throw refusal;
 }
 /** Models that do something else than write. */
@@ -127,6 +147,7 @@ function fromV1(r: unknown, a: LlmAccess, skipped: string[]): string[] {
 export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<string[]> {
   let problem: unknown; // what /v1/models said, from a style the server did not refuse
   let refusal: unknown;
+  const tried: [Style, SyncError][] = []; // the /v1/models refusals, one per style
   for (const style of styles(a)) {
     const init: RequestInit = { headers: headers(a, style), signal };
     const read = (path: string) =>
@@ -147,8 +168,11 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
       list = await read("/v1/models");
     } catch (e) {
       if (noAnswer(e)) throw e;
-      if (refused(e)) refusal = telling(refusal, e);
-      else problem ??= e;
+      if (refused(e)) {
+        if (final(a, style, e)) throw e;
+        tried.push([style, e as SyncError]);
+        refusal = telling(refusal, e);
+      } else problem ??= e;
       continue;
     }
     try {
@@ -159,6 +183,7 @@ export async function chatModels(a: LlmAccess, signal?: AbortSignal): Promise<st
       problem ??= e;
     }
   }
+  rememberDenied(a, tried);
   throw problem ?? refusal;
 }
 
