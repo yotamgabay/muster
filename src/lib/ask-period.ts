@@ -139,7 +139,13 @@ function lastPeriod(n: number, unit: "days" | "working" | "weeks" | "months", to
 }
 
 const unitOf = (text: string): "days" | "working" | "weeks" | "months" =>
-  /עבודה|working/.test(text) ? "working" : /שבועות|weeks/.test(text) ? "weeks" : /חודשים|months/.test(text) ? "months" : "days";
+  /עבודה|working/.test(text)
+    ? "working"
+    : /שבועות|weeks/.test(text)
+      ? "weeks"
+      : /חודשים|months/.test(text)
+        ? "months"
+        : "days";
 
 const g = (m: RegExpExecArray, i: number): string => m[i] ?? "";
 
@@ -168,11 +174,11 @@ const RULES: Rule[] = [
   { re: new RegExp(`(?<!\\p{L})ב(${HE})(?!\\p{L})`, "u"), build: (m, t) => inMonth(g(m, 1), t) },
   // "in the last 90 days", "last 6 weeks", "last 10 working days"; Hebrew "ב-6 השבועות האחרונים".
   {
-    re: new RegExp(`\\b(?:in\\s+(?:the\\s+)?)?last\\s+(\\d{1,3})\\s+(working\\s+days|days|weeks|months)\\b`, "u"),
+    re: /\b(?:in\s+(?:the\s+)?)?last\s+(\d{1,3})\s+(working\s+days|days|weeks|months)\b/u,
     build: (m, t) => lastPeriod(Number(g(m, 1)), unitOf(g(m, 2)), t),
   },
   {
-    re: new RegExp(`(?<!\\p{L})ב-?(\\d{1,3})\\s+ה?(ימי\\s+ה?עבודה|ימים|שבועות|חודשים)\\s+ה?אחרונים(?!\\p{L})`, "u"),
+    re: /(?<!\p{L})ב-?(\d{1,3})\s+ה?(ימי\s+ה?עבודה|ימים|שבועות|חודשים)\s+ה?אחרונים(?!\p{L})/u,
     build: (m, t) => lastPeriod(Number(g(m, 1)), unitOf(g(m, 2)), t),
   },
   { re: /\blast\s+week\b/u, build: (_m, t) => lastPeriod(7, "days", t) },

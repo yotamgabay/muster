@@ -66,7 +66,8 @@ export function namedPeople(text: string, members: Person[]): { named: Person[];
   return { named, ambiguous: ambiguous.filter((m) => !namedFirsts.has(firstOf(m.name))) };
 }
 
-const PLAIN = "what did do does is are was were has have been working worked work on doing the a in for of and with this s show me מה עשה עשתה עשו היום";
+const PLAIN =
+  "what did do does is are was were has have been working worked work on doing the a in for of and with this s show me מה עשה עשתה עשו היום";
 /** Plain words that add no subject, filter or period, in the name rule. */
 const PLAIN_WORDS = new Set(PLAIN.split(" "));
 /** Words that only make sense around a sort: "the longest one", "most", "of", "the hebrew of". */
@@ -120,9 +121,11 @@ const sortOf = (text: string): { sort: Sort; match: string; index: number } | nu
 };
 /** A number that counts the sorted rows: "top 5", "5 longest". */
 const COUNT = /\btop\s+(\d{1,3})\b|\b(\d{1,3})\s+(?=(?:longest|slowest|oldest|most\s+recent|latest|newest)\b)/;
-const SUBJECT = /\b(?:tasks|tickets|pull\s+requests|task|ticket|pull\s+request|work)\b|(?<!\p{L})ה?(?:משימות|משימה)(?!\p{L})/gu;
+const SUBJECT =
+  /\b(?:tasks|tickets|pull\s+requests|task|ticket|pull\s+request|work)\b|(?<!\p{L})ה?(?:משימות|משימה)(?!\p{L})/gu;
 /** Words that say one item, not many: "the longest task" is one, "the longest tasks" is all. */
-const SINGULAR = /\b(?:one|task|ticket|pull\s+request)\b|(?<!\p{L})ה?(?:משימה|ארוכה|איטית|ישנה|ותיקה|אחרונה|חדשה)(?!\p{L})/u;
+const SINGULAR =
+  /\b(?:one|task|ticket|pull\s+request)\b|(?<!\p{L})ה?(?:משימה|ארוכה|איטית|ישנה|ותיקה|אחרונה|חדשה)(?!\p{L})/u;
 const TEAM = /\b(?:team|someone|anyone|everyone|everybody)\b|(?<!\p{L})ה?(?:צוות|מישהו|כולם)(?!\p{L})/u;
 /** Every team word in the text, removed. */
 const withoutTeam = (s: string): string => s.replace(new RegExp(TEAM.source, "gu"), " ");
@@ -287,7 +290,9 @@ const PRESET_WORDS: Record<string, string> = {
 };
 function periodWords(period: Period): string {
   if (typeof period === "string") return PRESET_WORDS[period] ?? "";
-  return period.to === null ? `since ${dayShort(period.from)}` : `from ${dayShort(period.from)} to ${dayShort(period.to)}`;
+  return period.to === null
+    ? `since ${dayShort(period.from)}`
+    : `from ${dayShort(period.from)} to ${dayShort(period.to)}`;
 }
 
 /**
@@ -329,7 +334,6 @@ export function notUnderstood(
     phrase ? periodWords(phrase.period) : "",
   ].filter((p) => p !== "");
   const candidates = [`what is ${parts.join(" ")}`, DEFAULT];
-  const suggestion =
-    candidates.find((c) => understand(c, { members, items, today }).kind === "ask") ?? DEFAULT;
+  const suggestion = candidates.find((c) => understand(c, { members, items, today }).kind === "ask") ?? DEFAULT;
   return { part: part || t, suggestion };
 }

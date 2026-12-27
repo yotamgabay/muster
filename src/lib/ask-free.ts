@@ -5,24 +5,14 @@
  * Never throws.
  */
 import { VIEWS } from "./ask";
-import {
-  CHIP_WHATS,
-  type Chips,
-  FILTERS,
-  filtersFor,
-  fix,
-  PERIODS,
-  parseChips,
-  SORTS,
-  viewsFor,
-} from "./ask-panel";
-import { getSettings } from "./db";
+import { CHIP_WHATS, type Chips, FILTERS, filtersFor, fix, PERIODS, parseChips, SORTS, viewsFor } from "./ask-panel";
 import { toDay } from "./dates";
+import { getSettings } from "./db";
 import { askLite, chatModels } from "./meetings/litellm";
 import { llmAccess } from "./meetings/models";
 import { liteError, SyncError } from "./sync/http";
-import { notUnderstood, type Person, understand } from "./understand";
 import type { Member } from "./types";
+import { notUnderstood, type Person, understand } from "./understand";
 
 /** The part of a sentence not understood, and one question that works instead (see notUnderstood). */
 export interface Unheard {

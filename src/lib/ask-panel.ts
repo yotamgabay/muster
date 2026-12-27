@@ -217,7 +217,9 @@ export function respond(input: Chips, data: AnswerData, now: Date): Response | {
   }
 
   // The start of history Muster has kept, for every part that is missing earlier days; a clamped start is one too.
-  const kept = parts.flatMap((p) => p.answer.notes.flatMap((n) => (n.code === "partialHistory" && n.since ? [n.since] : [])));
+  const kept = parts.flatMap((p) =>
+    p.answer.notes.flatMap((n) => (n.code === "partialHistory" && n.since ? [n.since] : [])),
+  );
   if (clamped) kept.push(period.start);
   const since = kept.length > 0 ? kept.reduce((latest, d) => (d > latest ? d : latest)) : null;
   return { period, parts, sort: chips.sort ?? null, limit: chips.limit ?? null, since };
@@ -229,7 +231,9 @@ const KEYS = ["who", "what", "period", "filter", "view", "sort", "limit"];
 /** A period from the chips: a preset, or a range of two days (to may be null: until now). */
 function periodIn(period: unknown): { period: Period } | { error: string } {
   if (typeof period === "string") {
-    return (PERIODS as readonly unknown[]).includes(period) ? { period: period as Period } : { error: "Unknown period." };
+    return (PERIODS as readonly unknown[]).includes(period)
+      ? { period: period as Period }
+      : { error: "Unknown period." };
   }
   if (!isObject(period)) return { error: "Unknown period." };
   const extra = Object.keys(period).find((k) => k !== "from" && k !== "to");
