@@ -38,6 +38,8 @@ vi.mock("@/app/settings/actions", () => ({
 const info = { build: 37, latest: 38, failed: null };
 const fetched = vi.hoisted(() => vi.fn());
 beforeEach(() => {
+  // A test's later renders queue effects it never runs; the next test must not run them.
+  hooks.effects.length = 0;
   checkAction.mockClear();
   fetched.mockReset();
   fetched.mockImplementation(async (url: string) => {
@@ -144,4 +146,10 @@ it("the update button uses a plain request and is usable again when it fails", a
   expect(update().props.disabled).toBe(false);
   expect(text(update().props.children)).toBe("Update");
   expect(text(after)).toContain("did not work");
+});
+
+it("the panel says so when the check on page load fails", async () => {
+  fetched.mockRejectedValueOnce(new Error("Muster is not running"));
+  const panel = await openPanel([]);
+  expect(text(panel)).toContain("did not work");
 });
