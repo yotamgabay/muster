@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
+import { MonkeySwitch } from "@/components/monkey";
 import { Tabs } from "@/components/tabs";
 import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { UpdatePanel } from "@/components/update";
@@ -340,6 +341,9 @@ export default function Page() {
           { id: "data", label: "Data", content: <DataPanel mode={mode} /> },
         ]}
       />
+      <Panel title="Monkey helper">
+        <MonkeySwitch />
+      </Panel>
       <UpdatePanel />
     </Fragment>
   );
