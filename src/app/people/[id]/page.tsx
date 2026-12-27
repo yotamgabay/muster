@@ -252,6 +252,11 @@ export default async function PersonPage({ params, searchParams }: Props) {
                               . Team median {formatDays(x.team)}.
                             </span>
                           )}
+                          {x.label === "First review" && x.d.median === null && !activity.length && (
+                            <span className="col-span-2 text-sm">
+                              <TextLink href="/settings">Sync GitHub in Settings</TextLink>
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -278,6 +283,11 @@ export default async function PersonPage({ params, searchParams }: Props) {
                                     ? `. Only ${me.doneIssues} finished`
                                     : ""
                                 : ""}
+                            </dd>
+                          )}
+                          {from === "github" && value === "–" && !activity.length && (
+                            <dd className="col-span-2 text-sm">
+                              <TextLink href="/settings">Sync GitHub in Settings</TextLink>
                             </dd>
                           )}
                         </div>
