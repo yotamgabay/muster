@@ -195,14 +195,14 @@ describe("the mute cookie", () => {
 });
 
 describe("the header button and the Settings switch", () => {
-  it("reads Monkey helper when awake and Wake the monkey when muted", () => {
+  it("reads Shlomi when awake and Wake Shlomi when muted", () => {
     const awake = renderToStaticMarkup(createElement(MonkeyProvider, { muted: false }, createElement(Monkey)));
-    expect(awake).toContain('aria-label="Monkey helper"');
+    expect(awake).toContain('aria-label="Shlomi"');
     expect(awake).toContain('aria-expanded="false"');
-    expect(awake).not.toContain("Wake the monkey");
+    expect(awake).not.toContain("Wake Shlomi");
 
     const muted = renderToStaticMarkup(createElement(MonkeyProvider, { muted: true }, createElement(Monkey)));
-    expect(muted).toContain('aria-label="Wake the monkey"');
+    expect(muted).toContain('aria-label="Wake Shlomi"');
     expect(muted).not.toContain("aria-expanded");
   });
 
@@ -211,7 +211,7 @@ describe("the header button and the Settings switch", () => {
       renderToStaticMarkup(createElement(MonkeyProvider, { muted }, createElement(MonkeySwitch)));
     expect(switchFor(false)).toMatch(/<input[^>]*checked=""/);
     expect(switchFor(true)).not.toMatch(/<input[^>]*checked=""/);
-    expect(switchFor(true)).toContain("Monkey helper awake");
+    expect(switchFor(true)).toContain("Shlomi is awake");
   });
 });
 
