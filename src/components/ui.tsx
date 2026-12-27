@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { PresenceStatus } from "@/lib/types";
+import { Monkey } from "./monkey";
 import { DemoNotice } from "./shell-context";
 
 export { Initials } from "./shell-context";
@@ -27,7 +28,10 @@ export function PageHead({
           </h1>
           {sub && <p className="text-xs text-dim">{sub}</p>}
         </div>
-        {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+        <div className="ml-auto flex max-w-full items-center gap-3">
+          {actions && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
+          <Monkey />
+        </div>
       </header>
       <DemoNotice />
     </>
