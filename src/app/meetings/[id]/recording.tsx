@@ -6,7 +6,7 @@ import { type Result, startTranscript, stopTranscript } from "../actions";
 import { Bar, Check } from "../bar";
 import { PeopleSelect } from "../people-select";
 import { pause, stop, useRecorder } from "../recorder";
-import { dirOf, length, stamp, timeLeft } from "../shared";
+import { dirOf, length, shown, stamp, timeLeft } from "../shared";
 import { useProgress } from "../use-progress";
 
 /** The last quarter of a minute, a bar for every piece of sound. */
@@ -27,6 +27,8 @@ function Heard({ words, on }: { words: string[]; on: boolean }) {
   if (seen.words.join(" ") !== words.join(" ")) {
     setSeen({ words, first: seen.first + movedBy(seen.words, words) });
   }
+  // The whole line at once, so that the marks see the words on both sides of a stop.
+  const drawn = shown(words.join(" ")).split(" ");
   return (
     <section aria-label="Words heard" className="w-full max-w-xl rounded-xl bg-sunk px-4 py-3">
       <div className="mb-1 flex items-center justify-between gap-2 text-sm text-dim">
@@ -43,7 +45,7 @@ function Heard({ words, on }: { words: string[]; on: boolean }) {
         >
           {words.length ? (
             <span>
-              {words.map((w, i) => {
+              {drawn.map((w, i) => {
                 const age = words.length - 1 - i;
                 const shade = !on || age > 8 ? "text-dim" : age > 0 ? "text-ink" : "font-medium text-brand";
                 return (

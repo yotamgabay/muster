@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { FollowUp } from "@/app/meetings/follow-up";
+import { RecordingPanel } from "@/app/meetings/[id]/recording";
 import { Points } from "@/app/meetings/points";
 import { Notes } from "@/app/people/[id]/notes";
 import type { OpenPoint } from "@/lib/meetings/store";
@@ -18,6 +19,21 @@ vi.mock("@/app/standup/copy", () => ({
     return null;
   },
 }));
+
+vi.mock("@/app/meetings/recorder", () => ({
+  useRecorder: () => ({
+    id: 1,
+    status: "on",
+    seconds: 6,
+    saved: 0,
+    level: 0.1,
+    words: "בדקנו את ה-staging. pull requests חיכו".split(" "),
+    problem: "",
+  }),
+  pause: vi.fn(),
+  stop: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }) }));
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -162,5 +178,16 @@ describe("meeting direction", () => {
     expect(read("../src/app/meetings/[id]/page.tsx")).toContain("title={shown(m.title)}");
     expect(read("../src/app/meetings/meeting-table.tsx")).toContain("<bdi>{shown(m.title)}</bdi>");
     expect(read("../src/app/meetings/page.tsx")).toContain('<bdi>{shown(lines[0]?.title ?? "")}</bdi>');
+  });
+
+  it("draws the live words through shown(), so a Hebrew stop stays before the English after it", () => {
+    const html = renderToStaticMarkup(
+      createElement(RecordingPanel, {
+        rec: { meetingId: 1, state: "recording", people: 0, stage: "", share: 0, message: "" },
+        seconds: 6,
+      }),
+    );
+    expect(html).toContain(">ה-\u2060staging.\u200f</span>");
+    expect(html).not.toContain(">ה-staging.</span>");
   });
 });
