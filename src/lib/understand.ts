@@ -78,7 +78,7 @@ export function periodIn(text: string): Period | undefined {
 const PERIOD_PHRASES = /\btoday\b|\blast\s+(5|10)\s+(working\s+)?days\b|\blast\s+(30|90)\s+days\b|\bsprint\b/g;
 /** Plain words that add no subject, filter or period, in the name rule. */
 const PLAIN_WORDS = new Set(
-  "what did do does is are was were has have been working worked work on doing the a in for of and with this s show open me מה עשה עשתה עשו היום".split(
+  "what did do does is are was were has have been working worked work on doing the a in for of and with this s show me מה עשה עשתה עשו היום".split(
     " ",
   ),
 );
@@ -86,6 +86,7 @@ const PLAIN_WORDS = new Set(
 const BLOCKED_WORDS = new Set([
   ...PLAIN_WORDS,
   "blocked",
+  "open",
   "ticket",
   "tickets",
   "which",
