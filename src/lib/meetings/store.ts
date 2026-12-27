@@ -339,7 +339,7 @@ export function runningJob(): number | null {
 export function startJob(mode: Mode, meetingId: number, total: number, fresh: boolean, stale: number[] = []) {
   const d = db(mode);
   tx(d, () => {
-    if (fresh) d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
+    if (fresh) d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
     const drop = d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n=?");
     for (const n of stale) drop.run(meetingId, n);
     upsert(d, "summary_job", ["meetingId"], [{ meetingId, state: "running", runner: RUNNER, total, message: "" }]);
@@ -373,7 +373,7 @@ export function finishJob(
       "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, auto) VALUES (?,?,?,?,?,1)",
     );
     for (const p of result.points) add.run(meetingId, p.kind, p.text, p.voiceId, p.line);
-    d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
+    d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
   });
 }
