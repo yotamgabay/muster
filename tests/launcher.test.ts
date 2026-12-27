@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -68,16 +68,17 @@ async function freePort(): Promise<number> {
 
 /** Another program that holds 127.0.0.1 on `port` (or any free port) until `close` is called. */
 async function hold(port = 0): Promise<{ port: number; close: () => Promise<void> }> {
-  const server = createServer();
+  // A version's health check may have connected and be waiting; server.close() would wait for it forever.
+  const sockets: Socket[] = [];
+  const server = createServer((socket) => sockets.push(socket));
   await new Promise<void>((ok) => server.listen(port, "127.0.0.1", ok));
   const { port: bound } = server.address() as { port: number };
-  // A version's health check may have connected and be waiting; server.close() would wait for it forever.
   return {
     port: bound,
     close: () =>
       new Promise<void>((ok) => {
         server.close(() => ok());
-        server.closeAllConnections();
+        for (const socket of sockets) socket.destroy();
       }),
   };
 }
