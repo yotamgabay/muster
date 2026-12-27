@@ -1,8 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { ReviewGridTable } from "@/components/review-charts";
 import { addDays, today } from "@/lib/dates";
 import { type PeriodKey, pickPeriod, reviewPage } from "@/lib/reviews";
 import { type RawDetail, type RawReview, toActivity } from "@/lib/sync/github";
@@ -315,7 +317,7 @@ describe("reviewPage: grid", () => {
     expect(grid.cells).toEqual([[3]]);
     expect(grid.totals).toEqual([3]);
     expect(grid.others).toEqual([0]);
-    expect(grid.alone).toEqual(["Ana"]);
+    expect(grid.alone).toEqual([1]);
   });
 
   it("puts reviewers outside the team together as others, and then is no one alone", () => {
@@ -330,6 +332,19 @@ describe("reviewPage: grid", () => {
   it("needs three pull requests before saying one person alone reviews", () => {
     const { grid } = reviewPage(snap({ pulls: [pulls[0] as PullRequest] }), [reviewedBy(1, "Ana")], START, END, NOW);
     expect(grid.alone).toEqual([null]);
+  });
+
+  it("rings only the sole reviewer when two reviewers share a name", () => {
+    const ana2 = member(3, "Ana", "ana2");
+    const pulls4 = [...pulls, pull("o/r#4", { author: "ana", ...merged(8) })];
+    const acts = [reviewedBy(1, "ana"), reviewedBy(2, "ana"), reviewedBy(3, "ana"), reviewedBy(4, "ana2")];
+    const { grid } = reviewPage(snap({ members: [ANA, BEN, ana2], pulls: pulls4 }), acts, START, END, NOW);
+    const html = renderToStaticMarkup(createElement(ReviewGridTable, { grid }));
+    // Ben's three pull requests are reviewed by Ana (id 1) alone; the other Ana (id 3) reviewed none of them.
+    const ringed = html.split("<td").filter((td) => td.includes("ring-2"));
+    expect(ringed).toHaveLength(1);
+    expect(ringed[0]).toContain(">3</td>");
+    expect(html.match(/sr-only/g)).toHaveLength(1);
   });
 });
 

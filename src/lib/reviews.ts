@@ -529,8 +529,8 @@ export interface ReviewGrid {
   others: number[];
   /** Per author: distinct pull requests reviewed in the range. */
   totals: number[];
-  /** Per author: the one reviewer's name when there are at least 3 pull requests and only one reviewer on them. */
-  alone: (string | null)[];
+  /** Per author: the one reviewer's member id when there are at least 3 pull requests and only one reviewer on them. */
+  alone: (number | null)[];
 }
 
 export interface SizeBucket {
@@ -701,7 +701,7 @@ export function reviewPage(
       if (r.total < 3 || r.who.size !== 1) return null;
       const [only] = r.who;
       const m = only === undefined ? undefined : byLogin.get(only);
-      return m ? m.name : null;
+      return m ? m.id : null;
     }),
   };
 

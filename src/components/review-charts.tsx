@@ -116,7 +116,8 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
             const total = grid.totals[i] ?? 0;
             const row = grid.cells[i] ?? [];
             const alone = grid.alone[i] ?? null;
-            const aloneText = alone === null ? "" : `Only ${alone} reviews ${a.name}’s work.`;
+            const soleName = grid.reviewers.find((x) => x.memberId === alone)?.name;
+            const aloneText = alone === null ? "" : `Only ${soleName} reviews ${a.name}’s work.`;
             return (
               <tr key={a.memberId} className="border-b border-line last:border-0">
                 <th scope="row" className="whitespace-nowrap py-2 pr-3 text-left font-medium">
@@ -129,7 +130,7 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
                 </th>
                 {grid.reviewers.map((r, j) => {
                   const n = row[j] ?? 0;
-                  const sole = alone !== null && r.name === alone;
+                  const sole = alone !== null && r.memberId === alone;
                   return (
                     <td
                       key={r.memberId}
