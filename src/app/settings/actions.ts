@@ -97,13 +97,29 @@ export async function saveStages(form: FormData): Promise<Result> {
   if (stages.slice(0, 3).some((s) => !s.length)) return fail("Each stage needs at least one status name.");
   if (stages.some((s) => s.length > 30 || s.some((x) => x.length > 80)))
     return fail("That is too many or too long status names.");
-  const all = stages.flat().map((s) => s.toLowerCase());
-  if (new Set(all).size !== all.length) return fail("A status can belong to one stage only.");
+  // Same order as the form keys above and the labels in stages.tsx.
+  const labels = ["In development", "In review", "Done", "Blocked"];
+  const first = new Map<string, { stage: number; name: string }>();
+  const cleaned: string[][] = stages.map(() => []);
+  for (const [stage, names] of stages.entries()) {
+    for (const name of names) {
+      const key = name.toLowerCase();
+      const seen = first.get(key);
+      if (!seen) {
+        first.set(key, { stage, name });
+        cleaned[stage]!.push(name);
+      } else if (seen.stage !== stage) {
+        return fail(
+          `'${seen.name}' is listed under both ${labels[seen.stage]} and ${labels[stage]}. A status can belong to one stage only.`,
+        );
+      }
+    }
+  }
   saveSettings({
-    devStatuses: stages[0],
-    reviewStatuses: stages[1],
-    doneStatuses: stages[2],
-    blockedStatuses: stages[3],
+    devStatuses: cleaned[0],
+    reviewStatuses: cleaned[1],
+    doneStatuses: cleaned[2],
+    blockedStatuses: cleaned[3],
   });
   return done("Workflow stages saved.");
 }

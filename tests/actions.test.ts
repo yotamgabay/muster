@@ -85,9 +85,43 @@ describe("settings", () => {
     expect(db.getSettings().githubHost).toBe("github.com");
   });
 
-  it("refuses a status in two stages", async () => {
-    const stages = { devStatuses: "Doing", reviewStatuses: "doing", doneStatuses: "Done" };
-    expect((await settings.saveStages(form(stages))).ok).toBe(false);
+  it("refuses a status in two stages, names it and both stages, and saves nothing", async () => {
+    const before = db.getSettings();
+    const refused = (fields: Record<string, string>) => settings.saveStages(form(fields));
+
+    const blockedTwice = { devStatuses: "Doing, Blocked", reviewStatuses: "Review", doneStatuses: "Done" };
+    expect(await refused({ ...blockedTwice, blockedStatuses: "Blocked" })).toEqual({
+      ok: false,
+      message: "'Blocked' is listed under both In development and Blocked. A status can belong to one stage only.",
+    });
+    expect(await refused({ devStatuses: "Doing", reviewStatuses: "doing", doneStatuses: "Done" })).toEqual({
+      ok: false,
+      message: "'Doing' is listed under both In development and In review. A status can belong to one stage only.",
+    });
+    expect(db.getSettings()).toEqual(before);
+
+    // Two repeats: the first one found in stage order, then typed order, is named.
+    const twoRepeats = { devStatuses: "Doing, Blocked", reviewStatuses: "Doing", doneStatuses: "Done" };
+    expect(await refused({ ...twoRepeats, blockedStatuses: "blocked" })).toEqual({
+      ok: false,
+      message: "'Doing' is listed under both In development and In review. A status can belong to one stage only.",
+    });
+    expect(db.getSettings()).toEqual(before);
+  });
+
+  it("keeps one spelling of a status typed twice in the same stage", async () => {
+    const before = db.getSettings();
+    const saved = await settings.saveStages(
+      form({ devStatuses: "Doing, doing", reviewStatuses: "Review", doneStatuses: "Done", blockedStatuses: "" }),
+    );
+    expect(saved).toEqual({ ok: true, message: "Workflow stages saved." });
+    expect(db.getSettings().devStatuses).toEqual(["Doing"]);
+    db.saveSettings({
+      devStatuses: before.devStatuses,
+      reviewStatuses: before.reviewStatuses,
+      doneStatuses: before.doneStatuses,
+      blockedStatuses: before.blockedStatuses,
+    });
   });
 
   it("starts on the fast words model, saves either choice, and keeps the old one when refused", async () => {
