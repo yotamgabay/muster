@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Button, buttonClass, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { Offer } from "@/lib/meetings/models";
@@ -12,28 +12,47 @@ import { useProgress } from "../use-progress";
 
 const FAILED = "That did not work. Is Muster still running?";
 
-/** Asks the browser, not the page, for the model list, so opening a meeting does not wait for LiteLLM. Not asked while a job runs or the transcript is written. */
-const fetchOffer = (): Promise<Offer> =>
+/**
+ * Asks the browser, not the page, for the model list, so opening a meeting does not wait for LiteLLM. The models in Ollama come
+ * from a request of their own and are shown first, so a LiteLLM that never answers does not hide them. A reply counts only while
+ * no later check or effect has started. Not asked while a job runs or the transcript is written.
+ */
+function fetchOffer(round: { current: number }, show: (o: Offer) => void) {
+  const mine = ++round.current;
+  const latest = () => round.current === mine;
+  let full = false;
+  fetch("/api/models?local=1")
+    .then((res) => res.json() as Promise<Offer>)
+    .then((o) => {
+      if (!full && latest() && o.models.length) show(o);
+    })
+    .catch(() => {});
   fetch("/api/models")
     .then((res) => res.json() as Promise<Offer>)
-    .catch((): Offer => ({ models: [], problem: FAILED }));
+    .catch((): Offer => ({ models: [], problem: FAILED }))
+    .then((o) => {
+      if (!latest()) return;
+      full = true;
+      show(o);
+    });
+}
 
 export function SummaryOffer({
   ask,
   ...props
 }: Omit<Parameters<typeof Summarise>[0], "offer" | "onCheck"> & { ask: boolean }) {
   const [offer, setOffer] = useState<Offer | null>(null);
+  const round = useRef(0);
   useEffect(() => {
     if (!ask) return;
-    let current = true;
-    fetchOffer().then((o) => current && setOffer(o));
+    fetchOffer(round, setOffer);
     return () => {
-      current = false;
+      round.current++;
     };
   }, [ask]);
   const check = () => {
     setOffer(null);
-    fetchOffer().then((o) => setOffer(o));
+    fetchOffer(round, setOffer);
   };
   // Not asked (no transcript): show the no-model message, not a wait for a list that never comes.
   return <Summarise {...props} offer={ask ? offer : { models: [], problem: "" }} onCheck={check} />;
