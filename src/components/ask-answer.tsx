@@ -514,7 +514,9 @@ function Timeline({ parts, names, openId }: { parts: Part[]; names: Names; openI
             <span className="whitespace-nowrap tabular-nums text-dim">
               {item.day ? formatDay(item.day) : "No date"}
             </span>
-            {item.kind !== "meeting" && <span className="font-medium">{nameOf(names, item.memberId)}</span>}
+            {item.kind !== "meeting" && (
+              <span className="w-36 shrink-0 truncate font-medium">{nameOf(names, item.memberId)}</span>
+            )}
             <div className="min-w-0 flex-1">
               <Row item={item} names={names} openId={openId} />
             </div>
