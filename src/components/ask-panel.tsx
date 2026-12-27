@@ -273,7 +273,7 @@ export function AskPanel({
           </select>
         </label>
         {list.slice(1).map((id, k) => (
-          <label key={`and-${k + 1}`} className="grid gap-1 text-xs text-dim">
+          <label key={id} className="grid gap-1 text-xs text-dim">
             and
             <select value={id} onChange={(e) => setWho(k + 1, e.target.value)} className={selectClass}>
               <option value="">None</option>
