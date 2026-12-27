@@ -63,7 +63,7 @@ export function MeetingTable({ rows }: { rows: Row[] }) {
           })}
         </fieldset>
       )}
-      <div className="overflow-x-auto rounded-[10px] border border-line bg-panel">
+      <div className="overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
         <table className="w-full min-w-[40rem] border-collapse text-start">
           <thead>
             <tr className="border-b border-line text-sm text-dim">

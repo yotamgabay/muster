@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 import type { PresenceStatus } from "@/lib/types";
 import { DemoNotice } from "./shell-context";
 
@@ -52,7 +52,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 sm:p-5 ${className}`}>
+    <section className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 shadow-card sm:p-5 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -79,7 +79,7 @@ export function Fold({
   className?: string;
 }) {
   return (
-    <details className={`group min-w-0 rounded-[10px] border border-line bg-panel ${className}`}>
+    <details className={`group min-w-0 rounded-[10px] border border-line bg-panel shadow-card ${className}`}>
       <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
         <svg
           aria-hidden
@@ -130,6 +130,33 @@ export function Field({
       {children}
       {hint && <p className="mt-1 text-sm text-dim">{hint}</p>}
     </div>
+  );
+}
+/**
+ * A small "i" mark that opens how a figure is measured, in a popover, so the page itself carries no explaining text.
+ * No client JavaScript: the browser opens and closes the popover.
+ */
+export function Info({ label = "How this is measured", children }: { label?: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget={id}
+        aria-label={label}
+        title={label}
+        className="inline-grid size-5 shrink-0 cursor-pointer place-items-center rounded-full border border-line align-middle text-xs font-semibold leading-none text-dim hover:text-ink"
+      >
+        i
+      </button>
+      <span
+        id={id}
+        popover="auto"
+        className="m-auto block max-w-sm rounded-[10px] border border-line bg-panel p-4 text-left text-sm font-normal text-ink shadow-card"
+      >
+        {children}
+      </span>
+    </>
   );
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {

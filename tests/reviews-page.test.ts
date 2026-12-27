@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -427,6 +427,27 @@ function ago(n: number, hour = 9): string {
   return new Date(y, m - 1, d, hour).toISOString();
 }
 
+/** The blocks of the Reviews page, by their headings. */
+const HEADINGS = [
+  "First review",
+  "In review",
+  "Per ticket",
+  "Where the time goes",
+  "People",
+  "Who reviews whom",
+  "By size",
+  "Slowest",
+];
+/** Headings and phrases of the page before it was made visual. */
+const OLD_HEADINGS = [
+  "How fast is review?",
+  "Where does the time go?",
+  "Who is carrying review?",
+  "Who reviews whose work?",
+  "Are big pull requests slow?",
+  "What took longest, and why?",
+];
+
 describe("Reviews page", () => {
   let benId = 0;
   const page = async () => renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({}) }));
@@ -460,19 +481,12 @@ describe("Reviews page", () => {
     expect(await page()).toContain("Link their GitHub logins");
   });
 
-  it("shows the six blocks, both marks, and people in name order", async () => {
+  it("shows the eight blocks, both marks, and people in name order", async () => {
     const base = { role: "", groupName: "", focus: 100, jiraAccountId: null, active: true };
     db.saveMember({ ...base, id: benId, name: "Ben", githubLogin: "ben" });
     db.saveMember({ ...base, name: "Ana", githubLogin: "ana" });
     const html = await page();
-    for (const heading of [
-      "How fast is review?",
-      "Where does the time go?",
-      "Who is carrying review?",
-      "Who reviews whose work?",
-      "Are big pull requests slow?",
-      "What took longest, and why?",
-    ]) {
+    for (const heading of HEADINGS) {
       expect(html).toContain(heading);
     }
     expect(html).toContain('aria-label="From Jira"');
@@ -483,10 +497,15 @@ describe("Reviews page", () => {
   it("shows failing checks as not known, not zero, when no commit reports checks", async () => {
     // acme/web#1 is closed in the period and has no commits, so no check result is known.
     const html = await page();
-    expect(html).toMatch(/Failing checks<\/p><p[^>]*>Not known<\/p>/);
+    expect(html).toMatch(/Checks<\/p><p[^>]*>Not known<\/p>/);
     expect(html).toContain("failing checks not known");
-    expect(html).toContain("before: not known");
-    expect(html).not.toMatch(/Failing checks<\/p><p[^>]*>[^<]*0\.0 days/);
+    expect(html).toContain("was not known");
+    expect(html).not.toMatch(/Checks<\/p><p[^>]*>[^<]*0\.0 days/);
+  });
+
+  it("shows the Per ticket figure as a dash, and the page renders, with no Jira data", async () => {
+    const html = await page();
+    expect(html).toMatch(/Per ticket[\s\S]*?<p class="text-4xl font-medium tabular-nums">–<\/p>/);
   });
 
   it("Delivery times links to Reviews instead of showing review figures", async () => {
@@ -498,14 +517,6 @@ describe("Reviews page", () => {
 });
 
 describe("Reviews page with sample data", () => {
-  const HEADINGS = [
-    "How fast is review?",
-    "Where does the time go?",
-    "Who is carrying review?",
-    "Who reviews whose work?",
-    "Are big pull requests slow?",
-    "What took longest, and why?",
-  ];
   const render = async (period: string) =>
     renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({ period }) }));
 
@@ -517,11 +528,38 @@ describe("Reviews page with sample data", () => {
     db.setMode("live");
   });
 
-  it.each(["sprint", "last", "30", "90"])("shows all six blocks with real content for period %s", async (period) => {
+  it.each(["sprint", "last", "30", "90"])("shows all eight blocks with real content for period %s", async (period) => {
     const html = await render(period);
     for (const heading of HEADINGS) expect(html).toContain(heading);
+    for (const heading of OLD_HEADINGS) expect(html).not.toContain(heading);
     expect(html).not.toContain("GitHub is not connected");
     expect(html).not.toContain("No review data from GitHub yet");
+  });
+
+  it("puts the explanations in popovers, not in the page text", async () => {
+    const html = await render("90");
+    expect(html).toMatch(/popover="auto"[^>]*>Listed by name\. Nothing is ranked\./);
+    expect(html).toMatch(/popover="auto"[^>]*>Distinct pull requests, by author and reviewer\. Self-reviews are not counted\./);
+    expect(html).not.toMatch(/<p[^>]*>Nothing is ranked/);
+  });
+
+  it("shows the change from the earlier period as an arrow or an equals sign, with its words in the title", async () => {
+    const html = await render("30");
+    expect(html).toMatch(/title="[^"]* (faster|slower) than before"|title="same as before"/);
+    expect(html).toMatch(/[▲▼＝]/);
+  });
+
+  it("gives the blocks a card shadow, defined in the styles and written up in the design notes", () => {
+    const root = process.cwd();
+    expect(readFileSync(join(root, "src/app/globals.css"), "utf8")).toContain("--shadow-card:");
+    expect(readFileSync(join(root, "DESIGN.md"), "utf8")).toContain("shadow-card");
+  });
+
+  it("lists people in name order with one line each, and a dash for an unknown check, never zero", async () => {
+    const html = await render("90");
+    const people = html.slice(html.indexOf(">People<"), html.indexOf(">Who reviews whom<"));
+    expect(people).not.toContain('class="block');
+    expect(html).not.toMatch(/Checks<\/p><p[^>]*>0%/);
   });
 
   it("lists the sample people in name order, with a grid row and weekly medians over 90 days", async () => {
@@ -531,6 +569,7 @@ describe("Reviews page with sample data", () => {
     for (const i of at) expect(i).toBeGreaterThan(-1);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(html).toMatch(/Week of [^<"]+: [^<"]+ median to first review, \d+ pull requests?/);
+    expect(html).toMatch(/Week of [^<"]+: [^<"]+ median from dev start to done, \d+ tickets?|Week of [^<"]+: no tickets/);
     expect(html).toMatch(/<th scope="row"/);
   });
 
@@ -542,7 +581,7 @@ describe("Reviews page with sample data", () => {
   it("gives the review grid and the size chart a full row on wide screens", async () => {
     const html = await render("90");
     const sections = html.split("<section").slice(1);
-    for (const heading of ["Who reviews whose work?", "Are big pull requests slow?"]) {
+    for (const heading of ["Who reviews whom", "By size"]) {
       const piece = sections.find((s) => s.includes(heading));
       expect(piece).toBeDefined();
       expect(piece?.slice(0, piece.indexOf(">"))).toContain("xl:col-span-2");

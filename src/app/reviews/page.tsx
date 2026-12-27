@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bar, Legend, TextLink } from "@/components/charts";
+import type { ReactNode } from "react";
+import { type DoneFlow, finishedIn } from "@/app/flow/shared";
+import { Bar, TextLink } from "@/components/charts";
 import { ReviewGridTable, WeekColumns } from "@/components/review-charts";
 import { formatHours, NO_COMPARISON, NO_COMPARISON_RESYNC, PARTIAL, PARTIAL_RESYNC } from "@/components/reviews";
-import { SourceMark } from "@/components/source";
-import { Empty, Initials, PageHead, Panel } from "@/components/ui";
-import { formatDay, formatDays } from "@/lib/dates";
+import { type From, SourceMark } from "@/components/source";
+import { Empty, Info, Initials, PageHead, Panel } from "@/components/ui";
+import { addDays, dayRange, formatDay, formatDays, today } from "@/lib/dates";
 import { listPullActivity, loadSnapshot } from "@/lib/db";
+import { dist, issueFlows, jiraDays } from "@/lib/metrics";
 import { type PeriodKey, pickPeriod, type ReviewPage, reviewFigures, reviewPage, teamFigures } from "@/lib/reviews";
 import type { Dist, ReviewFigures, ReviewTotals, Snapshot } from "@/lib/types";
 
@@ -19,43 +22,119 @@ const PERIODS: [PeriodKey, string][] = [
   ["90", "90 days"],
 ];
 const FEW = 5;
+/** Where the review time went: the three parts, with their names, colours and the words for the bar. */
+const PARTS = [
+  ["Reviewer", "waiting for reviewer", "bg-brand", "reviewer"],
+  ["Author", "waiting for author", "bg-remote", "author"],
+  ["Checks", "failing checks", "bg-accent", "checks"],
+] as const;
 const REASON = { reviewer: "reviewer", author: "author", checks: "failing checks" } as const;
+const REASON_CHIP = { reviewer: "Reviewer", author: "Author", checks: "Checks" } as const;
+const REASON_COLOR = { reviewer: "bg-brand", author: "bg-remote", checks: "bg-accent" } as const;
 
 const parsePeriod = (v: string | string[] | undefined): PeriodKey => {
   const key = PERIODS.find(([k]) => k === v)?.[0];
   return key ?? "30";
 };
 
-/** Pull requests in words, with the one-too-few warning. */
-const countText = (n: number) => `${n} pull request${n === 1 ? "" : "s"}`;
-const few = (n: number) => (n > 0 && n < FEW ? `Only ${n}, too few to judge` : null);
+const few = (n: number) => n > 0 && n < FEW;
+const fewTitle = (n: number) => `Only ${n}, too few to judge`;
+const prs = (n: number) => `${n} PR${n === 1 ? "" : "s"}`;
 
-/** Median change against the earlier period, in words. */
-function changeText(now: Dist, prev: Dist | null): string {
-  if (!prev || prev.median === null || now.median === null) return "no earlier data";
-  const diff = now.median - prev.median;
-  if (Math.round(Math.abs(diff)) === 0) return "same as before";
-  return `${formatHours(Math.abs(diff))} ${diff < 0 ? "faster" : "slower"} than before`;
+/** A small grey label: a chip for a state or a small sample. */
+function Chip({ children, title }: { children: ReactNode; title?: string }) {
+  return (
+    <span title={title} className="rounded-full bg-sunk px-2 py-0.5 text-xs font-medium text-ink">
+      {children}
+    </span>
+  );
 }
 
-function Speed({ label, d, prev }: { label: string; d: Dist; prev: Dist | null }) {
+/**
+ * The change from the earlier period, as an arrow and its size. Figures are compared at `step` (one hour, or one tenth
+ * of a day for tickets), so a figure that rounds the same reads as "＝". Nothing shows without an earlier figure.
+ */
+function Change({
+  now,
+  prev,
+  step,
+  unit,
+}: {
+  now: number | null;
+  prev: number | null;
+  step: number;
+  unit: "hours" | "days";
+}) {
+  if (now === null || prev === null) return null;
+  const diff = Math.round(now / step) - Math.round(prev / step);
+  if (diff === 0) {
+    return (
+      <span title="same as before" className="text-lg font-medium text-dim">
+        <span aria-hidden>＝</span>
+        <span className="sr-only">same as before</span>
+      </span>
+    );
+  }
+  const faster = diff < 0;
+  const size = Math.abs(diff) * step;
+  const amount = unit === "days" ? formatDays(size / 24) : formatHours(size);
+  const text = `${amount} ${faster ? "faster" : "slower"} than before`;
   return (
-    <div>
-      <p className="text-sm text-dim">{label}</p>
-      <p className="text-3xl font-medium tabular-nums">{formatHours(d.median)}</p>
-      <p className="text-sm text-dim">
-        {d.n === 0 ? "No pull requests in this period" : `Median of ${countText(d.n)}`}
-        {few(d.n) && (
-          <>
-            . <strong className="font-medium text-ink">{few(d.n)}</strong>
-          </>
-        )}
-      </p>
-      <p className="text-sm">
-        <strong className="font-medium">{changeText(d, prev)}</strong>
-        {prev && <span className="text-dim"> · before: {formatHours(prev.median)}</span>}
-      </p>
-    </div>
+    <span title={text} className={`text-lg font-medium tabular-nums ${faster ? "text-brand" : "text-accent"}`}>
+      <span aria-hidden>
+        {faster ? "▼" : "▲"} {amount}
+      </span>
+      <span className="sr-only">{text}</span>
+    </span>
+  );
+}
+
+/** How many figures a tile rests on, in words, with the too-few chip. */
+function Sample({ n, unit }: { n: number; unit: "PRs" | "tickets" }) {
+  const text = n === 0 ? (unit === "PRs" ? "No pull requests" : "No tickets") : `${n} ${unit}`;
+  return (
+    <>
+      {text}
+      {few(n) && <Chip title={fewTitle(n)}>Too few</Chip>}
+    </>
+  );
+}
+
+/** One big figure with its change, its sample, and the weekly columns beneath. */
+function Tile({
+  label,
+  from,
+  info,
+  value,
+  change,
+  sample,
+  chart,
+}: {
+  label: string;
+  from: From;
+  info: ReactNode;
+  value: string;
+  change: ReactNode;
+  sample: ReactNode;
+  chart: ReactNode;
+}) {
+  return (
+    <Panel
+      title={
+        <>
+          {label}
+          <SourceMark from={from} large />
+        </>
+      }
+      actions={<Info>{info}</Info>}
+    >
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <p className="text-4xl font-medium tabular-nums">{value}</p>
+        {change}
+      </div>
+      <p className="mt-1 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">{sample}</p>
+      <div className="mt-5">{chart}</div>
+    </Panel>
   );
 }
 
@@ -67,7 +146,7 @@ function share(hours: number, total: number, closed: number) {
   };
 }
 
-/** The Reviews page: GitHub review figures for a period, against the earlier one. */
+/** The Reviews page: GitHub review figures and Jira ticket times for a period, against the earlier one. */
 export default async function ReviewsPage({
   searchParams,
 }: {
@@ -92,8 +171,13 @@ export default async function ReviewsPage({
   const head = (
     <PageHead
       title="Reviews"
-      mark={<SourceMark from="both" large />}
-      sub={`${periodName}, ${dates}. Times are in working time.`}
+      mark={
+        <>
+          <SourceMark from="both" large />
+          <Info>Working time leaves out weekends, holidays and days off.</Info>
+        </>
+      }
+      sub={`${periodName}, ${dates}`}
       actions={
         <nav aria-label="Period" className="flex flex-wrap gap-1 rounded-md bg-panel p-1">
           {PERIODS.map(([k, label]) =>
@@ -157,45 +241,127 @@ export default async function ReviewsPage({
         ? NO_COMPARISON_RESYNC
         : NO_COMPARISON;
 
+  // Jira tickets: only active members' tickets count, and the history kept may not reach back far enough.
+  const kept = jiraDays(s.settings);
+  const todayDay = today();
+  const active = new Set(s.members.filter((m) => m.active).map((m) => m.id));
+  const flows = issueFlows(s, now).filter((f) => f.memberId !== null && active.has(f.memberId));
+  const ticketsPartial = dayRange(period.start, todayDay).length > kept;
+  const ticketsComparable = dayRange(period.before.start, todayDay).length <= kept;
+  /** Median working time from dev start to done, in hours, so the same figure reads as days in the tile. */
+  const ticketHours = (xs: DoneFlow[]): Dist => dist(xs.map((f) => (f.cycleDays === null ? null : f.cycleDays * 24)));
+  const tickets = ticketHours(finishedIn(flows, period.start, period.end));
+  const ticketsPrev = ticketsComparable
+    ? ticketHours(finishedIn(flows, period.before.start, period.before.end))
+    : null;
+  const ticketWeeks = page.weekly.map((w) => {
+    const end = addDays(w.weekStart, 6);
+    const last = end < period.end ? end : period.end;
+    return { weekStart: w.weekStart, d: ticketHours(finishedIn(flows, w.weekStart, last)) };
+  });
+
   return (
     <>
       {head}
-      {note && <p className="mb-3 text-sm text-dim">{note}</p>}
+      {note && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <Chip>{period.partial ? "Partial data" : "No comparison"}</Chip>
+          <Info>{note}</Info>
+          {period.resync && <TextLink href="/settings">Sync GitHub again</TextLink>}
+        </div>
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel
-          title={
-            <>
-              How fast is review?
-              <SourceMark from="github" large />
-            </>
-          }
-          note="Median working time from a pull request being ready to its first review by someone else, and to its merge."
-          className="xl:col-span-2"
-        >
-          <div className="grid gap-6 sm:grid-cols-2">
-            <Speed label="Time to first review" d={page.speed.firstReview} prev={prevPage?.speed.firstReview ?? null} />
-            <Speed label="Time to merge" d={page.speed.merge} prev={prevPage?.speed.merge ?? null} />
-          </div>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <div>
-              <h3 className="mb-2 text-sm font-medium">Median time to first review, by week</h3>
-              <WeekColumns weeks={page.weekly} pick={(w) => w.firstReview} what="to first review" color="bg-brand" />
-            </div>
-            <div>
-              <h3 className="mb-2 text-sm font-medium">Median time to merge, by week</h3>
-              <WeekColumns weeks={page.weekly} pick={(w) => w.merge} what="to merge" color="bg-review" />
-            </div>
-          </div>
-        </Panel>
+        <div className="grid gap-4 md:grid-cols-3 xl:col-span-2">
+          <Tile
+            label="First review"
+            from="github"
+            info="Median working time from a pull request being ready to its first review by someone else. Self-reviews and reviews made while still a draft are not counted."
+            value={formatHours(page.speed.firstReview.median)}
+            change={
+              <Change
+                now={page.speed.firstReview.median}
+                prev={prevPage?.speed.firstReview.median ?? null}
+                step={1}
+                unit="hours"
+              />
+            }
+            sample={<Sample n={page.speed.firstReview.n} unit="PRs" />}
+            chart={
+              <WeekColumns
+                weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.firstReview }))}
+                what="to first review"
+                color="bg-brand"
+                noun="pull request"
+              />
+            }
+          />
+          <Tile
+            label="In review"
+            from="github"
+            info="Median working time from a pull request being ready to its merge, for pull requests merged in this period."
+            value={formatHours(page.speed.merge.median)}
+            change={
+              <Change now={page.speed.merge.median} prev={prevPage?.speed.merge.median ?? null} step={1} unit="hours" />
+            }
+            sample={<Sample n={page.speed.merge.n} unit="PRs" />}
+            chart={
+              <WeekColumns
+                weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.merge }))}
+                what="to merge"
+                color="bg-review"
+                noun="pull request"
+              />
+            }
+          />
+          <Tile
+            label="Per ticket"
+            from="jira"
+            info="Median working time from a ticket moving into development until it is done, for tickets finished in this period by active members."
+            value={formatDays(tickets.median === null ? null : tickets.median / 24)}
+            change={
+              ticketsComparable ? (
+                <Change now={tickets.median} prev={ticketsPrev?.median ?? null} step={2.4} unit="days" />
+              ) : null
+            }
+            sample={
+              <>
+                <Sample n={tickets.n} unit="tickets" />
+                {ticketsPartial && (
+                  <Chip title="The Jira history kept in Settings does not reach the start of this period">Partial</Chip>
+                )}
+              </>
+            }
+            chart={
+              <WeekColumns
+                weeks={ticketWeeks}
+                what="from dev start to done"
+                color="bg-remote"
+                noun="ticket"
+                format={(h) => `${(h / 24).toFixed(1)}d`}
+              />
+            }
+          />
+        </div>
 
         <Panel
           title={
             <>
-              Where does the time go?
+              Where the time goes
               <SourceMark from="github" large />
             </>
           }
-          note="Working time on closed pull requests, split by who the pull request waited for."
+          actions={
+            <Info>
+              {totals.closed > 0 && (
+                <>
+                  Working time on closed pull requests, split by who each one waited for. Check results known for{" "}
+                  {totals.checksKnown} of {totals.closed}. Changes requested on {totals.pullsWithChanges} of{" "}
+                  {totals.closed} closed pull requests.
+                </>
+              )}
+              {totals.closed === 0 && "No pull requests closed in this period."}
+            </Info>
+          }
           className="xl:col-span-2"
         >
           <WhereTime totals={totals} before={beforeTotals} />
@@ -204,11 +370,16 @@ export default async function ReviewsPage({
         <Panel
           title={
             <>
-              Who is carrying review?
+              People
               <SourceMark from="github" large />
             </>
           }
-          note="Listed by name. Nothing is ranked."
+          actions={
+            <Info>
+              Listed by name. Nothing is ranked. Response is the median from a review request to the first review, and
+              the number after it is how many were answered.
+            </Info>
+          }
           className="xl:col-span-2"
         >
           <PeopleTable figures={figures} before={before} names={new Map(s.members.map((m) => [m.id, m.name]))} />
@@ -217,28 +388,28 @@ export default async function ReviewsPage({
         <Panel
           title={
             <>
-              Who reviews whose work?
+              Who reviews whom
               <SourceMark from="github" large />
             </>
           }
-          note="Distinct pull requests, by author and reviewer. Self-reviews are not counted."
+          actions={<Info>Distinct pull requests, by author and reviewer. Self-reviews are not counted.</Info>}
           className="xl:col-span-2"
         >
           {page.grid.authors.length ? (
             <ReviewGridTable grid={page.grid} />
           ) : (
-            <p className="text-dim">No pull requests were reviewed in this period.</p>
+            <p className="text-dim">None reviewed</p>
           )}
         </Panel>
 
         <Panel
           title={
             <>
-              Are big pull requests slow?
+              By size
               <SourceMark from="github" large />
             </>
           }
-          note="Median working time from ready to merge, by size of the change."
+          actions={<Info>Median working time from ready to merge, by size of the change.</Info>}
           className="xl:col-span-2"
         >
           <SizesChart page={page} />
@@ -247,11 +418,11 @@ export default async function ReviewsPage({
         <Panel
           title={
             <>
-              What took longest, and why?
+              Slowest
               <SourceMark from="both" large />
             </>
           }
-          note="Closed in this period, longest first. Working time from ready to closed."
+          actions={<Info>Closed in this period, longest first. Working time from ready to closed.</Info>}
           className="xl:col-span-2"
         >
           <Slowest page={page} />
@@ -262,32 +433,23 @@ export default async function ReviewsPage({
 }
 
 function WhereTime({ totals, before }: { totals: ReviewTotals; before: ReviewTotals | null }) {
-  if (totals.closed === 0) return <p className="text-dim">No pull requests closed in this period.</p>;
+  if (totals.closed === 0) return <p className="text-dim">None closed</p>;
   const h = totals.hours;
   const sum = h.reviewer + h.author + h.checks;
   // With no check result known, failing checks are "not known", never shown as zero.
   const checksKnown = totals.checksKnown > 0;
   const beforeChecksKnown = before !== null && before.checksKnown > 0;
-  const parts = [
-    ["Waiting for reviewer", "bg-brand", "reviewer"],
-    ["Waiting for author", "bg-remote", "author"],
-    ["Failing checks", "bg-accent", "checks"],
-  ] as const;
-  const text = `Team time on ${countText(totals.closed)}: ${parts
-    .map(([name, , k]) =>
-      k === "checks" && !checksKnown
-        ? "failing checks not known"
-        : `${name.toLowerCase()} ${Math.round((h[k] / (sum || 1)) * 100)}%`,
-    )
-    .join(", ")}`;
+  const beforeSum = before ? before.hours.reviewer + before.hours.author + before.hours.checks : 0;
+  const text = `Team time on ${prs(totals.closed)}: ${PARTS.map(([, phrase, , k]) =>
+    k === "checks" && !checksKnown ? "failing checks not known" : `${phrase} ${Math.round((h[k] / (sum || 1)) * 100)}%`,
+  ).join(", ")}`;
   return (
     <>
-      <Legend items={parts.map(([name, color]): [string, string] => [`size-3 rounded-sm ${color}`, name])} />
       <Bar
-        className="h-6"
+        className="h-8"
         max={sum}
         label={text}
-        segments={parts.map(([name, color, k]) => ({
+        segments={PARTS.map(([name, , color, k]) => ({
           value: h[k],
           color,
           title:
@@ -296,49 +458,40 @@ function WhereTime({ totals, before }: { totals: ReviewTotals; before: ReviewTot
               : `${name}: ${formatDays(share(h[k], sum, totals.closed).perPull)} per pull request`,
         }))}
       />
-      <ul className="mt-4 grid gap-3 sm:grid-cols-3">
-        {parts.map(([name, , k]) => {
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
+        {prs(totals.closed)} closed
+        {few(totals.closed) && <Chip title={fewTitle(totals.closed)}>Too few</Chip>}
+      </p>
+      <ul className="mt-5 grid gap-4 sm:grid-cols-3">
+        {PARTS.map(([name, , color, k]) => {
           const now = share(h[k], sum, totals.closed);
-          const prev = before
-            ? share(before.hours[k], before.hours.reviewer + before.hours.author + before.hours.checks, before.closed)
-            : null;
+          const prev = before ? share(before.hours[k], beforeSum, before.closed) : null;
+          const unknown = k === "checks" && !checksKnown;
           return (
-            <li key={k}>
-              <p className="text-sm text-dim">{name}</p>
-              {k === "checks" && !checksKnown ? (
-                <p className="text-2xl font-medium">Not known</p>
+            <li key={k} className="grid content-start gap-1">
+              <p className="flex items-center gap-2 text-sm text-dim">
+                <span aria-hidden className={`size-2.5 rounded-sm ${color}`} />
+                {name}
+              </p>
+              {unknown ? (
+                <p className="text-3xl font-medium">Not known</p>
               ) : (
                 <>
-                  <p className="text-2xl font-medium tabular-nums">
-                    {formatDays(now.perPull)} <span className="text-base font-normal text-dim">per pull request</span>
-                  </p>
-                  <p className="text-sm tabular-nums">{now.pct === null ? "–" : `${now.pct}%`} of the time</p>
+                  <p className="text-3xl font-medium tabular-nums">{now.pct === null ? "–" : `${now.pct}%`}</p>
+                  <p className="text-sm tabular-nums">{formatDays(now.perPull)} / PR</p>
                 </>
               )}
               {prev && (
                 <p className="text-sm tabular-nums text-dim">
-                  before:{" "}
                   {k === "checks" && !beforeChecksKnown
-                    ? "not known"
-                    : `${formatDays(prev.perPull)}, ${prev.pct === null ? "–" : `${prev.pct}%`}`}
+                    ? "was not known"
+                    : `was ${prev.pct === null ? "–" : `${prev.pct}%`}`}
                 </p>
               )}
             </li>
           );
         })}
       </ul>
-      <div className="mt-4 grid gap-1 text-sm text-dim">
-        <p>
-          {countText(totals.closed)} closed.
-          {few(totals.closed) && <> {few(totals.closed)}.</>}
-        </p>
-        <p>
-          Check results known for {totals.checksKnown} of {totals.closed}.
-        </p>
-        <p>
-          Changes requested on {totals.pullsWithChanges} of {totals.closed} closed pull requests.
-        </p>
-      </div>
     </>
   );
 }
@@ -352,7 +505,8 @@ function PeopleTable({
   before: ReviewFigures[] | null;
   names: Map<number, string>;
 }) {
-  const head = ["Reviews given", "Median response time", "Comments on others’ work", "Never answered"];
+  const head = ["Reviews", "Response", "Comments", "Unanswered"];
+  const most = Math.max(0, ...figures.map((r) => r.reviewsGiven));
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[40rem] text-left">
@@ -373,8 +527,8 @@ function PeopleTable({
             const p = before?.find((x) => x.memberId === r.memberId) ?? null;
             const name = names.get(r.memberId) ?? r.githubLogin;
             return (
-              <tr key={r.memberId} className="align-top">
-                <td className="whitespace-nowrap py-3 pr-4">
+              <tr key={r.memberId} className="align-middle">
+                <td className="whitespace-nowrap py-2 pr-4">
                   <div className="flex items-center gap-3">
                     <Initials name={name} />
                     <Link href={`/people/${r.memberId}`} className="font-medium hover:underline">
@@ -382,25 +536,40 @@ function PeopleTable({
                     </Link>
                   </div>
                 </td>
-                <td className="py-3 pr-4">
-                  <Cell value={String(r.reviewsGiven)} before={p ? String(p.reviewsGiven) : null} />
+                <td className="whitespace-nowrap py-2 pr-4" title={p ? `before ${p.reviewsGiven}` : undefined}>
+                  <span className="flex items-center gap-2 tabular-nums">
+                    <span className="w-6 text-right font-medium">{r.reviewsGiven}</span>
+                    <Bar
+                      className="h-2 w-24"
+                      max={most}
+                      label={`${prs(r.reviewsGiven)} reviewed`}
+                      segments={[{ value: r.reviewsGiven, color: "bg-brand", title: `${r.reviewsGiven} reviewed` }]}
+                    />
+                  </span>
                 </td>
-                <td className="py-3 pr-4">
-                  <Cell
-                    value={formatHours(r.response.median)}
-                    sub={
-                      r.response.n === 0
-                        ? "No requests answered"
-                        : `${r.response.n} answered${r.response.n < FEW ? ", too few" : ""}`
-                    }
-                    before={p ? (p.response.n === 0 ? "no data" : `${formatHours(p.response.median)}`) : null}
-                  />
+                <td
+                  className="whitespace-nowrap py-2 pr-4 tabular-nums"
+                  title={p ? `before ${p.response.n === 0 ? "no data" : formatHours(p.response.median)}` : undefined}
+                >
+                  <span className="font-medium">{formatHours(r.response.median)}</span>
+                  <span
+                    className="ml-1 text-sm text-dim"
+                    title={`${r.response.n} answered${few(r.response.n) ? ", too few to judge" : ""}`}
+                  >
+                    ·{r.response.n}
+                  </span>
                 </td>
-                <td className="py-3 pr-4">
-                  <Cell value={String(r.commentsGiven)} before={p ? String(p.commentsGiven) : null} />
+                <td
+                  className="whitespace-nowrap py-2 pr-4 font-medium tabular-nums"
+                  title={p ? `before ${p.commentsGiven}` : undefined}
+                >
+                  {r.commentsGiven}
                 </td>
-                <td className="py-3 pr-4">
-                  <Cell value={String(r.unanswered)} before={p ? String(p.unanswered) : null} />
+                <td
+                  className="whitespace-nowrap py-2 pr-4 font-medium tabular-nums"
+                  title={p ? `before ${p.unanswered}` : undefined}
+                >
+                  {r.unanswered}
                 </td>
               </tr>
             );
@@ -411,41 +580,38 @@ function PeopleTable({
   );
 }
 
-const Cell = ({ value, sub, before }: { value: string; sub?: string; before: string | null }) => (
-  <>
-    <span className="text-lg font-medium tabular-nums">{value}</span>
-    {sub && <span className="block text-sm text-dim">{sub}</span>}
-    {before !== null && <span className="block text-sm text-dim">before {before}</span>}
-  </>
-);
-
 function SizesChart({ page }: { page: ReviewPage }) {
+  if (page.sizes.every((z) => z.n === 0)) return <p className="text-dim">None merged</p>;
   const max = Math.max(0, ...page.sizes.map((z) => z.median ?? 0));
-  if (page.sizes.every((z) => z.n === 0)) {
-    return <p className="text-dim">No pull requests merged in this period.</p>;
-  }
   return (
     <ul className="grid gap-3">
       {page.sizes.map((z) => {
         const text =
-          z.n === 0
-            ? `${z.label}: no pull requests merged`
-            : `${z.label}: median ${formatHours(z.median)} to merge, ${countText(z.n)}`;
+          z.n === 0 ? `${z.label}: none merged` : `${z.label}: median ${formatHours(z.median)} to merge, ${prs(z.n)}`;
         return (
-          <li key={z.label} className="grid gap-1">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="text-sm font-medium">{z.label}</span>
-              <span className="text-sm tabular-nums">
-                {z.n === 0 ? "none merged" : `${formatHours(z.median)}, ${z.n} merged`}
-                {z.n > 0 && z.n < FEW && <span className="text-dim">, too few to judge</span>}
-              </span>
-            </div>
+          <li key={z.label} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-x-3">
+            <span className="text-sm">{z.label}</span>
             <Bar
               className="h-3"
               max={max}
               label={text}
               segments={[{ value: z.median ?? 0, color: "bg-brand", title: text }]}
             />
+            <span className="whitespace-nowrap text-sm tabular-nums">
+              {z.n === 0 ? (
+                <span className="text-dim">none merged</span>
+              ) : (
+                <>
+                  <strong className="font-medium">{formatHours(z.median)}</strong>
+                  <span className="text-dim"> · {z.n}</span>
+                </>
+              )}
+              {few(z.n) && (
+                <span className="ml-2">
+                  <Chip title={fewTitle(z.n)}>Too few</Chip>
+                </span>
+              )}
+            </span>
           </li>
         );
       })}
@@ -454,41 +620,58 @@ function SizesChart({ page }: { page: ReviewPage }) {
 }
 
 function Slowest({ page }: { page: ReviewPage }) {
-  if (!page.slowest.length) return <p className="text-dim">No pull requests closed in this period.</p>;
+  const longest = page.slowest[0];
+  if (!longest) return <p className="text-dim">None closed</p>;
   return (
-    <ol className="divide-y divide-line">
-      {page.slowest.map((x) => (
-        <li key={x.pull.id} className="grid gap-1 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-4">
-          <div className="min-w-0">
-            <a href={x.pull.url} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">
-              <bdi>{x.pull.title}</bdi>
-            </a>
-            <p className="text-sm text-dim">
-              {x.issue?.url ? (
+    <div className="overflow-x-auto">
+      <ol className="divide-y divide-line">
+        {page.slowest.map((x) => {
+          const unmerged = x.merged ? "" : ", closed without merge";
+          const why = `Mostly waiting for ${REASON[x.reason]}: ${formatHours(x.reasonHours)}${unmerged}`;
+          const key = x.issue?.key ?? x.pull.issueKey;
+          return (
+            <li key={x.pull.id} className="flex min-w-[36rem] items-center gap-3 py-2">
+              <span title={x.authorName} className="shrink-0">
+                <span className="sr-only">{x.authorName}</span>
+                <Initials name={x.authorName} />
+              </span>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                {key &&
+                  (x.issue?.url ? (
+                    <a
+                      href={x.issue.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 whitespace-nowrap font-medium underline underline-offset-2"
+                    >
+                      {x.issue.key}
+                    </a>
+                  ) : (
+                    <span className="shrink-0 whitespace-nowrap text-sm text-dim">{key}</span>
+                  ))}
                 <a
-                  href={x.issue.url}
+                  href={x.pull.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-ink underline underline-offset-2"
+                  className="min-w-0 flex-1 truncate underline underline-offset-2"
                 >
-                  {x.issue.key}
+                  <bdi>{x.pull.title}</bdi>
                 </a>
-              ) : (
-                (x.issue?.key ?? x.pull.issueKey)
-              )}
-              {(x.issue || x.pull.issueKey) && " · "}
-              {x.authorName}
-            </p>
-          </div>
-          <p className="text-sm tabular-nums md:text-right">
-            <strong className="font-medium">{formatHours(x.hours)}</strong> in total
-            <span className="block text-dim">
-              Mostly waiting for {REASON[x.reason]}: {formatHours(x.reasonHours)}
-              {!x.merged && ", closed without merge"}
-            </span>
-          </p>
-        </li>
-      ))}
-    </ol>
+              </div>
+              <Bar
+                className="h-2 w-24 shrink-0 md:w-40"
+                max={longest.hours}
+                label={why}
+                segments={[{ value: x.hours, color: REASON_COLOR[x.reason], title: why }]}
+              />
+              <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums">{formatHours(x.hours)}</span>
+              <span className="w-20 shrink-0">
+                <Chip title={why}>{REASON_CHIP[x.reason]}</Chip>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

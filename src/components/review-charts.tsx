@@ -1,39 +1,44 @@
 /** Hand-made charts for the Reviews page. Every value is also written out as text or in an accessible label. */
 import Link from "next/link";
 import { formatHours } from "@/components/reviews";
+import { Initials } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
-import type { ReviewGrid, WeekReview } from "@/lib/reviews";
+import type { ReviewGrid } from "@/lib/reviews";
 import type { Dist } from "@/lib/types";
 
 /** Hours as a short figure for a column's top: "3h" under a day, "1.5d" from a day up. */
 const short = (h: number) => (h < 24 ? `${Math.round(h)}h` : `${(h / 24).toFixed(1)}d`);
 
-/** One column per week of median hours, on one axis. Weeks with no pull requests show no column. */
+/** One column per week of medians, on one axis. Weeks with nothing counted show no column. */
 export function WeekColumns({
   weeks,
-  pick,
   what,
   color,
+  format = short,
+  noun,
 }: {
-  weeks: WeekReview[];
-  pick: (w: WeekReview) => Dist;
+  weeks: { weekStart: string; d: Dist }[];
   /** Names the measure in the text for screen readers, such as "to first review". */
   what: string;
   color: string;
+  /** Prints a column's top figure from its median hours. */
+  format?: (h: number) => string;
+  /** What is counted, for the screen-reader text: "pull request" or "ticket". */
+  noun: "pull request" | "ticket";
 }) {
-  if (!weeks.some((w) => pick(w).n > 0)) {
-    return <p className="text-sm text-dim">No pull requests in these weeks.</p>;
+  if (!weeks.some((w) => w.d.n > 0)) {
+    return <p className="text-sm text-dim">No {noun}s in these weeks.</p>;
   }
-  const max = Math.max(0, ...weeks.map((w) => pick(w).median ?? 0));
+  const max = Math.max(0, ...weeks.map((w) => w.d.median ?? 0));
   const every = Math.ceil(weeks.length / 6);
   return (
     <ol className="flex items-stretch gap-0.5 sm:gap-1">
       {weeks.map((w, i) => {
-        const d = pick(w);
+        const d = w.d;
         const text = `Week of ${formatDay(w.weekStart)}: ${
           d.median === null
-            ? "no pull requests"
-            : `${formatHours(d.median)} median ${what}, ${d.n} pull request${d.n === 1 ? "" : "s"}`
+            ? `no ${noun}s`
+            : `${formatHours(d.median)} median ${what}, ${d.n} ${noun}${d.n === 1 ? "" : "s"}`
         }`;
         // Centred when every column is labelled; otherwise right-aligned, except the first, which stays inside the left edge.
         const dateAlign = every === 1 ? "left-1/2 -translate-x-1/2" : i === 0 ? "left-0" : "right-0";
@@ -42,7 +47,7 @@ export function WeekColumns({
             <span className="sr-only">{text}</span>
             <span aria-hidden className="flex h-32 flex-col justify-end">
               <span className="text-center text-xs tabular-nums text-dim">
-                {d.median === null ? "" : short(d.median)}
+                {d.median === null ? "" : format(d.median)}
               </span>
               <span
                 className={`block rounded-t-sm ${color}`}
@@ -79,69 +84,70 @@ function shade(n: number, total: number): string {
  */
 export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
   const outside = grid.others.some((n) => n > 0);
-  const head = "px-2 py-2 text-right align-bottom font-medium";
+  const head = "px-2 py-2 text-center align-bottom font-medium";
   return (
-    <>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[32rem] text-sm">
-          <thead className="text-dim">
-            <tr className="border-b border-line">
-              <th scope="col" className="whitespace-nowrap py-2 pr-3 text-left align-bottom font-medium">
-                Author
-              </th>
-              {grid.reviewers.map((r) => (
-                <th key={r.memberId} scope="col" className={head}>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[32rem] text-sm">
+        <thead className="text-dim">
+          <tr className="border-b border-line">
+            <th scope="col" className="whitespace-nowrap py-2 pr-3 text-left align-bottom font-medium">
+              Author
+            </th>
+            {grid.reviewers.map((r) => (
+              <th key={r.memberId} scope="col" className={head}>
+                <span className="flex flex-col items-center gap-1">
+                  <Initials name={r.name} />
                   {r.name}
-                </th>
-              ))}
-              {outside && (
-                <th scope="col" className={head}>
-                  Outside the team
-                </th>
-              )}
-              <th scope="col" className="py-2 pl-3 text-right align-bottom font-medium">
-                Pull requests
+                </span>
               </th>
-            </tr>
-          </thead>
-          <tbody>
-            {grid.authors.map((a, i) => {
-              const total = grid.totals[i] ?? 0;
-              const row = grid.cells[i] ?? [];
-              return (
-                <tr key={a.memberId} className="border-b border-line last:border-0">
-                  <th scope="row" className="whitespace-nowrap py-2 pr-3 text-left font-medium">
+            ))}
+            {outside && (
+              <th scope="col" className={head}>
+                Outside the team
+              </th>
+            )}
+            <th scope="col" className="py-2 pl-3 text-right align-bottom font-medium">
+              PRs
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {grid.authors.map((a, i) => {
+            const total = grid.totals[i] ?? 0;
+            const row = grid.cells[i] ?? [];
+            const alone = grid.alone[i] ?? null;
+            const aloneText = alone === null ? "" : `Only ${alone} reviews ${a.name}’s work.`;
+            return (
+              <tr key={a.memberId} className="border-b border-line last:border-0">
+                <th scope="row" className="whitespace-nowrap py-2 pr-3 text-left font-medium">
+                  <span className="flex items-center gap-2">
+                    <Initials name={a.name} />
                     <Link href={`/people/${a.memberId}`} className="hover:underline">
                       {a.name}
                     </Link>
-                  </th>
-                  {grid.reviewers.map((r, j) => {
-                    const n = row[j] ?? 0;
-                    return (
-                      <td key={r.memberId} className={`px-2 py-2 text-right tabular-nums ${shade(n, total)}`}>
-                        {n === 0 ? <span className="text-dim">–</span> : n}
-                      </td>
-                    );
-                  })}
-                  {outside && <td className="px-2 py-2 text-right tabular-nums">{grid.others[i] || "–"}</td>}
-                  <td className="py-2 pl-3 text-right font-medium tabular-nums">{total}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {grid.alone.some((x) => x !== null) && (
-        <ul className="mt-3 grid gap-1 text-sm">
-          {grid.alone.map((reviewer, i) =>
-            reviewer === null ? null : (
-              <li key={grid.authors[i]?.memberId ?? i}>
-                Only {reviewer} reviews {grid.authors[i]?.name ?? "this person"}’s work.
-              </li>
-            ),
-          )}
-        </ul>
-      )}
-    </>
+                  </span>
+                </th>
+                {grid.reviewers.map((r, j) => {
+                  const n = row[j] ?? 0;
+                  const sole = alone !== null && r.name === alone;
+                  return (
+                    <td
+                      key={r.memberId}
+                      title={sole ? aloneText : undefined}
+                      className={`px-2 py-2 text-center tabular-nums ${shade(n, total)} ${sole ? "ring-2 ring-inset ring-accent" : ""}`}
+                    >
+                      {sole && <span className="sr-only">{aloneText}</span>}
+                      {n === 0 ? <span className="text-dim">–</span> : n}
+                    </td>
+                  );
+                })}
+                {outside && <td className="px-2 py-2 text-center tabular-nums">{grid.others[i] || "–"}</td>}
+                <td className="py-2 pl-3 text-right font-medium tabular-nums">{total}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

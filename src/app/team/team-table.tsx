@@ -32,7 +32,7 @@ export function TeamTable({
   const shown = rows.find((r) => r.id === openId);
   return (
     <>
-      <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel">
+      <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
         <table className={`w-full whitespace-nowrap text-left ${hasWork ? "min-w-[56rem]" : "min-w-[36rem]"}`}>
           <thead className="border-b border-line text-sm text-dim">
             <tr>
