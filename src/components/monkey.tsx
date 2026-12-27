@@ -442,7 +442,6 @@ export function Monkey() {
       )}
       {talk !== null && current !== null && (
         <HeadsUpBubble
-          key={current.id}
           item={current}
           below={below}
           next={
@@ -486,12 +485,14 @@ export function HeadsUpBubble({
       className={`absolute left-1/2 z-20 max-h-[60vh] w-[152px] -translate-x-1/2 overflow-auto break-words rounded-[10px] bg-ink text-panel p-3 text-sm ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
     >
       <p>{item.text}</p>
+      {/* Keyed by item, so a clicked link keeps its own address when the tour moves on. The rest stays in place, so
+          Next keeps its focus. */}
       {external ? (
-        <a href={item.href} target="_blank" rel="noreferrer" className={action} onClick={onOpen}>
+        <a key={item.id} href={item.href} target="_blank" rel="noreferrer" className={action} onClick={onOpen}>
           {item.action}
         </a>
       ) : (
-        <Link href={item.href} className={action} onClick={onOpen}>
+        <Link key={item.id} href={item.href} className={action} onClick={onOpen}>
           {item.action}
         </Link>
       )}
