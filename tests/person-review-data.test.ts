@@ -192,6 +192,68 @@ describe("person page: first review when pull requests are unread", () => {
   });
 });
 
+describe("person page: sync link under dashes in All statistics", () => {
+  it("shows a Sync GitHub in Settings link under the dashes when there is no GitHub data, and no link on Jira rows", async () => {
+    const fay = db.saveMember({
+      name: "Fay",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    db.saveGithub({ pulls: [], users: [], activity: [] });
+    const html = await render(fay);
+    const first = firstTimeRow(html);
+    expect(first).toContain("–");
+    expect(first).toContain('href="/settings"');
+    expect(first).toContain("Sync GitHub in Settings");
+    const size = html.split("Median pull request size")[1]?.split("</div>")[0] ?? "";
+    expect(size).toContain("–");
+    expect(size).toContain('href="/settings"');
+    expect(size).toContain("Sync GitHub in Settings");
+    const merged = html.split("Merged pull requests")[1]?.split("</div>")[0] ?? "";
+    expect(merged).toContain("–");
+    expect(merged).toContain("Sync GitHub in Settings");
+    const finished = html.split("Finished tickets")[1]?.split("</div>")[0] ?? "";
+    expect(finished).not.toContain("Sync GitHub in Settings");
+    const cycle = (html.split("<li ").find((x) => x.includes("Cycle time")) ?? "").split("</li>")[0];
+    expect(cycle).not.toContain("Sync GitHub in Settings");
+  });
+
+  it("shows the link on First review and Median size for a linked person with no data, but not on a 0 merged count", async () => {
+    db.saveGithub({ pulls: [], users: [], activity: [] });
+    const html = await render(ana);
+    const first = firstTimeRow(html);
+    expect(first).toContain("Sync GitHub in Settings");
+    const size = html.split("Median pull request size")[1]?.split("</div>")[0] ?? "";
+    expect(size).toContain("Sync GitHub in Settings");
+    const merged = html.split("Merged pull requests")[1]?.split("</div>")[0] ?? "";
+    expect(merged).toContain(">0<");
+    expect(merged).not.toContain("Sync GitHub in Settings");
+  });
+
+  it("shows no link on First review or Median size once any GitHub activity exists, even when First review is a dash", async () => {
+    const ivy = db.saveMember({
+      name: "Ivy",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    db.saveGithub({ pulls: [pull(2, "ben")], users: [], activity: [read(2)] });
+    const html = await render(ivy);
+    const first = firstTimeRow(html);
+    expect(first).toContain("–");
+    expect(first).not.toContain("Sync GitHub in Settings");
+    const size = html.split("Median pull request size")[1]?.split("</div>")[0] ?? "";
+    expect(size).not.toContain("Sync GitHub in Settings");
+  });
+});
+
 describe("person page: first review count wording", () => {
   it("says reviewed, not finished, for five or more reviewed pull requests", async () => {
     const reviewed = (number: number): PullActivity => ({
