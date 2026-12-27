@@ -627,7 +627,6 @@ describe("rows open to their facts and actions", () => {
     expect(meetingHtml).toContain(formatDay("2026-01-13"));
     expect(meetingHtml).toContain("Write the demo");
     expect(meetingHtml).toContain("Open meeting");
-
   });
 
   it("animates rows only inside the no-preference media query", () => {

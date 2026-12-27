@@ -395,9 +395,7 @@ function EntryRow({
         <summary className="flex min-h-8 min-w-0 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
           <Line e={e} showInitials={showInitials} byDate={byDate} />
         </summary>
-        <div className="mb-1 grid gap-2 pl-5 text-sm text-dim">
-          {e.body}
-        </div>
+        <div className="mb-1 grid gap-2 pl-5 text-sm text-dim">{e.body}</div>
       </details>
     </li>
   );
