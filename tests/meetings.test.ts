@@ -619,6 +619,26 @@ describe("the summary", () => {
     await settled(b);
     expect(store.getMeeting(b)?.summary).toBe("All in all, reviews.");
   });
+  it("refuses a kind change while its summary runs, and still takes a name-only save", async () => {
+    const id = await add();
+    let release = () => {};
+    const gate = new Promise<void>((ok) => (release = ok));
+    reply = async (x) => {
+      await gate;
+      return x.text.startsWith("Notes:") ? FINAL : PART;
+    };
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(await actions.editMeeting(id, "New name", "outside", "live")).toMatchObject({ ok: false });
+    expect(store.getMeeting(id)).toMatchObject({ title: "Retro", kind: "retro" });
+    expect(store.jobView(id)).toMatchObject({ state: "running" });
+    expect(await actions.editMeeting(id, "New name", "retro", "live")).toMatchObject({ ok: true });
+    expect(store.getMeeting(id)).toMatchObject({ title: "New name", kind: "retro" });
+    release();
+    await settled(id);
+    expect(await actions.editMeeting(id, "New name", "outside", "live")).toMatchObject({ ok: true });
+    expect(store.getMeeting(id)).toMatchObject({ kind: "outside" });
+  });
   it("never offers a model that runs in the cloud", async () => {
     const { localModels } = await import("@/lib/meetings/ollama");
     expect(await localModels()).toEqual(["small:4b"]);
