@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { AwayCard, TodayTable } from "@/app/today";
 import { Burndown } from "@/components/charts";
-import { type Attention, awayAhead, burndown, needsYou, plural, reviewStat, todayPeople } from "@/lib/brief";
+import { type Attention, awayAhead, burndown, needsYou, plural, reviewStat, teamGroups, todayPeople } from "@/lib/brief";
 import { issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
 
@@ -215,14 +215,64 @@ it("marks a slow row Slow with its usual time, and links a waiting pull request 
   const ana = people.find((p) => p.member?.id === 1)!;
   expect(ana.rows[0]).toMatchObject({ ticket: "A-1", over: true, wait: { href: "u/pr1" } });
   const bo = people.find((p) => p.member?.id === 2)!;
-  expect(bo.rows).toEqual([expect.objectContaining({ ticket: null, title: "Add logout", state: "review" })]);
+  expect(bo.rows).toEqual([
+    expect.objectContaining({ ticket: null, title: "Add logout", state: "review", wait: null }),
+  ]);
   const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
   expect(html).toContain("Slow");
   expect(html).toContain("similar work usually takes up to");
   expect(html).toContain('href="u/pr1"');
   expect(html).toContain("Review 2d");
-  expect(html).toContain('href="u/pr2"');
+  // A pull request with no ticket is linked once, by its arrow, and says its wait only once.
+  expect(html.split('href="u/pr2"').length - 1).toBe(1);
+  expect(html.split("Review 2d").length - 1).toBe(1);
   expect(html).toContain('aria-label="Open pull request"');
+});
+
+it("groups people under their team's title in name order, puts No owner last, and lists each person once", () => {
+  const s = base({
+    members: [
+      { ...member(1, "Ana Lee"), groupName: "Core" },
+      { ...member(2, "Bo Ek"), groupName: "Web" },
+      { ...member(3, "Cy Fox"), groupName: "Core" },
+    ],
+    issues: [issue("A-1", { url: "u/A-1" }), issue("A-2", { status: "Blocked", assigneeId: null, url: "u/A-2" })],
+    transitions: [
+      { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-2", at: at(5), from: "In Progress", to: "Blocked" },
+    ],
+  });
+  const groups = teamGroups(s, day(7));
+  expect(groups).toHaveLength(2);
+  const people = todayPeople(s, now);
+  const html = renderToStaticMarkup(createElement(TodayTable, { people, groups, work: true }));
+  for (const g of groups) expect(html).toContain(g.title);
+  expect(html.split('colSpan="6"').length - 1).toBe(groups.length);
+  expect(html).toContain("No owner");
+  expect(html.indexOf("Ana Lee")).toBeLessThan(html.indexOf("Cy Fox"));
+  for (const id of [1, 2, 3]) expect(html.split(`href="/people/${id}"`).length - 1).toBe(1);
+  const flat = renderToStaticMarkup(createElement(TodayTable, { people, groups, work: false }));
+  expect(flat.split('colSpan="1"').length - 1).toBe(groups.length);
+  expect(flat).not.toContain('colSpan="6"');
+});
+
+it("shows each person's presence on the avatar and a leave label beside the name, and nothing when where is off", () => {
+  const s = base({
+    presence: [
+      { memberId: 1, day: day(7), status: "office" },
+      { memberId: 2, day: day(7), status: "vacation" },
+    ],
+  });
+  const people = todayPeople(s, now);
+  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: false, where: true }));
+  expect(html).toContain('aria-label="Office"');
+  expect(html).toContain(">Vacation</span>");
+  expect(html).toContain('aria-label="Vacation"');
+  expect(html).toContain('aria-label="Not marked"');
+  const hidden = renderToStaticMarkup(createElement(TodayTable, { people, work: false, where: false }));
+  expect(hidden).not.toContain('aria-label="Office"');
+  expect(hidden).not.toContain("Vacation");
+  expect(hidden).not.toContain("Not marked");
 });
 
 it("lists who is away in the coming week by their days, never the office or remote, and offers Mark today only when asked", () => {

@@ -408,7 +408,6 @@ export function todayPeople(s: Snapshot, now: Date = new Date()): TodayPerson[] 
     }
     const owner = owners.get(loginKey(w.pull.author));
     if (owner === undefined) continue;
-    const wait = { days: w.days, href: w.pull.url };
     put(owner, {
       id: `pull:${w.pull.id}`,
       ticket: null,
@@ -419,7 +418,7 @@ export function todayPeople(s: Snapshot, now: Date = new Date()): TodayPerson[] 
       usual: null,
       n: 0,
       over: false,
-      wait,
+      wait: null,
     });
   }
 

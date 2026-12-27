@@ -150,7 +150,7 @@ it("marks a waiting pull request from GitHub, and blocked rows from Jira, and sh
     title: "Add login",
     href: "u/pr1",
     state: "review",
-    wait: { days: 2, href: "u/pr1" },
+    wait: null,
   });
   const html = renderToStaticMarkup(createElement(TodayTable, { people: people([waiting]), work: true }));
   expect(githubMarks(html)).toBe(1);

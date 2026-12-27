@@ -65,7 +65,7 @@ export default function TodayPage() {
   const overrunning = due < now;
   const end = overrunning ? now : due;
   const plan = active && hasWork ? planSprint(s, { start: now, end, sprintId: active.id }) : null;
-  const left = plan ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
+  const left = plan && !overrunning ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
   const load = plan ? Math.round((plan.assigned + plan.unassigned) * 10) / 10 : 0;
   const health = plan ? sprintHealth(plan) : "unknown";
   const { unit } = sizing(s);

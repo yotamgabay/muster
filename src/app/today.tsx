@@ -81,7 +81,7 @@ function RowCells({ row, links }: { row: TodayRow; links?: Record<string, string
   const chip = STATE[row.state];
   return (
     <>
-      <td className="whitespace-nowrap py-2 pr-3 align-top">
+      <td className="whitespace-nowrap py-2 pr-3 align-middle">
         {row.ticket && (
           <a
             href={row.href}
@@ -93,32 +93,35 @@ function RowCells({ row, links }: { row: TodayRow; links?: Record<string, string
           </a>
         )}
       </td>
-      <td className="w-full max-w-0 py-2 pr-3 align-top">
+      <td className="w-full max-w-0 py-2 pr-3 align-middle">
         <div className="flex min-w-0 items-center gap-2">
           <bdi title={row.title} className={`min-w-0 truncate ${done ? "text-dim" : ""}`}>
             <TicketText text={row.title} links={links} />
           </bdi>
           {!row.ticket && (
-            <a
-              href={row.href}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Open pull request"
-              title="Open pull request"
-              className="shrink-0 text-base leading-none"
-            >
-              →
-            </a>
+            <>
+              <a
+                href={row.href}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Open pull request"
+                title="Open pull request"
+                className="shrink-0 text-base leading-none"
+              >
+                →
+              </a>
+              <SourceMark from="github" />
+            </>
           )}
         </div>
       </td>
-      <td className="whitespace-nowrap py-2 pr-3 align-top">
+      <td className="whitespace-nowrap py-2 pr-3 align-middle">
         <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${chip.tone}`}>{chip.label}</span>
       </td>
-      <td className="whitespace-nowrap py-2 pr-3 align-top">
+      <td className="whitespace-nowrap py-2 pr-3 align-middle">
         <DaysBar row={row} />
       </td>
-      <td className="whitespace-nowrap py-2 pr-4 align-top">
+      <td className="whitespace-nowrap py-2 pr-4 align-middle">
         <div className="flex items-center gap-3">
           {row.over && <span className="text-accent">Slow</span>}
           {row.wait && (
@@ -161,9 +164,9 @@ function PersonRows({
       {rows.map((row, i) => (
         <tr
           key={row?.id ?? "none"}
-          className={`${row?.state === "blocked" ? "bg-blocked-soft" : ""} ${i === 0 && index > 0 ? "border-t border-line" : ""}`}
+          className={`${work ? "h-12" : ""} ${row?.state === "blocked" ? "bg-blocked-soft" : ""} ${i === 0 && index > 0 ? "border-t border-line" : ""}`}
         >
-          <td className="whitespace-nowrap py-2 pl-4 pr-3 align-top">
+          <td className="whitespace-nowrap py-2 pl-4 pr-3 align-middle">
             {i === 0 ? <PersonCell person={person} where={where} /> : <span className="sr-only">{name}</span>}
           </td>
           {work &&
@@ -211,7 +214,7 @@ export function TodayTable({
   return (
     <section className="min-w-0">
       <div className="overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
-        <table className="w-full text-sm">
+        <table className={`w-full text-sm ${work ? "min-w-[760px]" : ""}`}>
           <thead className="text-left text-dim">
             <tr className="border-b border-line">
               <th className="py-2 pl-4 pr-3 text-left font-medium">Person</th>
