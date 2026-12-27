@@ -276,6 +276,29 @@ describe("aggregates", () => {
     expect(stats([{ memberId: 1, day: d(14), status: "office" }])).toBe(3);
     expect(stats([])).toBe(10);
   });
+  it("divides only by days inside the Jira history", () => {
+    const short = snap({
+      issues: [issue("A-1"), issue("A-2"), issue("A-3"), issue("A-4")],
+      transitions: [
+        move("A-1", 19, "In Progress"),
+        move("A-1", 20, "Done"),
+        move("A-2", 20, "In Progress"),
+        move("A-2", 21, "Done"),
+        move("A-3", 21, "In Progress"),
+        move("A-3", 22, "Done"),
+        move("A-4", 6, "In Progress"),
+        move("A-4", 7, "Done"),
+      ],
+      presence: [{ memberId: 1, day: d(5), status: "office" }],
+    });
+    const [m] = memberStats(
+      { ...short, settings: { ...short.settings, jiraSyncedDays: 12 } },
+      d(5),
+      d(30),
+      new Date(at(30, 18)),
+    );
+    expect([m!.donePoints, m!.availableDays, m!.pointsPerDay]).toEqual([12, 10, 0.9]);
+  });
   it("counts presence", () => {
     const [p] = presenceCounts(s, d(5), d(11));
     expect([p!.counts.office, p!.counts.vacation, p!.unmarked, p!.workingDays]).toEqual([1, 1, 3, 5]);

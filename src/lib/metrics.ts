@@ -480,6 +480,7 @@ export function memberStats(
   const finished = finishedIn(flows, start, end);
   const todayDay = toDay(now);
   const elapsed = dayRange(start, end < todayDay ? end : todayDay);
+  const oldest = addDays(todayDay, 1 - jiraDays(s.settings));
   const byPull = new Map(activity.map((a) => [a.pullId, a]));
   const sz = sizing(s);
 
@@ -492,9 +493,13 @@ export function memberStats(
     });
     // Days before someone joined must not dilute their rate.
     const seen = firstSeen(s, m.id, flows);
-    const availableDays = elapsed.filter((d) => (!seen || d >= seen) && isWorkingDay(s, m.id, d)).length;
+    const availableDays = elapsed.filter(
+      (d) => d >= oldest && (!seen || d >= seen) && isWorkingDay(s, m.id, d),
+    ).length;
     const donePoints = sumPoints(mine, sz);
-    const estimated = mine.filter((f) => sz.of(f.issue) !== null).length;
+    // The rate uses only work finished inside the Jira history, to match availableDays.
+    const rated = mine.filter((f) => f.doneDay >= oldest);
+    const estimated = rated.filter((f) => sz.of(f.issue) !== null).length;
     return {
       memberId: m.id,
       doneIssues: m.jiraAccountId ? mine.length : null,
@@ -514,7 +519,7 @@ export function memberStats(
       readPulls: pulls.filter((p) => byPull.has(p.id)).length,
       medianPullSize: dist(pulls.map((p) => p.additions + p.deletions)).median,
       availableDays,
-      pointsPerDay: estimated >= 3 && availableDays >= 5 ? donePoints / availableDays : null,
+      pointsPerDay: estimated >= 3 && availableDays >= 5 ? sumPoints(rated, sz) / availableDays : null,
       inProgress: flows
         .filter(isUnderWay)
         .filter((f) => f.memberId === m.id)
