@@ -299,14 +299,21 @@ export function moveLines(meetingId: number, first: number, last: number, voiceI
 export function mergeVoices(fromId: number, intoId: number): boolean {
   const d = db();
   return tx(d, () => {
-    const pair = d.prepare("SELECT id, meetingId, memberId, name FROM voice WHERE id IN (?,?)").all(fromId, intoId);
+    const pair = d
+      .prepare("SELECT id, meetingId, memberId, name, suggested FROM voice WHERE id IN (?,?)")
+      .all(fromId, intoId);
     const from = pair.find((v) => Number(v.id) === fromId);
     const into = pair.find((v) => Number(v.id) === intoId);
     if (fromId === intoId || !from || !into || Number(from.meetingId) !== Number(into.meetingId)) return false;
     d.prepare("UPDATE meeting_line SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
     d.prepare("UPDATE meeting_point SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
     if (into.memberId === null && into.name === "")
-      d.prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(from.memberId ?? null, from.name ?? "", intoId);
+      d.prepare("UPDATE voice SET memberId=?, name=?, suggested=? WHERE id=?").run(
+        from.memberId ?? null,
+        from.name ?? "",
+        Number(from.suggested ?? 0),
+        intoId,
+      );
     // Notes of a stopped summary name the speakers as they were; the notes are written again. Corrections stay.
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(Number(from.meetingId), FIX_FROM);
     // Last: the lines of this voice would go with it.
