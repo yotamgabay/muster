@@ -46,7 +46,8 @@ describe("the top bar box, and no floating monkey", () => {
 
   it("has no corner monkey in the layout, and main keeps only a small bottom gap", () => {
     const layout = read("../src/app/layout.tsx");
-    expect(layout).not.toContain("<Monkey");
+    // The floating <Monkey /> itself; <MonkeyProvider> stays, the top bar box and Settings need it.
+    expect(layout).not.toMatch(/<Monkey[\s/>]/);
     expect(layout).not.toContain("pb-36");
     expect(layout).toMatch(/<main className="[^"]*\bpb-10\b[^"]*"/);
     expect(layout).not.toMatch(/fixed bottom-2/);
