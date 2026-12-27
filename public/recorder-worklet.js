@@ -3,6 +3,16 @@ class Recorder extends AudioWorkletProcessor {
   samples = new Int16Array(4000);
   used = 0;
   peak = 0;
+  constructor() {
+    super();
+    // Finish asks for the part-filled block, so it is sent now and not left in here.
+    this.port.onmessage = () => {
+      const samples = this.samples.slice(0, this.used);
+      this.port.postMessage({ samples, peak: this.peak, last: true }, [samples.buffer]);
+      this.used = 0;
+      this.peak = 0;
+    };
+  }
   process([input]) {
     for (const x of input?.[0] ?? []) {
       this.samples[this.used++] = Math.max(-1, Math.min(1, x)) * 32767;
