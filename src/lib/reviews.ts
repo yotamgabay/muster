@@ -119,7 +119,7 @@ export function reviewFigures(s: Snapshot, activity: PullActivity[], start: stri
       for (const { req, answer } of counted) {
         if (!inRange(req.at)) continue;
         if (answer !== null) response.push(workingDaysBetween(s, m.id, iso(req.at), iso(answer)) * 24);
-        else if (req.removed === null && req.item.closed !== null) unanswered++;
+        else if (req.item.counted && req.removed === null && req.item.closed !== null) unanswered++;
       }
     }
 

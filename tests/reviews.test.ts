@@ -190,6 +190,13 @@ describe("review figures", () => {
     expect(row(rows, "ben").closed).toBe(1);
   });
 
+  it("does not count a request on a draft closed as a draft as unanswered", () => {
+    const draft = pull("o/r#7", { draft: true, closedAt: t(6, 9) });
+    const A = activity("o/r#7", { requests: [{ reviewer: "Ana", at: t(5, 10), removedAt: null }] });
+    const rows = reviewFigures(snap({ pulls: [draft] }), [A], START, END);
+    expect(row(rows, "ana").unanswered).toBe(0);
+  });
+
   it("leaves out a draft closed as a draft even if it was marked ready first", () => {
     const done = pull("o/r#6", { ...merged(9) });
     const draft = pull("o/r#8", { draft: true, closedAt: t(6, 9) });
