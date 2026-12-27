@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { RecordingPanel } from "@/app/meetings/[id]/recording";
 import { FollowUp } from "@/app/meetings/follow-up";
 import { Points } from "@/app/meetings/points";
+import { lead } from "@/app/meetings/shared";
 import { Notes } from "@/app/people/[id]/notes";
 import type { OpenPoint } from "@/lib/meetings/store";
 
@@ -153,11 +154,26 @@ describe("meeting direction", () => {
     expect(copies.at(-1)).toContain("- בדקנו את ה-\u2060staging.\u200f (Dana)");
   });
 
+  it("copies a Hebrew point that starts in English right to left", () => {
+    open({ todos: [point({ id: 1, meetingId: 1, text: "PR 12 מחכה לסקירה." })] });
+    render();
+    expect(copies.at(-1)).toContain("- \u200fPR 12 מחכה לסקירה.");
+  });
+
+  it("marks a plain line only when its first letter would read it the other way", () => {
+    expect(lead("PR 12 מחכה לסקירה.", "rtl")).toBe("\u200fPR 12 מחכה לסקירה.");
+    expect(lead("מחכה לסקירה של PR 12", "rtl")).toBe("מחכה לסקירה של PR 12");
+    expect(lead("בדיקה של staging", "ltr")).toBe("\u200eבדיקה של staging");
+    expect(lead("Check the staging", "ltr")).toBe("Check the staging");
+  });
+
   it("copies the meeting's summary and points as they are drawn", () => {
     const page = read("../src/app/meetings/[id]/page.tsx");
     const asText = page.slice(page.indexOf("function asText"), page.indexOf("const POINT_LABEL"));
     expect(asText).toContain("shown(m.summary)");
     expect(asText).toContain("shown(p.text)");
+    expect(asText).toContain("lead(shown(p.text), dirOf(p.text))");
+    expect(asText).toContain("lead(l, dirOf(m.summary))");
   });
 
   it("keeps a Hebrew prefix on the line with its English term in a meeting's title under Still to do", () => {
