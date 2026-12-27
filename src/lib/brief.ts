@@ -297,7 +297,7 @@ export interface TeamRow {
   /** The task under way that is furthest past its usual time; the oldest when no usual time is known. */
   task: ActiveFlow | null;
   /** Other tasks this person has under way. */
-  more: number;
+  others: ActiveFlow[];
   usual: number | null;
   /** Finished tasks behind `usual`. */
   n: number;
@@ -328,7 +328,7 @@ export function teamRows(s: Snapshot, now: Date = new Date()): TeamRow[] {
         member,
         status: statusOn(s, member.id, day),
         task,
-        more: task ? mine.length - 1 : 0,
+        others: mine.filter((f) => f !== task),
         usual,
         n: lim?.n ?? 0,
         over: task !== null && task.blockedSince === null && usual !== null && task.ageDays > usual,
