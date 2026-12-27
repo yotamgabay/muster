@@ -732,6 +732,19 @@ describe("the summary", () => {
     const todo = store.listPoints(id).find((p) => p.kind === "todo" && p.text === "Follow up");
     expect(todo?.voiceId).toBe(voice.id);
   });
+  it("naming a voice while the summary runs does not lower its progress", async () => {
+    const id = await add(40);
+    let release = () => {};
+    const gate = new Promise<void>((ok) => (release = ok));
+    reply = (a, nth) => (a.text.startsWith("Notes:") ? FINAL : nth === 1 ? PART : gate.then(() => PART));
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await vi.waitFor(() => expect(asked.length).toBe(2));
+    expect(store.jobView(id)?.done).toBe(1);
+    store.nameVoice(store.listVoices(id)[0]!.id, { name: "Dana" });
+    expect(store.jobView(id)).toMatchObject({ state: "running", done: 1 });
+    release();
+    await settled(id);
+  });
   it("runs one at a time and stops when asked", async () => {
     const [a, b] = [await add(), await add()];
     let answer = (_: string) => {};
