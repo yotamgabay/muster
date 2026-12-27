@@ -178,6 +178,27 @@ describe("the model list", () => {
     expect(seen.map((s) => s.url)).toContain(`${PREFIX}/v1/models`);
   });
 
+  it("skips speech, image and embedding models by their kind, not by a word in their name", async () => {
+    mode = "noInfo";
+    const kept = ["team/speech-coach", "team/image-team-chat", "team/tts-review-chat", "team/transcript-summary"];
+    const skipped = [
+      "text-embedding-3",
+      "whisper-1",
+      "tts-1-hd",
+      "dall-e-3",
+      "gpt-image-1",
+      "gpt-4o-mini-tts",
+      "gpt-4o-transcribe",
+      "bedrock/amazon.titan-embed-text-v2:0",
+      "cohere.embed-english-v3",
+      "rerank-english-v3.0",
+      "omni-moderation-latest",
+      "team/embed",
+    ];
+    v1 = { data: [...kept, ...skipped].map((id) => ({ id })) };
+    expect(await litellm.chatModels(access())).toEqual(kept);
+  });
+
   it("keeps the address exactly, including the // inside its path", async () => {
     expect(validate.normalizeLlmUrl(`${base}${PREFIX}`)).toBe(`${base}${PREFIX}`);
     await check.checkLlm();
