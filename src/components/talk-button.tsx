@@ -92,7 +92,7 @@ export function TalkButton({ recording, onText }: { recording: boolean; onText: 
     [],
   );
 
-  const send = async (ctrl: AbortController, sound: Int16Array) => {
+  const send = async (ctrl: AbortController, sound: Int16Array<ArrayBuffer>) => {
     try {
       const res = await fetch("/api/talk", {
         method: "POST",

@@ -12,7 +12,7 @@ export const RECORDING = "You can't talk to Shlomi while a meeting is being reco
 export const TRANSCRIBING = "You can't talk to Shlomi while a meeting is being transcribed. Try when it is done.";
 
 /** The pieces of one talk, end to end, cut at MAX_SECONDS. */
-export function join(pieces: Int16Array[]): Int16Array {
+export function join(pieces: Int16Array[]): Int16Array<ArrayBuffer> {
   const out = new Int16Array(
     Math.min(
       MAX_SECONDS * RATE,

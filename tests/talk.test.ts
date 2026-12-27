@@ -70,7 +70,7 @@ beforeEach(() => {
 
 /** Calls POST /api/talk. The Origin is this computer's unless `origin` says otherwise; `null` sends none. */
 async function post(
-  body: Uint8Array,
+  body: Uint8Array<ArrayBuffer>,
   { origin = ORIGIN, signal }: { origin?: string | null; signal?: AbortSignal } = {},
 ) {
   const headers = new Headers({ host: "localhost:4747" });
