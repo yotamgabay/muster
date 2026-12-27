@@ -237,14 +237,14 @@ it("Escape while an Info note is open is left to the browser, so the card stays 
   keyEffect();
   const onKey = listeners.get("keydown");
   if (onKey === undefined) throw new Error("the keydown listener is not added");
-  const escape = { key: "Escape", ctrlKey: false, metaKey: false, altKey: false };
+  const esc = { key: "Escape", ctrlKey: false, metaKey: false, altKey: false };
 
-  onKey(escape);
+  onKey(esc);
   expect(hooks.slots[0]).toBe(talk);
   expect(focus).not.toHaveBeenCalled();
 
   noteOpen = false;
-  onKey(escape);
+  onKey(esc);
   expect(hooks.slots[0]).toBeNull();
   expect(focus).toHaveBeenCalledTimes(1);
 });
