@@ -1,4 +1,4 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { expect, it, vi } from "vitest";
 import { Dialog } from "@/components/dialog";
 
