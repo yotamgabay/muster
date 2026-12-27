@@ -715,7 +715,10 @@ describe("the summary", () => {
     for (const c of counts.values()) expect(c).toBe(2);
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
     const final = asked.at(-1)?.text ?? "";
-    const problems = final.slice(final.indexOf("\nProblems:\n") + 1).split("\n").slice(1);
+    const problems = final
+      .slice(final.indexOf("\nProblems:\n") + 1)
+      .split("\n")
+      .slice(1);
     expect(problems.length).toBeGreaterThan(0);
     for (const l of problems) expect(l.endsWith(" END")).toBe(true);
     expect(final.length).toBeLessThanOrEqual(7000);
