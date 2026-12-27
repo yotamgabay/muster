@@ -511,11 +511,7 @@ export function ownerWarning(meetingId: number): string {
   const n = rows.length;
   const labels = [...new Set(rows.map((r) => r.label))];
   const many = labels.length > 1;
-  return [
-    `${n === 1 ? "1 task you added is" : `${n} tasks you added are`} for ${many ? "voices" : "a voice"} with no confirmed name (${labels.join(", ")}).`,
-    `Transcribing again leaves ${n === 1 ? "it without an owner" : "them without an owner"}.`,
-    `To keep the ${n === 1 ? "owner" : "owners"}, name or confirm ${many ? "those voices" : "that voice"} under Who is who? on the Summary tab first.`,
-  ].join(" ");
+  return `${n === 1 ? "1 task loses its owner" : `${n} tasks lose their owner`}. Name or confirm ${many ? "these voices" : "this voice"} on the Summary tab first: ${labels.join(", ")}.`;
 }
 /** Changes words of lines. A note whose part holds a changed line was made from the old words, so it goes too. */
 export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text: string }[]): number[] {
