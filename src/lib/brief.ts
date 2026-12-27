@@ -67,7 +67,13 @@ function blockedTasks(
   return flows
     .flatMap((f) =>
       f.blockedSince
-        ? [{ issue: f.issue, memberId: f.memberId, days: workingDaysBetween(s, null, f.blockedSince, now.toISOString()) }]
+        ? [
+            {
+              issue: f.issue,
+              memberId: f.memberId,
+              days: workingDaysBetween(s, null, f.blockedSince, now.toISOString()),
+            },
+          ]
         : [],
     )
     .sort((a, b) => b.days - a.days);

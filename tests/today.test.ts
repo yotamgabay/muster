@@ -260,9 +260,7 @@ it("has Person, Ticket and Time columns only, with the summary only in the key's
 });
 
 it("shows where each person is as a badge on the avatar, with the label for leave", () => {
-  const vacation = renderToStaticMarkup(
-    createElement(TeamTable, { rows: [row({ status: "vacation" })], work: false }),
-  );
+  const vacation = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ status: "vacation" })], work: false }));
   expect(vacation).toContain('aria-label="Vacation"');
   expect(vacation).toContain(">Vacation</span>");
   const office = renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: false }));
@@ -270,7 +268,9 @@ it("shows where each person is as a badge on the avatar, with the label for leav
   expect(office).not.toContain(">Office</span>");
   const unmarked = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ status: null })], work: false }));
   expect(unmarked).toContain('aria-label="Not marked"');
-  const off = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ status: null })], work: false, where: false }));
+  const off = renderToStaticMarkup(
+    createElement(TeamTable, { rows: [row({ status: null })], work: false, where: false }),
+  );
   expect(off).not.toContain("Not marked");
   expect(off).not.toContain('role="img"');
 });
