@@ -44,8 +44,7 @@ export const MEMORY_KEEP = 200;
 
 export const EMPTY_MEMORY: Memory = { seen: {}, later: {}, dismissed: [], current: "", newDay: "" };
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Keeps the newest entries: an object keeps its keys in the order they were added. */
 const keepNewest = <T>(obj: Record<string, T>): Record<string, T> =>

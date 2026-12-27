@@ -5,8 +5,8 @@
 import { inDays, plural, waitingForReview } from "./brief";
 import { addDays, formatDay, toDay } from "./dates";
 import { type HeadsUp, KIND_ORDER } from "./headsup";
-import { isWorkingDay, issueFlows, workingDaysBetween } from "./metrics";
 import type { OpenPoint } from "./meetings/store";
+import { issueFlows, isWorkingDay, workingDaysBetween } from "./metrics";
 import type { Recording, Snapshot } from "./types";
 
 export interface HeadsUpSources {
