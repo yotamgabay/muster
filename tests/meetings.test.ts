@@ -648,6 +648,118 @@ describe("the summary", () => {
     const final = asked.find((a) => a.text.startsWith("Notes:"))?.text ?? "";
     for (const n of starts) expect(final).toContain(`Problem ${n} `);
     expect(final.length).toBeLessThanOrEqual(7000);
+    expect(asked.some((a) => a.text.startsWith("Problems:"))).toBe(false);
+  });
+  it("shortens problems in a second round, whole, when a long local meeting has too many for the final request", async () => {
+    const id = await add(480);
+    const problem = (n: string, k: number) => `Problem ${n}-${k} `.padEnd(115, "x") + " END";
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return FINAL;
+      if (a.text.startsWith("Problems:")) {
+        const first = a.text.match(/^\[(\d+)\]/m)?.[1];
+        return JSON.stringify({
+          problems: Array.from({ length: 6 }, (_, i) => ({
+            text: `Group from [${first}] has point ${i + 1} to settle.`,
+            line: Number(first),
+          })),
+        });
+      }
+      const n = a.text.match(/^\[(\d+)\]/)?.[1] ?? "0";
+      return JSON.stringify({
+        notes: "Reviews are slow.",
+        decisions: [],
+        todos: [],
+        problems: Array.from({ length: 6 }, (_, k) => ({ text: problem(n, k), line: Number(n) })),
+      });
+    };
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    const second = asked.filter((a) => a.text.startsWith("Problems:"));
+    const parts = asked.filter((a) => a.text.startsWith("[")).length;
+    expect(parts).toBeGreaterThanOrEqual(25);
+    expect(second.length).toBeGreaterThan(1);
+    expect(asked.length).toBe(parts + second.length + 1);
+    for (const a of second) expect(a.text.length).toBeLessThanOrEqual(7000);
+    expect(asked.filter((a) => a.keep_alive === 0)).toEqual([asked.at(-1)]);
+    const final = asked.at(-1)?.text ?? "";
+    expect(final.startsWith("Notes:")).toBe(true);
+    const lines = final.split("\n").filter((l) => /^\[\d+\] /.test(l));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(l).toMatch(/^\[\d+\] Group from \[\d+\] has point \d to settle\.$/);
+    for (const a of second) {
+      const first = a.text.match(/^\[(\d+)\]/m)?.[1];
+      expect(final).toContain(`Group from [${first}] has point 1 to settle.`);
+    }
+    expect(final.length).toBeLessThanOrEqual(7000);
+  });
+  it("asks a group again when its answer is unreadable, then keeps its whole original problems", async () => {
+    const id = await add(480);
+    const problem = (n: string, k: number) => `Problem ${n}-${k} `.padEnd(115, "x") + " END";
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return FINAL;
+      if (a.text.startsWith("Problems:")) return '{"problems": [cut';
+      const n = a.text.match(/^\[(\d+)\]/)?.[1] ?? "0";
+      return JSON.stringify({
+        notes: "Reviews are slow.",
+        decisions: [],
+        todos: [],
+        problems: Array.from({ length: 6 }, (_, k) => ({ text: problem(n, k), line: Number(n) })),
+      });
+    };
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    const counts = new Map<string, number>();
+    for (const a of asked.filter((a) => a.text.startsWith("Problems:")))
+      counts.set(a.text, (counts.get(a.text) ?? 0) + 1);
+    expect(counts.size).toBeGreaterThan(1);
+    for (const c of counts.values()) expect(c).toBe(2);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+    const final = asked.at(-1)?.text ?? "";
+    const problems = final
+      .slice(final.indexOf("\nProblems:\n") + 1)
+      .split("\n")
+      .slice(1);
+    expect(problems.length).toBeGreaterThan(0);
+    for (const l of problems) expect(l.endsWith(" END")).toBe(true);
+    expect(final.length).toBeLessThanOrEqual(7000);
+  });
+  it("shortens a long meeting with other teams' questions in whole sentences", async () => {
+    const id = (await actions.importMeeting({ ...about, kind: "outside" }, long(80))).id!;
+    const question = (n: string, k: number) => `Question ${n}-${k} `.padEnd(295, "x") + " END";
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) {
+        const questions = a.text.split("\n").flatMap((l) => {
+          const m = l.match(/^\[(\d+)\] (.*)$/);
+          return m ? [{ text: m[2], line: Number(m[1]) }] : [];
+        });
+        return JSON.stringify({ summary: "Product wants May.", questions: questions.slice(0, 5) });
+      }
+      if (a.text.startsWith("Questions:")) {
+        const first = a.text.match(/^\[(\d+)\]/m)?.[1];
+        return JSON.stringify({
+          questions: [0, 1].map((i) => ({
+            text: `Question from [${first}] is still open, number ${i}.`,
+            line: Number(first),
+          })),
+        });
+      }
+      const n = a.text.match(/^\[(\d+)\]/)?.[1] ?? "0";
+      return JSON.stringify({
+        notes: "Dates.",
+        decisions: [],
+        todos: [],
+        questions: Array.from({ length: 6 }, (_, k) => ({ text: question(n, k), line: Number(n) })),
+      });
+    };
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(asked.filter((a) => a.text.startsWith("Questions:")).length).toBeGreaterThan(0);
+    expect(asked.at(-1)?.text).toContain("Questions:");
+    const questions = store.listPoints(id).filter((p) => p.kind === "question");
+    expect(questions.length).toBeGreaterThan(0);
+    for (const q of questions) expect(q.text).toMatch(/is still open, number \d\.$/);
+    expect(asked.at(-1)?.text.length).toBeLessThanOrEqual(7000);
+    await actions.removeMeeting(id, "live");
   });
   it("replaces its own points only: ticked and added ones stay", async () => {
     const id = await add();

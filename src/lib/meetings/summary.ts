@@ -104,6 +104,8 @@ const OUTSIDE: Focus = {
     "at most 5 questions from the list that are still open at the end, most important first, each with its line number. Leave out what the notes show was settled later.",
 };
 const focus = (kind: MeetingKind) => (kind === "outside" ? OUTSIDE : TEAM);
+/** The heading of the list of problems or questions in the final request. */
+const heading = (kind: MeetingKind) => (focus(kind).raised === "problems" ? "Problems" : "Questions");
 const partPrompt = (
   kind: MeetingKind,
 ) => `You take notes for the lead of a software team. This is one part of ${ABOUT[kind]}. Each line is: [line number] speaker: words.
@@ -120,6 +122,11 @@ const finalPrompt = (
 Return JSON:
 - summary: ${focus(kind).summary}
 - ${focus(kind).result}: ${focus(kind).conclude}
+${RULES}`;
+const condensePrompt = (
+  kind: MeetingKind,
+) => `You help the lead of a software team after ${ABOUT[kind]}. This is part of the list of ${focus(kind).raised} people raised, each with its line number in [brackets].
+Return JSON with "${focus(kind).raised}": merge entries that say the same thing and keep at most 6, the most important first, each one a short whole sentence under 150 characters, with its line number.
 ${RULES}`;
 
 const FIX_SCHEMA = {
@@ -362,22 +369,87 @@ function fitEach(list: string[], room: number): string[] {
   return list.map((s) => s.slice(0, each));
 }
 
-async function conclude({ m, ask, signal }: Job, good: Part[]) {
-  const { raised, result } = focus(m.kind);
+/** Packs the entries in order into groups whose joined text fits `max`. Nothing is dropped, and no group is empty. */
+function groups(list: string[], max: number): string[][] {
+  const out: string[][] = [];
+  let len = 0;
+  for (const s of list) {
+    const last = out.at(-1);
+    if (last && len + 1 + s.length <= max) {
+      last.push(s);
+      len += 1 + s.length;
+    } else {
+      out.push([s]);
+      len = s.length;
+    }
+  }
+  return out;
+}
+
+/** Takes entry 0 of each list, then entry 1 of each, and so on. An entry that does not fit in `room` is skipped whole. */
+function inTurn(lists: string[][], room: number): string[] {
+  const out: string[] = [];
+  let len = 0;
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < longest; i++) {
+    for (const list of lists) {
+      const s = list[i];
+      if (s === undefined) continue;
+      const next = out.length ? len + 1 + s.length : s.length;
+      if (next > room) continue;
+      out.push(s);
+      len = next;
+    }
+  }
+  return out;
+}
+
+/**
+ * Shortens a list too long for the final request, group by group, so every entry that is kept is a whole sentence.
+ * A group whose answer cannot be read keeps its original entries.
+ */
+async function condense(job: Job, list: string[], room: number, space: number): Promise<string[]> {
+  const { m, ask, signal } = job;
+  const { raised } = focus(m.kind);
+  const perGroup: string[][] = [];
+  for (const group of groups(list, room)) {
+    const known = new Set(
+      group.flatMap((s) => {
+        const n = s.match(/^\[(\d+)\]/);
+        return n ? [Number(n[1])] : [];
+      }),
+    );
+    const answer = await twice(async () => {
+      const o = await ask({
+        system: condensePrompt(m.kind),
+        text: `${heading(m.kind)}:\n${group.join("\n")}`,
+        schema: object({ [raised]: item() }),
+        signal,
+      });
+      const picked = isObj(o) ? items(o[raised], known) : [];
+      if (!picked.length) throw new SyntaxError("no items");
+      return picked;
+    });
+    checkRun(job);
+    perGroup.push(answer === null ? group : answer.map((i) => `[${i.line ?? 0}] ${i.text}`));
+  }
+  return inTurn(perGroup, space);
+}
+
+async function conclude(job: Job, good: Part[]) {
+  const { m, ask, signal } = job;
+  const { result } = focus(m.kind);
   const all = good.flatMap((p) => p.raised);
   const known = new Set(all.flatMap((p) => p.line ?? []));
   // 30 characters cover the headings.
   const room = (isRemote(m.model) ? REMOTE_PART_CHARS * 1.5 : PART_CHARS) - 30;
   const notes = good.map((p) => `- ${p.notes}`);
   const notesLength = notes.join("\n").length;
-  const problems = fitEach(
-    all.map((p) => `[${p.line ?? 0}] ${p.text}`),
-    Math.max((room * 2) / 3, room - notesLength),
-  );
+  const list = all.map((p) => `[${p.line ?? 0}] ${p.text}`);
+  const space = Math.max((room * 2) / 3, room - notesLength);
+  const problems = list.join("\n").length <= space ? list : await condense(job, list, room, space);
   const shortNotes = fitEach(notes, room - problems.join("\n").length);
-  const text = `Notes:\n${shortNotes.join("\n")}\n\n${raised === "problems" ? "Problems" : "Questions"}:\n${
-    problems.join("\n") || "none"
-  }`;
+  const text = `Notes:\n${shortNotes.join("\n")}\n\n${heading(m.kind)}:\n${problems.join("\n") || "none"}`;
   const final = await twice(async () => {
     const o = await ask({
       system: finalPrompt(m.kind),
