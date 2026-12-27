@@ -5,9 +5,11 @@ import { useState, useTransition } from "react";
 import { Button, buttonClass, inputClass } from "@/components/ui";
 import type { Offer } from "@/lib/meetings/models";
 import type { JobView } from "@/lib/meetings/store";
-import { type Result, startSummary, stopSummary } from "../actions";
+import { type Result, stopSummary } from "../actions";
 import { Bar } from "../bar";
 import { useProgress } from "../use-progress";
+
+const FAILED = "That did not work. Is Muster still running?";
 
 export function Summarise({
   meetingId,
@@ -27,6 +29,7 @@ export function Summarise({
   const router = useRouter();
   const [model, setModel] = useState((models.find((m) => m.id === preferred) ?? models[0])?.id ?? "");
   const [error, setError] = useState("");
+  const [starting, setStarting] = useState(false);
   const [busy, start] = useTransition();
   const running = job?.state === "running";
   useProgress(running);
@@ -36,9 +39,28 @@ export function Summarise({
         const r = await action();
         setError(r.message);
       } catch {
-        setError("That did not work. Is Muster still running?");
+        setError(FAILED);
       }
     });
+  // A plain request, not a server action: a server action would hold up every save in the tab while LiteLLM is asked.
+  const begin = async (fresh: boolean) => {
+    setStarting(true);
+    setError("");
+    try {
+      const res = await fetch("/api/summary", {
+        method: "POST",
+        body: JSON.stringify({ id: meetingId, model, fresh }),
+      });
+      const r = (await res.json()) as Result;
+      setError(r.message);
+      // The job is running now, so the page can skip the model list. After a failure a refresh would ask LiteLLM again.
+      if (r.ok) router.refresh();
+    } catch {
+      setError(FAILED);
+    } finally {
+      setStarting(false);
+    }
+  };
 
   if (running)
     return (
@@ -85,15 +107,11 @@ export function Summarise({
       )}
       <div className="flex flex-wrap items-center gap-2">
         {half && (
-          <Button kind="primary" disabled={busy} onClick={() => run(() => startSummary(meetingId, model, false))}>
+          <Button kind="primary" disabled={busy || starting} onClick={() => begin(false)}>
             Go on
           </Button>
         )}
-        <Button
-          kind={half || again ? "plain" : "primary"}
-          disabled={busy}
-          onClick={() => run(() => startSummary(meetingId, model, true))}
-        >
+        <Button kind={half || again ? "plain" : "primary"} disabled={busy || starting} onClick={() => begin(true)}>
           {half ? "Start over" : again ? "Write it again" : "Write the summary"}
         </Button>
         <select

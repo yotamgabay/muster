@@ -16,6 +16,7 @@ let reply: (a: Ask, nth: number) => Reply;
 let db: typeof import("@/lib/db");
 let store: typeof import("@/lib/meetings/store");
 let actions: typeof import("@/app/meetings/actions");
+let summaries: typeof import("@/app/meetings/start-summary");
 let summary: typeof import("@/lib/meetings/summary");
 
 beforeAll(async () => {
@@ -47,6 +48,7 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   store = await import("@/lib/meetings/store");
   actions = await import("@/app/meetings/actions");
+  summaries = await import("@/app/meetings/start-summary");
   summary = await import("@/lib/meetings/summary");
   db.setMode("live");
 });
@@ -407,7 +409,7 @@ describe("warning before a task's owner is lost", () => {
 describe("the summary", () => {
   it("reads each part, keeps only sources the model could see, and frees the memory at the end", async () => {
     const id = await add(40);
-    expect((await actions.startSummary(id, "ollama:small:4b", true)).ok).toBe(true);
+    expect((await summaries.startSummary(id, "ollama:small:4b", true)).ok).toBe(true);
     await settled(id);
     expect(store.jobView(id)).toBeNull();
     expect(store.getMeeting(id)).toMatchObject({ summary: "All in all, reviews.", missed: 0 });
@@ -426,11 +428,11 @@ describe("the summary", () => {
   it("replaces its own points only: ticked and added ones stay", async () => {
     const id = await add();
     await actions.createPoint(id, "todo", "Mine");
-    await actions.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     await actions.tickPoint(store.listPoints(id).find((p) => p.text === "Add an alert")!.id, true);
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : JSON.stringify({ notes: "Nothing." }));
-    await actions.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     const todos = store.listPoints(id).filter((p) => p.kind === "todo");
     expect(todos.map((t) => t.text).sort()).toEqual(["Add an alert", "Mine"]);
@@ -440,7 +442,7 @@ describe("the summary", () => {
     const id = await add(40);
     const bad = "[1] ";
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : a.text.startsWith(bad) ? '{"notes": "cut o' : PART);
-    await actions.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     expect(asked.filter((a) => a.text.startsWith(bad))).toHaveLength(2);
     expect(store.getMeeting(id)?.missed).toBe(1);
@@ -448,13 +450,13 @@ describe("the summary", () => {
   it("keeps finished parts after a failure and goes on from there", async () => {
     const id = await add(40);
     reply = (_, nth) => (nth === 2 ? 500 : PART);
-    await actions.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     expect(store.jobView(id)).toMatchObject({ state: "failed", done: 1 });
     expect(store.getMeeting(id)?.summary).toBe("");
     asked = [];
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
-    await actions.startSummary(id, "ollama:small:4b", false);
+    await summaries.startSummary(id, "ollama:small:4b", false);
     await settled(id);
     expect(asked.some((a) => a.text.startsWith("[1] "))).toBe(false);
     expect(store.getMeeting(id)?.summary).not.toBe("");
@@ -463,8 +465,8 @@ describe("the summary", () => {
     const [a, b] = [await add(), await add()];
     let answer = (_: string) => {};
     reply = () => new Promise<string>((ok) => (answer = ok));
-    await actions.startSummary(a, "ollama:small:4b", true);
-    expect((await actions.startSummary(b, "ollama:small:4b", true)).ok).toBe(false);
+    await summaries.startSummary(a, "ollama:small:4b", true);
+    expect((await summaries.startSummary(b, "ollama:small:4b", true)).ok).toBe(false);
     await actions.stopSummary(a);
     expect(store.jobView(a)).toMatchObject({ state: "failed", message: "Stopped." });
     await new Promise((r) => setTimeout(r, 2300));
@@ -476,7 +478,7 @@ describe("the summary", () => {
     const { localModels } = await import("@/lib/meetings/ollama");
     expect(await localModels()).toEqual(["small:4b"]);
     const id = await add();
-    expect((await actions.startSummary(id, "ollama:big:cloud", true)).ok).toBe(false);
+    expect((await summaries.startSummary(id, "ollama:big:cloud", true)).ok).toBe(false);
   });
 });
 
@@ -503,7 +505,7 @@ describe("a meeting with other teams", () => {
             todos: [],
             questions: [{ text: "Who tests it?", line: 2 }],
           });
-    await actions.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true);
     await settled(id);
     expect(store.listPoints(id).map((p) => [p.kind, p.text, p.line])).toEqual([["question", "Who tests it?", 2]]);
     expect(asked.at(-1)?.text).toContain("Questions:");
@@ -568,13 +570,13 @@ describe("LiteLLM", () => {
         ],
       });
     };
-    expect(await actions.startSummary(id, "litellm:team/chat", true)).toMatchObject({ ok: true });
+    expect(await summaries.startSummary(id, "litellm:team/chat", true)).toMatchObject({ ok: true });
     await settled(id);
     expect(store.listLines(id).map((l) => l.text)).toEqual([good, heard[1]]);
     expect(asked[1]?.text).toContain("pull request");
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
     asked = [];
-    await actions.startSummary(id, "litellm:team/chat", true);
+    await summaries.startSummary(id, "litellm:team/chat", true);
     await settled(id);
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
