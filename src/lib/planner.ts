@@ -75,7 +75,13 @@ interface Team {
 
 const sumPoints = (issues: Issue[], sz: Sizing) => issues.reduce((n, i) => n + (sz.of(i) ?? 0), 0);
 
-function planMember(team: Team, m: Member): MemberPlan {
+/** A person's plan, plus the unrounded figures so the team total is rounded once, not per person. */
+interface Planned {
+  member: MemberPlan;
+  exact: { low: number; likely: number; high: number };
+}
+
+function planMember(team: Team, m: Member): Planned {
   const { snapshot: s, teamDays } = team;
   const availableDays = teamDays.filter((d) => isWorkingDay(s, m.id, d)).length;
   const own = team.stats.get(m.id)?.pointsPerDay ?? null;
@@ -87,20 +93,24 @@ function planMember(team: Team, m: Member): MemberPlan {
   const spread = basis === "own" ? pointsSpread(s, m.id, team.flows, team.from, team.todayDay, team.sz) : null;
   const low = spread ? spread[0] * availableDays : likely * 0.75;
   const high = spread ? spread[1] * availableDays : likely * 1.25;
+  const exact = { low: Math.min(low, likely), likely, high: Math.max(high, likely) };
   return {
-    memberId: m.id,
-    workingDays: teamDays.length,
-    availableDays,
-    low: Math.round(Math.min(low, likely)),
-    likely: Math.round(likely),
-    high: Math.round(Math.max(high, likely)),
-    assigned: round1(
-      sumPoints(
-        team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId),
-        team.sz,
+    member: {
+      memberId: m.id,
+      workingDays: teamDays.length,
+      availableDays,
+      low: Math.round(exact.low),
+      likely: Math.round(exact.likely),
+      high: Math.round(exact.high),
+      assigned: round1(
+        sumPoints(
+          team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId),
+          team.sz,
+        ),
       ),
-    ),
-    basis,
+      basis,
+    },
+    exact,
   };
 }
 
@@ -130,16 +140,19 @@ export function planSprint(
     sz: sizing(s),
   };
 
-  const members = active.map((m) => planMember(team, m));
+  const planned = active.map((m) => planMember(team, m));
+  const members = planned.map((p) => p.member);
   const accounts = new Set(active.map((m) => m.jiraAccountId).filter(Boolean));
-  const total = (k: "low" | "likely" | "high" | "assigned") => members.reduce((n, m) => n + m[k], 0);
+  const total = (k: "assigned") => members.reduce((n, m) => n + m[k], 0);
+  // Summed unrounded, then rounded once: rounding each person first drifts by up to half a unit per person.
+  const teamTotal = (k: "low" | "likely" | "high") => Math.round(planned.reduce((n, p) => n + p.exact[k], 0));
   const plan: Plan = {
     start,
     end,
     members,
-    low: total("low"),
-    likely: total("likely"),
-    high: total("high"),
+    low: teamTotal("low"),
+    likely: teamTotal("likely"),
+    high: teamTotal("high"),
     assigned: round1(total("assigned")),
     unassigned: round1(
       sumPoints(

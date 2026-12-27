@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { sprintGap } from "@/app/planner/gap";
 import { TimeSpent } from "@/app/planner/time-spent";
 import { Burndown, LoadBar, WeeklyTrend } from "@/components/charts";
-import { burndown, sprintWords } from "@/lib/brief";
+import { burndown, sprintHealth, sprintWords } from "@/lib/brief";
 import { readEstimate } from "@/lib/estimate";
 import { amount, sizing, statusDays, withoutPoints } from "@/lib/metrics";
 import { loadFacts, loadWords, planSprint } from "@/lib/planner";
@@ -484,5 +484,49 @@ describe("Today's sprint card with stray story points", () => {
   it("does not change the snapshot it is given", () => {
     withoutPoints(s);
     expect(s.issues[0]?.points).toBe(8);
+  });
+});
+
+describe("team total of small shares", () => {
+  const now = new Date(at(19, 12));
+  // Six people each finish 3 tickets in the 10 working days of a 14-day history: 0.3 a day each.
+  const people = Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1,
+    name: `P${i + 1}`,
+    role: "",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: `j${i + 1}`,
+    githubLogin: `p${i + 1}`,
+    active: true,
+  }));
+  const finished: Issue[] = [];
+  const moves: Transition[] = [];
+  for (const p of people)
+    for (const day of [6, 7, 8]) {
+      const key = `F-${p.id}-${day}`;
+      finished.push(
+        issue(key, {
+          assigneeId: p.jiraAccountId,
+          status: "Done",
+          statusCategory: "done",
+          resolvedAt: at(day, 12),
+        }),
+      );
+      moves.push(move(key, at(5, 10), "To Do", "In Progress"), move(key, at(day, 12), "In Progress", "Done"));
+    }
+  const open = [issue("O-1", { sprintId: 7 }), issue("O-2", { sprintId: 7 })];
+  const s = snap({
+    members: people,
+    issues: [...finished, ...open],
+    transitions: moves,
+    settings: { ...snap().settings, historyDays: 14 },
+  });
+
+  it("rounds the team total once, so six 0.3 shares of a day are not zero", () => {
+    const plan = planSprint(s, { start: d(19), end: d(19), sprintId: 7 }, now);
+    expect(plan.members.every((m) => m.basis === "own")).toBe(true);
+    expect(plan.likely).toBe(2);
+    expect(sprintHealth(plan)).not.toBe("over");
   });
 });
