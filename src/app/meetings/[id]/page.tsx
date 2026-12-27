@@ -14,6 +14,7 @@ import {
   listLines,
   listPoints,
   listVoices,
+  memberName,
   ownerWarning,
   voiceName,
 } from "@/lib/meetings/store";
@@ -241,7 +242,8 @@ export default async function MeetingPage({ params }: Props) {
   const who = (p: MeetingPoint) => {
     if (p.kind !== "todo") return "";
     if (p.voiceId !== null) return names.get(p.voiceId) || "";
-    return members.find((m) => m.id === p.memberId)?.name || p.owner;
+    const owner = members.find((x) => x.id === p.memberId);
+    return (owner && memberName(owner, members)) || p.owner;
   };
   const row = (p: MeetingPoint): Row => {
     const time = p.line === null ? null : at.get(p.line);
@@ -265,9 +267,11 @@ export default async function MeetingPage({ params }: Props) {
     ...(writing ? [] : owners.map((o) => ({ value: `v${o.id}`, name: o.name }))),
     ...members
       .filter(
-        (m) => m.active && (writing || !voices.some((v) => v.memberId === m.id || (!v.memberId && v.name === m.name))),
+        (m) =>
+          m.active &&
+          (writing || !voices.some((v) => v.memberId === m.id || (!v.memberId && v.name === memberName(m, members)))),
       )
-      .map((m) => ({ value: `m${m.id}`, name: m.name })),
+      .map((m) => ({ value: `m${m.id}`, name: memberName(m, members) })),
   ];
   const warn = ownerWarning(m.id);
   const bytes = soundBytes(m.id);
@@ -285,12 +289,12 @@ export default async function MeetingPage({ params }: Props) {
         id: v.id,
         label: v.label || "Unknown voice",
         memberId: v.memberId,
-        name: v.name,
+        name: v.memberId === null ? v.name : (names.get(v.id) ?? v.name),
         suggested: !!v.suggested,
         quotes: quotes(lines, v.id),
       }))}
       sound={sound}
-      team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
+      team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: memberName(x, members) }))}
       from={from}
     />
   );

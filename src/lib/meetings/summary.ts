@@ -176,7 +176,7 @@ function items(v: unknown, known: Set<number>): Item[] {
     .map((x) => ({
       text: words(x.text, 400),
       line: known.has(x.line as number) ? (x.line as number) : null,
-      who: words(x.who, 80),
+      who: words(x.who, 200),
     }))
     .filter((x) => x.text)
     .slice(0, 6);
@@ -316,7 +316,10 @@ function checkRun({ mode, m, stop }: Job) {
 /** Returns false when no readable answer came, so the part is not marked done and a later run asks again. */
 async function fixPart(job: Job, lines: Said[]): Promise<boolean> {
   const { mode, m, ask, signal } = job;
-  const names = [...new Set(m.lines.map((l) => l.who))].filter((w) => !/^(Speaker \d+|Unknown voice)$/.test(w));
+  // A namesake's label has a suffix, "Dana (2)"; the model is asked to spell the plain name.
+  const names = [...new Set(m.lines.map((l) => l.who.replace(/ \([^()]*\)$/, "")))].filter(
+    (w) => !/^(Speaker \d+|Unknown voice)$/.test(w),
+  );
   const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
   const rows = await twice(async () => {
     const o = await ask({ system: fixPrompt(names), text, schema: FIX_SCHEMA, signal });
