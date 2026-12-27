@@ -515,9 +515,7 @@ export function AskPanel({
       </div>
 
       <div className="mt-5">
-        {shown && (
-          <AskAnswer response={shown} members={activeMembers} view={chips.view} openId={openId ?? undefined} />
-        )}
+        {shown && <AskAnswer response={shown} members={activeMembers} view={chips.view} openId={openId ?? undefined} />}
         {load.status === "error" && <p className="text-dim">{load.message}</p>}
         {load.status === "failed" && (
           <p className="flex flex-wrap items-center gap-3 text-dim">

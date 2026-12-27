@@ -144,10 +144,7 @@ describe("summary sentences", () => {
 
   it("sums review figures and leaves out zero ones", () => {
     const r = responseOf(
-      part(
-        "GitHub",
-        answerOf("reviews", [], { reviews: reviewsOf([rev(1, 3, 2, 1), rev(2, 2, 1, 0)]) }),
-      ),
+      part("GitHub", answerOf("reviews", [], { reviews: reviewsOf([rev(1, 3, 2, 1), rev(2, 2, 1, 0)]) })),
     );
     expect(summary(r, "team", names)).toBe("Team: 5 reviews given, 3 comments given, 1 unanswered.");
     const none = responseOf(part("GitHub", answerOf("reviews", [], { reviews: reviewsOf([rev(1, 2, 0, 0)]) })));
@@ -236,10 +233,7 @@ describe("count tiles", () => {
 
 describe("filterResponse", () => {
   const r = responseOf(
-    part(
-      "Jira",
-      answerOf("tickets", [ticket("A-1", "blocked"), ticket("A-2", "finished"), ticket("A-3", "blocked")]),
-    ),
+    part("Jira", answerOf("tickets", [ticket("A-1", "blocked"), ticket("A-2", "finished"), ticket("A-3", "blocked")])),
     part("GitHub", answerOf("pulls", [pull("1", "inProgress")])),
   );
 
@@ -303,9 +297,7 @@ describe("followUps", () => {
     expect(followUps(DEFAULT_CHIPS, empty, names)).toEqual([]);
     expect(followUps(chipsFor({ who: [1, 2] }), empty, names)).toEqual([]);
 
-    const both = responseOf(
-      part("Jira", answerOf("tickets", [ticket("ORB-1", "blocked")])),
-    );
+    const both = responseOf(part("Jira", answerOf("tickets", [ticket("ORB-1", "blocked")])));
     const out = followUps(chipsFor({ who: [1] }), both, names);
     expect(out.map((f) => f.kind)).toEqual(["stuck", "compare"]);
     expect(out.length).toBeLessThanOrEqual(2);

@@ -120,11 +120,7 @@ function ItemLine({ item, linked = true }: { item: Item; linked?: boolean }) {
         <span className="text-dim">
           {" "}
           · {item.done ? "done" : "open"} · from{" "}
-          {linked ? (
-            <Link href={`/meetings/${item.meetingId}`}>{item.title}</Link>
-          ) : (
-            item.title
-          )}
+          {linked ? <Link href={`/meetings/${item.meetingId}`}>{item.title}</Link> : item.title}
         </span>
       </>
     );

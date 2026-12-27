@@ -91,9 +91,7 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
   const names = new Map(members.map((m) => [m.id, m.name] as const));
   const chosen = who === "team" ? members.map((m) => m.id) : who;
   const head =
-    who === "team"
-      ? "Team"
-      : chosen.flatMap((id) => (names.has(id) ? [names.get(id) ?? ""] : [])).join(" and ");
+    who === "team" ? "Team" : chosen.flatMap((id) => (names.has(id) ? [names.get(id) ?? ""] : [])).join(" and ");
   const sentences: string[] = [];
   const phrases: string[] = [];
   for (const part of response.parts) {
