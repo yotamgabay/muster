@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { AttentionList, TeamTable } from "@/app/today";
 import { Burndown } from "@/components/charts";
-import { type Attention, burndown, needsYou, reviewStat, type TeamRow, teamRows, unsaid } from "@/lib/brief";
+import { type Attention, burndown, needsYou, plural, reviewStat, type TeamRow, teamRows, unsaid } from "@/lib/brief";
 import { type ActiveFlow, issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, Snapshot, Transition } from "@/lib/types";
 
@@ -192,6 +192,13 @@ it("keeps the Today page's words and layout hooks in its source", () => {
     expect(parts).toContain(text);
   }
   expect(source).not.toContain("h-28");
+});
+
+it("says what the Team page's review median counts, in words that match the number", () => {
+  const source = readFileSync(new URL("../src/app/team/page.tsx", import.meta.url), "utf8");
+  expect(source).toContain('`Median of ${plural(review.n, "ticket")} in the last 4 weeks`');
+  expect(plural(34, "ticket")).toBe("34 tickets");
+  expect(plural(1, "ticket")).toBe("1 ticket");
 });
 
 it("keeps Today's right column to the sprint panel, with the burndown folded and no away list or typical ticket", () => {
