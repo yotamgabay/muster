@@ -90,11 +90,16 @@ export function toSprint(s: RawSprint): Sprint | null {
 
 /** The active sprint, else the next future one, else the last closed one. */
 export function currentSprint(all: Sprint[]): Sprint | null {
-  const by = (state: Sprint["state"], key: "startAt" | "endAt") =>
+  const by = (state: Sprint["state"], key: (s: Sprint) => string | null | undefined) =>
     all
       .filter((s) => s.state === state)
-      .sort((a, b) => (a[key] ?? "9999").localeCompare(b[key] ?? "9999") || a.id - b.id);
-  return by("active", "startAt")[0] ?? by("future", "startAt")[0] ?? by("closed", "endAt").at(-1) ?? null;
+      .sort((a, b) => (key(a) ?? "9999").localeCompare(key(b) ?? "9999") || a.id - b.id);
+  return (
+    by("active", (s) => s.startAt)[0] ??
+    by("future", (s) => s.startAt)[0] ??
+    by("closed", (s) => s.completedAt ?? s.endAt).at(-1) ??
+    null
+  );
 }
 
 export function sprintsOf(raw: RawIssue, fields: Fields): Sprint[] {

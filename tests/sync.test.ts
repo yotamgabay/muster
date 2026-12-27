@@ -168,6 +168,22 @@ describe("jira", () => {
     expect(currentSprint([s(1, "closed", "b"), s(2, "closed", "a")])?.id).toBe(1);
   });
 
+  it("ranks closed sprints by when they were completed", () => {
+    const s = (id: number, endAt: string, completedAt: string | null) => ({
+      id,
+      name: "",
+      state: "closed" as const,
+      startAt: null,
+      endAt,
+      completedAt,
+    });
+    // Sprint 1 was planned to end last but was closed first.
+    expect(currentSprint([s(1, "2026-01-30", "2026-01-12"), s(2, "2026-01-25", "2026-01-25")])?.id).toBe(2);
+    // Without a completion date the planned end counts.
+    expect(currentSprint([s(1, "2026-01-30", "2026-01-12"), s(2, "2026-01-25", null)])?.id).toBe(2);
+    expect(currentSprint([s(1, "2026-01-10", null), s(2, "2026-01-25", "2026-01-25")])?.id).toBe(2);
+  });
+
   it("keeps when a sprint was completed, as well as its planned end", () => {
     const raw = {
       id: 1,
