@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HeadsUpBubble, Monkey, MonkeyArt, MonkeyProvider, MonkeySwitch } from "@/components/monkey";
 import { PageHead } from "@/components/ui";
+import type { HeadsUp } from "@/lib/headsup";
 import {
   ANTIC_MS,
   cheeredCookie,
@@ -22,7 +23,6 @@ import {
   readCheered,
   readMuted,
 } from "@/lib/monkey";
-import type { HeadsUp } from "@/lib/headsup";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { Sprint } from "@/lib/types";
 

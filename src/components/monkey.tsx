@@ -430,11 +430,7 @@ export function Monkey() {
   };
 
   return (
-    <div
-      ref={wrap}
-      data-shlomi=""
-      className="pointer-events-none fixed bottom-2 right-[29px] z-20"
-    >
+    <div ref={wrap} data-shlomi="" className="pointer-events-none fixed bottom-2 right-[29px] z-20">
       <button
         ref={button}
         type="button"
