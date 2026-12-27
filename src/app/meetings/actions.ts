@@ -103,7 +103,7 @@ export async function startTranscript(id: unknown, people: unknown, from: unknow
     return fail("Nothing was recorded.");
   }
   if (store.transcribing(RECORDED)) {
-    store.setRecording(RECORDED, rec.meetingId, { state: "saved", people });
+    if (rec.state === "recording") store.setRecording(RECORDED, rec.meetingId, { state: "saved", people });
     revalidatePath("/", "layout");
     return fail("Another recording is being transcribed. Start this one when that is finished.");
   }
