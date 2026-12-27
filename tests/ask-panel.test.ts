@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/ask/route";
-import { AskAnswer, noteSentence } from "@/components/ask-answer";
+import { AskAnswer, noteSentence, notesOf } from "@/components/ask-answer";
 import { type Answer, type AnswerData, type Item as AskItem, parseQuery, VIEWS, type View, WHATS } from "@/lib/ask";
 import {
   type Chips,
@@ -17,6 +17,7 @@ import {
   periodFor,
   type Response,
   respond,
+  viewChoices,
   viewsFor,
 } from "@/lib/ask-panel";
 import { formatDay } from "@/lib/dates";
@@ -404,45 +405,115 @@ describe("parseChips and the route", () => {
   });
 });
 
-describe("AskAnswer", () => {
-  it("shows the source in every view, also with no items", () => {
+describe("AskAnswer without headings", () => {
+  const render = (response: Response, view: View, openId?: string) =>
+    renderToStaticMarkup(
+      createElement(AskAnswer, {
+        response,
+        members: members.map((m) => ({ id: m.id, name: m.name })),
+        view,
+        openId,
+      }),
+    );
+  const noSourceHeading = /<h[2-6][^>]*>[^<]*From (Jira|GitHub)/;
+  const period = { start: "2026-01-07", end: "2026-01-14" };
+  const answerOf = (what: Answer["query"]["what"], view: View, items: AskItem[]): Answer => ({
+    query: { who: "team", what, period, states: [], quietDays: null, view },
+    items,
+    groups: [],
+    reviews: null,
+    notes: [],
+  });
+  const responseOf = (source: "Jira" | "GitHub" | "Muster", answer: Answer): Response => ({
+    period,
+    parts: [{ source, answer }],
+  });
+
+  it("has no From Jira or From GitHub headings in any view, and no empty text", () => {
     for (const view of VIEWS) {
-      const chips: Chips = { ...DEFAULT_CHIPS, what: "work", view };
-      const r = respond(chips, data(), NOW);
+      const r = respond({ ...DEFAULT_CHIPS, what: "work", view }, data(), NOW);
       if ("error" in r) throw new Error(r.error);
-      const html = renderToStaticMarkup(
-        createElement(AskAnswer, { response: r, members: members.map((m) => ({ id: m.id, name: m.name })), view }),
-      );
-      expect(html, view).toContain("From Jira");
-      expect(html, view).toContain("From GitHub");
-      expect(html, view).toContain("Nothing found for this period.");
+      const html = render(r, view);
+      expect(html, view).not.toMatch(noSourceHeading);
+      expect(html, view).not.toContain("Nothing found");
     }
   });
 
-  it("gives the date range only for finished work, and says open work is shown as it stands now", () => {
-    const render = (chips: Chips) => {
-      const r = respond(chips, data(), NOW);
-      if ("error" in r) throw new Error(r.error);
-      return renderToStaticMarkup(
-        createElement(AskAnswer, {
-          response: r,
-          members: members.map((m) => ({ id: m.id, name: m.name })),
-          view: "list",
-        }),
-      );
+  it("has no date range and no open-now line, and a one-person list has no name heading", () => {
+    const ticketRow: AskItem = {
+      kind: "ticket",
+      memberId: 1,
+      day: "2026-01-12",
+      key: "ORB-30",
+      title: "Search",
+      url: "https://jira.example/ORB-30",
+      status: "In Progress",
+      state: "inProgress",
     };
-    const blocked = render({ ...DEFAULT_CHIPS, filter: "blocked", period: "today" });
-    expect(blocked).not.toContain("14 Jan to 14 Jan");
-    expect(blocked).toContain("Open now");
-    expect(blocked).toContain("Nothing to show for this filter now.");
-    expect(blocked).not.toContain("Nothing open now.");
-    expect(render({ ...DEFAULT_CHIPS, filter: "quiet" })).not.toContain("7 Jan to 14 Jan");
-    expect(render({ ...DEFAULT_CHIPS, filter: "all", period: "d5" })).toContain(
-      "Finished 7 Jan to 14 Jan, and open work as it stands now",
+    const html = render(responseOf("Jira", answerOf("tickets", "list", [ticketRow])), "list");
+    expect(html).not.toContain("to 14 Jan");
+    expect(html).not.toContain("Open now");
+    expect(html).not.toMatch(/<h4/);
+    expect(html).toContain("ORB-30");
+  });
+
+  it("shows ten rows, then 15 more; a row a follow-up names is open even past the tenth", () => {
+    const many: AskItem[] = Array.from(
+      { length: 25 },
+      (_, i): AskItem => ({
+        kind: "ticket",
+        memberId: 1,
+        day: "2026-01-12",
+        key: `ORB-${i}`,
+        title: `Ticket ${i}`,
+        url: `https://jira.example/ORB-${i}`,
+        status: "In Progress",
+        state: "inProgress",
+      }),
     );
-    // Finished work and meetings are bounded by the period, so they keep the plain range.
-    expect(render({ ...DEFAULT_CHIPS, filter: "finished" })).toContain(">7 Jan to 14 Jan<");
-    expect(render({ ...DEFAULT_CHIPS, what: "meetings" })).toContain(">7 Jan to 14 Jan<");
+    const html = render(responseOf("Jira", answerOf("tickets", "list", many)), "list");
+    expect((html.match(/<details/g) ?? []).length).toBe(10);
+    expect(html).toContain("15 more");
+
+    const opened = render(responseOf("Jira", answerOf("tickets", "list", many)), "list", "ticket-ORB-24");
+    expect(opened).toMatch(/<details[^>]*data-row="ticket-ORB-24"[^>]*open=""/);
+  });
+
+  it("counts a notes sentence once, even when two parts say the same", () => {
+    const notes: Answer["notes"] = [{ code: "partialHistory" }];
+    const two: Response = {
+      period,
+      parts: [
+        { source: "Jira", answer: { ...answerOf("tickets", "list", []), notes } },
+        { source: "GitHub", answer: { ...answerOf("pulls", "list", []), notes } },
+      ],
+    };
+    expect(
+      notesOf(
+        two,
+        members.map((m) => ({ id: m.id, name: m.name })),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("says no figures in the chart for a person who could not be counted, never none", () => {
+    const answer: Answer = {
+      ...answerOf("tickets", "chart", []),
+      groups: [{ memberId: 1, name: "Ana Levi", counts: null }],
+    };
+    const html = render(responseOf("Jira", answer), "chart");
+    expect(html).toContain("no figures");
+    expect(html).not.toContain(">none<");
+  });
+
+  it("offers side by side for two people, never for the team or one person, and the chart only for team or two", () => {
+    const work = { ...DEFAULT_CHIPS, what: "work" as const };
+    expect(viewChoices({ ...work, who: "team" })).not.toContain("sideBySide");
+    expect(viewChoices({ ...work, who: "team" })).toContain("chart");
+    expect(viewChoices({ ...work, who: [1] })).not.toContain("sideBySide");
+    expect(viewChoices({ ...work, who: [1] })).not.toContain("chart");
+    expect(viewChoices({ ...work, who: [1, 2] })).toContain("sideBySide");
+    expect(viewChoices({ ...work, who: [1, 2] })).toContain("chart");
   });
 });
 
@@ -526,7 +597,22 @@ describe("rows open to their facts and actions", () => {
     expect(opened).toMatch(/<details[^>]*data-row="ticket-ORB-12"[^>]*open=""/);
   });
 
-  it("gives a meeting its day and open task, and a task its meeting day", () => {
+  it("shows a ticket's own pull request once when a joined pull request is the same one", () => {
+    const joined: AskItem = {
+      kind: "pull",
+      memberId: 1,
+      day: "2026-01-12",
+      id: "a/b#9",
+      title: "Fix login redirect",
+      url: "https://github.example/a/b/pull/9",
+      state: "inProgress",
+      issueKey: "ORB-12",
+    };
+    const html = page([blocked, joined], "tickets");
+    expect(html.split("Fix login redirect").length - 1).toBe(1);
+  });
+
+  it("gives a meeting its open tasks", () => {
     const todo: AskItem = {
       kind: "task",
       memberId: 1,
@@ -551,9 +637,6 @@ describe("rows open to their facts and actions", () => {
     expect(meetingHtml).toContain(formatDay("2026-01-13"));
     expect(meetingHtml).toContain("Write the demo");
     expect(meetingHtml).toContain("Open meeting");
-
-    const taskHtml = page([todo], "tasks");
-    expect(taskHtml).toContain(`Meeting day: ${formatDay("2026-01-13")}`);
   });
 
   it("animates rows only inside the no-preference media query", () => {

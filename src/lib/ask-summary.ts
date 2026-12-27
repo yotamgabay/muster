@@ -1,47 +1,22 @@
 /**
- * What Ask Shlomi says about an answer: one sentence to open it, count tiles that filter it, follow-up suggestions,
- * and the plain text to copy. Pure and client-safe. Every figure comes from the answer; nothing is ranked or scored.
+ * What Ask Shlomi says about an answer: one short sentence to open it, follow-up suggestions, and the plain text to
+ * copy. Pure and client-safe. Every figure comes from the answer; nothing is ranked or scored.
  */
-import type { Answer, Item, State, TicketItem } from "./ask";
+import type { Answer, State, TaskItem, TicketItem } from "./ask";
 import { type Chips, type Part, type Response, viewsFor } from "./ask-panel";
+import { workRows } from "./ask-rows";
 import { formatDay } from "./dates";
 import { PRESENCE } from "./types";
 
 type Names = { id: number; name: string }[];
 
-export interface Tile {
-  id: string;
-  source: Part["source"];
-  /** What the tile counts: a state, a presence status, "open" or a review figure. */
-  key: string;
-  count: number;
-  label: string;
-}
-
 export type FollowUp = { kind: "stuck"; id: string; label: string } | { kind: "compare"; chips: Chips; label: string };
 
 const STATE_ORDER: State[] = ["finished", "inProgress", "blocked"];
 const STATE_WORD: Record<State, string> = { finished: "finished", inProgress: "in progress", blocked: "blocked" };
-const NOUN: Record<Answer["query"]["what"], string> = {
-  tickets: "tickets",
-  pulls: "pull requests",
-  tasks: "tasks",
-  presence: "",
-  meetings: "",
-  reviews: "",
-};
 
 const plural = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`;
-
-/** Items per state. A task is finished when done, and open otherwise. */
-function countStates(items: Item[]): Record<State, number> {
-  const out: Record<State, number> = { finished: 0, inProgress: 0, blocked: 0 };
-  for (const i of items) {
-    if (i.kind === "ticket" || i.kind === "pull") out[i.state]++;
-    else if (i.kind === "task") out[i.done ? "finished" : "inProgress"]++;
-  }
-  return out;
-}
+const isWork = (part: Part): boolean => part.answer.query.what === "tickets" || part.answer.query.what === "pulls";
 
 const reviewTotal = (answer: Answer, pick: (r: NonNullable<Answer["reviews"]>["rows"][number]) => number): number =>
   (answer.reviews?.rows ?? []).reduce((sum, r) => sum + pick(r), 0);
@@ -49,11 +24,11 @@ const reviewTotal = (answer: Answer, pick: (r: NonNullable<Answer["reviews"]>["r
 /** The words for one part's figures, as they read in the opening sentence. Zero figures are left out. */
 function wordsOf(answer: Answer): string[] {
   const what = answer.query.what;
-  if (what === "tickets" || what === "pulls" || what === "tasks") {
-    const counts = countStates(answer.items);
-    return STATE_ORDER.filter((st) => counts[st] > 0).map(
-      (st) => `${counts[st]} ${what === "tasks" && st === "inProgress" ? "open" : STATE_WORD[st]}`,
-    );
+  if (what === "tasks") {
+    const tasks = answer.items.filter((i): i is TaskItem => i.kind === "task");
+    const finished = tasks.filter((t) => t.done).length;
+    const open = tasks.length - finished;
+    return [...(finished > 0 ? [`${finished} finished`] : []), ...(open > 0 ? [`${open} open`] : [])];
   }
   if (what === "presence") {
     return PRESENCE.flatMap((status) => {
@@ -76,17 +51,18 @@ function wordsOf(answer: Answer): string[] {
   ];
 }
 
-/** One part's phrase: "tickets 3 finished, 1 blocked", or "" when there is nothing to count. */
-function phraseOf(part: Part): string {
-  const words = wordsOf(part.answer);
-  if (words.length === 0) return "";
-  const noun = NOUN[part.answer.query.what];
-  return noun ? `${noun} ${words.join(", ")}` : words.join(", ");
+/** Only open work is asked for: open tickets or pull requests as they stand now, or a quiet filter. */
+export function openOnly(answer: Answer): boolean {
+  const { what, states, quietDays } = answer.query;
+  if (what !== "tickets" && what !== "pulls") return false;
+  if (answer.notes.some((n) => n.code === "currentOnly")) return false;
+  return states.length === 0 ? quietDays !== null : !states.includes("finished");
 }
 
 /**
- * The sentence that opens an answer. "Team: tickets 3 finished, 1 blocked; pull requests 2 in progress."
- * A part with no data says so; a part whose account is not linked for everyone chosen says that, never zero.
+ * The one sentence that opens an answer: "Ana Levi: 2 finished, 1 blocked." Work is counted in rows, so a ticket and
+ * its pull requests count once. A part with no data says so; a part whose account is not linked for everyone chosen
+ * says that, never zero. With nothing to count, the sentence says nothing was found (or nothing is open now).
  */
 export function summary(response: Response, who: Chips["who"], members: Names): string {
   const names = new Map(members.map((m) => [m.id, m.name] as const));
@@ -94,11 +70,12 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
   const head =
     who === "team" ? "Team" : chosen.flatMap((id) => (names.has(id) ? [names.get(id) ?? ""] : [])).join(" and ");
   const sentences: string[] = [];
-  const phrases: string[] = [];
+  const counted: Part[] = [];
+  const noDataParts: Part[] = [];
   for (const part of response.parts) {
     const { answer } = part;
     if (answer.notes.some((n) => n.code === "noData")) {
-      sentences.push(`${part.source} has no data for this question yet.`);
+      noDataParts.push(part);
       continue;
     }
     const notLinked = answer.notes.find((n) => n.code === "notLinked");
@@ -108,78 +85,31 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
       sentences.push(`${head} ${verb} no ${account} linked.`);
       continue;
     }
-    const phrase = phraseOf(part);
-    if (phrase) phrases.push(phrase);
+    counted.push(part);
   }
-  if (phrases.length > 0) sentences.unshift(`${head}: ${phrases.join("; ")}.`);
-  else if (sentences.length === 0) sentences.push(`${head}: nothing to show.`);
-  return sentences.join(" ");
-}
-
-/** The count tiles: per source and state, never added across sources. Zero tiles are left out. */
-export function tiles(response: Response): Tile[] {
-  const out: Tile[] = [];
-  for (const part of response.parts) {
-    const { answer, source } = part;
-    const what = answer.query.what;
-    const add = (key: string, count: number, label: string) => {
-      if (count > 0) out.push({ id: `${what}-${key}`, source, key, count, label });
-    };
-    if (what === "tickets" || what === "pulls" || what === "tasks") {
-      const counts = countStates(answer.items);
-      if (what === "tickets") {
-        add("finished", counts.finished, plural(counts.finished, "finished ticket"));
-        add("inProgress", counts.inProgress, `${plural(counts.inProgress, "ticket")} in progress`);
-        add("blocked", counts.blocked, plural(counts.blocked, "blocked ticket"));
-      } else if (what === "pulls") {
-        add("finished", counts.finished, plural(counts.finished, "finished pull request"));
-        add("inProgress", counts.inProgress, `${plural(counts.inProgress, "pull request")} in progress`);
-      } else {
-        add("finished", counts.finished, plural(counts.finished, "finished task"));
-        add("inProgress", counts.inProgress, plural(counts.inProgress, "open task"));
-      }
-    } else if (what === "presence") {
-      for (const status of PRESENCE) {
-        const n = answer.items.filter((i) => i.kind === "presence" && i.status === status).length;
-        add(status, n, plural(n, `${status} day`));
-      }
-    } else if (what === "meetings") {
-      const n = answer.items.filter((i) => i.kind === "meeting" && i.tasks.some((t) => !t.done)).length;
-      add("open", n, `${plural(n, "meeting")} with open tasks`);
-    } else {
-      const given = reviewTotal(answer, (r) => r.reviewsGiven);
-      add("given", given, `${plural(given, "review")} given`);
-      const unanswered = reviewTotal(answer, (r) => r.unanswered);
-      add("unanswered", unanswered, `${unanswered} unanswered`);
-    }
+  if (noDataParts.length > 0 && noDataParts.length === response.parts.length) {
+    const sources = noDataParts.map((p) => p.source).join(" and ");
+    return `${sources} ${noDataParts.length > 1 ? "have" : "has"} no data for this question yet.`;
   }
-  return out;
-}
+  sentences.unshift(...noDataParts.map((p) => `${p.source} has no data for this question yet.`));
 
-/** The answer kept to one tile: only that tile's part, and its rows that match. An unknown or null id changes nothing. */
-export function filterResponse(response: Response, tileId: string | null): Response {
-  if (tileId === null) return response;
-  const tile = tiles(response).find((t) => t.id === tileId);
-  if (!tile) return response;
-  const parts = response.parts
-    .filter((p) => p.source === tile.source)
-    .map((p) => ({ ...p, answer: keepFor(p.answer, tile.key) }));
-  return { ...response, parts };
-}
-
-function keepFor(answer: Answer, key: string): Answer {
-  const what = answer.query.what;
-  if (what === "reviews") {
-    const rows = (answer.reviews?.rows ?? []).filter((r) => (key === "given" ? r.reviewsGiven : r.unanswered) > 0);
-    return { ...answer, reviews: answer.reviews ? { ...answer.reviews, rows } : null };
+  const phrases: string[] = [];
+  const work = counted.filter(isWork);
+  if (work.length > 0) {
+    const rows = workRows({ ...response, parts: work }, members);
+    const count = (st: State) => rows.filter((r) => r.state === st).length;
+    const words = STATE_ORDER.filter((st) => count(st) > 0).map((st) => `${count(st)} ${STATE_WORD[st]}`);
+    if (words.length > 0) phrases.push(words.join(", "));
   }
-  const items = answer.items.filter((i) => {
-    if (what === "meetings") return i.kind === "meeting" && i.tasks.some((t) => !t.done);
-    if (what === "presence") return i.kind === "presence" && i.status === key;
-    if (what === "tasks") return i.kind === "task" && (i.done ? "finished" : "inProgress") === key;
-    return (i.kind === "ticket" || i.kind === "pull") && i.state === key;
-  });
-  return { ...answer, items };
+  for (const part of counted.filter((p) => !isWork(p))) {
+    const words = wordsOf(part.answer);
+    if (words.length > 0) phrases.push(words.join(", "));
+  }
+
+  if (phrases.length > 0) return `${head}: ${phrases.join("; ")}.`;
+  if (sentences.length > 0) return sentences.join(" ");
+  const nothingOpen = response.parts.length > 0 && response.parts.every((p) => openOnly(p.answer));
+  return nothingOpen ? "Nothing open now." : "Nothing found for this period.";
 }
 
 /**

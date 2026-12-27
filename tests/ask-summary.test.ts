@@ -12,7 +12,7 @@ import type {
   What,
 } from "@/lib/ask";
 import { type Chips, DEFAULT_CHIPS, type Part, type Response } from "@/lib/ask-panel";
-import { asText, filterResponse, followUps, summary, tiles } from "@/lib/ask-summary";
+import { asText, followUps, summary } from "@/lib/ask-summary";
 import { formatDay } from "@/lib/dates";
 import type { PresenceStatus, ReviewFigures, ReviewTotals } from "@/lib/types";
 
@@ -95,7 +95,7 @@ const reviewsOf = (rows: ReviewFigures[]): Answer["reviews"] => ({ rows, total: 
 const chipsFor = (over: Partial<Chips>): Chips => ({ ...DEFAULT_CHIPS, ...over });
 
 describe("summary sentences", () => {
-  it("opens work with tickets and pull requests, never added together", () => {
+  it("opens work with one count per state, a ticket and its pull requests counted once", () => {
     const r = responseOf(
       part(
         "Jira",
@@ -108,14 +108,14 @@ describe("summary sentences", () => {
       ),
       part("GitHub", answerOf("pulls", [pull("1", "inProgress"), pull("2", "inProgress")])),
     );
-    expect(summary(r, "team", names)).toBe("Team: tickets 3 finished, 1 blocked; pull requests 2 in progress.");
+    expect(summary(r, "team", names)).toBe("Team: 3 finished, 2 in progress, 1 blocked.");
   });
 
   it("says open for tasks, not in progress", () => {
     const r = responseOf(
       part("Muster", answerOf("tasks", [task(1, true), task(2, true), task(3, false), task(4, false), task(5, false)])),
     );
-    expect(summary(r, "team", names)).toBe("Team: tasks 2 finished, 3 open.");
+    expect(summary(r, "team", names)).toBe("Team: 2 finished, 3 open.");
   });
 
   it("counts presence in days, for the person chosen", () => {
@@ -152,8 +152,15 @@ describe("summary sentences", () => {
     expect(summary(none, "team", names)).toBe("Team: 2 reviews given.");
   });
 
-  it("says nothing to show when there is nothing to count", () => {
-    expect(summary(responseOf(part("Jira", answerOf("tickets", []))), "team", names)).toBe("Team: nothing to show.");
+  it("says nothing was found when there is nothing to count", () => {
+    expect(summary(responseOf(part("Jira", answerOf("tickets", []))), "team", names)).toBe(
+      "Nothing found for this period.",
+    );
+  });
+
+  it("says nothing is open now when only open work was asked for", () => {
+    const openOnly = answerOf("tickets", [], { query: { ...query("tickets"), states: ["blocked"] } });
+    expect(summary(responseOf(part("Jira", openOnly)), "team", names)).toBe("Nothing open now.");
   });
 
   it("says a source has no data, in a sentence", () => {
@@ -171,98 +178,11 @@ describe("summary sentences", () => {
     // Ana is not linked but Ben is: only Ben's work is counted.
     const notes: Answer["notes"] = [{ code: "notLinked", memberIds: [1] }];
     const some = responseOf(part("Jira", answerOf("tickets", [ticket("A-1", "finished", { memberId: 2 })], { notes })));
-    expect(summary(some, [1, 2], names)).toBe("Ana Levi and Ben Katz: tickets 1 finished.");
+    expect(summary(some, [1, 2], names)).toBe("Ana Levi and Ben Katz: 1 finished.");
   });
 });
 
-describe("count tiles", () => {
-  it("gives one tile per source and state, with counts equal to the items, and no zero tiles", () => {
-    const r = responseOf(
-      part(
-        "Jira",
-        answerOf("tickets", [
-          ticket("A-1", "finished"),
-          ticket("A-2", "finished"),
-          ticket("A-3", "finished"),
-          ticket("A-4", "blocked"),
-        ]),
-      ),
-    );
-    expect(tiles(r).map((t) => [t.id, t.source, t.count, t.label])).toEqual([
-      ["tickets-finished", "Jira", 3, "3 finished tickets"],
-      ["tickets-blocked", "Jira", 1, "1 blocked ticket"],
-    ]);
-  });
-
-  it("counts every item, also above 100", () => {
-    const many = Array.from({ length: 150 }, (_, i) => ticket(`B-${i}`, "finished"));
-    const [tile] = tiles(responseOf(part("Jira", answerOf("tickets", many))));
-    expect(tile).toMatchObject({ count: 150, label: "150 finished tickets" });
-  });
-
-  it("never adds tickets and pull requests together", () => {
-    const r = responseOf(
-      part("Jira", answerOf("tickets", [ticket("A-1", "finished")])),
-      part("GitHub", answerOf("pulls", [pull("1", "finished"), pull("2", "finished")])),
-    );
-    expect(tiles(r).map((t) => [t.id, t.count])).toEqual([
-      ["tickets-finished", 1],
-      ["pulls-finished", 2],
-    ]);
-  });
-
-  it("gives presence, meeting and review tiles for their own subjects", () => {
-    const pres = responseOf(part("Muster", answerOf("presence", [presence("office"), presence("remote")])));
-    expect(tiles(pres).map((t) => t.label)).toEqual(["1 office day", "1 remote day"]);
-
-    const meets = responseOf(
-      part("Muster", answerOf("meetings", [meeting(7, [task(1, false)]), meeting(8, [task(2, true)])])),
-    );
-    expect(tiles(meets)).toEqual([
-      { id: "meetings-open", source: "Muster", key: "open", count: 1, label: "1 meeting with open tasks" },
-    ]);
-
-    const reviews = responseOf(
-      part("GitHub", answerOf("reviews", [], { reviews: reviewsOf([rev(1, 3, 0, 1), rev(2, 0, 0, 0)]) })),
-    );
-    expect(tiles(reviews).map((t) => [t.id, t.count])).toEqual([
-      ["reviews-given", 3],
-      ["reviews-unanswered", 1],
-    ]);
-  });
-});
-
-describe("filterResponse", () => {
-  const r = responseOf(
-    part("Jira", answerOf("tickets", [ticket("A-1", "blocked"), ticket("A-2", "finished"), ticket("A-3", "blocked")])),
-    part("GitHub", answerOf("pulls", [pull("1", "inProgress")])),
-  );
-
-  it("keeps only the tile's part and its matching items", () => {
-    const out = filterResponse(r, "tickets-blocked");
-    expect(out.parts.map((p) => p.source)).toEqual(["Jira"]);
-    expect(out.parts[0]?.answer.items.map((i) => (i.kind === "ticket" ? i.key : ""))).toEqual(["A-1", "A-3"]);
-  });
-
-  it("changes nothing for null or an unknown id", () => {
-    expect(filterResponse(r, null)).toBe(r);
-    expect(filterResponse(r, "nope-nothing")).toBe(r);
-  });
-
-  it("keeps the open tasks, and the review rows with a figure", () => {
-    const tasks = responseOf(part("Muster", answerOf("tasks", [task(1, true), task(2, false)])));
-    const open = filterResponse(tasks, "tasks-inProgress");
-    expect(open.parts[0]?.answer.items.map((i) => (i.kind === "task" ? i.pointId : 0))).toEqual([2]);
-
-    const reviews = responseOf(
-      part("GitHub", answerOf("reviews", [], { reviews: reviewsOf([rev(1, 3, 0, 0), rev(2, 1, 0, 2)]) })),
-    );
-    const unanswered = filterResponse(reviews, "reviews-unanswered");
-    expect(unanswered.parts[0]?.answer.reviews?.rows.map((x) => x.memberId)).toEqual([2]);
-  });
-});
-
-describe("followUps", () => {
+describe("follow-ups", () => {
   it("asks why the blocked ticket with the earliest day is stuck", () => {
     const r = responseOf(
       part(
@@ -307,17 +227,9 @@ describe("followUps", () => {
 
 describe("asText", () => {
   it("starts with the sentence and lists only the given items, with person, state and https links", () => {
-    const r = responseOf(
-      part(
-        "Jira",
-        answerOf("tickets", [
-          ticket("A-1", "blocked", { memberId: 2 }),
-          ticket("A-2", "finished", { memberId: 1, url: "#sample-data" }),
-        ]),
-      ),
-    );
-    const sentence = summary(r, "team", names);
-    const text = asText(sentence, filterResponse(r, "tickets-blocked"), names);
+    const blockedOnly = responseOf(part("Jira", answerOf("tickets", [ticket("A-1", "blocked", { memberId: 2 })])));
+    const sentence = summary(blockedOnly, "team", names);
+    const text = asText(sentence, blockedOnly, names);
     const lines = text.split("\n");
     expect(lines[0]).toBe(sentence);
     expect(lines).toHaveLength(2);

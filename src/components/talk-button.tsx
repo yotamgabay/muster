@@ -1,5 +1,5 @@
 "use client";
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { MICROPHONE_DENIED, NO_MICROPHONE } from "@/app/meetings/recorder";
 import { MonkeyArt } from "@/components/monkey";
 import type { Mood } from "@/lib/monkey";
@@ -80,12 +80,18 @@ export function TalkButton({
   onText,
   mood = "idle",
   moving = false,
+  children,
+  className = "",
 }: {
   recording: boolean;
   onText: (text: string) => void;
   /** Shlomi's picture beside the button, from the Ask panel. */
   mood?: Mood;
   moving?: boolean;
+  /** The text box the microphone sits in, at its right edge. */
+  children?: ReactNode;
+  /** Extra classes for the row, e.g. space for something at its right. */
+  className?: string;
 }) {
   const [held, setHeld] = useState(false);
   const [status, setStatus] = useState("");
@@ -193,37 +199,41 @@ export function TalkButton({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <button
-        type="button"
-        disabled={recording}
-        onPointerDown={onPointerDown}
-        onPointerUp={finish}
-        onPointerCancel={finish}
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
-        onBlur={finish}
-        onContextMenu={(e) => e.preventDefault()}
-        className="inline-flex min-h-10 touch-none select-none items-center gap-2 rounded-md border border-line bg-panel px-3 text-sm font-medium hover:bg-sunk disabled:text-dim"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-4 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect x="9" y="3" width="6" height="11" rx="3" />
-          <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-        </svg>
-        Hold to talk
-      </button>
+    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
       <span className="block h-[52px] w-[50px] shrink-0">
         <MonkeyArt mood={held ? "listening" : mood} moving={held || moving} />
       </span>
+      <div className="relative min-w-0 flex-1 basis-64">
+        {children}
+        <button
+          type="button"
+          aria-label="Hold to talk"
+          title="Hold to talk"
+          disabled={recording}
+          onPointerDown={onPointerDown}
+          onPointerUp={finish}
+          onPointerCancel={finish}
+          onKeyDown={onKeyDown}
+          onKeyUp={onKeyUp}
+          onBlur={finish}
+          onContextMenu={(e) => e.preventDefault()}
+          className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 touch-none select-none place-items-center rounded-md text-ink hover:bg-sunk disabled:text-dim"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+          </svg>
+        </button>
+      </div>
       {recording && <span className="text-sm text-dim">{RECORDING}</span>}
       <p role="status" className="w-full text-sm text-dim">
         {status}
