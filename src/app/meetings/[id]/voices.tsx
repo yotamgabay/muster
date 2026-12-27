@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
-import { confirmVoice, type Result, setVoice } from "../actions";
+import { confirmVoice, mergeVoices, type Result, setVoice } from "../actions";
 import { dirOf, shown } from "../shared";
 
 export interface VoiceRow {
@@ -17,7 +17,14 @@ export interface VoiceRow {
 const OTHER = "other";
 
 function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number; name: string }[]; from: Mode }) {
-  const [choice, setChoice] = useState(voice.memberId ? String(voice.memberId) : voice.name ? OTHER : "");
+  const saved = voice.memberId ? String(voice.memberId) : voice.name ? OTHER : "";
+  const [choice, setChoice] = useState(saved);
+  const [was, setWas] = useState(saved);
+  // A merge can give this voice a name it did not have: the select follows the saved choice, without a new mount.
+  if (was !== saved) {
+    setWas(saved);
+    setChoice(saved);
+  }
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const run = (act: () => Promise<Result>) =>
@@ -64,6 +71,7 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
       </select>
       {choice === OTHER && (
         <input
+          key={voice.name}
           aria-label={`Name for ${voice.label}`}
           placeholder="Their name"
           dir="auto"
@@ -74,6 +82,64 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
           className={inputClass}
         />
       )}
+      {error && (
+        <p role="alert" className="text-sm font-medium">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Same person as": this voice's lines and tasks go into the chosen one. Nothing brings the voice back, so the button
+ * says so.
+ */
+function Merge({ voice, others, from }: { voice: VoiceRow; others: VoiceRow[]; from: Mode }) {
+  const [into, setInto] = useState("");
+  const [error, setError] = useState("");
+  const [busy, start] = useTransition();
+  const merge = () =>
+    start(async () => {
+      try {
+        const r = await mergeVoices(voice.id, Number(into), from);
+        setError(r.message);
+        if (r.ok) setInto("");
+      } catch {
+        setError("Not saved. Is Muster still running?");
+      }
+    });
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label={`Same person as ${voice.label}`}
+          value={into}
+          disabled={busy}
+          onChange={(e) => setInto(e.target.value)}
+          className={`${inputClass} w-auto! max-w-full`}
+        >
+          <option value="">Same person as…</option>
+          {others.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name ? `${o.label} (${o.name})` : o.label}
+            </option>
+          ))}
+        </select>
+        {into && (
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={merge}
+              className="min-h-9 rounded-md border border-line px-3 text-sm font-medium hover:border-ink disabled:opacity-50"
+            >
+              Merge
+            </button>
+            <span className="text-sm text-dim">Cannot be undone</span>
+          </>
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-sm font-medium">
           {error}
@@ -128,6 +194,11 @@ export function Voices({
             </p>
             {/* Keyed by the name and its state, so the choice on screen follows a change made elsewhere. */}
             <VoiceName key={`${v.memberId ?? ""}|${v.name}|${v.suggested}`} voice={v} team={team} from={from} />
+            {voices.length > 1 && (
+              <div className="mt-3">
+                <Merge voice={v} others={voices.filter((x) => x.id !== v.id)} from={from} />
+              </div>
+            )}
           </div>
           <ul className="grid gap-2">
             {v.quotes.map((q) => (

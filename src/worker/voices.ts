@@ -71,7 +71,7 @@ export function blend(parts: { print: number[]; seconds: number }[]): { print: n
 }
 
 /** The voices within one block. Joins the two most alike sets of windows until no two are alike enough. */
-export function cluster(prints: { from: number; to: number; print: number[] }[]): Local[] {
+export function cluster(prints: { from: number; to: number; print: number[] }[], same = SAME): Local[] {
   const units = prints.map((p) => unit(p.print));
   // near[i][j] is the sum of the likeness of every pair between the two sets, which only needs adding up to merge.
   const near = units.map((a) => Float64Array.from(units, (b) => a.reduce((s, x, k) => s + x * (b[k] ?? 0), 0)));
@@ -80,7 +80,7 @@ export function cluster(prints: { from: number; to: number; print: number[] }[])
   const at = (i: number, j: number) => near[i]?.[j] ?? 0;
   while (live.size > 1) {
     let best: [number, number] | null = null;
-    let likeness = SAME;
+    let likeness = same;
     const all = [...live];
     for (const [x, i] of all.entries())
       for (const j of all.slice(x + 1)) {
@@ -122,13 +122,13 @@ interface Group {
   members: number[];
 }
 /** Joins the two most alike groups again and again, until `people` are left or nothing is alike enough. */
-export function group(locals: Local[], people: number): number[] {
+export function group(locals: Local[], people: number, alike = ALIKE): number[] {
   const all = locals.map((l, i) => ({ sum: unit(l.print).map((x) => x * Math.sqrt(l.seconds)), members: [i] }));
   let groups: Group[] = all.filter((_, i) => (locals[i]?.seconds ?? 0) >= ENOUGH);
   if (groups.length < Math.max(1, people)) groups = all;
   while (groups.length > Math.max(1, people)) {
     let best: [Group, Group] | null = null;
-    let likeness = people ? -2 : ALIKE;
+    let likeness = people ? -2 : alike;
     for (const [i, a] of groups.entries())
       for (const b of groups.slice(i + 1)) {
         const c = cosine(a.sum, b.sum);
@@ -154,8 +154,8 @@ export interface Tell {
   prints: ({ print: number[]; seconds: number } | null)[];
 }
 /** Who speaks when, and what each speaker sounds like. Speakers are numbered in the order they are first heard. */
-export function tell(locals: Local[], people: number): Tell {
-  const groups = group(locals, people);
+export function tell(locals: Local[], people: number, alike = ALIKE): Tell {
+  const groups = group(locals, people, alike);
   const found = locals
     .flatMap((l, i) => l.turns.map((t) => ({ ...t, speaker: groups[i] ?? 0 })))
     .sort((a, b) => a.start - b.start);
@@ -165,6 +165,6 @@ export function tell(locals: Local[], people: number): Tell {
 }
 
 /** Numbers voices in the order they are first heard. */
-export function toTurns(locals: Local[], people: number): Turn[] {
-  return tell(locals, people).turns;
+export function toTurns(locals: Local[], people: number, alike = ALIKE): Turn[] {
+  return tell(locals, people, alike).turns;
 }

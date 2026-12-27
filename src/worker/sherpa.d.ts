@@ -37,4 +37,11 @@ declare module "sherpa-onnx-node" {
     isReady(s: Stream): boolean;
     compute(s: Stream, externalBuffer: boolean): Float32Array;
   }
+  /** Speaker-change segmentation (pyannote) with clustering, over a whole recording. Used by scripts/score-voices.ts. */
+  export class OfflineSpeakerDiarization {
+    constructor(config: object);
+    process(samples: Float32Array): { start: number; end: number; speaker: number }[];
+    /** Changes only the clustering, so one loaded diarizer serves several settings. */
+    setConfig(config: { clustering: { numClusters: number; threshold: number } }): void;
+  }
 }

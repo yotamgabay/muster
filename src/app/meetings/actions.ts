@@ -159,6 +159,43 @@ export async function setVoice(voiceId: unknown, memberId: unknown, name: unknow
   return store.nameVoice(voiceId, { member }) ? done() : fail("That voice no longer exists.");
 }
 
+/** Why the voices of this meeting cannot change now: a summary holds their ids. "" when they can. */
+function busyWhy(meetingId: number): string {
+  if (store.getRecording(meetingId)?.state === "working")
+    return "The transcript is being written. Change the lines when it is done.";
+  if (store.stillRunning(getMode(), meetingId))
+    return "A summary of this meeting is being written. Change the lines when it is finished, or stop it first.";
+  return "";
+}
+
+/** Lines `first` to `last` of the meeting go to one of its voices, or to a new voice when `voiceId` is null. */
+export async function moveLines(
+  meetingId: unknown,
+  first: unknown,
+  last: unknown,
+  voiceId: unknown,
+  from: unknown,
+): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
+  if (!isId(first) || !isId(last) || first > last) return fail("Choose the lines to change.");
+  if (voiceId !== null && !isId(voiceId)) return fail("That voice no longer exists.");
+  const why = busyWhy(meetingId);
+  if (why) return fail(why);
+  return store.moveLines(meetingId, first, last, voiceId) ? done() : fail("Those lines or that voice no longer exist.");
+}
+
+/** Every line and task of one voice goes to another voice of the same meeting. The other voice keeps its name. */
+export async function mergeVoices(fromId: unknown, intoId: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(fromId) || !isId(intoId) || fromId === intoId) return fail("Choose another voice to merge with.");
+  const meetingId = store.meetingOfVoice(fromId);
+  if (meetingId === null || store.meetingOfVoice(intoId) !== meetingId) return fail("That voice no longer exists.");
+  const why = busyWhy(meetingId);
+  if (why) return fail(why);
+  return store.mergeVoices(fromId, intoId) ? done() : fail("That voice no longer exists.");
+}
+
 /** The lead agrees with a name Muster suggested from the voice. The name stays; see store.confirmVoice. */
 export async function confirmVoice(voiceId: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);

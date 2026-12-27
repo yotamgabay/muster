@@ -582,7 +582,7 @@ export function weave(words: Word[], turns: Turn[], pause = 1.5): Spoken[] {
 }
 
 /** One finder of speech for all blocks: a new one each time would keep the old ones in memory. */
-function speechFinder(sherpa: Sherpa, m: Models, longest = 20) {
+export function speechFinder(sherpa: Sherpa, m: Models, longest = 20) {
   const vad = new sherpa.Vad(
     {
       sileroVad: {
@@ -618,19 +618,28 @@ function speechFinder(sherpa: Sherpa, m: Models, longest = 20) {
   };
 }
 
+/** A print of each window of the speech in `samples`, with times counted from `at`. */
+export function hearPrints(
+  extractor: Pick<InstanceType<Sherpa["SpeakerEmbeddingExtractor"]>, "createStream" | "isReady" | "compute">,
+  speechIn: (samples: Float32Array) => { start: number; end: number }[],
+  samples: Float32Array,
+  at: number,
+) {
+  return windows(speechIn(samples)).flatMap((w) => {
+    const stream = extractor.createStream();
+    stream.acceptWaveform({ samples: samples.subarray(w.start * RATE, w.end * RATE), sampleRate: RATE });
+    stream.inputFinished();
+    if (!extractor.isReady(stream)) return [];
+    return [{ from: w.from + at, to: w.to + at, print: [...extractor.compute(stream, false)] }];
+  });
+}
+
 /** Tells apart the voices of every `step`-th block, starting at `first`. */
 async function listen(sherpa: Sherpa, m: Models, file: string, first: number, step: number, live: boolean) {
   const extractor = new sherpa.SpeakerEmbeddingExtractor({ model: m.voices, numThreads: 1 });
   const speechIn = speechFinder(sherpa, m);
   for await (const block of blocks(file, first, step, live)) {
-    const prints = windows(speechIn(block.samples)).flatMap((w) => {
-      const stream = extractor.createStream();
-      stream.acceptWaveform({ samples: block.samples.subarray(w.start * RATE, w.end * RATE), sampleRate: RATE });
-      stream.inputFinished();
-      if (!extractor.isReady(stream)) return [];
-      return [{ from: w.from + block.at, to: w.to + block.at, print: [...extractor.compute(stream, false)] }];
-    });
-    await send({ block: block.index, found: cluster(prints) });
+    await send({ block: block.index, found: cluster(hearPrints(extractor, speechIn, block.samples, block.at)) });
   }
 }
 
