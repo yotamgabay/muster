@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
-import { confirmVoice, mergeVoices, type Result, setVoice } from "../actions";
+import { confirmVoice, mergeVoices, type Result, removeSuggestion, setVoice } from "../actions";
 import { dirOf, shown } from "../shared";
 
 export interface VoiceRow {
@@ -49,7 +49,7 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
           <Button kind="primary" disabled={busy} onClick={() => run(() => confirmVoice(voice.id, from))}>
             Confirm
           </Button>
-          <Button disabled={busy} onClick={() => save(null, "")}>
+          <Button disabled={busy} onClick={() => run(() => removeSuggestion(voice.id, from))}>
             Remove
           </Button>
         </div>

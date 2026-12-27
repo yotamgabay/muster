@@ -1,11 +1,13 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { match, mergeSame, PRINT_MODEL } from "@/lib/meetings/prints";
 import type { Transcript } from "@/lib/types";
 import { FILES } from "@/worker/transcribe";
 import { type Local, tell, toTurns } from "@/worker/voices";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 const dir = mkdtempSync(join(tmpdir(), "muster-voice-prints-"));
 let db: typeof import("@/lib/db");
@@ -219,6 +221,41 @@ describe("remembering voices in the meetings", () => {
     store.nameVoice(v.id, { name: "" });
     expect(store.confirmVoice(v.id)).toBe(false);
     expect(voicesOf(later)[0]).toMatchObject({ memberId: null, name: "" });
+  });
+
+  it("removes a suggestion only while it is still one (criterion 4)", () => {
+    const uma = person("Uma");
+    const base = meeting(talk([P([1, 0, 0])]));
+    store.nameVoice(voicesOf(base)[0]!.id, { member: member(uma) });
+    const later = meeting(talk([P([1, 0.05, 0])]));
+    const v = voicesOf(later)[0]!;
+    // Another tab confirms the name, then this tab's Remove is pressed.
+    expect(store.confirmVoice(v.id)).toBe(true);
+    expect(store.nameVoice(v.id, { name: "" }, true)).toBe(false);
+    expect(voicesOf(later)[0]).toMatchObject({ memberId: uma, name: "Uma" });
+    // Another tab types a different name: that one stays too.
+    store.nameVoice(v.id, { name: "Noor" });
+    expect(store.nameVoice(v.id, { name: "" }, true)).toBe(false);
+    expect(voicesOf(later)[0]).toMatchObject({ memberId: null, name: "Noor" });
+    // A voice that is still suggested is cleared.
+    const again = meeting(talk([P([1, 0.02, 0])]));
+    expect(store.nameVoice(voicesOf(again)[0]!.id, { name: "" }, true)).toBe(true);
+    expect(voicesOf(again)[0]).toMatchObject({ memberId: null, name: "", suggested: 0 });
+  });
+
+  it("tells an old page's Remove that the suggestion is gone (criterion 4)", async () => {
+    const actions = await import("@/app/meetings/actions");
+    const ivy = person("Ivy");
+    const base = meeting(talk([P([1, 0, 0])]));
+    store.nameVoice(voicesOf(base)[0]!.id, { member: member(ivy) });
+    const later = meeting(talk([P([1, 0.05, 0])]));
+    const v = voicesOf(later)[0]!;
+    store.confirmVoice(v.id);
+    expect(await actions.removeSuggestion(v.id, "live")).toEqual({
+      ok: false,
+      message: "That suggestion is no longer there. Reload the page.",
+    });
+    expect(voicesOf(later)[0]).toMatchObject({ memberId: ivy, name: "Ivy" });
   });
 
   it("removes a suggestion, and renaming moves the print to the new person (criterion 5)", () => {
