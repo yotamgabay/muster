@@ -173,7 +173,9 @@ describe("ConnectionCard", () => {
       const html = renderToStaticMarkup(createElement(ConnectionCard, { name, ...props }));
       const section = html.match(/<section class="([^"]*)"/);
       expect(section?.[1].split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col", "h-full"]));
-      expect(html).toMatch(new RegExp(`<div class="mt-auto"><button[^>]*>[^<]*Set up ${name}</button></div></section>`));
+      expect(html).toMatch(
+        new RegExp(`<div class="mt-auto"><button[^>]*>[^<]*Set up ${name}</button></div></section>`),
+      );
     }
   });
 });
