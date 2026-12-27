@@ -291,6 +291,9 @@ export function githubNet(host: string, auth: GithubAccess["auth"]): Net {
 type Graphql = <T>(query: string, variables: object, what: string) => Promise<T>;
 type GraphqlError = { type?: string; message?: string; extensions?: { saml_failure?: boolean } };
 
+/** GraphQL's own permission refusal. An HTTP 403 is not one: rate limits and single sign-on answer with it too. */
+class Refused extends SyncError {}
+
 function client(cfg: GithubAccess, net: Net): Graphql {
   const host = normalizeGithubHost(cfg.host);
   if (!host) throw new SyncError("The GitHub host is not valid. Check it in Settings.");
@@ -320,8 +323,8 @@ function client(cfg: GithubAccess, net: Net): Graphql {
       if (types.includes("RATE_LIMITED") || types.includes("RATE_LIMIT"))
         throw new SyncError(`GitHub rate limit reached while reading ${what}. Try again later.`);
       const denied = `No access to ${what} in GitHub. Check the name and your permissions.`;
-      if (types.includes("FORBIDDEN")) throw new SyncError(denied, 403);
-      if (types.includes("NOT_FOUND")) throw new SyncError(denied, 404);
+      if (types.includes("FORBIDDEN")) throw new Refused(denied, 403);
+      if (types.includes("NOT_FOUND")) throw new SyncError(denied, 403);
       throw new SyncError(`GitHub could not answer the query for ${what}.`);
     }
     return res.data;
@@ -377,7 +380,7 @@ interface Read {
   reviews: RawReview[];
 }
 
-/** Reads every connection of one batch of pull requests in full. The error itself when GitHub refused. */
+/** Reads every connection of one batch of pull requests in full. The error itself when it could not. */
 async function readBatch(
   graphql: Graphql,
   what: string,
@@ -474,7 +477,7 @@ async function readActivity(
   for (let i = 0; i < reads.length; i += 10) {
     const batch = reads.slice(i, i + 10);
     let got = await readBatch(graphql, what, batch, checks);
-    if (got instanceof SyncError && got.status === 403 && checks) {
+    if (got instanceof Refused && checks) {
       // The token may lack the Checks permission: read the rest without check results.
       checks = false;
       got = await readBatch(graphql, what, batch, checks);
