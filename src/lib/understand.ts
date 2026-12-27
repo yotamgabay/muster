@@ -27,6 +27,9 @@ const words = (s: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** The first word of a name, as the panel matches first names. */
+const firstOf = (name: string): string => words(name).split(" ")[0] ?? "";
+
 /** Does the phrase appear as whole words in the padded text? Works for Hebrew, where \b does not. */
 const hasWords = (padded: string, phrase: string): boolean => {
   const w = words(phrase);
@@ -35,13 +38,14 @@ const hasWords = (padded: string, phrase: string): boolean => {
 
 /**
  * The people a sentence names: a full name, or a first name that only one active member has. A first name shared by
- * two or more active members is returned as ambiguous, to be chosen between.
+ * two or more active members is returned as ambiguous, to be chosen between. A first name that belongs to someone
+ * named in full is not ambiguous: "Dana Cohen" names Dana Cohen only.
  */
 export function namedPeople(text: string, members: Person[]): { named: Person[]; ambiguous: Person[] } {
   const padded = ` ${words(text)} `;
   const firstCount = new Map<string, number>();
   for (const m of members) {
-    const first = words(m.name).split(" ")[0] ?? "";
+    const first = firstOf(m.name);
     firstCount.set(first, (firstCount.get(first) ?? 0) + 1);
   }
   const named: Person[] = [];
@@ -51,12 +55,13 @@ export function namedPeople(text: string, members: Person[]): { named: Person[];
       named.push(m);
       continue;
     }
-    const first = words(m.name).split(" ")[0] ?? "";
+    const first = firstOf(m.name);
     if (first === "" || !hasWords(padded, first)) continue;
     if (firstCount.get(first) === 1) named.push(m);
     else ambiguous.push(m);
   }
-  return { named, ambiguous };
+  const namedFirsts = new Set(named.map((m) => firstOf(m.name)));
+  return { named, ambiguous: ambiguous.filter((m) => !namedFirsts.has(firstOf(m.name))) };
 }
 
 /** The period a sentence asks for, if it says one. */
@@ -84,8 +89,18 @@ export function understand(text: string, { members, items }: { members: Person[]
 
   const { named, ambiguous } = namedPeople(t, members);
   const teamOrNamed = (): Chips["who"] => (named.length > 0 ? named.map((m) => m.id) : "team");
+  const pagesAndPeople = items.filter((i) => i.id.startsWith("page:") || i.id.startsWith("person:"));
+  // A first name shared by two people: the panel offers those two to choose between.
+  const chooseAmbiguous = (): Understood => {
+    const people = new Set(ambiguous.map((m) => m.id));
+    return {
+      kind: "choose",
+      items: pagesAndPeople.filter((i) => i.id.startsWith("person:") && people.has(Number(i.id.slice(7)))),
+    };
+  };
 
   if (/\bblocked\b/.test(t)) {
+    if (ambiguous.length > 0) return chooseAmbiguous();
     return {
       kind: "ask",
       chips: { what: "tickets", filter: "blocked", period: "today", view: "list", who: teamOrNamed() },
@@ -102,7 +117,6 @@ export function understand(text: string, { members, items }: { members: Person[]
   }
 
   // Pages and people: "open X", "go to X", "show X", or the whole text is a page or person name.
-  const pagesAndPeople = items.filter((i) => i.id.startsWith("page:") || i.id.startsWith("person:"));
   const target = t.match(/^(open|go to|show)\s+(.+)$/)?.[2] ?? null;
   const pageOrPerson = target !== null ? filterItems(pagesAndPeople, target) : [];
   if (pageOrPerson.length === 1 && pageOrPerson[0]) return { kind: "go", item: pageOrPerson[0] };
@@ -113,17 +127,11 @@ export function understand(text: string, { members, items }: { members: Person[]
     if (whole.length > 1) return { kind: "choose", items: whole };
   }
 
-  // Someone's work. Two or more names compare side by side.
-  if (named.length > 0 || ambiguous.length > 0) {
-    if (named.length === 0) {
-      const people = new Set(ambiguous.map((m) => m.id));
-      return {
-        kind: "choose",
-        items: pagesAndPeople.filter((i) => i.id.startsWith("person:") && people.has(Number(i.id.slice(7)))),
-      };
-    }
+  // Someone's work. Two or more names compare side by side. The filter is reset, so an old one does not carry over.
+  if (ambiguous.length > 0) return chooseAmbiguous();
+  if (named.length > 0) {
     const period = periodIn(t);
-    const chips: Partial<Chips> = { who: named.map((m) => m.id), what: "work" };
+    const chips: Partial<Chips> = { who: named.map((m) => m.id), what: "work", filter: "all" };
     if (period !== undefined) chips.period = period;
     if (named.length >= 2) chips.view = "sideBySide";
     return { kind: "ask", chips };

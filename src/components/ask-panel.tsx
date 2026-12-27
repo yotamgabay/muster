@@ -157,12 +157,21 @@ export function AskPanel({
     else setSaid({ kind: "unknown" });
   };
 
-  const person = chips.who === "team" ? "team" : String(chips.who[0] ?? "team");
-  const second = chips.who === "team" || chips.who.length < 2 ? "" : String(chips.who[1]);
-  const setWho = (first: string, other: string) => {
-    if (first === "team") change({ who: "team" });
-    else change({ who: [Number(first), ...(other ? [Number(other)] : [])] });
+  // The people chosen, in order. Select i changes or removes only person i; each select leaves out the others' people.
+  const list: number[] = chips.who === "team" ? [] : chips.who;
+  const choices = (index: number) => activeMembers.filter((m) => !list.some((id, i) => i !== index && id === m.id));
+  const setWho = (index: number, value: string) => {
+    if (value === "team") {
+      change({ who: "team" });
+      return;
+    }
+    const next = [...list];
+    if (value === "") next.splice(index, 1);
+    else if (index < next.length) next[index] = Number(value);
+    else next.push(Number(value));
+    change({ who: next.length === 0 ? "team" : next });
   };
+  const recording = items.find((i) => i.id === "recording");
 
   return (
     <Dialog variant="wide" open={open} onClose={() => setOpen(false)} title="Ask Shlomi">
@@ -208,16 +217,15 @@ export function AskPanel({
           {recordingId !== 0 ? (
             <>
               <p className="text-sm">A recording is already running.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  router.push(`/meetings/${recordingId}`);
-                }}
-                className="mt-2 rounded-md bg-ink px-3 py-1 text-panel"
-              >
-                Go to recording
-              </button>
+              {recording && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {/* The same target as the palette: the sample team goes to Settings, not to a recording. */}
+                  <button type="button" onClick={() => go(recording)} className="rounded-md bg-ink px-3 py-1 text-panel">
+                    Go to recording
+                  </button>
+                  <span className="text-xs text-dim">{recording.hint}</span>
+                </div>
+              )}
             </>
           ) : (
             <>
@@ -247,27 +255,42 @@ export function AskPanel({
       <fieldset className="mt-4 flex flex-wrap gap-2" aria-label="What to ask about">
         <label className="grid gap-1 text-xs text-dim">
           Person
-          <select value={person} onChange={(e) => setWho(e.target.value, "")} className={selectClass}>
+          <select
+            value={list[0] !== undefined ? String(list[0]) : "team"}
+            onChange={(e) => setWho(0, e.target.value)}
+            className={selectClass}
+          >
             <option value="team">Team</option>
-            {activeMembers.map((m) => (
+            {choices(0).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
               </option>
             ))}
           </select>
         </label>
-        {person !== "team" && (
+        {list.slice(1).map((id, k) => (
+          <label key={`and-${k + 1}`} className="grid gap-1 text-xs text-dim">
+            and
+            <select value={id} onChange={(e) => setWho(k + 1, e.target.value)} className={selectClass}>
+              <option value="">None</option>
+              {choices(k + 1).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        {list.length === 1 && (
           <label className="grid gap-1 text-xs text-dim">
             and
-            <select value={second} onChange={(e) => setWho(person, e.target.value)} className={selectClass}>
+            <select value="" onChange={(e) => setWho(1, e.target.value)} className={selectClass}>
               <option value="">None</option>
-              {activeMembers
-                .filter((m) => String(m.id) !== person)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
+              {choices(1).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
             </select>
           </label>
         )}

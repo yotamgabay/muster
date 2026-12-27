@@ -45,8 +45,10 @@ export function noteSentence(note: Note, source: string, names: Names): string {
       const account = source === "Jira" ? "Jira account" : "GitHub login";
       return `${who} has no ${account} linked, so their work is not shown.`;
     }
-    case "unknownUpdate":
-      return `${count} ${count === 1 ? "ticket has" : "tickets have"} no known last update, so ${count === 1 ? "it is" : "they are"} left out of the quiet filter.`;
+    case "unknownUpdate": {
+      const noun = source === "GitHub" ? "pull request" : "ticket";
+      return `${count} ${count === 1 ? `${noun} has` : `${noun}s have`} no known last update, so ${count === 1 ? "it is" : "they are"} left out of the quiet filter.`;
+    }
     case "noDate":
       return `${count} ${count === 1 ? "item has" : "items have"} no date, so ${count === 1 ? "it is" : "they are"} not on the timeline.`;
     case "partialActivity":
@@ -80,6 +82,9 @@ function Ref({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/** "quiet 4 working days": whole days only, so a fraction never shows. */
+const quietText = (days: number): string => `quiet ${Math.floor(days)} working days`;
+
 /** One item as a line of text, with its link. */
 function ItemLine({ item }: { item: Item }) {
   if (item.kind === "ticket") {
@@ -89,7 +94,7 @@ function ItemLine({ item }: { item: Item }) {
         <span className="text-dim">
           {" "}
           · {STATE_LABEL[item.state]}, {item.status}
-          {item.quiet !== undefined ? `, quiet ${item.quiet} working days` : ""}
+          {item.quiet !== undefined ? `, ${quietText(item.quiet)}` : ""}
         </span>
       </>
     );
@@ -101,7 +106,7 @@ function ItemLine({ item }: { item: Item }) {
         <span className="text-dim">
           {" "}
           · {STATE_LABEL[item.state]}
-          {item.quiet !== undefined ? `, quiet ${item.quiet} working days` : ""}
+          {item.quiet !== undefined ? `, ${quietText(item.quiet)}` : ""}
         </span>
       </>
     );
@@ -196,6 +201,21 @@ function isEmpty(answer: Answer): boolean {
 function ListBody({ answer, names }: { answer: Answer; names: Names }) {
   const shown = answer.items.slice(0, ROWS);
   const more = answer.items.length - shown.length;
+  // Meetings belong to no one person, so they are one plain list.
+  if (answer.query.what === "meetings") {
+    return (
+      <>
+        <ul className="mt-3 grid gap-1 text-sm">
+          {shown.map((i) => (
+            <li key={itemKey(i)}>
+              <ItemLine item={i} />
+            </li>
+          ))}
+        </ul>
+        {more > 0 && <p className="mt-2 text-sm text-dim">and {more} more</p>}
+      </>
+    );
+  }
   return (
     <>
       {byPerson(shown, names).map(([name, items]) => (
@@ -320,7 +340,9 @@ function SideBySide({ parts, names }: { parts: Part[]; names: Names }) {
         <section key={col.id ?? "nobody"} className="min-w-0">
           <h4 className="text-sm font-medium">{col.id === null ? "Nobody" : nameOf(names, col.id)}</h4>
           {parts.map((p) => {
-            const mine = p.answer.items.filter((i) => i.memberId === col.id).slice(0, ROWS);
+            const all = p.answer.items.filter((i) => i.memberId === col.id);
+            const mine = all.slice(0, ROWS);
+            const more = all.length - mine.length;
             const review = p.answer.reviews?.rows.find((r) => r.memberId === col.id);
             return (
               <div key={p.source} className="mt-1">
@@ -335,6 +357,7 @@ function SideBySide({ parts, names }: { parts: Part[]; names: Names }) {
                         <ItemLine item={i} />
                       </li>
                     ))}
+                    {more > 0 && <li className="text-dim">and {more} more</li>}
                   </ul>
                 )}
               </div>
@@ -360,7 +383,7 @@ function Timeline({ parts, names }: { parts: Part[]; names: Names }) {
             <span className="whitespace-nowrap tabular-nums text-dim">
               {item.day ? formatDay(item.day) : "No date"}
             </span>
-            <span className="font-medium">{nameOf(names, item.memberId)}</span>
+            {item.kind !== "meeting" && <span className="font-medium">{nameOf(names, item.memberId)}</span>}
             <span className="min-w-0">
               <ItemLine item={item} />
             </span>

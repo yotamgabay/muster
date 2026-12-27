@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/ask/route";
-import { AskAnswer } from "@/components/ask-answer";
-import { type AnswerData, parseQuery, VIEWS, WHATS } from "@/lib/ask";
+import { AskAnswer, noteSentence } from "@/components/ask-answer";
+import { type Answer, type AnswerData, type Item as AskItem, parseQuery, type View, VIEWS, WHATS } from "@/lib/ask";
 import {
   type Chips,
   DEFAULT_CHIPS,
@@ -11,6 +11,7 @@ import {
   filtersFor,
   fix,
   PERIODS,
+  type Response,
   parseChips,
   periodFor,
   respond,
@@ -153,7 +154,7 @@ describe("understand", () => {
         [],
       ),
     });
-    expect(u).toEqual({ kind: "ask", chips: { who: [4], what: "work" } });
+    expect(u).toEqual({ kind: "ask", chips: { who: [4], what: "work", filter: "all" } });
   });
 
   it("never goes or records for verbs that change data", () => {
@@ -167,8 +168,99 @@ describe("understand", () => {
   it("asks two named people side by side over the last 5 working days", () => {
     expect(understood("what Ana and Ben did in the last 5 working days")).toEqual({
       kind: "ask",
-      chips: { who: [1, 2], what: "work", period: "d5", view: "sideBySide" },
+      chips: { who: [1, 2], what: "work", filter: "all", period: "d5", view: "sideBySide" },
     });
+  });
+
+  it("chooses between two people with the same first name, and a full name is one person", () => {
+    const two = [...members, member(4, "Dana Levi")];
+    const items = paletteItems(
+      two.map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active })),
+      meetings,
+      0,
+      tickets,
+    );
+    const u = (text: string) => understand(text, { members: two.map((m) => ({ id: m.id, name: m.name })), items });
+    const choiceIds = (text: string) => {
+      const r = u(text);
+      if (r.kind !== "choose") throw new Error(`${text}: ${r.kind}`);
+      return r.items.map((i) => i.id).sort();
+    };
+    expect(choiceIds("what is blocked for Dana")).toEqual(["person:3", "person:4"]);
+    expect(choiceIds("what Dana and Ben did")).toEqual(["person:3", "person:4"]);
+    expect(u("what is blocked for Dana Cohen")).toEqual({
+      kind: "ask",
+      chips: { what: "tickets", filter: "blocked", period: "today", view: "list", who: [3] },
+    });
+    expect(u("what Dana Cohen and Ben did")).toEqual({
+      kind: "ask",
+      chips: { who: [2, 3], what: "work", filter: "all", view: "sideBySide" },
+    });
+  });
+});
+
+describe("answer sentences and views", () => {
+  const period = { start: "2026-01-07", end: "2026-01-14" };
+  const answerOf = (what: Answer["query"]["what"], view: View, items: AskItem[]): Answer => ({
+    query: { who: "team", what, period, states: [], quietDays: 3, view },
+    items,
+    groups: [],
+    reviews: null,
+    notes: [],
+  });
+  const responseOf = (source: "Jira" | "GitHub" | "Muster", answer: Answer): Response => ({
+    period,
+    parts: [{ source, answer }],
+  });
+  const html = (response: Response, view: View) =>
+    renderToStaticMarkup(
+      createElement(AskAnswer, { response, members: members.map((m) => ({ id: m.id, name: m.name })), view }),
+    );
+
+  it("says pull request for GitHub and ticket for Jira", () => {
+    expect(noteSentence({ code: "unknownUpdate", count: 1 }, "GitHub", new Map())).toBe(
+      "1 pull request has no known last update, so it is left out of the quiet filter.",
+    );
+    expect(noteSentence({ code: "unknownUpdate", count: 2 }, "GitHub", new Map())).toBe(
+      "2 pull requests have no known last update, so they are left out of the quiet filter.",
+    );
+    expect(noteSentence({ code: "unknownUpdate", count: 2 }, "Jira", new Map())).toBe(
+      "2 tickets have no known last update, so they are left out of the quiet filter.",
+    );
+  });
+
+  it("shows whole working days for a fractional quiet count", () => {
+    const ticket: AskItem = {
+      kind: "ticket",
+      memberId: 1,
+      day: null,
+      key: "ORB-12",
+      title: "Login bug",
+      url: "https://jira.example/ORB-12",
+      status: "In Progress",
+      state: "inProgress",
+      quiet: 4.708333333333333,
+    };
+    const out = html(responseOf("Jira", answerOf("tickets", "list", [ticket])), "list");
+    expect(out).toContain("quiet 4 working days");
+    expect(out).not.toContain("4.70");
+  });
+
+  it("lists meetings without a Nobody heading or name, in list and timeline", () => {
+    const meeting: AskItem = {
+      kind: "meeting",
+      memberId: null,
+      day: "2026-01-13",
+      meetingId: 7,
+      title: "Sprint review",
+      meetingKind: "planning",
+      tasks: [],
+    };
+    for (const view of ["list", "timeline"] as const) {
+      const out = html(responseOf("Muster", answerOf("meetings", view, [meeting])), view);
+      expect(out, view).toContain("Sprint review");
+      expect(out, view).not.toContain("Nobody");
+    }
   });
 });
 
