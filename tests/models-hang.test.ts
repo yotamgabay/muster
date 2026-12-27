@@ -87,7 +87,9 @@ function render(slots: unknown[]): Shown {
 }
 /** The first render, then its effects run, as React does after the page is drawn. */
 function mount(slots: unknown[] = []): unknown[] {
-  render(slots).effects.forEach((run) => run());
+  render(slots).effects.forEach((run) => {
+    run();
+  });
   return slots;
 }
 const ids = (o: Offer | null) => o?.models.map((m) => m.id) ?? null;
