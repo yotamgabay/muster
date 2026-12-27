@@ -277,11 +277,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
                               Team median {team}
                               {unit && `, ${unit}`}
                               {from === "jira"
-                                ? me.doneIssues === 0
-                                  ? ". None finished"
-                                  : me.doneIssues < 5
-                                    ? `. Only ${me.doneIssues} finished`
-                                    : ""
+                                ? me.doneIssues === null
+                                  ? ""
+                                  : me.doneIssues === 0
+                                    ? ". None finished"
+                                    : me.doneIssues < 5
+                                      ? `. Only ${me.doneIssues} finished`
+                                      : ""
                                 : ""}
                             </dd>
                           )}
