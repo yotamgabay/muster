@@ -1,19 +1,30 @@
 "use client";
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import { MEETING_KINDS, type MeetingKind } from "@/lib/types";
 import { editMeeting } from "../actions";
 import { KIND_LABEL } from "../shared";
 
 /** A recording starts in a hurry, so its name and kind can come later. */
-export function Rename({ meetingId, title, kind }: { meetingId: number; title: string; kind: MeetingKind }) {
+export function Rename({
+  meetingId,
+  title,
+  kind,
+  from,
+}: {
+  meetingId: number;
+  title: string;
+  kind: MeetingKind;
+  from: Mode;
+}) {
   const [message, setMessage] = useState("");
   const [busy, start] = useTransition();
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     start(async () => {
-      const r = await editMeeting(meetingId, f.get("title"), f.get("kind")).catch(() => null);
+      const r = await editMeeting(meetingId, f.get("title"), f.get("kind"), from).catch(() => null);
       setMessage(r ? r.message : "Not saved. Is Muster still running?");
     });
   };

@@ -10,5 +10,5 @@ export async function POST(req: Request) {
   if (req.headers.get("origin") !== `http://${host}`)
     return Response.json({ message: "Not allowed." }, { status: 403 });
   const body = await req.json().catch(() => null);
-  return Response.json(await startSummary(body?.id, body?.model, body?.fresh));
+  return Response.json(await startSummary(body?.id, body?.model, body?.fresh, body?.from));
 }

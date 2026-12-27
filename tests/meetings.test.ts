@@ -82,7 +82,7 @@ const long = (n: number) => ({
 async function add(n = 2) {
   const r = await actions.importMeeting(about, long(n));
   const id = r.id!;
-  await actions.setVoice(store.listVoices(id)[1]!.id, null, "Dana");
+  await actions.setVoice(store.listVoices(id)[1]!.id, null, "Dana", "live");
   return id;
 }
 const settled = (id: number) => vi.waitFor(() => expect(store.jobView(id)?.state).not.toBe("running"), 5000);
@@ -115,32 +115,57 @@ describe("adding a meeting", () => {
       active: true,
     });
     const [first] = store.listVoices(id);
-    await actions.setVoice(first!.id, person, "");
+    await actions.setVoice(first!.id, person, "", "live");
     db.deleteMember(person);
     expect(store.listVoices(id).map((v) => store.voiceName(v, []))).toEqual(["Noor", "Dana"]);
     expect(store.searchLines("aaa")).toHaveLength(2);
     expect(store.searchLines("%")).toEqual([]);
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
     expect(store.listLines(id)).toEqual([]);
   });
   it("never gives a deleted meeting's number to a new one, and refuses an old page's requests", async () => {
     const old = (await actions.importMeeting(about, long(2))).id!;
-    await actions.removeMeeting(old);
+    await actions.removeMeeting(old, "live");
     const next = (await actions.importMeeting(about, long(2))).id!;
     expect(next).toBeGreaterThan(old);
-    expect((await actions.editMeeting(old, "Stale", "retro")).ok).toBe(false);
-    expect((await actions.createPoint(old, "todo", "Stale")).ok).toBe(false);
-    expect((await actions.removeMeeting(old)).ok).toBe(false);
+    expect((await actions.editMeeting(old, "Stale", "retro", "live")).ok).toBe(false);
+    expect((await actions.createPoint(old, "todo", "Stale", null, null, "live")).ok).toBe(false);
+    expect((await actions.removeMeeting(old, "live")).ok).toBe(false);
     expect(store.getMeeting(next)).toMatchObject({ title: "Retro", kind: "retro" });
     expect(store.listPoints(next)).toEqual([]);
-    await actions.removeMeeting(next);
+    await actions.removeMeeting(next, "live");
+  });
+  it("refuses a request from a page of the other data", async () => {
+    db.setMode("demo");
+    try {
+      const before = store.getMeeting(1)!; // the sample meeting
+      const voices = store.listVoices(1);
+      const points = store.listPoints(1);
+      expect((await actions.editMeeting(1, "Stale", "retro", "live")).ok).toBe(false);
+      expect(store.getMeeting(1)).toEqual(before);
+      expect((await actions.createPoint(1, "todo", "Stale", null, null, "live")).ok).toBe(false);
+      expect((await actions.setVoice(voices[0]!.id, null, "Stale", "live")).ok).toBe(false);
+      expect((await actions.tickPoint(points[0]!.id, true, "live")).ok).toBe(false);
+      expect((await actions.removePoint(points[0]!.id, "live")).ok).toBe(false);
+      expect((await summaries.startSummary(1, "ollama:small:4b", true, "live")).ok).toBe(false);
+      expect((await actions.stopSummary(1, "live")).ok).toBe(false);
+      expect((await actions.stopTranscript(1, "live")).ok).toBe(false);
+      expect((await actions.startTranscript(1, 2, "live")).ok).toBe(false);
+      expect((await actions.removeSound(1, "live")).ok).toBe(false);
+      expect(store.listVoices(1)).toEqual(voices);
+      expect(store.listPoints(1)).toEqual(points);
+      expect((await actions.removeMeeting(1, "live")).ok).toBe(false);
+      expect(store.getMeeting(1)).not.toBeNull();
+    } finally {
+      db.setMode("live");
+    }
   });
   it("gives a recording a new number after the newest meeting was deleted", async () => {
     const old = (await actions.importMeeting(about, long(2))).id!;
-    await actions.removeMeeting(old);
+    await actions.removeMeeting(old, "live");
     const made = (await actions.startRecording(about, 2)).id!;
     expect(made).toBeGreaterThan(old);
-    await actions.removeMeeting(made);
+    await actions.removeMeeting(made, "live");
   });
 });
 
@@ -149,7 +174,7 @@ describe("following up", () => {
     const next = (id: number) => store.meetingRows().find((m) => m.id === id)?.next;
     const id = await add();
     expect(next(id)).toBe("names");
-    await actions.setVoice(store.listVoices(id)[0]!.id, null, "Noor");
+    await actions.setVoice(store.listVoices(id)[0]!.id, null, "Noor", "live");
     expect(next(id)).toBe("summary");
     store.startJob("live", id, 1, true);
     expect(next(id)).toBe("writing");
@@ -159,7 +184,7 @@ describe("following up", () => {
     expect(next(empty)).toBe("transcript");
     store.setRecording("live", empty, { state: "working" });
     expect(next(empty)).toBe("transcribing");
-    for (const m of [id, empty]) await actions.removeMeeting(m);
+    for (const m of [id, empty]) await actions.removeMeeting(m, "live");
   });
   it("brings back open tasks, newest meeting first, and the changes of the last meeting that had any", async () => {
     const early = await add();
@@ -171,22 +196,22 @@ describe("following up", () => {
       [late, "change", "Done change"],
       [late, "todo", "New task"],
     ] as const)
-      await actions.createPoint(id, kind, text);
+      await actions.createPoint(id, kind, text, null, null, "live");
     expect(store.openTodos().map((p) => p.text)).toEqual(["New task", "Old task"]);
-    await actions.tickPoint(store.openChanges().find((p) => p.text === "Done change")!.id, true);
+    await actions.tickPoint(store.openChanges().find((p) => p.text === "Done change")!.id, true, "live");
     expect(store.openChanges().map((p) => p.text)).toEqual(["New change"]);
-    await actions.tickPoint(store.openChanges()[0]!.id, true);
+    await actions.tickPoint(store.openChanges()[0]!.id, true, "live");
     expect(store.openChanges()).toEqual([]);
-    for (const m of [early, late]) await actions.removeMeeting(m);
+    for (const m of [early, late]) await actions.removeMeeting(m, "live");
   });
   it("gives a task to one of the meeting's voices, and refuses any other choice", async () => {
     const id = await add();
     const other = await add();
     const [s1, dana] = store.listVoices(id);
     const elsewhere = store.listVoices(other)[1]!.id;
-    expect((await actions.createPoint(id, "todo", "With Dana", dana!.id)).ok).toBe(true);
-    expect((await actions.createPoint(id, "todo", "With S1", s1!.id)).ok).toBe(true);
-    expect((await actions.createPoint(id, "todo", "Nobody")).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "With Dana", dana!.id, null, "live")).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "With S1", s1!.id, null, "live")).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "Nobody", null, null, "live")).ok).toBe(true);
     expect(store.listPoints(id).map((p) => [p.text, p.voiceId])).toEqual([
       ["With Dana", dana!.id],
       ["With S1", s1!.id],
@@ -202,12 +227,12 @@ describe("following up", () => {
       ["With S1", "S1"],
       ["Nobody", ""],
     ]);
-    expect((await actions.createPoint(id, "todo", "Elsewhere", elsewhere)).ok).toBe(false);
-    expect((await actions.createPoint(id, "todo", "Text", "1")).ok).toBe(false);
-    expect((await actions.createPoint(id, "decision", "Decided", dana!.id)).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "Elsewhere", elsewhere, null, "live")).ok).toBe(false);
+    expect((await actions.createPoint(id, "todo", "Text", "1", null, "live")).ok).toBe(false);
+    expect((await actions.createPoint(id, "decision", "Decided", dana!.id, null, "live")).ok).toBe(true);
     expect(store.listPoints(id).find((p) => p.text === "Decided")?.voiceId).toBeNull();
     expect(store.listPoints(id)).toHaveLength(4);
-    for (const m of [id, other]) await actions.removeMeeting(m);
+    for (const m of [id, other]) await actions.removeMeeting(m, "live");
   });
   it("gives a task to an active team member, keeps the name when they leave, and refuses anyone else", async () => {
     const id = await add();
@@ -221,11 +246,11 @@ describe("following up", () => {
         .all()
         .map((c) => c.name),
     ).toEqual(expect.arrayContaining(["memberId", "owner"]));
-    expect((await actions.createPoint(id, "todo", "For Noor", null, noor)).ok).toBe(true);
-    expect((await actions.createPoint(id, "todo", "For Yael", null, gone)).ok).toBe(false);
-    expect((await actions.createPoint(id, "todo", "For nobody", null, 999_999)).ok).toBe(false);
-    expect((await actions.createPoint(id, "todo", "Not a number", null, "1")).ok).toBe(false);
-    expect((await actions.createPoint(id, "decision", "Decided", null, noor)).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "For Noor", null, noor, "live")).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "For Yael", null, gone, "live")).ok).toBe(false);
+    expect((await actions.createPoint(id, "todo", "For nobody", null, 999_999, "live")).ok).toBe(false);
+    expect((await actions.createPoint(id, "todo", "Not a number", null, "1", "live")).ok).toBe(false);
+    expect((await actions.createPoint(id, "decision", "Decided", null, noor, "live")).ok).toBe(true);
     expect(store.listPoints(id).map((p) => [p.text, p.memberId, p.owner])).toEqual([
       ["For Noor", noor, "Noor"],
       ["Decided", null, ""],
@@ -243,18 +268,18 @@ describe("following up", () => {
       active: true,
     });
     expect(who("For Noor")).toBe("Noor K.");
-    await actions.createPoint(id, "todo", "For Omer", null, omer);
+    await actions.createPoint(id, "todo", "For Omer", null, omer, "live");
     db.deleteMember(omer);
     expect(who("For Omer")).toBe("Omer");
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
     for (const m of [noor, omer, gone]) db.deleteMember(m);
   });
   it("shows a task given to a voice with no label as Unknown voice", async () => {
     const id = (await actions.importMeeting(about, { ...long(2), voices: ["", "S2"] })).id!;
     const [unnamed] = store.listVoices(id);
-    expect((await actions.createPoint(id, "todo", "To the unnamed", unnamed!.id)).ok).toBe(true);
+    expect((await actions.createPoint(id, "todo", "To the unnamed", unnamed!.id, null, "live")).ok).toBe(true);
     expect(store.openTodos().find((p) => p.text === "To the unnamed")?.who).toBe("Unknown voice");
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
   });
   it("keeps the owner of a hand-written task when the meeting is transcribed again", async () => {
     const id = (await actions.importMeeting(about, long(2))).id!;
@@ -268,10 +293,10 @@ describe("following up", () => {
       active: true,
     });
     const [first, second] = store.listVoices(id);
-    await actions.setVoice(first!.id, noor, "");
-    await actions.setVoice(second!.id, null, "Dana");
-    await actions.createPoint(id, "todo", "For Noor", first!.id);
-    await actions.createPoint(id, "todo", "For Dana", second!.id);
+    await actions.setVoice(first!.id, noor, "", "live");
+    await actions.setVoice(second!.id, null, "Dana", "live");
+    await actions.createPoint(id, "todo", "For Noor", first!.id, null, "live");
+    await actions.createPoint(id, "todo", "For Dana", second!.id, null, "live");
     store.saveTranscript("live", id, long(2));
     expect(store.listPoints(id).map((p) => [p.text, p.voiceId, p.memberId, p.owner])).toEqual([
       ["For Noor", null, noor, "Noor"],
@@ -286,42 +311,42 @@ describe("following up", () => {
       ["For Noor", "Noor"],
       ["For Dana", "Dana"],
     ]);
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
     db.deleteMember(noor);
   });
   it("refuses a voice id from before the meeting was transcribed again", async () => {
     const id = (await actions.importMeeting(about, long(2))).id!;
     const old = store.listVoices(id)[0]!.id;
     store.saveTranscript("live", id, long(2));
-    expect((await actions.setVoice(old, null, "Noor")).ok).toBe(false);
-    expect((await actions.createPoint(id, "todo", "Late", old)).ok).toBe(false);
+    expect((await actions.setVoice(old, null, "Noor", "live")).ok).toBe(false);
+    expect((await actions.createPoint(id, "todo", "Late", old, null, "live")).ok).toBe(false);
     expect(store.listVoices(id).map((v) => v.name)).toEqual(["", ""]);
     expect(store.listPoints(id)).toEqual([]);
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
   });
   it("refuses a deleted meeting's voice id after another meeting is added", async () => {
     const first = (await actions.importMeeting(about, long(2))).id!;
     const old = store.listVoices(first)[0]!.id;
-    await actions.removeMeeting(first);
+    await actions.removeMeeting(first, "live");
     const next = (await actions.importMeeting(about, long(2))).id!;
-    expect((await actions.setVoice(old, null, "Noor")).ok).toBe(false);
+    expect((await actions.setVoice(old, null, "Noor", "live")).ok).toBe(false);
     expect(store.listVoices(next).map((v) => v.name)).toEqual(["", ""]);
-    await actions.removeMeeting(next);
+    await actions.removeMeeting(next, "live");
   });
   it("refuses a point id from before the point was replaced", async () => {
     const refuses = async (old: number, id: number, text: string) => {
-      expect((await actions.tickPoint(old, true)).ok).toBe(false);
-      expect((await actions.removePoint(old)).ok).toBe(false);
+      expect((await actions.tickPoint(old, true, "live")).ok).toBe(false);
+      expect((await actions.removePoint(old, "live")).ok).toBe(false);
       expect(store.listPoints(id)).toEqual([expect.objectContaining({ text, done: false })]);
     };
     const onlyPoint = (id: number) => store.listPoints(id)[0]!.id;
     const automatic = [{ kind: "todo", text: "Add an alert", voiceId: null, line: null }] as const;
 
     const removed = await add();
-    await actions.createPoint(removed, "todo", "Add an alert");
+    await actions.createPoint(removed, "todo", "Add an alert", null, null, "live");
     const gone = onlyPoint(removed);
-    await actions.removePoint(gone);
-    await actions.createPoint(removed, "todo", "Name a reviewer");
+    await actions.removePoint(gone, "live");
+    await actions.createPoint(removed, "todo", "Name a reviewer", null, null, "live");
     await refuses(gone, removed, "Name a reviewer");
 
     const twice = await add();
@@ -338,18 +363,18 @@ describe("following up", () => {
     store.finishJob("live", transcribed, { summary: "One.", missed: 0, points: [...automatic] });
     const before = onlyPoint(transcribed);
     store.saveTranscript("live", transcribed, long(2));
-    await actions.createPoint(transcribed, "todo", "Name a reviewer");
+    await actions.createPoint(transcribed, "todo", "Name a reviewer", null, null, "live");
     await refuses(before, transcribed, "Name a reviewer");
 
     const deleted = await add();
-    await actions.createPoint(deleted, "todo", "Add an alert");
+    await actions.createPoint(deleted, "todo", "Add an alert", null, null, "live");
     const old = onlyPoint(deleted);
-    await actions.removeMeeting(deleted);
+    await actions.removeMeeting(deleted, "live");
     const next = await add();
-    await actions.createPoint(next, "todo", "Name a reviewer");
+    await actions.createPoint(next, "todo", "Name a reviewer", null, null, "live");
     await refuses(old, next, "Name a reviewer");
 
-    for (const m of [removed, twice, transcribed, next]) await actions.removeMeeting(m);
+    for (const m of [removed, twice, transcribed, next]) await actions.removeMeeting(m, "live");
   });
   it("renames a meeting, and finds who said something and when", async () => {
     const id = await add();
@@ -360,15 +385,15 @@ describe("following up", () => {
       [999_999, "Retro"],
       ["1", "Retro"],
     ])
-      expect((await actions.editMeeting(target, title, "retro")).ok).toBe(false);
-    expect((await actions.editMeeting(id, "Retro", "party")).ok).toBe(false);
-    expect((await actions.editMeeting(id, " Sprint 28 ", "planning")).ok).toBe(true);
+      expect((await actions.editMeeting(target, title, "retro", "live")).ok).toBe(false);
+    expect((await actions.editMeeting(id, "Retro", "party", "live")).ok).toBe(false);
+    expect((await actions.editMeeting(id, " Sprint 28 ", "planning", "live")).ok).toBe(true);
     expect(store.getMeeting(id)).toMatchObject({ title: "Sprint 28", kind: "planning" });
     expect(store.searchLines("aaa").map((h) => [h.title, h.who, h.at])).toEqual([
       ["Sprint 28", "S1", 0],
       ["Sprint 28", "Dana", 10],
     ]);
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
   });
 });
 
@@ -480,7 +505,7 @@ describe("warning before a task's owner is lost", () => {
 describe("the summary", () => {
   it("reads each part, keeps only sources the model could see, and frees the memory at the end", async () => {
     const id = await add(40);
-    expect((await summaries.startSummary(id, "ollama:small:4b", true)).ok).toBe(true);
+    expect((await summaries.startSummary(id, "ollama:small:4b", true, "live")).ok).toBe(true);
     await settled(id);
     expect(store.jobView(id)).toBeNull();
     expect(store.getMeeting(id)).toMatchObject({ summary: "All in all, reviews.", missed: 0 });
@@ -498,12 +523,12 @@ describe("the summary", () => {
   });
   it("replaces its own points only: ticked and added ones stay", async () => {
     const id = await add();
-    await actions.createPoint(id, "todo", "Mine");
-    await summaries.startSummary(id, "ollama:small:4b", true);
+    await actions.createPoint(id, "todo", "Mine", null, null, "live");
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
     await settled(id);
-    await actions.tickPoint(store.listPoints(id).find((p) => p.text === "Add an alert")!.id, true);
+    await actions.tickPoint(store.listPoints(id).find((p) => p.text === "Add an alert")!.id, true, "live");
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : JSON.stringify({ notes: "Nothing." }));
-    await summaries.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
     await settled(id);
     const todos = store.listPoints(id).filter((p) => p.kind === "todo");
     expect(todos.map((t) => t.text).sort()).toEqual(["Add an alert", "Mine"]);
@@ -513,7 +538,7 @@ describe("the summary", () => {
     const id = await add(40);
     const bad = "[1] ";
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : a.text.startsWith(bad) ? '{"notes": "cut o' : PART);
-    await summaries.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
     await settled(id);
     expect(asked.filter((a) => a.text.startsWith(bad))).toHaveLength(2);
     expect(store.getMeeting(id)?.missed).toBe(1);
@@ -521,13 +546,13 @@ describe("the summary", () => {
   it("keeps finished parts after a failure and goes on from there", async () => {
     const id = await add(40);
     reply = (_, nth) => (nth === 2 ? 500 : PART);
-    await summaries.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
     await settled(id);
     expect(store.jobView(id)).toMatchObject({ state: "failed", done: 1 });
     expect(store.getMeeting(id)?.summary).toBe("");
     asked = [];
     reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
-    await summaries.startSummary(id, "ollama:small:4b", false);
+    await summaries.startSummary(id, "ollama:small:4b", false, "live");
     await settled(id);
     expect(asked.some((a) => a.text.startsWith("[1] "))).toBe(false);
     expect(store.getMeeting(id)?.summary).not.toBe("");
@@ -536,9 +561,9 @@ describe("the summary", () => {
     const [a, b] = [await add(), await add()];
     let answer = (_: string) => {};
     reply = () => new Promise<string>((ok) => (answer = ok));
-    await summaries.startSummary(a, "ollama:small:4b", true);
-    expect((await summaries.startSummary(b, "ollama:small:4b", true)).ok).toBe(false);
-    await actions.stopSummary(a);
+    await summaries.startSummary(a, "ollama:small:4b", true, "live");
+    expect((await summaries.startSummary(b, "ollama:small:4b", true, "live")).ok).toBe(false);
+    await actions.stopSummary(a, "live");
     expect(store.jobView(a)).toMatchObject({ state: "failed", message: "Stopped." });
     await new Promise((r) => setTimeout(r, 2300));
     answer(PART);
@@ -549,16 +574,16 @@ describe("the summary", () => {
     const { localModels } = await import("@/lib/meetings/ollama");
     expect(await localModels()).toEqual(["small:4b"]);
     const id = await add();
-    expect((await summaries.startSummary(id, "ollama:big:cloud", true)).ok).toBe(false);
+    expect((await summaries.startSummary(id, "ollama:big:cloud", true, "live")).ok).toBe(false);
   });
   it("is refused while the transcript is being written again, and allowed once that has failed", async () => {
     const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
     store.saveTranscript("live", id, long(2));
     store.setRecording("live", id, { state: "working" });
-    expect((await summaries.startSummary(id, "ollama:small:4b", true)).ok).toBe(false);
+    expect((await summaries.startSummary(id, "ollama:small:4b", true, "live")).ok).toBe(false);
     expect(store.jobView(id)).toBeNull();
     store.setRecording("live", id, { state: "failed" });
-    expect((await summaries.startSummary(id, "ollama:small:4b", true)).ok).toBe(true);
+    expect((await summaries.startSummary(id, "ollama:small:4b", true, "live")).ok).toBe(true);
     await settled(id);
     store.deleteMeeting(id);
   });
@@ -587,23 +612,23 @@ describe("a meeting with other teams", () => {
             todos: [],
             questions: [{ text: "Who tests it?", line: 2 }],
           });
-    await summaries.startSummary(id, "ollama:small:4b", true);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
     await settled(id);
     expect(store.listPoints(id).map((p) => [p.kind, p.text, p.line])).toEqual([["question", "Who tests it?", 2]]);
     expect(asked.at(-1)?.text).toContain("Questions:");
     expect(asked.some((a) => a.system.includes("the team should change"))).toBe(false);
     expect(store.openQuestions()).toMatchObject([{ text: "Who tests it?", meetingKind: "outside" }]);
     expect(store.openChanges().some((p) => p.meetingId === id)).toBe(false);
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
   });
   it("forgets half-finished notes when the kind changes, and keeps them when only the name does", async () => {
     const id = await add();
     store.savePart("live", id, 1, "{}");
-    await actions.editMeeting(id, "New name", "retro");
+    await actions.editMeeting(id, "New name", "retro", "live");
     expect(store.savedParts("live", id).size).toBe(1);
-    await actions.editMeeting(id, "New name", "outside");
+    await actions.editMeeting(id, "New name", "outside", "live");
     expect(store.savedParts("live", id).size).toBe(0);
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
   });
 });
 
@@ -652,13 +677,13 @@ describe("LiteLLM", () => {
         ],
       });
     };
-    expect(await summaries.startSummary(id, "litellm:team/chat", true)).toMatchObject({ ok: true });
+    expect(await summaries.startSummary(id, "litellm:team/chat", true, "live")).toMatchObject({ ok: true });
     await settled(id);
     expect(store.listLines(id).map((l) => l.text)).toEqual([good, heard[1]]);
     expect(asked[1]?.text).toContain("pull request");
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
     asked = [];
-    await summaries.startSummary(id, "litellm:team/chat", true);
+    await summaries.startSummary(id, "litellm:team/chat", true, "live");
     await settled(id);
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
@@ -670,7 +695,7 @@ describe("LiteLLM", () => {
     let timer!: ReturnType<typeof setTimeout>;
     const late = new Promise<string>((ok) => (timer = setTimeout(() => ok("still waiting"), 1000)));
     try {
-      const started = summaries.startSummary(id, "ollama:small:4b", true);
+      const started = summaries.startSummary(id, "ollama:small:4b", true, "live");
       expect(await Promise.race([started, late])).toMatchObject({ ok: true });
       expect(never).not.toHaveBeenCalled();
       await settled(id);
@@ -713,7 +738,7 @@ describe("sound", () => {
     expect([...new Uint8Array(await part.arrayBuffer())]).toEqual([...whole.slice(42, 47)]);
     store.setRecording("live", id, { state: "done" });
     expect(await call(id, 8, piece)).toBe(404);
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
     expect((await get()).status).toBe(404);
   });
 
@@ -727,6 +752,6 @@ describe("sound", () => {
     expect(status).toBe(204);
     expect(statSync(join(dir, "sound", `live-${id}.pcm`)).size).toBe(8);
     expect(existsSync(join(dir, "sound", `demo-${id}.pcm`))).toBe(false);
-    await actions.removeMeeting(id);
+    await actions.removeMeeting(id, "live");
   });
 });

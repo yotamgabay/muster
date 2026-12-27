@@ -12,13 +12,15 @@ const done = (message = ""): Result => {
 };
 const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 const GONE = "That meeting no longer exists.";
+const STALE = "Muster now shows other data than this page. Reload the page.";
 
 /**
  * Starts a summary from api/summary, not a server action: writing one waits for LiteLLM to list its models, and a
  * server action waits its turn behind the others in the tab. So saves go through while this waits, and the meeting
  * is read again after the wait.
  */
-export async function startSummary(id: unknown, model: unknown, fresh: unknown): Promise<Result> {
+export async function startSummary(id: unknown, model: unknown, fresh: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
   if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
   if (store.runningJob() !== null) return fail("Another summary is still running. Try again when it is finished.");
   const mode = getMode();

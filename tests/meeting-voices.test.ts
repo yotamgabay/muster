@@ -22,6 +22,6 @@ describe("the owner warning reaches both buttons that transcribe again", () => {
     const page = read("../src/app/meetings/[id]/page.tsx");
     expect(page).toMatch(/<Again[^>]*warn=\{warn\}/);
     expect(page).toMatch(/<RecordingPanel[^>]*warn=\{warn\}/);
-    expect(read("../src/app/meetings/[id]/recording.tsx")).toContain("<Again rec={rec} warn={warn}");
+    expect(read("../src/app/meetings/[id]/recording.tsx")).toMatch(/<Again\s+rec=\{rec\}\s+warn=\{warn\}/);
   });
 });

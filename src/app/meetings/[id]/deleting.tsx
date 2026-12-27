@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import { type Result, removeMeeting, removeSound } from "../actions";
 import { useRecorder } from "../recorder";
 
@@ -44,7 +45,7 @@ function Ask({
   );
 }
 
-export function Deleting({ meetingId, sound }: { meetingId: number; sound: boolean }) {
+export function Deleting({ meetingId, sound, from }: { meetingId: number; sound: boolean; from: Mode }) {
   const router = useRouter();
   const recorder = useRecorder();
   // Not while people are talking: finish the recording first.
@@ -57,13 +58,13 @@ export function Deleting({ meetingId, sound }: { meetingId: number; sound: boole
           <Ask
             label="Delete the recording"
             question="Delete the recording and keep the text?"
-            action={() => removeSound(meetingId)}
+            action={() => removeSound(meetingId, from)}
           />
         )}
         <Ask
           label="Delete meeting"
           question="Delete the transcript and everything here?"
-          action={() => removeMeeting(meetingId)}
+          action={() => removeMeeting(meetingId, from)}
           after={() => router.replace("/meetings")}
         />
       </div>

@@ -111,7 +111,7 @@ describe("POST /api/summary", () => {
     const id = store.addMeeting(about, transcript);
     let answer!: (o: Offer) => void;
     mocks.listModels.mockReturnValueOnce(new Promise<Offer>((ok) => (answer = ok)));
-    const pending = post({ id, model: MODEL, fresh: true });
+    const pending = post({ id, model: MODEL, fresh: true, from: "live" });
     await vi.waitFor(() => expect(mocks.listModels).toHaveBeenCalledTimes(1));
     // A save in the tab goes through while the model list is still pending.
     store.deleteMeeting(id);
@@ -144,7 +144,16 @@ describe("the summary start is a route, not a server action", () => {
     const id = store.addMeeting(about, transcript);
     const fetched = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal("fetch", fetched);
-    const props = { meetingId: id, job: null, offer, onCheck: () => {}, preferred: "", again: false, unnamed: false };
+    const props = {
+      meetingId: id,
+      job: null,
+      offer,
+      onCheck: () => {},
+      preferred: "",
+      again: false,
+      unnamed: false,
+      from: "live" as const,
+    };
     const slots: unknown[] = [];
     const write = () =>
       elements(render(Summarise, props, slots)).find(
@@ -158,7 +167,7 @@ describe("the summary start is a route, not a server action", () => {
     const [url, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/summary");
     expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body as string)).toEqual({ id, model: MODEL, fresh: true });
+    expect(JSON.parse(init.body as string)).toEqual({ id, model: MODEL, fresh: true, from: "live" });
     expect(mocks.transition).not.toHaveBeenCalled();
     expect(write().props.disabled).toBe(true);
     expect(mocks.refresh).not.toHaveBeenCalled();

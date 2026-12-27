@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/app/standup/copy";
 import { Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
+import { getMode, type Mode } from "@/lib/db";
 import { type OpenPoint, openChanges, openQuestions, openTodos } from "@/lib/meetings/store";
 import { Points } from "./points";
 import { copied, dirOf, lead, shown } from "./shared";
@@ -10,7 +11,7 @@ import { copied, dirOf, lead, shown } from "./shared";
 /** More than this would hide what the last meeting left behind. */
 const SHOWN = 8;
 
-function ByMeeting({ points, dirs }: { points: OpenPoint[]; dirs: Map<number, "rtl" | "ltr"> }) {
+function ByMeeting({ points, dirs, from }: { points: OpenPoint[]; dirs: Map<number, "rtl" | "ltr">; from: Mode }) {
   return [...Map.groupBy(points, (p) => p.meetingId)].map(([id, rows]) => {
     const dir = dirs.get(id) ?? "ltr";
     return (
@@ -25,6 +26,7 @@ function ByMeeting({ points, dirs }: { points: OpenPoint[]; dirs: Map<number, "r
           tick
           remove={false}
           dir={dir}
+          from={from}
           rows={rows.map((p) => ({ id: p.id, text: p.text, who: p.who, done: false, source: null }))}
         />
       </div>
@@ -54,6 +56,7 @@ export function FollowUp({
   empty?: ReactNode;
 }) {
   const fits = (p: OpenPoint) => outside === undefined || (p.meetingKind === "outside") === outside;
+  const from = getMode();
   const todos = openTodos().filter(fits);
   const lists = [
     { title: "Open questions", points: openQuestions().filter(fits) },
@@ -81,12 +84,12 @@ export function FollowUp({
         {todos.length > 0 && (
           <section>
             <h3 className="mb-2 font-medium">Still to do</h3>
-            <ByMeeting points={todos.slice(0, SHOWN)} dirs={dirs} />
+            <ByMeeting points={todos.slice(0, SHOWN)} dirs={dirs} from={from} />
             {older.length > 0 && (
               <details className="mt-3">
                 <summary className="text-sm font-medium">{older.length} more</summary>
                 <div className="mt-3">
-                  <ByMeeting points={older} dirs={dirs} />
+                  <ByMeeting points={older} dirs={dirs} from={from} />
                 </div>
               </details>
             )}
@@ -95,7 +98,7 @@ export function FollowUp({
         {lists.map((l) => (
           <section key={l.title} className="mt-5 border-t border-line pt-5 first:mt-0 first:border-0 first:pt-0">
             <h3 className="mb-2 font-medium">{l.title}</h3>
-            <ByMeeting points={l.points} dirs={dirs} />
+            <ByMeeting points={l.points} dirs={dirs} from={from} />
           </section>
         ))}
       </Panel>

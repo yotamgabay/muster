@@ -1,6 +1,7 @@
 "use client";
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import type { PointKind } from "@/lib/types";
 import { createPoint, type Result, removePoint, tickPoint } from "./actions";
 import { dirOf, shown } from "./shared";
@@ -63,7 +64,20 @@ function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemov
 }
 
 /** Points with a tick box when they are something to do, and plain otherwise. */
-export function Points({ rows, tick, remove, dir }: { rows: Row[]; tick: boolean; remove: boolean; dir: Dir }) {
+export function Points({
+  rows,
+  tick,
+  remove,
+  dir,
+  from,
+}: {
+  rows: Row[];
+  tick: boolean;
+  remove: boolean;
+  dir: Dir;
+  /** The data the page was drawn from. */
+  from: Mode;
+}) {
   const { busy, run, alert } = useRun();
   return (
     <>
@@ -76,7 +90,7 @@ export function Points({ rows, tick, remove, dir }: { rows: Row[]; tick: boolean
                 type="checkbox"
                 checked={r.done}
                 disabled={busy}
-                onChange={(e) => run(() => tickPoint(r.id, e.target.checked))}
+                onChange={(e) => run(() => tickPoint(r.id, e.target.checked, from))}
                 className="mt-0.5 size-5 shrink-0 accent-brand"
               />
             )}
@@ -98,7 +112,7 @@ export function Points({ rows, tick, remove, dir }: { rows: Row[]; tick: boolean
                 </p>
               )}
             </div>
-            {remove && <Remove text={r.text} busy={busy} onRemove={() => run(() => removePoint(r.id))} />}
+            {remove && <Remove text={r.text} busy={busy} onRemove={() => run(() => removePoint(r.id, from))} />}
           </li>
         ))}
       </ul>
@@ -114,6 +128,7 @@ export function AddPoint({
   label,
   dir,
   choices,
+  from,
 }: {
   meetingId: number;
   kind: PointKind;
@@ -121,6 +136,8 @@ export function AddPoint({
   dir: Dir;
   /** `v<voiceId>` for a voice, `m<memberId>` for a team member. */
   choices?: { value: string; name: string }[];
+  /** The data the page was drawn from. */
+  from: Mode;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -131,7 +148,7 @@ export function AddPoint({
     const voiceId = who.startsWith("v") ? Number(who.slice(1)) : null;
     const memberId = who.startsWith("m") ? Number(who.slice(1)) : null;
     run(
-      () => createPoint(meetingId, kind, text, voiceId, memberId),
+      () => createPoint(meetingId, kind, text, voiceId, memberId, from),
       () => {
         setText("");
         setWho("");

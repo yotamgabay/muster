@@ -1,6 +1,7 @@
 "use client";
 import { type FormEvent, Fragment, type ReactNode, useState, useTransition } from "react";
 import { Button, Panel } from "@/components/ui";
+import type { Mode } from "@/lib/db";
 import type { Recording } from "@/lib/types";
 import { type Result, startTranscript, stopTranscript } from "../actions";
 import { Bar, Check } from "../bar";
@@ -196,14 +197,14 @@ function Working({ rec, onStop, busy }: { rec: Recording; onStop: () => void; bu
   );
 }
 
-export function Again({ rec, label, warn }: { rec: Recording; label: string; warn?: string }) {
+export function Again({ rec, label, warn, from }: { rec: Recording; label: string; warn?: string; from: Mode }) {
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const go = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const people = Number(new FormData(e.currentTarget).get("people"));
     start(async () => {
-      const r: Result = await startTranscript(rec.meetingId, people).catch(() => ({
+      const r: Result = await startTranscript(rec.meetingId, people, from).catch(() => ({
         ok: false,
         message: "That did not work. Is Muster still running?",
       }));
@@ -239,11 +240,14 @@ export function RecordingPanel({
   seconds,
   children,
   warn,
+  from,
 }: {
   rec: Recording;
   seconds: number;
   children?: ReactNode;
   warn?: string;
+  /** The data the page was drawn from. */
+  from: Mode;
 }) {
   const recorder = useRecorder();
   const [busy, start] = useTransition();
@@ -267,7 +271,7 @@ export function RecordingPanel({
           busy={busy}
           onStop={() =>
             start(async () => {
-              await stopTranscript(rec.meetingId).catch(() => null);
+              await stopTranscript(rec.meetingId, from).catch(() => null);
             })
           }
         />
@@ -283,7 +287,12 @@ export function RecordingPanel({
         {!seconds && "Delete this meeting and start a new one."}
       </p>
       {seconds > 0 && (
-        <Again rec={rec} warn={warn} label={rec.state === "failed" ? "Try again" : "Write the transcript"} />
+        <Again
+          rec={rec}
+          warn={warn}
+          from={from}
+          label={rec.state === "failed" ? "Try again" : "Write the transcript"}
+        />
       )}
     </Panel>
   );
