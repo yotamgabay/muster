@@ -23,6 +23,8 @@ const ticketItem = (key: string, state: State, over: Partial<TicketItem> = {}): 
   url: `https://jira.example/${key}`,
   status: state === "blocked" ? "Blocked" : "In Progress",
   state,
+  worked: null,
+  started: null,
   ...over,
 });
 const pullItem = (id: string, state: "finished" | "inProgress", over: Partial<PullItem> = {}): PullItem => ({
@@ -34,6 +36,8 @@ const pullItem = (id: string, state: "finished" | "inProgress", over: Partial<Pu
   url: `https://github.example/a/b/pull/${id}`,
   state,
   issueKey: null,
+  worked: null,
+  started: null,
   ...over,
 });
 const answerOf = (what: Answer["query"]["what"], items: Answer["items"]): Answer => ({
@@ -88,6 +92,74 @@ describe("work rows", () => {
       "ticket-ORB-10",
       "ticket-ORB-2",
     ]);
+  });
+});
+
+describe("sorted work rows", () => {
+  const sorted = (sort: Response["sort"], parts: Part[], limit: number | null = null): Response => ({
+    ...responseOf(...parts),
+    sort,
+    limit,
+  });
+  const ids = (r: Response) => workRows(r, names).map((x) => x.id);
+
+  it("orders by worked days, most first, for the longest; nulls are left out", () => {
+    const r = sorted("longest", [
+      jira([
+        ticketItem("ORB-1", "finished", { worked: 4, started: "2026-01-02" }),
+        ticketItem("ORB-2", "inProgress", { worked: 9, started: "2026-01-05" }),
+        ticketItem("ORB-3", "blocked", { worked: null, started: null }),
+        ticketItem("ORB-4", "inProgress", { worked: 9, started: "2026-01-06" }),
+      ]),
+    ]);
+    expect(ids(r)).toEqual(["ticket-ORB-2", "ticket-ORB-4", "ticket-ORB-1"]);
+  });
+
+  it("orders by start day, earliest first, for the oldest", () => {
+    const r = sorted("oldest", [
+      jira([
+        ticketItem("ORB-1", "inProgress", { worked: 1, started: "2026-01-09" }),
+        ticketItem("ORB-2", "finished", { worked: 2, started: "2026-01-02" }),
+        ticketItem("ORB-3", "inProgress", { worked: 3, started: null }),
+      ]),
+    ]);
+    expect(ids(r)).toEqual(["ticket-ORB-2", "ticket-ORB-1"]);
+  });
+
+  it("orders by the row's day, latest first, for the most recent, with nulls last", () => {
+    const r = sorted("recent", [
+      jira([
+        ticketItem("ORB-1", "inProgress", { day: "2026-01-09" }),
+        ticketItem("ORB-2", "finished", { day: null }),
+        ticketItem("ORB-3", "finished", { day: "2026-01-13" }),
+      ]),
+    ]);
+    expect(ids(r)).toEqual(["ticket-ORB-3", "ticket-ORB-1", "ticket-ORB-2"]);
+  });
+
+  it("keeps the limit: the first rows of the sort only", () => {
+    const r = sorted(
+      "longest",
+      [jira([ticketItem("ORB-1", "inProgress", { worked: 1 }), ticketItem("ORB-2", "inProgress", { worked: 5 })])],
+      1,
+    );
+    expect(ids(r)).toEqual(["ticket-ORB-2"]);
+  });
+
+  it("gives a ticket and its pull requests one row with the most worked days and the earliest start", () => {
+    const r = sorted("longest", [
+      jira([ticketItem("ORB-7", "inProgress", { worked: 3, started: "2026-01-08" })]),
+      github([pullItem("a/b#10", "inProgress", { issueKey: "ORB-7", worked: 6, started: "2026-01-06" })]),
+    ]);
+    const [row] = workRows(r, names);
+    expect(row).toMatchObject({ id: "ticket-ORB-7", worked: 6, started: "2026-01-06" });
+  });
+
+  it("does not sort by state: blocked work can be the longest", () => {
+    const r = sorted("longest", [
+      jira([ticketItem("ORB-1", "finished", { worked: 2 }), ticketItem("ORB-2", "blocked", { worked: 8 })]),
+    ]);
+    expect(ids(r)).toEqual(["ticket-ORB-2", "ticket-ORB-1"]);
   });
 });
 

@@ -24,7 +24,7 @@ import { formatDay } from "@/lib/dates";
 import { paletteItems } from "@/lib/palette";
 import type { Ticket } from "@/lib/tickets";
 import type { Member, PullRequest, Snapshot } from "@/lib/types";
-import { understand } from "@/lib/understand";
+import { notUnderstood, understand } from "@/lib/understand";
 
 /** Local time in January 2026. The 14th, the fixed "now", is a Wednesday. Monday the 12th is a holiday. */
 const NOW = new Date(2026, 0, 14, 12);
@@ -159,7 +159,10 @@ describe("understand", () => {
         [],
       ),
     });
-    expect(u).toEqual({ kind: "ask", chips: { who: [4], what: "work", filter: "all", period: "today" } });
+    expect(u).toEqual({
+      kind: "ask",
+      chips: { who: [4], what: "work", filter: "all", period: "today", view: "list", sort: null, limit: null },
+    });
   });
 
   it("never goes or records for verbs that change data", () => {
@@ -173,7 +176,7 @@ describe("understand", () => {
   it("asks two named people side by side over the last 5 working days", () => {
     expect(understood("what Ana and Ben did in the last 5 working days")).toEqual({
       kind: "ask",
-      chips: { who: [1, 2], what: "work", filter: "all", period: "d5", view: "sideBySide" },
+      chips: { who: [1, 2], what: "work", filter: "all", period: "d5", view: "sideBySide", sort: null, limit: null },
     });
   });
 
@@ -199,14 +202,14 @@ describe("understand", () => {
     });
     expect(u("what Dana Cohen and Ben did")).toEqual({
       kind: "ask",
-      chips: { who: [2, 3], what: "work", filter: "all", view: "sideBySide" },
+      chips: { who: [2, 3], what: "work", filter: "all", view: "sideBySide", sort: null, limit: null },
     });
   });
 
   it("still answers a question in the past tense", () => {
     expect(understood("what was Ana working on")).toEqual({
       kind: "ask",
-      chips: { who: [1], what: "work", filter: "all" },
+      chips: { who: [1], what: "work", filter: "all", view: "list", sort: null, limit: null },
     });
   });
 
@@ -231,6 +234,150 @@ describe("understand", () => {
       kind: "ask",
       chips: { what: "tickets", filter: "blocked", period: "today", view: "list", who: "team" },
     });
+  });
+});
+
+describe("sentences the lead asks, with a fixed day", () => {
+  const TODAY = "2026-12-27";
+  const asks = (text: string) =>
+    understand(text, { members: members.map((m) => ({ id: m.id, name: m.name })), items: palette(), today: TODAY });
+  const heb = [...members, member(4, "דנה כהן")];
+  const hebAsks = (text: string) =>
+    understand(text, {
+      members: heb.map((m) => ({ id: m.id, name: m.name })),
+      items: paletteItems(
+        heb.map((m) => ({ id: m.id, name: m.name, role: "", active: true })),
+        [],
+        0,
+        [],
+      ),
+      today: TODAY,
+    });
+  const sept = { from: "2026-09-01", to: null };
+
+  it("asks for Ana's longest task from September until now, as one row", () => {
+    expect(asks("what is Ana's longest task from September until now")).toEqual({
+      kind: "ask",
+      chips: { who: [1], what: "work", filter: "all", view: "list", sort: "longest", limit: 1, period: sept },
+    });
+  });
+
+  it("asks the same for someone, which is the team", () => {
+    expect(asks("what is someone's longest task from September until now")).toEqual({
+      kind: "ask",
+      chips: { who: "team", what: "work", filter: "all", view: "list", sort: "longest", limit: 1, period: sept },
+    });
+  });
+
+  it("gives exactly the period each phrase says", () => {
+    expect(asks("in the last 90 days")).toEqual({ kind: "ask", chips: { period: "d90" } });
+    expect(asks("since September")).toEqual({ kind: "ask", chips: { period: sept } });
+    expect(asks("in October")).toEqual({
+      kind: "ask",
+      chips: { period: { from: "2026-10-01", to: "2026-10-31" } },
+    });
+    expect(asks("last 6 weeks")).toEqual({ kind: "ask", chips: { period: { from: "2026-11-16", to: null } } });
+    expect(asks("from 1 Sep")).toEqual({ kind: "ask", chips: { period: sept } });
+  });
+
+  it("reads the same periods in Hebrew", () => {
+    expect(hebAsks("מאז ספטמבר")).toEqual({ kind: "ask", chips: { period: sept } });
+    expect(hebAsks("באוקטובר")).toEqual({
+      kind: "ask",
+      chips: { period: { from: "2026-10-01", to: "2026-10-31" } },
+    });
+    expect(hebAsks("ב-6 השבועות האחרונים")).toEqual({
+      kind: "ask",
+      chips: { period: { from: "2026-11-16", to: null } },
+    });
+    expect(hebAsks("מ-1 בספטמבר")).toEqual({ kind: "ask", chips: { period: sept } });
+    expect(hebAsks("ב-90 הימים האחרונים")).toEqual({ kind: "ask", chips: { period: "d90" } });
+  });
+
+  it("asks for the longest one as one row, to be merged into the chips on screen", () => {
+    expect(asks("the longest one")).toEqual({ kind: "ask", chips: { sort: "longest", limit: 1 } });
+  });
+
+  it("asks for a named person's longest task in Hebrew since September", () => {
+    expect(hebAsks("מה המשימה הארוכה ביותר של דנה כהן מאז ספטמבר")).toEqual({
+      kind: "ask",
+      chips: { who: [4], what: "work", filter: "all", view: "list", sort: "longest", limit: 1, period: sept },
+    });
+  });
+
+  it("sorts by oldest, slowest and most recent as defined", () => {
+    expect(asks("the oldest task")).toEqual({ kind: "ask", chips: { sort: "oldest", limit: 1 } });
+    expect(asks("the slowest task")).toEqual({ kind: "ask", chips: { sort: "longest", limit: 1 } });
+    expect(asks("the most recent task")).toEqual({ kind: "ask", chips: { sort: "recent", limit: 1 } });
+    expect(asks("the longest tasks")).toEqual({ kind: "ask", chips: { sort: "longest" } });
+  });
+
+  it("refuses to rank people and says the part it did not understand", () => {
+    const people = members.map((m) => ({ id: m.id, name: m.name }));
+    expect(asks("who is the slowest")).toEqual({ kind: "unknown" });
+    expect(notUnderstood("who is the slowest", people, [], TODAY)).toEqual({
+      part: "slowest",
+      suggestion: "the longest task",
+    });
+  });
+
+  it("names the words it does not understand, and suggests a question it does", () => {
+    const people = members.map((m) => ({ id: m.id, name: m.name }));
+    expect(asks("Ana reviews quarterly")).toEqual({ kind: "unknown" });
+    const out = notUnderstood("Ana reviews quarterly", people, [], TODAY);
+    expect(out.part).toBe("reviews quarterly");
+    expect(asks(out.suggestion).kind).toBe("ask");
+  });
+
+  it("gives a suggestion built from the period when the sentence has one", () => {
+    const people = members.map((m) => ({ id: m.id, name: m.name }));
+    const out = notUnderstood("the longest task since 1 Sep ever", people, [], TODAY);
+    expect(asks(out.suggestion)).toMatchObject({ kind: "ask", chips: { sort: "longest", limit: 1, period: sept } });
+  });
+});
+
+describe("sorted answers", () => {
+  it("is a list only, with the sort and limit kept, and drops a sort for a subject that cannot be sorted", () => {
+    expect(viewChoices({ ...DEFAULT_CHIPS, who: [1, 2], sort: "longest", limit: 1 })).toEqual(["list"]);
+    expect(fix({ ...DEFAULT_CHIPS, what: "presence", sort: "longest", limit: 1 })).toMatchObject({
+      sort: undefined,
+      limit: undefined,
+    });
+    expect(fix({ ...DEFAULT_CHIPS, what: "tickets", view: "chart", sort: "oldest" })).toMatchObject({
+      view: "list",
+      sort: "oldest",
+    });
+  });
+
+  it("checks the sort, limit and range of the chips", () => {
+    const base = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
+    expect(parseChips({ ...base, sort: "longest", limit: 1 })).toEqual({
+      chips: { ...base, sort: "longest", limit: 1 },
+    });
+    expect(parseChips({ ...base, period: { from: "2026-09-01", to: null } })).toEqual({
+      chips: { ...base, period: { from: "2026-09-01", to: null } },
+    });
+    for (const bad of [
+      { sort: "fastest" },
+      { limit: 0 },
+      { limit: 101 },
+      { period: { from: "2026-02-30", to: null } },
+      { period: { from: "2026-03-02", to: "2026-03-01" } },
+    ]) {
+      expect(parseChips({ ...base, ...bad }), JSON.stringify(bad)).toHaveProperty("error");
+    }
+  });
+
+  it("says since when the period reaches further back than the history kept, and the sort in the answer", () => {
+    const back = respond({ ...DEFAULT_CHIPS, what: "work", period: { from: "2025-01-01", to: null } }, data(), NOW);
+    if ("error" in back) throw new Error(back.error);
+    expect(back.since).toBe("2025-10-17");
+    const recent = respond({ ...DEFAULT_CHIPS, what: "work", period: "d5" }, data(), NOW);
+    if ("error" in recent) throw new Error(recent.error);
+    expect(recent.since).toBeNull();
+    const sorted = respond({ ...DEFAULT_CHIPS, what: "work", sort: "longest", limit: 1 }, data(), NOW);
+    if ("error" in sorted) throw new Error(sorted.error);
+    expect(sorted).toMatchObject({ sort: "longest", limit: 1 });
   });
 });
 
@@ -274,6 +421,8 @@ describe("answer sentences and views", () => {
       url: "https://jira.example/ORB-12",
       status: "In Progress",
       state: "inProgress",
+      worked: null,
+      started: null,
       quiet: 4.708333333333333,
     };
     const out = html(responseOf("Jira", answerOf("tickets", "list", [ticket])), "list");
@@ -445,6 +594,8 @@ describe("AskAnswer without headings", () => {
       memberId: 1,
       day: "2026-01-12",
       key: "ORB-30",
+      worked: null,
+      started: null,
       title: "Search",
       url: "https://jira.example/ORB-30",
       status: "In Progress",
@@ -465,6 +616,8 @@ describe("AskAnswer without headings", () => {
         memberId: 1,
         day: "2026-01-12",
         key: `ORB-${i}`,
+        worked: null,
+        started: null,
         title: `Ticket ${i}`,
         url: `https://jira.example/ORB-${i}`,
         status: "In Progress",
@@ -542,6 +695,8 @@ describe("rows open to their facts and actions", () => {
     memberId: 1,
     day: "2026-01-12",
     key: "ORB-20",
+    worked: null,
+    started: null,
     title: "Search",
     url: "https://jira.example/ORB-20",
     status: "In Progress",
@@ -557,6 +712,8 @@ describe("rows open to their facts and actions", () => {
     status: "Blocked",
     state: "blocked",
     updated: at(12),
+    worked: null,
+    started: null,
     pull: { title: "Fix login redirect", url: "https://github.example/a/b/pull/9" },
   };
 
@@ -574,6 +731,8 @@ describe("rows open to their facts and actions", () => {
       title: "Fix login",
       url: "https://github.example/a/b/pull/9",
       state: "inProgress",
+      worked: null,
+      started: null,
     };
     const pullHtml = page([pullItem], "pulls");
     expect(pullHtml).toContain("<details");
@@ -607,6 +766,8 @@ describe("rows open to their facts and actions", () => {
       url: "https://github.example/a/b/pull/9",
       state: "inProgress",
       issueKey: "ORB-12",
+      worked: null,
+      started: null,
     };
     const html = page([blocked, joined], "tickets");
     expect(html.split("Fix login redirect").length - 1).toBe(1);

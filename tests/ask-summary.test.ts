@@ -51,6 +51,8 @@ const ticket = (key: string, state: State, over: Partial<TicketItem> = {}): Tick
   url: `https://jira.example/${key}`,
   status: state === "blocked" ? "Blocked" : "In Progress",
   state,
+  worked: null,
+  started: null,
   ...over,
 });
 const pull = (id: string, state: "finished" | "inProgress", over: Partial<PullItem> = {}): PullItem => ({
@@ -61,6 +63,8 @@ const pull = (id: string, state: "finished" | "inProgress", over: Partial<PullIt
   title: `PR ${id}`,
   url: `https://github.example/a/b/pull/${id}`,
   state,
+  worked: null,
+  started: null,
   ...over,
 });
 const task = (pointId: number, done: boolean): TaskItem => ({
@@ -93,6 +97,53 @@ const rev = (memberId: number, reviewsGiven: number, commentsGiven: number, unan
   ({ memberId, reviewsGiven, commentsGiven, commentsReceived: 0, unanswered }) as ReviewFigures;
 const reviewsOf = (rows: ReviewFigures[]): Answer["reviews"] => ({ rows, total: {} as ReviewTotals });
 const chipsFor = (over: Partial<Chips>): Chips => ({ ...DEFAULT_CHIPS, ...over });
+
+describe("sorted sentences", () => {
+  const sortedOf = (sort: Response["sort"], limit: number | null, items: TicketItem[]): Response => ({
+    ...responseOf(part("Jira", answerOf("tickets", items))),
+    sort,
+    limit,
+  });
+
+  it("names the one longest row with its working days", () => {
+    const r = sortedOf("longest", 1, [ticket("ORB-12", "inProgress", { memberId: 3, worked: 14 })]);
+    expect(summary(r, [3], names)).toBe("Dana Cohen: longest ORB-12, 14 working days.");
+  });
+
+  it("counts the rows for more than one, as 5 longest", () => {
+    const r = sortedOf("longest", 5, [
+      ticket("ORB-1", "inProgress", { worked: 9 }),
+      ticket("ORB-2", "finished", { worked: 4 }),
+    ]);
+    expect(summary(r, "team", names)).toBe("Team: 2 longest.");
+  });
+
+  it("says the oldest with its start day, and the most recent with its day", () => {
+    const oldest = sortedOf("oldest", 1, [ticket("ORB-12", "inProgress", { memberId: 3, started: "2026-01-02" })]);
+    expect(summary(oldest, [3], names)).toBe("Dana Cohen: oldest ORB-12, started 2 Jan.");
+    const recent = sortedOf("recent", 1, [ticket("ORB-12", "inProgress", { memberId: 3, day: "2026-01-13" })]);
+    expect(summary(recent, [3], names)).toBe("Dana Cohen: most recent ORB-12, 13 Jan.");
+  });
+
+  it("says when no work can be measured", () => {
+    const r = sortedOf("longest", 1, [ticket("ORB-12", "blocked", { worked: null })]);
+    expect(summary(r, "team", names)).toBe("No work with a known start date.");
+  });
+
+  it("copies the shown sorted rows only, in order, with their days", () => {
+    const r = sortedOf("longest", 2, [
+      ticket("ORB-1", "inProgress", { worked: 9 }),
+      ticket("ORB-2", "finished", { worked: 4 }),
+      ticket("ORB-3", "finished", { worked: 1 }),
+    ]);
+    const text = asText(summary(r, "team", names), r, names);
+    expect(text.split("\n")).toEqual([
+      "Team: 2 longest.",
+      "- ORB-1 Title ORB-1: Ana Levi, in progress, 9 working days https://jira.example/ORB-1",
+      "- ORB-2 Title ORB-2: Ana Levi, finished, 4 working days https://jira.example/ORB-2",
+    ]);
+  });
+});
 
 describe("summary sentences", () => {
   it("opens work with one count per state, a ticket and its pull requests counted once", () => {

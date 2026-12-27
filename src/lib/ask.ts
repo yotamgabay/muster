@@ -176,6 +176,10 @@ export interface TicketItem extends Base {
   effort?: string;
   /** Whole working days in the state: from start to finish, or to now. null when the start is unknown. */
   days?: number | null;
+  /** Whole working days from the start of development to finish, or to now, blocked time included. Sorting uses it. */
+  worked: number | null;
+  /** The day development started. null when Jira did not say. Sorting by oldest uses it. */
+  started: string | null;
 }
 export interface PullItem extends Base {
   kind: "pull";
@@ -187,6 +191,10 @@ export interface PullItem extends Base {
   quiet?: number;
   /** Whole working days from creation to merge, or to now. */
   days?: number | null;
+  /** Whole working days from creation to merge, or to now. Sorting uses it. Same as days. */
+  worked: number | null;
+  /** The day the pull request was created. */
+  started: string | null;
   /** The Jira key the pull request names, if any. Rows join it to the ticket with that key. */
   issueKey?: string | null;
 }
@@ -233,6 +241,8 @@ export interface Note {
   code: NoteCode;
   memberIds?: number[];
   count?: number;
+  /** partialHistory: the first day Muster has kept for this kind of work. */
+  since?: string;
 }
 
 export interface Answer {
@@ -258,6 +268,11 @@ function latestMoves(transitions: Transition[]): Map<string, number> {
 function daysFrom(s: Snapshot, start: string | null | undefined, end: string): number | null {
   if (!start || !Number.isFinite(Date.parse(start))) return null;
   return Math.floor(workingDaysBetween(s, null, start, end));
+}
+
+/** The local day of a time, or null when it is missing or unreadable. */
+function dayOfIso(at: string | null | undefined): string | null {
+  return at && Number.isFinite(Date.parse(at)) ? toDay(new Date(at)) : null;
 }
 
 /** Latest of the ticket's update and its moves. null when Jira never said when it last changed. */
@@ -371,7 +386,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
 
   if (query.what === "tickets") {
     const jiraStart = addDays(today, 1 - jiraDays(s.settings));
-    if (start < jiraStart) notes.push({ code: "partialHistory" });
+    if (start < jiraStart) notes.push({ code: "partialHistory", since: jiraStart });
     const jiraOwner = new Map(members.flatMap((m) => (m.jiraAccountId ? [[m.jiraAccountId, m.id] as const] : [])));
     const moves = latestMoves(s.transitions);
     let unknown = 0;
@@ -429,6 +444,8 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         memberId,
         day,
         days,
+        worked: daysFrom(s, f.devStartedAt, f.doneAt ?? nowIso),
+        started: dayOfIso(f.devStartedAt),
         key: issue.key,
         title: issue.summary,
         url: issue.url,
@@ -443,7 +460,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
   }
 
   if (query.what === "pulls") {
-    if (start < githubStart) notes.push({ code: "partialHistory" });
+    if (start < githubStart) notes.push({ code: "partialHistory", since: githubStart });
     if (query.quietDays !== null) notes.push({ code: "activityOnly" });
     const authors = new Map(members.flatMap((m) => (m.githubLogin ? [[loginKey(m.githubLogin), m] as const] : [])));
     const activity = new Map(data.activity.map((a) => [a.pullId, a] as const));
@@ -481,6 +498,8 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         memberId: author.id,
         day,
         days,
+        worked: days,
+        started: dayOfIso(p.createdAt),
         id: p.id,
         title: p.title,
         url: p.url,
@@ -493,7 +512,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
   }
 
   if (query.what === "reviews") {
-    if (start < githubStart) notes.push({ code: "partialHistory" });
+    if (start < githubStart) notes.push({ code: "partialHistory", since: githubStart });
     if (data.activity.length > 0) {
       const rows = reviewFigures(s, data.activity, start, end).filter((r) => wanted(r.memberId));
       reviews = { rows, total: teamFigures(rows) };

@@ -34,14 +34,23 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const members = listMembers().map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active }));
   const team = [...listMembers()].sort((a, b) => a.id - b.id).map((m) => m.name);
   const palette = meetings.map((m) => ({ id: m.id, title: m.title, day: m.day }));
-  const tickets = findTickets(listIssues(), getSettings(), listMembers(), listDirectory());
+  const settings = getSettings();
+  const tickets = findTickets(listIssues(), settings, listMembers(), listDirectory());
+  // How far back history is kept, and how far both syncs reached: "Since" in Ask Shlomi says which days are missing.
+  const reach = {
+    historyDays: settings.historyDays,
+    synced: Math.min(
+      settings.jiraSyncedDays ?? settings.historyDays,
+      settings.githubSyncedDays ?? settings.historyDays,
+    ),
+  };
   return (
     <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
       <body>
         <MonkeyProvider muted={monkeyMuted} cheer={cheerFor(listSprints(), new Date())}>
           <ShellProvider demo={getMode() === "demo"} team={team}>
             <SampleLinkDialog />
-            <AskPanel members={members} meetings={palette} tickets={tickets} />
+            <AskPanel members={members} meetings={palette} tickets={tickets} reach={reach} />
             <div className="lg:grid lg:min-h-screen lg:grid-cols-[224px_minmax(0,1fr)]">
               <aside className="bg-side text-side-ink">
                 <div className="flex flex-wrap items-center justify-between gap-y-2 p-4 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-y-0 lg:overflow-y-auto">

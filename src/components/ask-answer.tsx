@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import { CopyButton } from "@/app/standup/copy";
 import type { Answer, Item, MeetingItem, Note, PresenceItem, State, TaskItem, View } from "@/lib/ask";
-import type { Part, Response } from "@/lib/ask-panel";
+import type { Part, Response, Sort } from "@/lib/ask-panel";
 import { type Row, workRows } from "@/lib/ask-rows";
 import { formatDay, toDay } from "@/lib/dates";
 import type { ReviewFigures } from "@/lib/types";
@@ -67,12 +67,18 @@ export function noteSentence(note: Note, source: string, names: Names): string {
   }
 }
 
-/** Every note of the answer as a sentence, each once. They sit under "About this answer". */
+/**
+ * Every note of the answer as a sentence, each once. They sit under "About this answer". The history note is left out
+ * when the "Since" line says the same.
+ */
 export function notesOf(response: Response, members: { id: number; name: string }[]): string[] {
   const names: Names = new Map(members.map((m) => [m.id, m.name] as const));
   const out = new Set<string>();
   for (const part of response.parts) {
-    for (const note of part.answer.notes) out.add(noteSentence(note, part.source, names));
+    for (const note of part.answer.notes) {
+      if (note.code === "partialHistory" && response.since) continue;
+      out.add(noteSentence(note, part.source, names));
+    }
   }
   return [...out];
 }
@@ -262,7 +268,20 @@ function WorkBody({ row, names }: { row: Row; names: Names }) {
   );
 }
 
-function workEntry(row: Row, names: Names): Entry {
+/**
+ * A sorted row's figure: its working days for longest, its start day for oldest, its day for most recent. Nothing when
+ * the figure is unknown.
+ */
+function sortedRight(row: Row, sort: Sort): Entry["right"] {
+  if (sort === "oldest") return dateRight(row.started);
+  if (sort === "recent") return dateRight(row.day);
+  if (row.worked === null) return null;
+  const n = row.worked;
+  if (n < 1) return { text: "<1d", title: "less than a working day" };
+  return { text: `${n}d`, title: `${n} working ${n === 1 ? "day" : "days"}` };
+}
+
+function workEntry(row: Row, names: Names, sort: Sort | null | undefined): Entry {
   return {
     key: row.id,
     memberId: row.memberId,
@@ -271,7 +290,7 @@ function workEntry(row: Row, names: Names): Entry {
     title: row.title,
     from: row.from,
     day: row.day,
-    right: daysRight(row.days, row.state),
+    right: sort ? sortedRight(row, sort) : daysRight(row.days, row.state),
     body: <WorkBody row={row} names={names} />,
   };
 }
@@ -630,7 +649,7 @@ export function AskAnswer({
 
   const work = workRows(response, members);
   const entries = [
-    ...work.map((r) => workEntry(r, names)),
+    ...work.map((r) => workEntry(r, names, response.sort)),
     ...parts.filter((p) => !isWorkPart(p)).flatMap((p) => entriesOf(p.answer, names)),
   ];
 
