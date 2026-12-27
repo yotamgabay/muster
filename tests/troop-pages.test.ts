@@ -60,7 +60,7 @@ describe("Troop look: section labels and figures", () => {
   });
 
   it("keeps the note behind an Info mark out of uppercase, even inside a label", () => {
-    const html = renderToStaticMarkup(createElement(Info, { children: "x" }));
+    const html = renderToStaticMarkup(createElement(Info, undefined, "x"));
     const popover = html.match(/<span[^>]*popover="auto"[^>]*>/)?.[0] ?? "";
     expect(popover).toContain("normal-case");
     expect(popover).toContain("tracking-normal");
