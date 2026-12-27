@@ -219,7 +219,7 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
     d.prepare("UPDATE meeting_line SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
     d.prepare("UPDATE meeting_point SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
     if (into.memberId === null && into.name === "")
-      d.prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(from.memberId, from.name, intoId);
+      d.prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(from.memberId ?? null, from.name ?? "", intoId);
     // Last: the lines of this voice would go with it.
     d.prepare("DELETE FROM voice WHERE id=?").run(fromId);
     return true;
