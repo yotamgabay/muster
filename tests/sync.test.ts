@@ -29,7 +29,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 interface SentBody {
   nextPageToken?: string;
   query: string;
-  variables: { cursor?: string | null; ids?: string[] };
+  variables: { cursor?: string | null; ids?: string[]; owner?: string; name?: string };
 }
 function fake(handler: (url: URL, body: SentBody) => Response) {
   const calls: { url: URL; body: SentBody; init: RequestInit }[] = [];
@@ -608,6 +608,7 @@ describe("github", () => {
     expect(d.pulls).toHaveLength(1);
     expect(d.activity[0]!.commits).toEqual([{ at: "2026-12-02T12:00:00.000Z", checks: null, checkedAt: null }]);
     expect(d.unread).toBe(0);
+    expect(d.unreadReason).toBeNull();
     expect(calls.filter((c) => c.body.query.includes("nodes(ids"))).toHaveLength(2);
   });
 
@@ -657,6 +658,34 @@ describe("github", () => {
     expect(d.pulls).toHaveLength(2);
     expect(d.activity).toEqual([]);
     expect(d.unread).toBe(2);
+    expect(d.unreadReason).toBe("GitHub could not answer the query for repository acme/web. Try again later.");
+    expect(d.unreadReason).not.toContain("boom");
+  });
+
+  it("says the token was rejected when only the activity query gets HTTP 401", async () => {
+    const { net } = fake((_u, body) =>
+      body.query.includes("nodes(ids")
+        ? json({}, 401)
+        : json({ data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes: [pull(1)] } } } }),
+    );
+    const d = await fetchGithub(gh, net, NOW);
+    expect(d.pulls).toHaveLength(1);
+    expect(d.unread).toBe(1);
+    expect(d.unreadReason).toContain("rejected the token");
+  });
+
+  it("gives the first unread reason across repositories", async () => {
+    const { net } = fake((_u, body) => {
+      if (body.query.includes("nodes(ids")) {
+        if ((body.variables.ids ?? []).includes("PR_web")) return json({ errors: [{ message: "boom" }] });
+        return json({ errors: [{ type: "RATE_LIMITED" }] });
+      }
+      const pr = body.variables.name === "web" ? pull(1, { id: "PR_web" }) : pull(2, { id: "PR_api" });
+      return json({ data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes: [pr] } } } });
+    });
+    const d = await fetchGithub({ ...gh, repos: ["acme/web", "acme/api"] }, net, NOW);
+    expect(d.unread).toBe(2);
+    expect(d.unreadReason).toBe("GitHub could not answer the query for repository acme/web. Try again later.");
   });
 
   it("turns one pull request's details into activity, with no checks when the rollup is missing", () => {
@@ -915,10 +944,35 @@ describe("sync runs", () => {
     );
     expect(await sync.syncGithub()).toEqual({
       ok: true,
-      message: "Synced 1 pull request from 1 repository. Review activity could not be read for 1 pull request.",
+      message:
+        "Synced 1 pull request from 1 repository. Review activity could not be read for 1 pull request. GitHub could not answer the query for repository acme/web. Try again later.",
     });
     expect(db.loadSnapshot().pulls).toHaveLength(1);
     expect(db.listPullActivity()).toEqual([]);
+
+    // A rate limit on the activity query: the saved message says why and what to do.
+    vi.stubGlobal(
+      "fetch",
+      fake((_u, body) =>
+        body.query.includes("nodes(ids")
+          ? json({ errors: [{ type: "RATE_LIMITED" }] })
+          : json({
+              data: {
+                repository: {
+                  pullRequests: {
+                    pageInfo: { hasNextPage: false },
+                    nodes: [pull(1, { updatedAt: new Date().toISOString() })],
+                  },
+                },
+              },
+            }),
+      ).net.fetch,
+    );
+    const limited =
+      "Synced 1 pull request from 1 repository. Review activity could not be read for 1 pull request. GitHub rate limit reached while reading repository acme/web. Try again later.";
+    expect(await sync.syncGithub()).toEqual({ ok: true, message: limited });
+    expect(db.lastSyncs()[0]).toMatchObject({ source: "github", ok: true, message: limited });
+
     vi.stubGlobal("fetch", fake(() => json({}, 401)).net.fetch);
     expect((await sync.syncGithub()).ok).toBe(false);
     expect(db.lastSyncs()[0]).toMatchObject({ source: "github", ok: false });

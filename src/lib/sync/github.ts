@@ -19,6 +19,8 @@ export interface GithubData {
   activity: PullActivity[];
   /** Pull requests whose review activity could not be read. */
   unread: number;
+  /** Why the first unread activity could not be read; safe to show (a `SyncError` message). */
+  unreadReason: string | null;
 }
 
 export interface RawActor {
@@ -329,7 +331,7 @@ function client(cfg: GithubAccess, net: Net): Graphql {
       const denied = `No access to ${what} in GitHub. Check the name and your permissions.`;
       if (types.includes("FORBIDDEN")) throw new Refused(denied, 403);
       if (types.includes("NOT_FOUND")) throw new SyncError(denied, 403);
-      throw new SyncError(`GitHub could not answer the query for ${what}.`);
+      throw new SyncError(`GitHub could not answer the query for ${what}. Try again later.`);
     }
     return res.data;
   };
@@ -370,7 +372,7 @@ async function morePages<T>(
   const query = pageQuery(type, field, extra, sel);
   for (let info = first.pageInfo; info.hasNextPage; ) {
     const res: { node: { page: Page<T> } | null } = await graphql(query, { id, cursor: info.endCursor }, what);
-    if (!res.node) throw new SyncError(`GitHub could not answer the query for ${what}.`);
+    if (!res.node) throw new SyncError(`GitHub could not answer the query for ${what}. Try again later.`);
     nodes.push(...res.node.page.nodes);
     info = res.node.page.pageInfo;
   }
@@ -398,7 +400,7 @@ async function readBatch(
       { ids: batch.map((b) => b.gid) },
       what,
     );
-    if (!res.nodes) throw new SyncError(`GitHub could not answer the query for ${what}.`);
+    if (!res.nodes) throw new SyncError(`GitHub could not answer the query for ${what}. Try again later.`);
     const out: PullActivity[] = [];
     for (const raw of res.nodes) {
       const read = raw && byId.get(raw.id);
@@ -474,10 +476,11 @@ async function readActivity(
   graphql: Graphql,
   repo: string,
   reads: Read[],
-): Promise<{ activity: PullActivity[]; unread: number }> {
+): Promise<{ activity: PullActivity[]; unread: number; unreadReason: string | null }> {
   const what = `repository ${repo}`;
   const activity: PullActivity[] = [];
   let checks = true;
+  let unreadReason: string | null = null;
   for (let i = 0; i < reads.length; i += 10) {
     const batch = reads.slice(i, i + 10);
     let got = await readBatch(graphql, what, batch, checks);
@@ -486,10 +489,13 @@ async function readActivity(
       checks = false;
       got = await readBatch(graphql, what, batch, checks);
     }
-    if (got instanceof SyncError) break;
+    if (got instanceof SyncError) {
+      unreadReason = got.message;
+      break;
+    }
     activity.push(...got);
   }
-  return { activity, unread: reads.length - activity.length };
+  return { activity, unread: reads.length - activity.length, unreadReason };
 }
 
 /** Pull requests of one repository updated since the cutoff, newest first, with their review activity. */
@@ -498,7 +504,7 @@ async function fetchRepo(
   repo: string,
   cutoff: number,
   projects: string[],
-): Promise<{ pulls: PullRequest[]; activity: PullActivity[]; unread: number }> {
+): Promise<{ pulls: PullRequest[]; activity: PullActivity[]; unread: number; unreadReason: string | null }> {
   const [owner, name] = repo.split("/");
   const what = `repository ${repo}`;
   const pulls: PullRequest[] = [];
@@ -540,6 +546,7 @@ export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date())
   const pulls = new Map<string, PullRequest>();
   const activity = new Map<string, PullActivity>();
   let unread = 0;
+  let unreadReason: string | null = null;
   for (const entry of cfg.repos) {
     const repo = normalizeRepo(entry, cfg.host);
     if (!repo) throw new SyncError("A repository is not in owner/repo form. Check the list in Settings.");
@@ -547,6 +554,7 @@ export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date())
     for (const pull of got.pulls) pulls.set(pull.id, pull);
     for (const a of got.activity) activity.set(a.pullId, a);
     unread += got.unread;
+    unreadReason ??= got.unreadReason;
   }
   const authors = [...new Set([...pulls.values()].map((p) => p.author))];
   return {
@@ -554,5 +562,6 @@ export async function fetchGithub(cfg: GithubConfig, net: Net, now = new Date())
     users: authors.map((a) => ({ source: "github" as const, id: a, name: a })),
     activity: [...activity.values()],
     unread,
+    unreadReason,
   };
 }

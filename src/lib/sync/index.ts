@@ -94,7 +94,9 @@ export async function syncGithub(): Promise<Result> {
     assertStillLive(() => JSON.stringify(githubConfig()) === JSON.stringify(config));
     saveGithub(data);
     const unread =
-      data.unread > 0 ? ` Review activity could not be read for ${count(data.unread, "pull request")}.` : "";
+      data.unread > 0
+        ? ` Review activity could not be read for ${count(data.unread, "pull request")}.${data.unreadReason ? ` ${data.unreadReason}` : ""}`
+        : "";
     return `Synced ${count(data.pulls.length, "pull request")} from ${count(config.repos.length, "repository", "repositories")}.${unread}`;
   });
 }
