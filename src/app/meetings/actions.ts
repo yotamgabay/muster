@@ -131,6 +131,8 @@ export async function editMeeting(id: unknown, title: unknown, kind: unknown, fr
   if (!words) return fail(NAMELESS);
   const known = MEETING_KINDS.find((k) => k === kind);
   if (!known) return fail(KINDLESS);
+  if (store.getMeeting(id)?.kind !== known && store.stillRunning(getMode(), id))
+    return fail("A summary of this meeting is being written. Change the kind when it is finished, or stop it first.");
   store.editMeeting(id, words, known);
   return done("Saved.");
 }
