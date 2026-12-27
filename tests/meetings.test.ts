@@ -931,6 +931,30 @@ describe("LiteLLM", () => {
     expect(store.jobView(id)).toMatchObject({ state: "failed", done: 1, total: 2 });
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
+  it("Go on after the summary failed keeps the notes, even when a word correction changed the lengths", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    const big = "a".repeat(4781);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [big, big, big, big, big, "ok"].map((text, i) => ({ voice: i % 2, at: i * 5, text })),
+      seconds: 10,
+    });
+    const fixed = JSON.stringify({ lines: [{ line: 1, text: "a".repeat(4782) }] });
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return 500;
+      if (a.system.startsWith("You correct")) return fixed;
+      return PART;
+    };
+    expect(await summaries.startSummary(id, "litellm:team/chat", true, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect(store.jobView(id)?.state).toBe("failed");
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    asked = [];
+    expect(await summaries.startSummary(id, "litellm:team/chat", false, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
+  });
   it("starts a local summary without waiting for LiteLLM", async () => {
     db.saveSettings({ llmUrl: server() });
     const id = await add();
