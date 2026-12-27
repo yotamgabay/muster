@@ -197,7 +197,7 @@ describe("reviewPage: speed", () => {
   });
 
   it("does not count a review made while still a draft; the first one after ready is used", () => {
-    // Ready Tuesday 9:00, reviewed Monday 12:00 as a draft and Wednesday 9:00 after ready: two days, one working day.
+    // Ready Tuesday 9:00, reviewed Monday 12:00 as a draft and Wednesday 9:00 after ready: one working day.
     const P3 = pull("o/r#3", merged(8));
     const A3 = activity("o/r#3", {
       readyAt: t(6, 9),
