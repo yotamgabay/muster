@@ -416,7 +416,12 @@ export function saveGithub(data: {
   tx(d, () => {
     d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';"); // pull_activity cascades
     // readyAt comes from the activity, not the pull table, so it is left out here.
-    upsert(d, "pull", ["id"], data.pulls.map(({ readyAt: _readyAt, ...p }) => p));
+    upsert(
+      d,
+      "pull",
+      ["id"],
+      data.pulls.map(({ readyAt: _readyAt, ...p }) => p),
+    );
     upsert(d, "directory", ["source", "id"], data.users);
     upsert(
       d,
