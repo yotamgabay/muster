@@ -38,6 +38,8 @@ vi.mock("@/app/settings/actions", () => ({
 const info = { build: 37, latest: 38, failed: null };
 const fetched = vi.hoisted(() => vi.fn());
 beforeEach(() => {
+  // A test's later renders queue effects it never runs; the next test must not run them.
+  hooks.effects.length = 0;
   checkAction.mockClear();
   fetched.mockReset();
   fetched.mockImplementation(async (url: string) => {
