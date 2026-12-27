@@ -28,10 +28,11 @@ function Mark({ name, d, evenodd = false }: { name: "Jira" | "GitHub"; d: string
 
 /** A small mark that says which system a figure or item comes from. */
 export function SourceMark({ from }: { from: From }) {
+  // A browser may break before any icon even after a word joiner, so the marks are kept in one no-wrap span.
   return (
-    <>
+    <span className="whitespace-nowrap">
       {(from === "jira" || from === "both") && <Mark name="Jira" d={JIRA} evenodd />}
       {(from === "github" || from === "both") && <Mark name="GitHub" d={GITHUB} />}
-    </>
+    </span>
   );
 }
