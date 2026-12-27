@@ -96,6 +96,8 @@ export async function startTranscript(id: unknown, people: unknown, from: unknow
   if (!rec) return fail(GONE);
   if (!isCount(people)) return fail("Choose how many people spoke.");
   if (rec.state === "working") return done();
+  if (store.stillRunning(RECORDED, rec.meetingId))
+    return fail("A summary of this meeting is being written. Wait until it is finished, or stop it first.");
   if (!soundBytes(rec.meetingId, RECORDED)) {
     stopTranscribing(rec.meetingId, RECORDED);
     return fail("Nothing was recorded.");

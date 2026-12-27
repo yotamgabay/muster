@@ -167,6 +167,21 @@ describe("following a recording", () => {
     expect(started.ok).toBe(true);
     expect(store.getRecording(id)?.state).toBe("working");
   });
+
+  it("refuses to transcribe again while a summary of the same meeting is running", async () => {
+    const id = (await actions.startRecording(about, 2)).id as number;
+    writeSound(id);
+    store.setRecording("live", id, { state: "done" });
+    store.startJob("live", id, 1, true);
+
+    expect(await actions.startTranscript(id, 2, "live")).toEqual({
+      ok: false,
+      message: "A summary of this meeting is being written. Wait until it is finished, or stop it first.",
+    });
+    expect(spawned).not.toHaveBeenCalled();
+    expect(store.getRecording(id)?.state).toBe("done");
+    expect(store.stillRunning("live", id)).toBe(true);
+  });
 });
 
 /** Writes sound for a meeting, as the recorder would have sent it. */
