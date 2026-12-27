@@ -172,19 +172,6 @@ function ViewIcon({ view }: { view: View }) {
 }
 
 /**
- * The window-level Escape for an open chip menu: it closes the menu and takes the key, so the dialog does not
- * see it. Wherever focus is.
- */
-export function menuEscape(menu: { open: boolean } | null, close: () => void) {
-  return (e: Event) => {
-    if ((e as globalThis.KeyboardEvent).key !== "Escape" || !menu?.open) return;
-    e.preventDefault();
-    e.stopPropagation();
-    close();
-  };
-}
-
-/**
  * A chip: its value as a small pill that opens its choices in a menu. A press outside, or Escape, closes only the
  * menu: the press does not reach the dialog, and Escape does not close the dialog.
  */
@@ -206,8 +193,14 @@ function ChipMenu({ value, children }: { value: string; children: (close: () => 
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, []);
+  // On the window, not on the menu: an open menu can lose focus, and the dialog would then take Escape.
   useEffect(() => {
-    const onKey = menuEscape(ref.current, close);
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || !ref.current?.open) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [close]);
