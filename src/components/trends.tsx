@@ -54,7 +54,7 @@ export function Trends({
   const github = [...points, ...(team ?? [])].some((p) => p.linked);
   const review: From = github ? "both" : "jira";
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid gap-4 md:grid-cols-3 md:gap-y-0">
       {MEASURES.map((m) => {
         const c = change(points, m.key);
         const series: Series[] = [{ name, tone: "main", values: points.map((p) => p[m.key]) }];
@@ -65,6 +65,7 @@ export function Trends({
         return (
           <Panel
             key={m.key}
+            className="md:row-span-3 md:grid md:grid-rows-subgrid md:gap-y-0"
             title={
               <>
                 {m.title}
@@ -73,28 +74,32 @@ export function Trends({
             }
             note={note}
           >
-            {c ? (
-              <>
-                <p className="text-3xl font-medium tabular-nums">
-                  {c.now.toFixed(1)}
-                  <span className="ml-2 text-base font-normal text-dim">{m.unit}</span>
-                </p>
-                <p className="mb-4 text-sm">{inWords(c, m.up, m.down)}</p>
-                <TrendChart days={points.map((p) => p.day)} series={series} unit={m.unit} label={m.title} />
-              </>
-            ) : (
-              <p className="text-dim">Not enough finished work in the last four weeks.</p>
-            )}
-            {c && team && (
-              <ul className="mt-2 flex gap-4 text-sm text-dim">
-                {[...series].reverse().map((s) => (
-                  <li key={s.name} className="flex items-center gap-2">
-                    <span aria-hidden className={`h-0.5 w-4 ${s.tone === "main" ? "bg-brand" : "bg-dim"}`} />
-                    {s.name}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div>
+              {c ? (
+                <>
+                  <p className="text-3xl font-medium tabular-nums">
+                    {c.now.toFixed(1)}
+                    <span className="ml-2 text-base font-normal text-dim">{m.unit}</span>
+                  </p>
+                  <p className="mb-4 text-sm">{inWords(c, m.up, m.down)}</p>
+                </>
+              ) : (
+                <p className="text-dim">Not enough finished work in the last four weeks.</p>
+              )}
+            </div>
+            <div>
+              {c && <TrendChart days={points.map((p) => p.day)} series={series} unit={m.unit} label={m.title} />}
+              {c && team && (
+                <ul className="mt-2 flex gap-4 text-sm text-dim">
+                  {[...series].reverse().map((s) => (
+                    <li key={s.name} className="flex items-center gap-2">
+                      <span aria-hidden className={`h-0.5 w-4 ${s.tone === "main" ? "bg-brand" : "bg-dim"}`} />
+                      {s.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </Panel>
         );
       })}
