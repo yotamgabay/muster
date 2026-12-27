@@ -253,6 +253,23 @@ describe("aggregates", () => {
     const cy = { ...s.members[0]!, githubLogin: "Cy" };
     expect(memberStats({ ...s, members: [cy] }, d(5), d(30), new Date(at(16, 18)))[0]!.mergedPulls).toBe(0);
   });
+  it("leaves finished work unknown for someone with no Jira account", () => {
+    const bo = {
+      id: 2,
+      name: "Bo",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    };
+    const stats = memberStats({ ...s, members: [...s.members, bo] }, d(5), d(30), new Date(at(16, 18)));
+    expect(stats.map((x) => x.doneIssues)).toEqual([2, null]);
+    expect(stats.map((x) => x.donePoints)).toEqual([8, null]);
+    expect(dist(stats.map((x) => x.doneIssues)).median).toBe(2);
+    expect(dist(stats.map((x) => x.donePoints)).median).toBe(8);
+  });
   it("does not count days before a new hire's first trace", () => {
     const stats = (presence: Snapshot["presence"]) =>
       memberStats(snap({ presence }), d(5), d(16), new Date(at(16, 18)))[0]!.availableDays;

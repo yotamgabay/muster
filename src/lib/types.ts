@@ -303,8 +303,10 @@ export interface IssueFlow {
 
 export interface MemberStats {
   memberId: number;
-  doneIssues: number;
-  donePoints: number;
+  /** Finished tickets in the range. null when no Jira account is linked, so there is no count to give. */
+  doneIssues: number | null;
+  /** Finished story points in the range. null when no Jira account is linked. */
+  donePoints: number | null;
   dev: Dist;
   review: Dist;
   cycle: Dist;

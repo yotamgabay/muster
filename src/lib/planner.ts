@@ -129,7 +129,7 @@ export function planSprint(
     snapshot: s,
     flows: issueFlows(s, now),
     stats: new Map(stats.map((x) => [x.memberId, x])),
-    rate: ratedDays ? rated.reduce((n, x) => n + x.donePoints, 0) / ratedDays : null,
+    rate: ratedDays ? rated.reduce((n, x) => n + (x.donePoints ?? 0), 0) / ratedDays : null,
     open: sprintId === null ? [] : s.issues.filter((i) => i.sprintId === sprintId && !isDoneIssue(s, i)),
     teamDays: dayRange(start, end).filter((d) => isWorkingDay(s, null, d)),
     from,

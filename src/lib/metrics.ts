@@ -497,8 +497,8 @@ export function memberStats(
     const estimated = mine.filter((f) => sz.of(f.issue) !== null).length;
     return {
       memberId: m.id,
-      doneIssues: mine.length,
-      donePoints,
+      doneIssues: m.jiraAccountId ? mine.length : null,
+      donePoints: m.jiraAccountId ? donePoints : null,
       dev: dist(mine.map((f) => f.devDays)),
       review: dist(mine.map((f) => f.reviewDays)),
       cycle: dist(mine.map((f) => f.cycleDays)),
