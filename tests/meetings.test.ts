@@ -726,6 +726,21 @@ describe("LiteLLM", () => {
     expect(refused.saved).toBeUndefined();
     expect(db.getSettings().llmUrl).toBe(server());
   });
+  it("gives up on a server that does not answer after one try", async () => {
+    const { checkLlm } = await import("@/app/settings/check");
+    const never = vi.fn(() => Promise.reject(new DOMException("timeout", "TimeoutError")));
+    vi.stubGlobal("fetch", never);
+    try {
+      expect(await checkLlm()).toMatchObject({
+        ok: false,
+        saved: true,
+        message: expect.stringContaining("Could not reach LiteLLM"),
+      });
+      expect(never).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("corrects English words in what Muster heard, once, and summarises the corrected text", async () => {
     const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
     const heard = ["פתחתי פול ריקווסט אתמול", "בסדר גמור"];

@@ -39,7 +39,7 @@ function retryAfterMs(h: Headers): number | null {
 /**
  * Fetches JSON with a timeout, retrying 429, 5xx, rate-limit 403 and network failures a few times.
  * A secondary-limit 403 (named only in its body, with no retry-after) is not retried: GitHub asks for a minute or more.
- * `what` names the thing being read, for error messages.
+ * `what` names the thing being read, for error messages. `tries` caps the attempts (default 4).
  */
 export async function request<T>(
   net: Net,
@@ -48,6 +48,7 @@ export async function request<T>(
   service: "Jira" | "GitHub" | "LiteLLM",
   what: string,
   timeout = TIMEOUT_MS,
+  tries = TRIES,
 ): Promise<T> {
   const sleep = net.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   for (let attempt = 1; ; attempt++) {
@@ -66,7 +67,7 @@ export async function request<T>(
       init.signal?.throwIfAborted();
       const code = String((e as { cause?: { code?: unknown } } | null)?.cause?.code ?? "");
       if (net.hints?.certificate && CERT_ERROR.test(code)) throw new SyncError(net.hints.certificate);
-      if (attempt >= TRIES)
+      if (attempt >= tries)
         throw new SyncError(
           `Could not reach ${service} while reading ${what}. ${net.hints?.unreachable ?? "Check your network and try again."}`,
         );
@@ -76,7 +77,7 @@ export async function request<T>(
     const wait = retryAfterMs(res.headers);
     const secondary = res.status === 403 && wait === null && SECONDARY_LIMIT.test(await res.text().catch(() => ""));
     const limited = res.status === 429 || (res.status === 403 && wait !== null) || secondary;
-    if (((limited && !secondary) || res.status >= 500) && attempt < TRIES && (wait ?? 0) <= MAX_WAIT_MS) {
+    if (((limited && !secondary) || res.status >= 500) && attempt < tries && (wait ?? 0) <= MAX_WAIT_MS) {
       await sleep(wait ?? backoff);
       continue;
     }
