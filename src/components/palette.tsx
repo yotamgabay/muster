@@ -6,6 +6,7 @@ import { Dialog } from "@/components/dialog";
 import { useDemo } from "@/components/shell-context";
 import { inputClass } from "@/components/ui";
 import { filterItems, type Item, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
+import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
 import type { Ticket } from "@/lib/tickets";
 
 /**
@@ -60,6 +61,10 @@ export function Palette({
 
   const choose = (it: Item) => {
     setOpen(false);
+    if (it.href === SAMPLE_HREF) {
+      window.dispatchEvent(new Event(SAMPLE_EVENT));
+      return;
+    }
     if (it.external) {
       window.open(it.href, "_blank", "noopener,noreferrer");
       return;

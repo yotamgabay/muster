@@ -282,6 +282,16 @@ describe("tickets in the palette", () => {
     const source = read("../src/components/palette.tsx");
     expect(source).toContain('window.open(it.href, "_blank", "noopener,noreferrer")');
   });
+
+  it("opens a sample ticket's dialog instead of a new tab", () => {
+    const source = read("../src/components/palette.tsx");
+    expect(source).toContain("window.dispatchEvent(new Event(SAMPLE_EVENT));");
+    expect(source.indexOf("it.href === SAMPLE_HREF")).toBeLessThan(source.indexOf("window.open(it.href"));
+    const sample = paletteItems([], [], 0, [{ ...tickets[0]!, url: "#sample-data" }]).find(
+      (i) => i.id === "ticket:ORB-52",
+    );
+    expect(sample?.href).toBe("#sample-data");
+  });
 });
 
 /** Two names that share an avatarColor, found by search so the test does not depend on the hash. */

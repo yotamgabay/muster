@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { seedDemo, seedReviewActivity } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
 import { seedMeeting } from "./meetings/sample";
+import { SAMPLE_HREF } from "./sample-link";
 import type {
   DirectoryUser,
   Holiday,
@@ -325,7 +326,11 @@ export function setSecret(name: SecretName, value: string | null) {
 /* synced data */
 export const listSprints = () => all<Sprint>("SELECT * FROM sprint ORDER BY startAt");
 export const listDirectory = () => all<DirectoryUser>("SELECT * FROM directory ORDER BY name");
-export const listIssues = () => all<Issue>("SELECT * FROM issue");
+/** Sample data links nowhere outside Muster: its tickets and pull requests all open the sample dialog. */
+function sampled<T extends { url: string }>(rows: T[]): T[] {
+  return getMode() === "demo" ? rows.map((r) => ({ ...r, url: SAMPLE_HREF })) : rows;
+}
+export const listIssues = () => sampled(all<Issue>("SELECT * FROM issue"));
 export function lastSyncs(): SyncRun[] {
   return all<SyncRun>("SELECT * FROM sync_run WHERE id IN (SELECT MAX(id) FROM sync_run GROUP BY source)").map((r) => ({
     ...r,
@@ -397,9 +402,9 @@ export function loadSnapshot(): Snapshot {
     members: listMembers(),
     presence: all("SELECT * FROM presence"),
     holidays: settings.hebrewHolidays ? withHebrewHolidays(manual) : manual,
-    issues: all("SELECT * FROM issue"),
+    issues: sampled(all<Issue>("SELECT * FROM issue")),
     transitions: all("SELECT * FROM transition ORDER BY at"),
-    pulls: all<PullRequest>("SELECT * FROM pull").map((p) => ({ ...p, draft: !!p.draft })),
+    pulls: sampled(all<PullRequest>("SELECT * FROM pull")).map((p) => ({ ...p, draft: !!p.draft })),
     sprints: listSprints(),
     settings,
   };

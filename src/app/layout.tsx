@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Nav, SettingsLink } from "@/components/nav";
 import { Palette } from "@/components/palette";
+import { SampleLinkDialog } from "@/components/sample-link";
 import { ShellProvider } from "@/components/shell-context";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { UpdateNotice } from "@/components/update";
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
       <body>
         <ShellProvider demo={getMode() === "demo"} team={team}>
+          <SampleLinkDialog />
           <div className="lg:grid lg:min-h-screen lg:grid-cols-[224px_minmax(0,1fr)]">
             <aside className="bg-side text-side-ink">
               <div className="flex flex-wrap items-center justify-between gap-y-2 p-4 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-y-0 lg:overflow-y-auto">
