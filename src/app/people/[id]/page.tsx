@@ -92,6 +92,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
   // Nothing read at all, or this person's merged pull requests are all unread: either way there is no review data.
   const noReviewData = activity.length === 0 || (me.mergedPulls > 0 && me.readPulls === 0);
+  const unread = me.mergedPulls - me.readPulls;
+  const unreadNote = unread > 0 && !noReviewData ? `, no review data for ${unread} of ${me.mergedPulls}` : "";
   const durations: { label: string; d: Dist; team: number | null; from: From }[] = (
     [
       ["Dev time", "devDays", me.dev, reviewFrom(teamDone, "devDays")],
@@ -237,9 +239,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
                                     {x.label === "First review" ? "reviewed" : "finished"}
                                   </>
                                 )}
+                                {x.label === "First review" && unreadNote}
                               </strong>
                             ) : (
-                              nText(x.d.n)
+                              <>
+                                {nText(x.d.n)}
+                                {x.label === "First review" && unreadNote}
+                              </>
                             )}
                             . Team median {formatDays(x.team)}.
                           </span>
