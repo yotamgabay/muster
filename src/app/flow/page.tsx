@@ -91,9 +91,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                 <li>
                   Medians add up differently from totals, so median dev plus median review need not equal median cycle.
                 </li>
-                <li>
-                  "85% ≤" means 85% of finished tickets took that long or less. The median is the middle one.
-                </li>
+                <li>"85% ≤" means 85% of finished tickets took that long or less. The median is the middle one.</li>
                 <li>These numbers describe the work, not a person’s worth.</li>
               </ul>
             </DialogButton>
