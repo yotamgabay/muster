@@ -114,6 +114,20 @@ describe("review figures", () => {
     expect(ben.hours.checks).toBe(0);
   });
 
+  it("keeps the hours before the second ready, and books the draft stretch to the author", () => {
+    // Opened ready Monday 5th; back to draft Wednesday 7th; ready again Friday 9th; merged the Monday after.
+    const P = pull("o/r#11", { ...merged(12) });
+    const A = activity("o/r#11", {
+      readyAt: t(9, 9),
+      firstReadyAt: null,
+      redrafts: [{ from: t(7, 9), to: t(9, 9) }],
+    });
+    const ben = row(reviewFigures(snap({ pulls: [P] }), [A], START, END), "ben");
+    // Monday 9:00 to Wednesday 9:00 and Friday 9:00 to Monday 9:00 are the reviewer's; Wednesday to Friday is the author's.
+    expect(ben.hours.reviewer).toBeCloseTo(72);
+    expect(ben.hours.author).toBeCloseTo(48);
+  });
+
   it("does not let a review made while still a draft move the wait for review to the author", () => {
     // Ready Tuesday 9:00; Ana approves on Monday as a draft, and again on Wednesday 9:00 after ready.
     const P5 = pull("o/r#10", { ...merged(8) });

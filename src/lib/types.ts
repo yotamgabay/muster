@@ -86,6 +86,13 @@ export interface PullActivity {
   pullId: string;
   /** Last time the pull request was marked ready for review. */
   readyAt: string | null;
+  /**
+   * First time it was ready for review, when the first draft or ready event was a ready. Null when it was opened
+   * ready, so the clock starts at creation. Absent in activity stored before this field.
+   */
+  firstReadyAt?: string | null;
+  /** Draft stretches after the clock starts: from the change to draft until the next ready, or null while still a draft. */
+  redrafts?: { from: string; to: string | null }[];
   requests: { reviewer: string; at: string; removedAt: string | null }[];
   reviews: { author: string; state: ReviewState; at: string }[];
   comments: { author: string; at: string; kind: "review" | "issue" }[];
