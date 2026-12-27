@@ -315,6 +315,13 @@ describe("review periods", () => {
     expect(reviewPeriods(snap({ sprints: [broken, S2] }), NOW).sprint).toBe("S2");
   });
 
+  it("ends a sprint closed early at its completion, and never after today", () => {
+    const planned = { ...S2, endAt: noon(2026, 0, 30) };
+    expect(reviewPeriods(snap({ sprints: [planned] }), NOW)).toMatchObject({ start: "2026-01-07", end: "2026-01-20" });
+    const early = { ...planned, completedAt: noon(2026, 0, 12) };
+    expect(reviewPeriods(snap({ sprints: [early] }), NOW)).toMatchObject({ start: "2026-01-07", end: "2026-01-12" });
+  });
+
   it("is not comparable when the earlier period starts before the history kept", () => {
     const short = snap({ sprints: [], settings: { ...snap().settings, historyDays: 30 } });
     expect(reviewPeriods(short, NOW).comparable).toBe(false);

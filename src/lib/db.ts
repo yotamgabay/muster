@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT,
 CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
 CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, draft INTEGER NOT NULL DEFAULT 0, issueKey TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS pull_activity (pullId TEXT PRIMARY KEY REFERENCES pull(id) ON DELETE CASCADE, data TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT);
+CREATE TABLE IF NOT EXISTS sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT, completedAt TEXT);
 CREATE TABLE IF NOT EXISTS directory (source TEXT, id TEXT, name TEXT, PRIMARY KEY (source, id));
 CREATE TABLE IF NOT EXISTS sync_run (id INTEGER PRIMARY KEY, source TEXT, finishedAt TEXT, ok INTEGER, message TEXT);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -74,6 +74,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     d.exec(SCHEMA);
     addGroupColumn(d);
     addPointOwnerColumns(d);
+    addSprintCompletedColumn(d);
     open.set(file, d);
     if (mode === "demo") {
       // A const keeps the narrowed type inside the closure below.
@@ -103,6 +104,14 @@ function addPointOwnerColumns(d: DatabaseSync) {
       d.exec("ALTER TABLE meeting_point ADD COLUMN memberId INTEGER REFERENCES member(id) ON DELETE SET NULL");
     if (!cols.some((c) => c.name === "owner"))
       d.exec("ALTER TABLE meeting_point ADD COLUMN owner TEXT NOT NULL DEFAULT ''");
+  });
+}
+
+/** Sprints synced before completion dates were kept get the column; the next sync fills it. */
+function addSprintCompletedColumn(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(sprint)").all();
+    if (!cols.some((c) => c.name === "completedAt")) d.exec("ALTER TABLE sprint ADD COLUMN completedAt TEXT");
   });
 }
 

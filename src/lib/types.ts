@@ -94,6 +94,8 @@ export interface Sprint {
   state: "active" | "future" | "closed";
   startAt: string | null;
   endAt: string | null;
+  /** When the sprint was really completed, which can be before endAt. Null when unknown. */
+  completedAt?: string | null;
 }
 
 export interface DirectoryUser {
