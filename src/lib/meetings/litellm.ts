@@ -44,9 +44,12 @@ const refused = (e: unknown) =>
   (e.status === 200 || e.status === 401 || e.status === 403 || (e.status >= 300 && e.status < 400));
 /** No HTTP answer at all (unreachable, timed out): asking again only makes the wait longer. */
 const noAnswer = (e: unknown) => !(e instanceof SyncError) || e.status === undefined;
-/** Sends with the remembered style first. The other style is tried only when the server refuses this one. */
+/**
+ * Sends with the remembered style first. The other style is tried only when the server refuses this one.
+ * When both are refused, the error is that of the first: the other style is the gateway's, and its answer hides the real reason.
+ */
 async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Promise<T>): Promise<T> {
-  let last: unknown;
+  let refusal: unknown;
   for (const style of styles(a)) {
     try {
       const value = await send(headers(a, style));
@@ -54,10 +57,10 @@ async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Pr
       return value;
     } catch (e) {
       if (!refused(e)) throw e;
-      last = e;
+      refusal ??= e;
     }
   }
-  throw last;
+  throw refusal;
 }
 /** Models that do something else than write. */
 const OTHER = /embed|whisper|transcri|tts|speech|rerank|image|dall-e|moderation/i;

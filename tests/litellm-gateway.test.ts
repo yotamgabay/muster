@@ -9,7 +9,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 // A fake company gateway: LiteLLM sits behind it, reached through a path that carries the real address.
 const PREFIX = "/forward/https://litellm.example.com";
-type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo";
+type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse";
 type Seen = { url: string; key: string | string[] | undefined; auth: string | undefined };
 const dir = mkdtempSync(join(tmpdir(), "muster-litellm-gateway-"));
 const ANSWER = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
@@ -46,6 +46,11 @@ function gateway(req: IncomingMessage, res: ServerResponse) {
   const path = url.slice(PREFIX.length);
   if (mode === "echo") return res.writeHead(500).end(`{"error":"got ${auth ?? ""} and ${xkey ?? ""}"}`);
   if (mode === "noInfo" && path === "/model/info") return res.writeHead(404).end("no such page");
+  // LiteLLM refuses the model for this team; the gateway in front answers Bearer with its own sign-in.
+  if (mode === "refuse" && path === "/v1/chat/completions") {
+    if (xkey === key) return res.writeHead(403).end('{"error":"team may not use this model"}');
+    return res.writeHead(401).end('{"error":"gateway sign-in"}');
+  }
   const allowed =
     mode === "bearer" ? auth === `Bearer ${key}` : mode === "key" ? xkey === key && auth === undefined : xkey === key;
   if (!allowed) return res.writeHead(401).end("{}");
@@ -137,6 +142,31 @@ describe("a server that takes Bearer", () => {
     expect(seen[0]?.auth).toBe(`Bearer ${key}`);
     expect(seen[0]?.key).toBeUndefined();
     expect(await summary()).toEqual(ANSWER);
+  });
+
+  it("falls back to Bearer for a summary, with no list call first", async () => {
+    mode = "bearer";
+    expect(await summary()).toEqual(ANSWER);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]?.key).toBe(key);
+    expect(seen[0]?.auth).toBeUndefined();
+    expect(seen[1]?.auth).toBe(`Bearer ${key}`);
+    expect(seen[1]?.key).toBeUndefined();
+    seen = [];
+    expect(await summary()).toEqual(ANSWER);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.auth).toBe(`Bearer ${key}`);
+  });
+});
+
+describe("a refused chat request", () => {
+  it("shows LiteLLM's refusal, not the gateway's answer to Bearer", async () => {
+    mode = "refuse";
+    const r = await check.checkLlmModel(form({ model: "team/chat" }));
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("team may not use this model");
+    expect(r.message).toContain("Status: 403");
+    expect(r.message).not.toContain("gateway sign-in");
   });
 });
 
