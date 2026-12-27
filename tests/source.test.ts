@@ -203,6 +203,49 @@ it("puts no space between a panel title and its source mark", () => {
   expect(both).not.toMatch(/\s(<span class="whitespace-nowrap">)?\u2060?<svg role="img" aria-label="From /);
 });
 
+const classesOf = (tag: string) => (tag.match(/class="([^"]*)"/)?.[1] ?? "").split(" ");
+
+it("lines the three trend panels up on shared rows at desktop width, with the sample count", () => {
+  const html = renderToStaticMarkup(
+    createElement(Trends, {
+      points: [point({ pace: 1, task: 2, review: 3 })],
+      name: "Team",
+      counts: { review: "Median of 7 in the last 4 weeks" },
+    }),
+  );
+  const outer = classesOf(html.match(/<div[^>]*>/)?.[0] ?? "");
+  expect(outer).toEqual(expect.arrayContaining(["md:grid-cols-3", "md:gap-y-0"]));
+  const sections = html.match(/<section[^>]*>/g) ?? [];
+  expect(sections).toHaveLength(3);
+  for (const s of sections) {
+    const panel = classesOf(s);
+    expect(panel).toEqual(expect.arrayContaining(["md:row-span-3", "md:grid", "md:grid-rows-subgrid", "md:gap-y-0"]));
+  }
+  expect(html).toContain("Median of 7 in the last 4 weeks");
+});
+
+it("gives each trend panel a title block and two blocks, with or without data", () => {
+  for (const points of [[point()], [point({ pace: 1, task: 2, review: 3 })]]) {
+    const html = renderToStaticMarkup(createElement(Trends, { points, name: "Team" }));
+    const parts = html.split("<section").slice(1);
+    expect(parts).toHaveLength(3);
+    for (const part of parts) {
+      const body = part.split("</section>")[0];
+      // Count direct child <div>s by tracking depth; the panel's own header and its two blocks.
+      let depth = 0;
+      let children = 0;
+      for (const tag of body.matchAll(/<div\b|<\/div>/g)) {
+        if (tag[0] === "</div>") depth--;
+        else {
+          if (depth === 0) children++;
+          depth++;
+        }
+      }
+      expect(children).toBe(3);
+    }
+  }
+});
+
 it("carries a source on each conversation starter, and none on the vacation prompt", () => {
   const s = base({
     issues: [issue("A-1", { status: "Done", statusCategory: "done", assigneeId: "j1", resolvedAt: at(6, 17) })],
