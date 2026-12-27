@@ -107,6 +107,9 @@ const render = async (id: number) => {
 /** The Reviews panel of the person page, and one of its rows by label. */
 const reviewsPanel = (html: string) => html.split("<section").find((x) => x.includes("Time to close")) ?? "";
 const row = (panel: string, label: string) => panel.split("<li ").find((x) => x.includes(label)) ?? "";
+/** The First review row of Time taken, inside All statistics. */
+const firstTimeRow = (html: string) =>
+  (html.split("<li ").find((x) => x.includes("First review")) ?? "").split("</li>")[0];
 
 describe("person page: first review when pull requests are unread", () => {
   it("says there is no review data when this person's merged pull requests have no activity", async () => {
@@ -116,21 +119,24 @@ describe("person page: first review when pull requests are unread", () => {
     expect(html).not.toContain("None reviewed");
   });
 
-  it("keeps None reviewed when this person's pull requests were read and nobody reviewed them", async () => {
+  it("shows only a dash for First review when this person's pull requests were read and nobody reviewed them", async () => {
     db.saveGithub({ pulls: [pull(1, "ana"), pull(2, "ben")], users: [], activity: [read(1), read(2)] });
     const html = await render(ana);
-    expect(html).toContain("None reviewed");
+    const first = firstTimeRow(html);
+    expect(first).toContain("–");
+    expect(first).not.toContain("None reviewed");
     expect(html).not.toContain("No review data");
     expect(html).not.toContain("no review data for");
   });
 
   it("says how many merged pull requests are unread when only some were read", async () => {
-    db.saveGithub({ pulls: [pull(1, "ana"), pull(3, "ana")], users: [], activity: [read(1)] });
+    const reviewed = { ...read(1), reviews: [{ author: "ben", state: "commented" as const, at: at(13) }] };
+    db.saveGithub({ pulls: [pull(1, "ana"), pull(3, "ana")], users: [], activity: [reviewed] });
     const html = await render(ana);
-    expect(html).toContain("None reviewed, no review data for 1 of 2");
+    expect(html).toContain("Only 1 reviewed, no review data for 1 of 2");
   });
 
-  it("says there is no review data when this member has no GitHub login, even though others were reviewed", async () => {
+  it("shows only a dash for First review when this member has no GitHub login, even though others were reviewed", async () => {
     const cy = db.saveMember({
       name: "Cy",
       role: "",
@@ -142,8 +148,30 @@ describe("person page: first review when pull requests are unread", () => {
     });
     db.saveGithub({ pulls: [pull(2, "ben")], users: [], activity: [read(2)] });
     const html = await render(cy);
-    expect(html).toContain("No review data");
-    expect(html).not.toContain("None reviewed");
+    const first = firstTimeRow(html);
+    expect(first).toContain("–");
+    expect(first).not.toContain("85% within");
+    expect(first).not.toContain("Team median");
+    expect(first).not.toContain("No review data");
+    expect(first).not.toContain("None reviewed");
+  });
+
+  it("shows only a dash under Median pull request size when there is no GitHub data", async () => {
+    const cy = db.saveMember({
+      name: "Dee",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    db.saveGithub({ pulls: [pull(2, "ben")], users: [], activity: [read(2)] });
+    const html = await render(cy);
+    const size = html.split("Median pull request size")[1]?.split("</div>")[0] ?? "";
+    expect(size).toContain("–");
+    expect(size).not.toContain("Team median");
+    expect(size).not.toContain("lines changed");
   });
 
   it("says no review data in the Reviews panel, not None closed, when all of this person's pull requests are unread", async () => {

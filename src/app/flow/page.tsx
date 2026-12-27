@@ -8,7 +8,7 @@ import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components
 import { formatDay, formatDays } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats, sizing, weeklyTrend, withoutPoints } from "@/lib/metrics";
-import { finishedIn, lastDays, nText, parseDays, partialNote, type Search } from "./shared";
+import { finishedIn, lastDays, parseDays, partialNote, type Search } from "./shared";
 
 export const metadata: Metadata = { title: "Delivery times" };
 
@@ -173,12 +173,12 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                         <dd className="text-lg font-medium">{formatDays(st.cycle.median)}</dd>
                       </div>
                     </dl>
-                    <p className="flex flex-wrap items-center gap-2 text-sm text-dim">
-                      85% ≤ {formatDays(st.cycle.p85)} · {st.cycle.n === 0 ? nText(0) : `${st.cycle.n} finished`}
-                      {st.cycle.n > 0 && st.cycle.n < 5 && (
-                        <Chip title={`Only ${st.cycle.n}, too few to judge`}>Too few</Chip>
-                      )}
-                    </p>
+                    {st.cycle.n > 0 && (
+                      <p className="flex flex-wrap items-center gap-2 text-sm text-dim">
+                        85% ≤ {formatDays(st.cycle.p85)} · {st.cycle.n} finished
+                        {st.cycle.n < 5 && <Chip title={`Only ${st.cycle.n}, too few to judge`}>Too few</Chip>}
+                      </p>
+                    )}
                   </div>
                 </li>
               );

@@ -91,10 +91,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
-  // No GitHub login, nothing read at all, or this person's merged pull requests are all unread: either way there is no review data.
-  const noReviewData = !member.githubLogin || activity.length === 0 || (me.mergedPulls > 0 && me.readPulls === 0);
   const unread = me.mergedPulls - me.readPulls;
-  const unreadNote = unread > 0 && !noReviewData ? `, no review data for ${unread} of ${me.mergedPulls}` : "";
+  const unreadNote = unread > 0 ? `, no review data for ${unread} of ${me.mergedPulls}` : "";
   const durations: { label: string; d: Dist; team: number | null; from: From }[] = (
     [
       ["Dev time", "devDays", me.dev, reviewFrom(teamDone, "devDays")],
@@ -237,28 +235,23 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             <SourceMark from={x.from} />
                           </span>
                           <span className="text-3xl font-medium tabular-nums">{formatDays(x.d.median)}</span>
-                          <span className="col-span-2 text-sm text-dim">
-                            85% within {formatDays(x.d.p85)},{" "}
-                            {x.d.n < 5 ? (
-                              <strong className="font-medium text-ink">
-                                {x.label === "First review" && noReviewData ? (
-                                  "No review data"
-                                ) : (
-                                  <>
-                                    {x.d.n === 0 ? "None" : `Only ${x.d.n}`}{" "}
-                                    {x.label === "First review" ? "reviewed" : "finished"}
-                                  </>
-                                )}
-                                {x.label === "First review" && unreadNote}
-                              </strong>
-                            ) : (
-                              <>
-                                {nText(x.d.n)}
-                                {x.label === "First review" && unreadNote}
-                              </>
-                            )}
-                            . Team median {formatDays(x.team)}.
-                          </span>
+                          {x.d.n > 0 && (
+                            <span className="col-span-2 text-sm text-dim">
+                              85% within {formatDays(x.d.p85)},{" "}
+                              {x.d.n < 5 ? (
+                                <strong className="font-medium text-ink">
+                                  Only {x.d.n} {x.label === "First review" ? "reviewed" : "finished"}
+                                  {x.label === "First review" && unreadNote}
+                                </strong>
+                              ) : (
+                                <>
+                                  {nText(x.d.n)}
+                                  {x.label === "First review" && unreadNote}
+                                </>
+                              )}
+                              . Team median {formatDays(x.team)}.
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -274,17 +267,19 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             <SourceMark from={from} />
                           </dt>
                           <dd className="text-3xl font-medium tabular-nums">{value}</dd>
-                          <dd className="col-span-2 text-sm text-dim">
-                            Team median {team}
-                            {unit && `, ${unit}`}
-                            {from === "jira"
-                              ? me.doneIssues === 0
-                                ? ". None finished"
-                                : me.doneIssues < 5
-                                  ? `. Only ${me.doneIssues} finished`
-                                  : ""
-                              : ""}
-                          </dd>
+                          {value !== "–" && (
+                            <dd className="col-span-2 text-sm text-dim">
+                              Team median {team}
+                              {unit && `, ${unit}`}
+                              {from === "jira"
+                                ? me.doneIssues === 0
+                                  ? ". None finished"
+                                  : me.doneIssues < 5
+                                    ? `. Only ${me.doneIssues} finished`
+                                    : ""
+                                : ""}
+                            </dd>
+                          )}
                         </div>
                       ))}
                     </dl>
