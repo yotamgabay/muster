@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/ask/route";
 import { AskAnswer, noteSentence, notesOf } from "@/components/ask-answer";
+import { periodLabel } from "@/components/ask-panel";
 import { type Answer, type AnswerData, type Item as AskItem, parseQuery, VIEWS, type View, WHATS } from "@/lib/ask";
 import {
   type Chips,
@@ -355,6 +356,18 @@ describe("sentences the lead asks, with a fixed day", () => {
       "what is Ana Levi's longest task since 1 Sep",
     );
     expect(notUnderstood("the longest task ever", people, [], TODAY).suggestion).toBe("what is the longest task");
+  });
+
+  it("reads a one-day period as one date, on the chip and in the suggestion", () => {
+    const people = members.map((m) => ({ id: m.id, name: m.name }));
+    expect(periodLabel({ from: "2026-12-26", to: "2026-12-26" })).toBe("26 Dec");
+    expect(periodLabel({ from: "2026-12-01", to: "2026-12-27" })).toBe("1–27 Dec");
+    const out = notUnderstood("Ana reviews yesterday", people, [], TODAY);
+    expect(out.suggestion).toBe("what did Ana Levi do on 26 Dec");
+    expect(asks(out.suggestion)).toMatchObject({
+      kind: "ask",
+      chips: { period: { from: "2026-12-26", to: "2026-12-26" } },
+    });
   });
 
   it("reads the Hebrew range of a sentence with a name, in its usual wording", () => {

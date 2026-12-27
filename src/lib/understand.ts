@@ -302,6 +302,7 @@ const PRESET_WORDS: Record<string, string> = {
 };
 function periodWords(period: Period): string {
   if (typeof period === "string") return PRESET_WORDS[period] ?? "";
+  if (period.from === period.to) return `on ${dayShort(period.from)}`;
   return period.to === null
     ? `since ${dayShort(period.from)}`
     : `from ${dayShort(period.from)} to ${dayShort(period.to)}`;

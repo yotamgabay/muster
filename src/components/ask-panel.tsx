@@ -65,9 +65,10 @@ const PERIOD_LABEL: Record<Preset, string> = {
   sprint: "Sprint so far",
 };
 /** A period's chip text: the preset's name, or its days ("1 Sep – now", "1–31 Oct"). */
-function periodLabel(period: Period): string {
+export function periodLabel(period: Period): string {
   if (typeof period === "string") return PERIOD_LABEL[period];
   if (period.to === null) return `${formatDay(period.from)} – now`;
+  if (period.from === period.to) return formatDay(period.from);
   const sameMonth = period.from.slice(0, 7) === period.to.slice(0, 7);
   if (sameMonth) return `${formatDay(period.from, { day: "numeric" })}–${formatDay(period.to)}`;
   return `${formatDay(period.from)} – ${formatDay(period.to)}`;

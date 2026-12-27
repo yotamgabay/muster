@@ -163,6 +163,14 @@ const RULES: Rule[] = [
   },
   // "since X", "from X": from X until now.
   { re: new RegExp(`\\b(?:from|since)\\s+(${DATE_EN})`, "u"), build: (m, t) => span(g(m, 1), null, t) },
+  // "on 26 Dec", "on 26.12": one day. A month alone is not a day, so that moves on to the next rule.
+  {
+    re: new RegExp(`\\bon\\s+(${DATE_EN})`, "u"),
+    build: (m, t) => {
+      const mo = momentOf(g(m, 1), t);
+      return mo === null || mo.d === null ? null : span(g(m, 1), g(m, 1), t);
+    },
+  },
   // Hebrew: "מ-1 בספטמבר עד היום", "מאז ספטמבר", "מ-1 בספטמבר".
   {
     re: new RegExp(`(?<!\\p{L})(?:מאז|מ-?)\\s*(${DATE_HE})\\s+ו?עד\\s+(היום|עכשיו|${DATE_HE})(?!\\p{L})`, "u"),
