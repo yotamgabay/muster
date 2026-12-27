@@ -277,6 +277,7 @@ describe("review periods", () => {
       end: "2026-01-15",
       before: { start: "2025-12-24", end: "2026-01-06", sprint: "S1" },
       comparable: true,
+      partial: false,
     });
   });
 
@@ -306,6 +307,7 @@ describe("review periods", () => {
         end: "2026-01-20",
         before: { start: "2025-11-22", end: "2025-12-21", sprint: null },
         comparable: true,
+        partial: false,
       });
     }
   });
@@ -325,6 +327,20 @@ describe("review periods", () => {
   it("is not comparable when the earlier period starts before the history kept", () => {
     const short = snap({ sprints: [], settings: { ...snap().settings, historyDays: 30 } });
     expect(reviewPeriods(short, NOW).comparable).toBe(false);
+  });
+
+  it("is partial when the current period starts before the history kept", () => {
+    const longSprint = sprintAt(5, "Long", noon(2025, 11, 11), noon(2026, 0, 19));
+    const settings = { ...snap().settings, historyDays: 30 };
+    const periods = reviewPeriods(snap({ sprints: [longSprint], settings }), NOW);
+    expect(periods).toMatchObject({ start: "2025-12-11", end: "2026-01-19", comparable: false, partial: true });
+  });
+
+  it("is not partial when the current period starts on the oldest day kept", () => {
+    const oldestDay = sprintAt(5, "Oldest", noon(2025, 11, 22), noon(2026, 0, 19));
+    const settings = { ...snap().settings, historyDays: 30 };
+    const periods = reviewPeriods(snap({ sprints: [oldestDay], settings }), NOW);
+    expect(periods).toMatchObject({ start: "2025-12-22", partial: false });
   });
 });
 
