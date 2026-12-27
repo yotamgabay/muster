@@ -55,14 +55,14 @@ function Columns({
   format,
   color,
   height,
-  what,
+  describe,
 }: {
   points: WeekPoint[];
   value: (p: WeekPoint) => number | null;
   format: (n: number) => string;
   color: string;
   height: string;
-  what: string;
+  describe: (p: WeekPoint) => string;
 }) {
   const max = Math.max(0, ...points.map((p) => value(p) ?? 0));
   const every = Math.ceil(points.length / 6);
@@ -70,7 +70,7 @@ function Columns({
     <ol className="flex items-stretch gap-0.5 sm:gap-1">
       {points.map((p, i) => {
         const v = value(p);
-        const text = `Week of ${formatDay(p.weekStart)}: ${v === null ? `no finished work` : `${format(v)} ${what}`}, ${p.issues} finished`;
+        const text = `Week of ${formatDay(p.weekStart)}: ${describe(p)}`;
         // Centred when every column is labelled; otherwise right-aligned, except the first, which stays inside the left edge.
         const dateAlign = every === 1 ? "left-1/2 -translate-x-1/2" : i === 0 ? "left-0" : "right-0";
         return (
@@ -116,7 +116,11 @@ export function WeeklyTrend({ points, unit }: { points: WeekPoint[]; unit: Unit 
           format={(n) => String(oneDecimal(n))}
           color="bg-brand"
           height="h-32"
-          what={words}
+          describe={(p) =>
+            unit === "tickets"
+              ? `${amount(p.issues, unit)} finished`
+              : `${amount(p.points, unit)}, ${p.issues} finished`
+          }
         />
       </div>
       <div>
@@ -130,7 +134,9 @@ export function WeeklyTrend({ points, unit }: { points: WeekPoint[]; unit: Unit 
           format={(n) => n.toFixed(1)}
           color="bg-dim"
           height="h-20"
-          what="days median cycle"
+          describe={(p) =>
+            `${p.medianCycle === null ? "no finished work" : `${p.medianCycle.toFixed(1)} days median cycle`}, ${p.issues} finished`
+          }
         />
       </div>
     </div>
