@@ -14,6 +14,10 @@ export function useTeam(): string[] {
   return useContext(ShellContext).team;
 }
 
+export function useDemo(): boolean {
+  return useContext(ShellContext).demo;
+}
+
 /** Below the page header on every page, on the sample team only. */
 export function DemoNotice() {
   const { demo } = useContext(ShellContext);

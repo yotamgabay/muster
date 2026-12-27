@@ -49,6 +49,11 @@ describe("paletteItems", () => {
     expect(items.some((i) => i.label === "New recording")).toBe(false);
   });
 
+  it("sends a recording on the sample team to Settings, since it is in your own data", () => {
+    const item = paletteItems([], [], 42, [], true).find((i) => i.label === "Go to recording");
+    expect(item).toMatchObject({ href: "/settings", hint: "Switch to your own data to stop" });
+  });
+
   it("still offers the actions and pages with no members or meetings", () => {
     const items = paletteItems([], [], 0);
     expect(items.map((i) => i.label)).toContain("Start standup");

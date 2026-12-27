@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
+import { useDemo } from "@/components/shell-context";
 import { inputClass } from "@/components/ui";
 import { filterItems, type Item, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
 import type { Ticket } from "@/lib/tickets";
@@ -22,13 +23,14 @@ export function Palette({
 }) {
   const router = useRouter();
   const { id: recordingId } = useRecorder();
+  const demo = useDemo();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const base = useId();
   const items = useMemo(
-    () => paletteItems(members, meetings, recordingId, tickets),
-    [members, meetings, recordingId, tickets],
+    () => paletteItems(members, meetings, recordingId, tickets, demo),
+    [members, meetings, recordingId, tickets, demo],
   );
   const shown = filterItems(items, query);
 
