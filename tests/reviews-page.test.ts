@@ -443,4 +443,23 @@ describe("Reviews page with sample data", () => {
     const html = await render("90");
     expect(html).toMatch(/<a href="[^"]*" target="_blank" rel="noreferrer"[^>]*>ORB-\d+<\/a>/);
   });
+
+  it("gives the review grid and the size chart a full row on wide screens", async () => {
+    const html = await render("90");
+    const sections = html.split("<section").slice(1);
+    for (const heading of ["Who reviews whose work?", "Are big pull requests slow?"]) {
+      const piece = sections.find((s) => s.includes(heading));
+      expect(piece).toBeDefined();
+      expect(piece?.slice(0, piece.indexOf(">"))).toContain("xl:col-span-2");
+    }
+  });
+
+  it("lets column headings of the review grid wrap, except Author and the row names", async () => {
+    const html = await render("90");
+    const table = html.split("<table").find((t) => t.includes(">Author</th>")) ?? "";
+    const colHeads = [...table.matchAll(/<th [^>]*scope="col"[^>]*>/g)].map((m) => m[0]);
+    expect(colHeads.length).toBeGreaterThan(1);
+    expect(colHeads.slice(1).some((t) => t.includes("whitespace-nowrap"))).toBe(false);
+    expect(html).toContain('<th scope="row" class="whitespace-nowrap');
+  });
 });

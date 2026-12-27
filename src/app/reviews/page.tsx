@@ -222,6 +222,7 @@ export default async function ReviewsPage({
             </>
           }
           note="Distinct pull requests, by author and reviewer. Self-reviews are not counted."
+          className="xl:col-span-2"
         >
           {page.grid.authors.length ? (
             <ReviewGridTable grid={page.grid} />
@@ -238,6 +239,7 @@ export default async function ReviewsPage({
             </>
           }
           note="Median working time from ready to merge, by size of the change."
+          className="xl:col-span-2"
         >
           <SizesChart page={page} />
         </Panel>
