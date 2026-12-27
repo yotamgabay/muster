@@ -161,18 +161,18 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                   <div className="grid gap-1 tabular-nums">
                     <dl className="flex flex-wrap gap-x-5 gap-y-1">
                       <div>
-                        <dt className="flex items-center gap-1.5 text-xs text-dim">
+                        <dt className="sr-only">Dev</dt>
+                        <dd className="flex items-center gap-1.5 text-lg font-medium">
                           <span aria-hidden className="size-2.5 rounded-sm bg-brand" />
-                          Dev
-                        </dt>
-                        <dd className="text-lg font-medium">{formatDays(st.dev.median)}</dd>
+                          {formatDays(st.dev.median)}
+                        </dd>
                       </div>
                       <div>
-                        <dt className="flex items-center gap-1.5 text-xs text-dim">
+                        <dt className="sr-only">Review</dt>
+                        <dd className="flex items-center gap-1.5 text-lg font-medium">
                           <span aria-hidden className="size-2.5 rounded-sm bg-review" />
-                          Review
-                        </dt>
-                        <dd className="text-lg font-medium">{formatDays(st.review.median)}</dd>
+                          {formatDays(st.review.median)}
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-xs text-dim">Total</dt>
@@ -180,7 +180,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                       </div>
                     </dl>
                     <p className="flex flex-wrap items-center gap-2 text-sm text-dim">
-                      85% ≤ {formatDays(st.cycle.p85)} · {nText(st.cycle.n)}
+                      85% ≤ {formatDays(st.cycle.p85)} · {st.cycle.n === 0 ? nText(0) : `${st.cycle.n} finished`}
                       {st.cycle.n > 0 && st.cycle.n < 5 && (
                         <Chip title={`Only ${st.cycle.n}, too few to judge`}>Too few</Chip>
                       )}

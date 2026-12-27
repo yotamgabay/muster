@@ -381,13 +381,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
             >
               {me.cycle.median !== null && (
                 <>
-                  <div className="flex flex-wrap gap-x-10 gap-y-4">
+                  <div className="grid gap-3 sm:grid-cols-3">
                     <Figure value={formatDays(me.cycle.median)} label="usual" />
                     <Figure value={formatDays(me.review.median)} label="in review" />
                     <Figure value={formatDays(median(teamDone.map((f) => f.cycleDays)))} label="team" />
                   </div>
                   <p className="mt-4 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
-                    Last {days} days · {nText(me.cycle.n)}
+                    Last {days} days · {me.cycle.n === 0 ? nText(0) : `${me.cycle.n} finished`}
                     {me.cycle.n < 5 && <Chip title={`Only ${me.cycle.n}, too few to judge`}>Too few</Chip>}
                   </p>
                   <Bar

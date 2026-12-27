@@ -162,7 +162,7 @@ export function Info({ label = "How this is measured", children }: { label?: str
 /** A small grey label: a chip for a state or a small sample. */
 export function Chip({ children, title }: { children: ReactNode; title?: string }) {
   return (
-    <span title={title} className="rounded-full bg-sunk px-2 py-0.5 text-xs font-medium text-ink">
+    <span title={title} className="rounded-full border border-line bg-sunk px-2 py-0.5 text-xs font-medium text-ink">
       {children}
     </span>
   );
@@ -179,8 +179,8 @@ export function Note({ label, children }: { label: string; children: ReactNode }
 /** One big figure with its name under it. */
 export function Figure({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <div className="grid content-start gap-1">
-      <p className="text-4xl font-medium tabular-nums">{value}</p>
+    <div className="grid content-start gap-1 rounded-lg bg-sunk p-3">
+      <p className="text-3xl font-medium tabular-nums">{value}</p>
       <p className="text-sm text-dim">{label}</p>
     </div>
   );

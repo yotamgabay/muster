@@ -42,9 +42,12 @@ function closeExtra(now: ReviewTotals): string | undefined {
   if (now.closed === 0 || now.checksKnown >= now.closed) return undefined;
   return `Check results known for ${now.checksKnown} of ${now.closed}`;
 }
-/** Average hours from ready to closed; null unless every closed pull request has its check result known. */
-const closeAverage = (r: ReviewTotals) =>
-  r.closed === 0 || r.checksKnown < r.closed ? null : (r.hours.reviewer + r.hours.author + r.hours.checks) / r.closed;
+/** The arrow for one part in days, compared to one decimal; null when either side is missing. */
+function dayArrow(now: number | null, before: number | null): string | null {
+  if (now === null || before === null) return null;
+  const diff = Math.round(now * 10) - Math.round(before * 10);
+  return diff > 0 ? "▲" : diff < 0 ? "▼" : "＝";
+}
 const prs = (n: number) => `${n} PR${n === 1 ? "" : "s"}`;
 
 function earlierLabel(p: ReviewPeriods): string {
@@ -147,10 +150,21 @@ export function ReviewPanel({
     .filter(Boolean)
     .join(". ");
   const parts = [
-    ["Waiting for reviewer", perPull(now.hours.reviewer, closed)],
-    ["Waiting for author", perPull(now.hours.author, closed)],
-    ["Failing checks", checksPerPull(now)],
+    [
+      "Waiting for reviewer",
+      perPull(now.hours.reviewer, closed),
+      before && perPull(before.hours.reviewer, before.closed),
+    ],
+    ["Waiting for author", perPull(now.hours.author, closed), before && perPull(before.hours.author, before.closed)],
+    ["Failing checks", checksPerPull(now), before && checksPerPull(before)],
   ] as const;
+  // Hours to the earlier period's median: a figure that rounds the same to words reads as "＝".
+  const responseMedian = pair((r) => r.response.median);
+  const sameHours =
+    responseMedian !== null &&
+    responseMedian[0] !== null &&
+    responseMedian[1] !== null &&
+    formatHours(responseMedian[0]) === formatHours(responseMedian[1]);
 
   return (
     <Panel
@@ -191,7 +205,7 @@ export function ReviewPanel({
           what={
             answered === 0 ? "No requests answered" : `From a review request to the first review, ${answered} answered`
           }
-          trend={pair((r) => r.response.median)}
+          trend={sameHours ? [0, 0] : responseMedian}
           earlier={e((r) =>
             r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
           )}
@@ -231,19 +245,25 @@ export function ReviewPanel({
         />
         <Row
           label="Time to close (average)"
-          sample={closed === 0 ? undefined : prs(closed)}
+          sample={closed === 0 ? "None closed" : prs(closed)}
           thin={few(closed)}
           what={closeWhat}
-          trend={pair(closeAverage)}
           earlier={e((r) => (r.closed === 0 ? "no data" : timeText(r)))}
           wide
         >
           {closed > 0 && (
             <dl className="mt-2 grid gap-3 sm:grid-cols-3">
-              {parts.map(([name, days]) => (
+              {parts.map(([name, days, earlierDays]) => (
                 <div key={name}>
                   <dt className="text-sm text-dim">{name}</dt>
-                  <dd className="text-2xl font-medium tabular-nums">{formatDays(days)}</dd>
+                  <dd className="text-2xl font-medium tabular-nums">
+                    {formatDays(days)}
+                    {dayArrow(days, earlierDays) && (
+                      <span aria-hidden className="ml-2 text-lg text-dim">
+                        {dayArrow(days, earlierDays)}
+                      </span>
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -252,7 +272,7 @@ export function ReviewPanel({
         <Row
           label="Rounds of changes requested"
           value={String(now.rounds)}
-          sample={closed === 0 ? undefined : prs(closed)}
+          sample={closed === 0 ? "None closed" : prs(closed)}
           thin={few(closed)}
           what={
             closed === 0

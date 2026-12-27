@@ -176,7 +176,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         {missing}
         {hasHistory && sel.sprintId !== null && (
           <Panel>
-            <div className="mb-5 flex flex-wrap gap-x-10 gap-y-4">
+            <div className="mb-5 grid gap-3 sm:grid-cols-3">
               <Figure value={amount(load, unit)} label={running ? "left" : "planned"} />
               <Figure value={amount(plan.likely, unit)} label="usually" />
               {plan.unassigned > 0 && <Figure value={amount(plan.unassigned, unit)} label="unassigned" />}
