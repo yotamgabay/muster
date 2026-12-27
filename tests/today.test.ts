@@ -188,10 +188,19 @@ it("gives the review time with how many reviews it rests on, and nothing with no
 it("keeps the Today page's words and layout hooks in its source", () => {
   const source = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
   const parts = source + readFileSync(new URL("../src/app/today.tsx", import.meta.url), "utf8");
-  for (const text of ["Record meeting", "/meetings?new=1", "Needs attention", "Away soon"]) {
+  for (const text of ["Record meeting", "/meetings?new=1", "Needs attention"]) {
     expect(parts).toContain(text);
   }
+  expect(parts).not.toContain("Away soon");
   expect(source).not.toContain("h-28");
+});
+
+it("keeps Today's right column to the sprint panel, with the burndown folded and no away list or typical ticket", () => {
+  const source = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+  expect(source).not.toContain("Away soon");
+  expect(source).not.toContain("Typical ticket");
+  expect(source).toContain("needsYou(s, null");
+  expect(source).toMatch(/<details className="mt-3">\s*<summary[^>]*>Burndown<\/summary>[\s\S]*<Burndown/);
 });
 
 const task = (over: Partial<ActiveFlow> = {}): ActiveFlow => ({
@@ -231,10 +240,132 @@ it("draws the time-on-task bar in the review colour only when over", () => {
   expect(fine).toContain("The tick: 85%");
 });
 
-it("shows only the first two columns, and no task, without Jira", () => {
+it("shows only the Person column without Jira", () => {
   const html = renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: false }));
-  expect(html).toContain("Where");
+  expect(html).toContain("Person</th>");
+  expect(html).not.toContain("Where");
   expect(html).not.toContain("Time on it");
+  expect(html).not.toContain("Ticket");
+});
+
+it("has Person, Ticket and Time columns only, with the summary only in the key's title", () => {
+  const html = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ task: task() })], work: true }));
+  expect(html).toContain("Person</th>");
+  expect(html).toContain("Ticket");
+  expect(html).toContain("Time on it</th>");
+  expect(html).not.toContain("Where</th>");
+  expect(html).not.toContain("Title</th>");
+  expect(html).toContain('title="Thing"');
+  expect(html).not.toContain("min-w-[680px]");
+});
+
+it("shows where each person is as a badge on the avatar, with the label for leave", () => {
+  const vacation = renderToStaticMarkup(
+    createElement(TeamTable, { rows: [row({ status: "vacation" })], work: false }),
+  );
+  expect(vacation).toContain('aria-label="Vacation"');
+  expect(vacation).toContain(">Vacation</span>");
+  const office = renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: false }));
+  expect(office).toContain('aria-label="Office"');
+  expect(office).not.toContain(">Office</span>");
+  const unmarked = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ status: null })], work: false }));
+  expect(unmarked).toContain('aria-label="Not marked"');
+  const off = renderToStaticMarkup(createElement(TeamTable, { rows: [row({ status: null })], work: false, where: false }));
+  expect(off).not.toContain("Not marked");
+  expect(off).not.toContain('role="img"');
+});
+
+it("says No ticket for a person with nothing under way, and the group headers span the columns that are left", () => {
+  const none = renderToStaticMarkup(createElement(TeamTable, { rows: [row()], work: true }));
+  expect(none).toContain("No ticket");
+  expect(none).toContain('colSpan="2"');
+  const rows = [row({ task: task(), usual: 4, n: 12 })];
+  const groups = [{ name: "Web", members: [member(1, "Ana Lee")], here: 0, total: 1, title: "Web: 1 person" }];
+  const off = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: true, where: false }));
+  expect(off).not.toContain("Not marked");
+  expect(off).toContain("Ana Lee");
+  expect(off).toContain("A-1");
+  expect(off).toContain('colSpan="3"');
+  const plain = renderToStaticMarkup(createElement(TeamTable, { rows, groups, work: false, where: false }));
+  expect(plain).toContain('colSpan="1"');
+  expect(plain).not.toContain("Time on it");
+});
+
+it("shows a blocked item as one line: initials, name, chip, days and an arrow, not its sentence", () => {
+  const item: Attention = {
+    kind: "blocked",
+    title: "A-1 Thing",
+    detail: "Blocked for 2 days.",
+    href: "u/A-1",
+    external: true,
+    who: "Ana Lee",
+    days: 2,
+  };
+  const html = renderToStaticMarkup(createElement(AttentionList, { items: [item] }));
+  expect(html).toContain('<span class="sr-only">Ana Lee</span>');
+  expect(html).toContain(">Blocked</span>");
+  expect(html).toContain(">2d</span>");
+  expect(html).toContain('aria-label="Open ticket"');
+  expect(html).not.toContain("Blocked for 2 days.");
+});
+
+it("shows no initials without a person, and no chip for a thin day", () => {
+  const thin: Attention = { kind: "thin", title: "Only 1 of 3 in on Mon", detail: "", href: "/presence" };
+  const html = renderToStaticMarkup(createElement(AttentionList, { items: [thin] }));
+  expect(html).not.toContain("sr-only");
+  expect(html).not.toContain("background-color");
+  expect(html).not.toContain("rounded-md bg-sunk px-2");
+});
+
+it("names the person and the days for blocked, review and slow items, and no one for unassigned or inactive people", () => {
+  const s = base({
+    members: [member(1, "Ana Lee"), member(2, "Bo Ek"), { ...member(3, "Cy Fox"), active: false }],
+    issues: [
+      ...usual(),
+      issue("A-1", { status: "Blocked", assigneeId: "j1" }),
+      issue("A-2", { status: "Blocked", assigneeId: null }),
+      issue("A-3", { status: "Blocked", assigneeId: "j3" }),
+      issue("A-4", { assigneeId: "j1" }),
+    ],
+    transitions: [
+      ...usualMoves,
+      { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
+      { issueKey: "A-2", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-2", at: at(5), from: "In Progress", to: "Blocked" },
+      { issueKey: "A-3", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-3", at: at(5), from: "In Progress", to: "Blocked" },
+      { issueKey: "A-4", at: at(1), from: "To Do", to: "In Progress" },
+    ],
+    pulls: [
+      {
+        id: "a/b#1",
+        repo: "a/b",
+        number: 1,
+        title: "Add login",
+        author: "G1",
+        createdAt: at(5),
+        firstReviewAt: null,
+        mergedAt: null,
+        closedAt: null,
+        additions: 1,
+        deletions: 1,
+        draft: false,
+        issueKey: null,
+        url: "u/pr1",
+      },
+    ],
+  });
+  const items = needsYou(s, null, now);
+  const a1 = items.find((i) => i.title === "A-1 Thing");
+  expect(a1).toMatchObject({ kind: "blocked", who: "Ana Lee", days: 2 });
+  expect(items.find((i) => i.title === "A-2 Thing")?.who).toBeUndefined();
+  expect(items.find((i) => i.title === "A-3 Thing")?.who).toBeUndefined();
+  expect(items.find((i) => i.title === "Add login")).toMatchObject({ kind: "review", who: "Ana Lee" });
+  expect(items.find((i) => i.title === "Add login")?.days).toBeGreaterThan(0);
+  const slow = items.find((i) => i.kind === "slow" && i.title === "A-4 Thing");
+  expect(slow).toMatchObject({ who: "Ana Lee" });
+  expect(slow?.days).toBeGreaterThan(0);
 });
 
 it("unfolds the other tasks in place, with the blocked one marked, and nothing without Jira", () => {

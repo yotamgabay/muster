@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Burndown, LoadBar, TextLink } from "@/components/charts";
 import { SourceMark } from "@/components/source";
-import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
+import { buttonClass, Empty, Info, PageHead, Panel } from "@/components/ui";
 import {
   burndown,
+  type Health,
   headcount,
-  inDays,
   isCount,
   needsYou,
-  plural,
   sprintHealth,
   sprintWords,
   teamGroups,
@@ -18,20 +17,25 @@ import {
   unsaid,
   workItems,
 } from "@/lib/brief";
-import { addDays, dayRange, formatDay, formatDays, toDay, today } from "@/lib/dates";
+import { dayRange, formatDay, toDay, today } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
-import { amount, dist, issueFlows, isWorkingDay, jiraDays, sizing } from "@/lib/metrics";
+import { amount, isWorkingDay, sizing } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
-import { WORKING_STATUSES } from "@/lib/types";
-import { finishedIn, lastDays } from "./flow/shared";
-import { select } from "./planner/select";
 import { CopyButton } from "./standup/copy";
 import { SyncLine } from "./sync-line";
 import { AttentionList, TeamTable } from "./today";
 
 export const metadata: Metadata = { title: "Today" };
+
+/** The sprint's health as a short chip. Unknown health shows none. */
+const HEALTH_CHIP: Record<Health, { word: string; tone: string } | null> = {
+  good: { word: "On track", tone: "" },
+  tight: { word: "Tight", tone: "text-review" },
+  over: { word: "Too much", tone: "text-accent" },
+  unknown: null,
+};
 
 export default function TodayPage() {
   const s = loadSnapshot();
@@ -65,46 +69,14 @@ export default function TodayPage() {
   const health = plan ? sprintHealth(plan) : "unknown";
   const { unit } = sizing(s);
   const sprint = plan && active ? sprintWords(active.name, plan, left, unit) : null;
-  // With nothing but counts, the usual time of one ticket says what a ticket is worth.
-  let typical: { median: number; n: number } | null = null;
-  if (plan && unit === "tickets") {
-    const history = lastDays(jiraDays(s.settings));
-    const cycle = dist(finishedIn(issueFlows(s, clock), history.start, history.end).map((f) => f.cycleDays));
-    if (cycle.median !== null) typical = { median: cycle.median, n: cycle.n };
-  }
   const over = Math.max(0, load - (plan?.likely ?? 0));
 
-  const next = select(s);
-  const all = needsYou(
-    s,
-    hasWork && next.sprintId !== null && next.sprintId !== active?.id
-      ? { name: next.name, plan: planSprint(s, next) }
-      : null,
-  );
+  const all = needsYou(s, null);
   const rows = teamRows(s, clock);
   const items = unsaid(all, rows);
   const sprintBurn = active && hasWork ? burndown(s, active, clock) : null;
   // No projection when the health is unknown or the sprint is overrunning.
   const projecting = plan !== null && health !== "unknown" && !overrunning;
-
-  const until = addDays(now, 14);
-  const away = members
-    .flatMap((m) => {
-      const days = s.presence
-        .filter(
-          (p) =>
-            p.memberId === m.id &&
-            p.day > now &&
-            p.day <= until &&
-            !WORKING_STATUSES.includes(p.status) &&
-            isWorkingDay(s, null, p.day),
-        )
-        .map((p) => p.day)
-        .sort();
-      const from = days[0];
-      return from ? [{ m, from, n: days.length }] : [];
-    })
-    .sort((a, b) => a.from.localeCompare(b.from));
 
   return (
     <>
@@ -140,42 +112,45 @@ export default function TodayPage() {
         </div>
 
         <div className="min-w-0 space-y-4">
-          {plan && sprint ? (
+          {plan && sprint && active ? (
             <Panel
               title={
                 <>
-                  {sprint.title}
+                  {active.name}
                   <SourceMark from="jira" />
                 </>
               }
               actions={<TextLink href="/planner">Plan next</TextLink>}
             >
-              <p>
-                <span className="text-3xl font-semibold tabular-nums">{load}</span>{" "}
-                {amount(load, unit).slice(String(load).length + 1)} left
-              </p>
-              <p className="text-sm text-dim">{left ? plural(left, "working day") : "no working days"} to go</p>
-              {typical && (
-                <p className="text-sm text-dim">
-                  Typical ticket: {formatDays(typical.median)} ({typical.n} finished)
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p>
+                  <span className="text-3xl font-semibold tabular-nums">{load}</span>{" "}
+                  {amount(load, unit).slice(String(load).length + 1)} left
                 </p>
-              )}
+                {HEALTH_CHIP[health] && (
+                  <span className={`rounded-md bg-sunk px-2 text-xs ${HEALTH_CHIP[health].tone}`}>
+                    {HEALTH_CHIP[health].word}
+                  </span>
+                )}
+                {health !== "unknown" && <Info>The team usually finishes about {plan.likely} in that time.</Info>}
+              </div>
+              <p className="text-sm text-dim">{left}d to go</p>
               <div className="mt-3">
                 <LoadBar load={load} likely={plan.likely} high={plan.high} over={health === "over"} unit={unit} />
               </div>
-              {health !== "unknown" && (
-                <p className="mt-3 text-sm">The team usually finishes about {plan.likely} in that time.</p>
-              )}
               {sprintBurn && (
-                <div className="mt-4">
-                  <Burndown
-                    total={sprintBurn.total}
-                    ideal={sprintBurn.ideal}
-                    actual={sprintBurn.actual}
-                    carry={projecting ? over : null}
-                    unit={unit}
-                  />
-                </div>
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-sm font-medium">Burndown</summary>
+                  <div className="mt-3">
+                    <Burndown
+                      total={sprintBurn.total}
+                      ideal={sprintBurn.ideal}
+                      actual={sprintBurn.actual}
+                      carry={projecting ? over : null}
+                      unit={unit}
+                    />
+                  </div>
+                </details>
               )}
             </Panel>
           ) : hasWork ? (
@@ -192,23 +167,6 @@ export default function TodayPage() {
           ) : (
             <Panel title="Connect Jira to see your sprint" note="Presence works without it.">
               <TextLink href="/settings">Open Settings</TextLink>
-            </Panel>
-          )}
-
-          {away.length > 0 && (
-            <Panel title="Away soon">
-              <ul className="divide-y divide-line">
-                {away.map(({ m, from, n }) => (
-                  <li key={m.id} className="py-2">
-                    <Link href={`/presence?month=${from.slice(0, 7)}`} className="font-medium hover:underline">
-                      <bdi>{m.name}</bdi>
-                    </Link>{" "}
-                    <span className="text-sm text-dim">
-                      from {formatDay(from)} for {inDays(n)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
             </Panel>
           )}
         </div>
