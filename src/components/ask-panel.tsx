@@ -1,18 +1,19 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { CopyButton } from "@/app/standup/copy";
-import { AskAnswer } from "@/components/ask-answer";
-import { AskTiles, toggleClass } from "@/components/ask-tiles";
+import { AskAnswer, notesOf } from "@/components/ask-answer";
+import { toggleClass } from "@/components/ask-tiles";
 import { Dialog } from "@/components/dialog";
 import { Explain } from "@/components/explain";
 import { useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
 import { TalkButton } from "@/components/talk-button";
-import { inputClass } from "@/components/ui";
+import { Info, inputClass } from "@/components/ui";
 import type { View } from "@/lib/ask";
 import type { Free } from "@/lib/ask-free";
+import { rowCount } from "@/lib/ask-rows";
 import {
   ASK_EVENT,
   type Chips,
@@ -23,9 +24,9 @@ import {
   type Period,
   type Response,
   TOUR_EVENT,
-  viewsFor,
+  viewChoices,
 } from "@/lib/ask-panel";
-import { asText, filterResponse, followUps, summary, tiles } from "@/lib/ask-summary";
+import { asText, followUps, summary } from "@/lib/ask-summary";
 import { panelMood } from "@/lib/monkey";
 import { type Item, paletteItems } from "@/lib/palette";
 import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
@@ -34,6 +35,16 @@ import { understand } from "@/lib/understand";
 
 const WHAT_LABEL: Record<Chips["what"], string> = {
   work: "Tickets and pull requests",
+  tickets: "Tickets",
+  pulls: "Pull requests",
+  reviews: "Reviews",
+  presence: "Presence",
+  meetings: "Meetings",
+  tasks: "Tasks",
+};
+/** The short name a chip shows. */
+const WHAT_SHORT: Record<Chips["what"], string> = {
+  work: "Work",
   tickets: "Tickets",
   pulls: "Pull requests",
   reviews: "Reviews",
@@ -65,18 +76,19 @@ const VIEW_LABEL: Record<View, string> = {
 const WHATS: Chips["what"][] = ["work", "tickets", "pulls", "reviews", "presence", "meetings", "tasks"];
 const PERIODS = Object.keys(PERIOD_LABEL) as Period[];
 
-const selectClass = "min-h-9 rounded-md border border-line bg-panel px-2 text-sm";
 /** How long Shlomi talks after an answer arrives. */
 const TALK_MS = 2400;
+const MENU_ITEM =
+  "block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-sunk aria-pressed:font-semibold disabled:text-dim";
+const SMALL_BUTTON = "grid size-8 shrink-0 place-items-center rounded-md border border-line bg-panel hover:border-ink";
 
-/** The tile and the open row. They belong to one question (`scope`), so a new question leaves them behind. */
+/** The row a press named. It belongs to one question (`scope`), so a new question leaves it behind. */
 interface Picked {
   scope: string;
-  tile: string | null;
   /** The row a press named. A press makes a new object, so a press opens that row again after the lead closed it. */
   named: { id: string } | null;
 }
-const NO_PICK: Picked = { scope: "", tile: null, named: null };
+const NO_PICK: Picked = { scope: "", named: null };
 
 type Load =
   | { status: "loading" }
@@ -98,9 +110,89 @@ const CANNOT =
   "I can't show that. I can show tickets, pull requests, reviews, presence, meetings or tasks, for the team or people on it, for today, the last 5 or 10 working days, 30 or 90 days, or the sprint. I can't change data.";
 const TICKET_KEY = /^[a-z][a-z0-9]*-\d+$/i;
 
+/** The icon of a view: list, two columns, a day line, bars. */
+function ViewIcon({ view }: { view: View }) {
+  const props = {
+    "aria-hidden": "true" as const,
+    viewBox: "0 0 24 24",
+    className: "size-4",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  if (view === "list") {
+    return (
+      <svg {...props}>
+        <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+      </svg>
+    );
+  }
+  if (view === "sideBySide") {
+    return (
+      <svg {...props}>
+        <rect x="3" y="4" width="8" height="16" rx="1" />
+        <rect x="13" y="4" width="8" height="16" rx="1" />
+      </svg>
+    );
+  }
+  if (view === "timeline") {
+    return (
+      <svg {...props}>
+        <path d="M6 3v18M10 7h10M10 17h10" />
+        <path d="M6 7h.01M6 17h.01" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...props}>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </svg>
+  );
+}
+
 /**
- * Ask Shlomi: a text box and changeable chips. The answer comes from /api/ask (read only) and says where each part
- * comes from. Opens on ASK_EVENT. Nothing here changes data; a new recording is only set up, and nothing records
+ * A chip: its value as a small pill that opens its choices in a menu. A press outside, or Escape, closes only the
+ * menu: the press does not reach the dialog, and Escape does not close the dialog.
+ */
+function ChipMenu({ value, children }: { value: string; children: (close: () => void) => ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const d = ref.current;
+      if (!d?.open || d.contains(e.target as Node)) return;
+      d.open = false;
+      e.stopPropagation();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, []);
+  const close = () => {
+    if (ref.current) ref.current.open = false;
+  };
+  const onKey = (e: KeyboardEvent<HTMLDetailsElement>) => {
+    if (e.key !== "Escape" || !ref.current?.open) return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+    ref.current.querySelector("summary")?.focus();
+  };
+  return (
+    <details ref={ref} onKeyDown={onKey} className="relative">
+      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full border border-line bg-panel px-3 text-sm hover:border-ink [&::-webkit-details-marker]:hidden">
+        {value}
+      </summary>
+      <div className="absolute left-0 top-full z-20 mt-1 grid min-w-52 gap-1 rounded-[10px] border border-line bg-panel p-1 shadow-card">
+        {children(close)}
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Ask Shlomi: a text box, the chips that say what was understood, and one answer. The answer comes from /api/ask
+ * (read only). Opens on ASK_EVENT. Nothing here changes data; a new recording is only set up, and nothing records
  * until Record is pressed in the form.
  */
 export function AskPanel({
@@ -130,18 +222,11 @@ export function AskPanel({
   const items = paletteItems(members, meetings, recordingId, tickets, demo, status);
   const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
   const chipsKey = JSON.stringify(chips);
-  // A new person, subject, period or filter is a new question: the tile and open row are cleared. The view is not.
+  // A new person, subject, period or filter is a new question: the open row is cleared. The view is not.
   const scope = JSON.stringify([chips.who, chips.what, chips.period, chips.filter]);
-  const sameQuestion = pick.scope === scope;
-  const tile = sameQuestion ? pick.tile : null;
-  const named = sameQuestion ? pick.named : null;
+  const named = pick.scope === scope ? pick.named : null;
   const openId = named?.id ?? null;
-  const choose = (next: { tile?: string | null; openId?: string | null }) =>
-    setPick({
-      scope,
-      tile: next.tile !== undefined ? next.tile : tile,
-      named: next.openId !== undefined ? (next.openId === null ? null : { id: next.openId }) : named,
-    });
+  const choose = (id: string | null) => setPick({ scope, named: id === null ? null : { id } });
 
   useEffect(() => {
     const show = () => {
@@ -220,9 +305,10 @@ export function AskPanel({
       .then(async (r) => {
         const free = r.ok ? ((await r.json()) as Free) : null;
         if (mine !== round.current) return;
+        // The chips show what was understood; nothing else is said.
         if (free?.kind === "chips") {
           setChips(fix(free.chips));
-          say("Here is what I understood. Change anything below.");
+          setSaid(null);
         } else if (free?.kind === "cannot") say(CANNOT);
         else if (free?.kind === "noModel")
           say(
@@ -269,34 +355,45 @@ export function AskPanel({
     }
   };
 
-  // The people chosen, in order. Select i changes or removes only person i; each select leaves out the others' people.
-  const list: number[] = chips.who === "team" ? [] : chips.who;
-  const choices = (index: number) => activeMembers.filter((m) => !list.some((id, i) => i !== index && id === m.id));
-  const setWho = (index: number, value: string) => {
-    if (value === "team") {
-      change({ who: "team" });
-      return;
-    }
-    const next = [...list];
-    if (value === "") next.splice(index, 1);
-    else if (index < next.length) next[index] = Number(value);
-    else next.push(Number(value));
-    change({ who: next.length === 0 ? "team" : next });
-  };
   const recording = items.find((i) => i.id === "recording");
+  // The people chosen, in order. "team" is every active member.
+  const list: number[] = chips.who === "team" ? [] : chips.who;
+  const nameOfId = (id: number): string => members.find((m) => m.id === id)?.name ?? "";
+  const personLabel = list.length === 0 ? "Team" : list.map(nameOfId).filter(Boolean).join(" and ") || "Team";
+  const whatValue = [WHAT_SHORT[chips.what], chips.filter === "all" ? "" : FILTER_LABEL[chips.filter]]
+    .filter(Boolean)
+    .join(" · ");
 
-  // The sentence, tiles and follow-ups are about the whole answer. The rows follow the tile, and tiles are not in chart view.
+  // The view that is shown: the chosen one when it makes sense for these chips, else the list.
+  const choices = viewChoices(chips);
+  const view: View = choices.includes(chips.view) ? chips.view : "list";
   const loaded = load.status === "ok" ? load.response : null;
   const sentence = loaded ? summary(loaded, chips.who, activeMembers) : null;
-  const countTiles = loaded && chips.view !== "chart" ? tiles(loaded) : [];
-  const shown = loaded ? filterResponse(loaded, chips.view === "chart" ? null : tile) : null;
-  const hasRows = shown?.parts.some((p) => p.answer.items.length > 0 || (p.answer.reviews?.rows.length ?? 0) > 0);
-  const copyText = shown && hasRows ? asText(summary(shown, chips.who, activeMembers), shown, activeMembers) : "";
+  const rows = loaded ? rowCount(loaded) : 0;
+  const hasRows = rows > 0;
+  const copyText = loaded && hasRows ? asText(summary(loaded, chips.who, activeMembers), loaded, activeMembers) : "";
   const follow = loaded ? followUps(chips, loaded, activeMembers).slice(0, 2) : [];
+  const notes = loaded ? notesOf(loaded, activeMembers) : [];
+  const showViews = choices.length > 1 && !(view === "list" && rows < 2);
 
   return (
-    <Dialog variant="wide" open={open} onClose={close} title="Ask Shlomi">
-      <div className="flex flex-wrap items-center gap-3">
+    <Dialog variant="card" bare open={open} onClose={close} title="Ask Shlomi">
+      <TalkButton
+        recording={recordingId !== 0 || shlomiRecording}
+        mood={panelMood({
+          muted,
+          thinking: said?.kind === "thinking" || load.status === "loading",
+          answered: said !== null || talking,
+        })}
+        moving={moving}
+        onText={(heard) => {
+          // What was heard fills the box; Enter still runs it as typed text, so a word can be fixed first.
+          round.current++;
+          setSaid(null);
+          setText(heard.slice(0, 500));
+          field.current?.focus();
+        }}
+      >
         <input
           ref={(el) => {
             // The dialog focuses the first element with autofocus when it opens.
@@ -307,30 +404,14 @@ export function AskPanel({
           aria-label="Ask Shlomi"
           dir="auto"
           autoComplete="off"
-          placeholder="Ask about your team, or say open Sprint, find ORB-12, what is blocked"
+          placeholder="Ask about your team"
           value={text}
           maxLength={500}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={run}
-          className={`${inputClass} min-w-0 flex-1 basis-64`}
+          className={`${inputClass} w-full pr-12`}
         />
-        <TalkButton
-          recording={recordingId !== 0 || shlomiRecording}
-          mood={panelMood({
-            muted,
-            thinking: said?.kind === "thinking" || load.status === "loading",
-            answered: said !== null || talking,
-          })}
-          moving={moving}
-          onText={(heard) => {
-            // What was heard fills the box; Enter still runs it as typed text, so a word can be fixed first.
-            round.current++;
-            setSaid(null);
-            setText(heard.slice(0, 500));
-            field.current?.focus();
-          }}
-        />
-      </div>
+      </TalkButton>
 
       {said?.kind === "thinking" && (
         <p className="mt-3 text-sm text-dim" role="status">
@@ -408,118 +489,160 @@ export function AskPanel({
       )}
 
       {(load.status === "loading" || sentence !== null) && (
-        <p className={`mt-3 text-sm ${load.status === "loading" ? "text-dim" : ""}`} role="status">
-          {load.status === "loading" ? "Looking…" : sentence}
-        </p>
-      )}
-
-      <fieldset className="mt-4 flex flex-wrap gap-2" aria-label="What to ask about">
-        <label className="grid gap-1 text-xs text-dim">
-          Person
-          <select
-            value={list[0] !== undefined ? String(list[0]) : "team"}
-            onChange={(e) => setWho(0, e.target.value)}
-            className={selectClass}
-          >
-            <option value="team">Team</option>
-            {choices(0).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {list.slice(1).map((id, k) => (
-          <label key={id} className="grid gap-1 text-xs text-dim">
-            and
-            <select value={id} onChange={(e) => setWho(k + 1, e.target.value)} className={selectClass}>
-              <option value="">None</option>
-              {choices(k + 1).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
-        {list.length === 1 && (
-          <label className="grid gap-1 text-xs text-dim">
-            and
-            <select value="" onChange={(e) => setWho(1, e.target.value)} className={selectClass}>
-              <option value="">None</option>
-              {choices(1).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="grid gap-1 text-xs text-dim">
-          What
-          <select
-            value={chips.what}
-            onChange={(e) => change({ what: e.target.value as Chips["what"] })}
-            className={selectClass}
-          >
-            {WHATS.map((w) => (
-              <option key={w} value={w}>
-                {WHAT_LABEL[w]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs text-dim">
-          Period
-          <select
-            value={chips.period}
-            onChange={(e) => change({ period: e.target.value as Period })}
-            className={selectClass}
-          >
-            {PERIODS.map((p) => (
-              <option key={p} value={p}>
-                {PERIOD_LABEL[p]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs text-dim">
-          Filter
-          <select
-            value={chips.filter}
-            onChange={(e) => change({ filter: e.target.value as Filter })}
-            className={selectClass}
-          >
-            {filtersFor(chips.what).map((f) => (
-              <option key={f} value={f}>
-                {FILTER_LABEL[f]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </fieldset>
-
-      {countTiles.length > 0 && (
-        <div className="mt-4">
-          <AskTiles tiles={countTiles} selected={tile} onSelect={(id) => choose({ tile: id })} />
+        <div className="mt-4 flex items-start gap-2">
+          <p className={`text-[15px] ${load.status === "loading" ? "text-dim" : ""}`} role="status">
+            {load.status === "loading" ? "Looking…" : sentence}
+          </p>
+          {notes.length > 0 && (
+            <Info label="About this answer">
+              <ul className="grid gap-2">
+                {notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </Info>
+          )}
         </div>
       )}
-      <fieldset className="mt-3 flex min-w-0 flex-wrap gap-2" aria-label="View">
-        {viewsFor(chips.what).map((v) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={chips.view === v}
-            onClick={() => change({ view: v })}
-            className={toggleClass}
-          >
-            {VIEW_LABEL[v]}
-          </button>
-        ))}
-      </fieldset>
 
-      <div className="mt-5">
-        {shown && <AskAnswer response={shown} members={activeMembers} view={chips.view} openId={openId ?? undefined} />}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <ChipMenu value={personLabel}>
+          {(close) => (
+            <>
+              <button
+                type="button"
+                aria-pressed={list.length === 0}
+                className={MENU_ITEM}
+                onClick={() => {
+                  change({ who: "team" });
+                  close();
+                }}
+              >
+                Team
+              </button>
+              {activeMembers.map((m) => {
+                const chosen = list.includes(m.id);
+                return (
+                  <div key={m.id} className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={chosen}
+                      className={`${MENU_ITEM} min-w-0 flex-1`}
+                      onClick={() => {
+                        change({ who: [m.id] });
+                        close();
+                      }}
+                    >
+                      {m.name}
+                    </button>
+                    {list.length > 0 &&
+                      (chosen ? (
+                        <button
+                          type="button"
+                          aria-label={`Remove ${m.name}`}
+                          title={`Remove ${m.name}`}
+                          className={SMALL_BUTTON}
+                          onClick={() => {
+                            const next = list.filter((id) => id !== m.id);
+                            change({ who: next.length === 0 ? "team" : next });
+                          }}
+                        >
+                          −
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`Add ${m.name}`}
+                          title={`Add ${m.name}`}
+                          className={SMALL_BUTTON}
+                          onClick={() => change({ who: [...list, m.id] })}
+                        >
+                          +
+                        </button>
+                      ))}
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </ChipMenu>
+
+        <ChipMenu value={PERIOD_LABEL[chips.period]}>
+          {(close) =>
+            PERIODS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={chips.period === p}
+                className={MENU_ITEM}
+                onClick={() => {
+                  change({ period: p });
+                  close();
+                }}
+              >
+                {PERIOD_LABEL[p]}
+              </button>
+            ))
+          }
+        </ChipMenu>
+
+        <ChipMenu value={whatValue}>
+          {(close) => (
+            <>
+              {WHATS.map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  aria-pressed={chips.what === w}
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    change({ what: w });
+                    close();
+                  }}
+                >
+                  {WHAT_LABEL[w]}
+                </button>
+              ))}
+              <hr className="my-1 border-line" />
+              {filtersFor(chips.what).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={chips.filter === f}
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    change({ filter: f });
+                    close();
+                  }}
+                >
+                  {FILTER_LABEL[f]}
+                </button>
+              ))}
+            </>
+          )}
+        </ChipMenu>
+
+        {showViews && (
+          <div role="group" aria-label="View" className="ml-auto flex gap-1">
+            {choices.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-label={VIEW_LABEL[v]}
+                title={VIEW_LABEL[v]}
+                aria-pressed={view === v}
+                onClick={() => change({ view: v })}
+                className="grid size-9 place-items-center rounded-md border border-line bg-panel text-dim hover:text-ink aria-pressed:border-ink aria-pressed:bg-sunk aria-pressed:text-ink"
+              >
+                <ViewIcon view={v} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4">
+        {loaded && <AskAnswer response={loaded} members={activeMembers} view={view} openId={openId ?? undefined} />}
         {load.status === "error" && <p className="text-dim">{load.message}</p>}
         {load.status === "failed" && (
           <p className="flex flex-wrap items-center gap-3 text-dim">
@@ -531,48 +654,45 @@ export function AskPanel({
         )}
       </div>
 
-      {follow.length > 0 || hasRows ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {follow.map((f) =>
-            f.kind === "stuck" ? (
-              <button
-                key={f.label}
-                type="button"
-                className={toggleClass}
-                onClick={() => {
-                  choose({ tile: "tickets-blocked", openId: f.id });
-                  if (chips.view === "chart") change({ view: "list" });
-                }}
-              >
-                {f.label}
-              </button>
-            ) : (
-              <button key={f.label} type="button" className={toggleClass} onClick={() => change(f.chips)}>
-                {f.label}
-              </button>
-            ),
-          )}
-          {hasRows && <CopyButton key={copyText} text={copyText} />}
-        </div>
-      ) : null}
-
-      <footer className="mt-6 flex flex-wrap gap-4 border-t border-line pt-3 text-sm">
-        <button type="button" onClick={() => setMuted(!muted)} className="underline underline-offset-2">
-          {muted ? "Wake Shlomi" : "Mute Shlomi"}
-        </button>
-        {tour.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              close();
-              window.dispatchEvent(new Event(TOUR_EVENT));
-            }}
-            className="underline underline-offset-2"
-          >
-            Show me around
-          </button>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {follow.map((f) =>
+          f.kind === "stuck" ? (
+            <button
+              key={f.label}
+              type="button"
+              className={toggleClass}
+              onClick={() => {
+                choose(f.id);
+                if (view === "chart") change({ view: "list" });
+              }}
+            >
+              {f.label}
+            </button>
+          ) : (
+            <button key={f.label} type="button" className={toggleClass} onClick={() => change(f.chips)}>
+              {f.label}
+            </button>
+          ),
         )}
-      </footer>
+        {hasRows && <CopyButton key={copyText} text={copyText} />}
+        <span className="ml-auto flex flex-wrap gap-4 text-xs text-dim">
+          <button type="button" onClick={() => setMuted(!muted)} className="underline underline-offset-2">
+            {muted ? "Wake Shlomi" : "Mute Shlomi"}
+          </button>
+          {tour.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                window.dispatchEvent(new Event(TOUR_EVENT));
+              }}
+              className="underline underline-offset-2"
+            >
+              Show me around
+            </button>
+          )}
+        </span>
+      </div>
     </Dialog>
   );
 }

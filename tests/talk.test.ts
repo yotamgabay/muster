@@ -246,4 +246,19 @@ describe("the Hold to talk button", () => {
     expect(html).toContain('class="monkey idle"');
     expect(html).toContain('role="status"');
   });
+
+  it("puts the text box it is given beside Shlomi, with the microphone button inside its right edge", async () => {
+    const { TalkButton } = await import("@/components/talk-button");
+    const html = renderToStaticMarkup(
+      createElement(
+        TalkButton,
+        { recording: false, onText: () => {} },
+        createElement("input", { type: "text", "aria-label": "Ask Shlomi" }),
+      ),
+    );
+    expect(html).toContain('aria-label="Ask Shlomi"');
+    expect(html).toMatch(/<input[^>]*>.*<button[^>]*aria-label="Hold to talk"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Hold to talk"[^>]*title="Hold to talk"|<button[^>]*title="Hold to talk"/);
+    expect(html.indexOf("monkey idle")).toBeLessThan(html.indexOf('aria-label="Ask Shlomi"'));
+  });
 });

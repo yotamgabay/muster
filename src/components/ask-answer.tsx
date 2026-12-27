@@ -1,22 +1,29 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { useState } from "react";
 import { CopyButton } from "@/app/standup/copy";
-import type { Answer, Item, Note, State, View } from "@/lib/ask";
+import type { Answer, Item, MeetingItem, Note, PresenceItem, State, TaskItem, View } from "@/lib/ask";
 import type { Part, Response } from "@/lib/ask-panel";
+import { type Row, workRows } from "@/lib/ask-rows";
 import { formatDay, toDay } from "@/lib/dates";
 import type { ReviewFigures } from "@/lib/types";
 import { Bar } from "./charts";
+import { Initials } from "./shell-context";
 import { type From, SourceMark } from "./source";
 import { PRESENCE_META } from "./ui";
 
-/** The most rows a list, column or timeline shows per part; the rest is counted. */
-const ROWS = 100;
+/** Rows shown before the "N more" button. */
+const LIMIT = 10;
+/** The most rows shown once expanded; the rest is counted. */
+const CAP = 100;
 
 const STATE_LABEL: Record<State, string> = { finished: "finished", inProgress: "in progress", blocked: "blocked" };
+/** The status dot beside a row: the same colours as the chart's work segments. */
+const DOT: Record<State, string> = { finished: "bg-office", inProgress: "bg-remote", blocked: "bg-accent" };
 const SEGMENT: Record<string, string> = {
-  finished: "bg-brand",
-  inProgress: "bg-dim",
-  blocked: "bg-accent",
+  finished: DOT.finished,
+  inProgress: DOT.inProgress,
+  blocked: DOT.blocked,
   unmarked: "bg-sunk",
   office: PRESENCE_META.office.bg,
   remote: PRESENCE_META.remote.bg,
@@ -26,7 +33,6 @@ const SEGMENT: Record<string, string> = {
 };
 /** A count's words for the chart: "in progress", not the internal "inProgress". Presence words pass through. */
 const countLabel = (k: string): string => (k in STATE_LABEL ? STATE_LABEL[k as State] : k);
-const SOURCE_FROM: Record<Part["source"], From | null> = { Jira: "jira", GitHub: "github", Muster: null };
 
 type Names = Map<number, string>;
 type Column = { id: number | null; name: string };
@@ -61,6 +67,16 @@ export function noteSentence(note: Note, source: string, names: Names): string {
   }
 }
 
+/** Every note of the answer as a sentence, each once. They sit under "About this answer". */
+export function notesOf(response: Response, members: { id: number; name: string }[]): string[] {
+  const names: Names = new Map(members.map((m) => [m.id, m.name] as const));
+  const out = new Set<string>();
+  for (const part of response.parts) {
+    for (const note of part.answer.notes) out.add(noteSentence(note, part.source, names));
+  }
+  return [...out];
+}
+
 function Ref({ href, children }: { href: string; children: ReactNode }) {
   if (href.startsWith("/")) {
     return (
@@ -86,60 +102,10 @@ function Ref({ href, children }: { href: string; children: ReactNode }) {
 /** "quiet 4 working days": whole days only, so a fraction never shows. */
 const quietText = (days: number): string => `quiet ${Math.floor(days)} working days`;
 
-/** One item as a line of text. With `linked`, its words are links; in a row's summary they are plain text. */
-function ItemLine({ item, linked = true }: { item: Item; linked?: boolean }) {
-  if (item.kind === "ticket") {
-    return (
-      <>
-        {linked ? <Ref href={item.url}>{item.key}</Ref> : item.key} {item.title}
-        <span className="text-dim">
-          {" "}
-          · {STATE_LABEL[item.state]}, {item.status}
-          {item.quiet !== undefined ? `, ${quietText(item.quiet)}` : ""}
-        </span>
-      </>
-    );
-  }
-  if (item.kind === "pull") {
-    return (
-      <>
-        {linked ? <Ref href={item.url}>{item.title}</Ref> : item.title}
-        <span className="text-dim">
-          {" "}
-          · {STATE_LABEL[item.state]}
-          {item.quiet !== undefined ? `, ${quietText(item.quiet)}` : ""}
-        </span>
-      </>
-    );
-  }
-  if (item.kind === "presence") return <>{PRESENCE_META[item.status].label}</>;
-  if (item.kind === "task") {
-    return (
-      <>
-        {item.text}
-        <span className="text-dim">
-          {" "}
-          · {item.done ? "done" : "open"} · from{" "}
-          {linked ? <Link href={`/meetings/${item.meetingId}`}>{item.title}</Link> : item.title}
-        </span>
-      </>
-    );
-  }
-  return (
-    <>
-      {linked ? (
-        <Link href={`/meetings/${item.meetingId}`} className="font-medium underline underline-offset-2">
-          {item.title}
-        </Link>
-      ) : (
-        item.title
-      )}
-      {item.tasks.length > 0 && <span className="text-dim"> · {item.tasks.length} to do</span>}
-    </>
-  );
-}
+const nameOf = (names: Names, id: number | null): string =>
+  id === null ? "Nobody" : (names.get(id) ?? "Former member");
 
-/** A key that tells an item apart from the others in its list. */
+/** The key that tells an item apart from the others in its list. */
 function itemKey(item: Item): string {
   switch (item.kind) {
     case "ticket":
@@ -154,13 +120,6 @@ function itemKey(item: Item): string {
       return `meeting-${item.meetingId}`;
   }
 }
-
-function noteKey(n: Note): string {
-  return `${n.code}-${(n.memberIds ?? []).join(",")}-${n.count ?? ""}`;
-}
-
-const nameOf = (names: Names, id: number | null): string =>
-  id === null ? "Nobody" : (names.get(id) ?? "Former member");
 
 /** The row's place in its list, for the fade-in delay (see `.ask-row` in globals.css). */
 const rowStyle = (place: number): CSSProperties => ({ "--i": Math.min(place, 12) }) as CSSProperties;
@@ -248,218 +207,238 @@ function Actions({ item }: { item: Item }) {
   return null;
 }
 
-/**
- * A ticket, pull request, task or meeting row: its line, and when opened, its facts and actions.
- * `open` shows it already open (a follow-up points at it).
- */
-function ItemRow({ item, names, open }: { item: Item; names: Names; open: boolean }) {
-  return (
-    <details data-row={itemKey(item)} open={open} className="min-w-0">
-      <summary className="cursor-pointer break-words">
-        <ItemLine item={item} linked={false} />
-      </summary>
-      <div className="mt-1 grid gap-2 pl-4 text-sm text-dim">
-        <Facts item={item} names={names} />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Actions item={item} />
-        </div>
-      </div>
-    </details>
-  );
+/** One row of the list. Every row shows the same way: a dot, the person, the title, the source, and a figure at the right. */
+interface Entry {
+  key: string;
+  memberId: number | null;
+  name: string;
+  /** The status: its dot colour. Presence rows have none. */
+  state?: State;
+  /** The dot's word, where it differs from the state's ("open" for a task). */
+  dotWord?: string;
+  title: string;
+  from: From | null;
+  day: string | null;
+  /** The figure at the right: working days for work, a date for the rest. */
+  right: { text: string; title: string } | null;
+  /** What an opened row shows. Undefined: a plain row that does not open. */
+  body?: ReactNode;
 }
 
-/** One row of a list: presence stays a plain line; the others open. */
-function Row({ item, names, openId }: { item: Item; names: Names; openId?: string }) {
-  if (item.kind === "presence") return <ItemLine item={item} />;
-  return <ItemRow item={item} names={names} open={itemKey(item) === openId} />;
+const dateRight = (day: string | null): Entry["right"] => (day ? { text: formatDay(day), title: formatDay(day) } : null);
+
+/** Working days in the state, whole: "3d", "<1d", and nothing when the start is unknown. */
+function daysRight(days: number | null, state: State): Entry["right"] {
+  if (days === null) return null;
+  if (days < 1) return { text: "<1d", title: `${STATE_LABEL[state]} less than a working day` };
+  return { text: `${days}d`, title: `${STATE_LABEL[state]} ${days} working ${days === 1 ? "day" : "days"}` };
 }
 
-function noteSentenceList(answer: Answer, source: string, names: Names): ReactNode {
-  return answer.notes.map((n) => <li key={noteKey(n)}>{noteSentence(n, source, names)}</li>);
-}
-
-function reviewLine(r: ReviewFigures): string {
-  return `${r.reviewsGiven} reviews given, ${r.commentsGiven} comments given, ${r.commentsReceived} comments received, ${r.unanswered} unanswered`;
-}
-
-/** Tickets and pulls can hold open work, and only finished work is known for past days (see `currentOnly`). */
-const hasOpenWork = (answer: Answer): boolean =>
-  (answer.query.what === "tickets" || answer.query.what === "pulls") &&
-  !answer.notes.some((n) => n.code === "currentOnly");
-
-/** Only open work is listed: it is shown as it stands now, whatever the period. */
-function openOnly(answer: Answer): boolean {
-  if (!hasOpenWork(answer)) return false;
-  const { states, quietDays } = answer.query;
-  return states.length === 0 ? quietDays !== null : !states.includes("finished");
-}
-
-/** The date line: the period's range, or what open work shows instead of it. */
-function datesLine(answer: Answer, range: string): string {
-  if (openOnly(answer)) return "Open now, whatever the period";
-  // A single state is "finished" here (open-only returned above), so only several states, or none, show both.
-  if (hasOpenWork(answer) && answer.query.states.length !== 1) {
-    return `Finished ${range}, and open work as it stands now`;
-  }
-  return range;
-}
-
-/** The part's heading: its source (with the mark), the date line, and every note. */
-function Heading({ part, range, names }: { part: Part; range: string; names: Names }) {
-  const from = SOURCE_FROM[part.source];
-  return (
-    <div>
-      <h3 className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold">
-        {`From ${part.source}`}
-        {from !== null && <SourceMark from={from} />}
-      </h3>
-      <p className="text-sm text-dim">{datesLine(part.answer, range)}</p>
-      {part.answer.notes.length > 0 && (
-        <ul className="mt-2 grid gap-1 text-sm text-dim">{noteSentenceList(part.answer, part.source, names)}</ul>
-      )}
-    </div>
-  );
-}
-
-/** Nothing in the part at all: its source line still shows, with this sentence under it. */
-function isEmpty(answer: Answer): boolean {
-  return answer.items.length === 0 && (answer.reviews === null || answer.reviews.rows.length === 0);
-}
-
-function ListBody({ answer, names, openId }: { answer: Answer; names: Names; openId?: string }) {
-  const shown = firstRows(answer.items, ROWS, itemKey, openId);
-  const more = answer.items.length - shown.length;
-  // Meetings belong to no one person, so they are one plain list.
-  if (answer.query.what === "meetings") {
-    return (
-      <>
-        <ul className="mt-3 grid gap-1 text-sm">
-          {shown.map((i, n) => (
-            <li key={itemKey(i)} className="ask-row" style={rowStyle(n)}>
-              <Row item={i} names={names} openId={openId} />
-            </li>
-          ))}
-        </ul>
-        {more > 0 && <p className="mt-2 text-sm text-dim">and {more} more</p>}
-      </>
-    );
-  }
-  let place = 0;
+/** A ticket, or a pull request on its own, with its pull requests. Facts and actions are those of the ticket (else the pull). */
+function WorkBody({ row, names }: { row: Row; names: Names }) {
+  const own = row.ticket ?? row.pulls[0];
+  if (!own) return null;
+  const extras = row.ticket ? row.pulls.filter((p) => p.url !== row.ticket?.pull?.url) : row.pulls.slice(1);
   return (
     <>
-      {byPerson(shown, names).map(([name, items]) => (
-        <section key={name || "nobody"} className="mt-3">
-          <h4 className="text-sm font-medium">{name || "Nobody"}</h4>
-          <ul className="mt-1 grid gap-1 text-sm">
-            {items.map((i) => {
-              const n = place++;
-              return (
-                <li key={itemKey(i)} className="ask-row" style={rowStyle(n)}>
-                  <Row item={i} names={names} openId={openId} />
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-      {more > 0 && <p className="mt-2 text-sm text-dim">and {more} more</p>}
+      <Facts item={own} names={names} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Actions item={own} />
+        {extras.map((p) => (
+          <Ref key={p.id} href={p.url}>
+            {`Pull request: ${p.title}`}
+          </Ref>
+        ))}
+      </div>
     </>
   );
 }
 
-/** Items grouped by person in name order, "Nobody" last. Keeps the order the engine gave. */
-function byPerson(items: Item[], names: Names): [string, Item[]][] {
-  const out = new Map<string, Item[]>();
-  for (const i of items) {
-    const key = i.memberId === null ? "" : nameOf(names, i.memberId);
-    const list = out.get(key);
-    if (list) list.push(i);
-    else out.set(key, [i]);
-  }
-  return [...out.entries()].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
+function workEntry(row: Row, names: Names): Entry {
+  return {
+    key: row.id,
+    memberId: row.memberId,
+    name: row.memberId === null ? "" : nameOf(names, row.memberId),
+    state: row.state,
+    title: row.title,
+    from: row.from,
+    day: row.day,
+    right: daysRight(row.days, row.state),
+    body: <WorkBody row={row} names={names} />,
+  };
 }
 
-function ReviewList({ rows, names }: { rows: ReviewFigures[]; names: Names }) {
-  const sorted = [...rows].sort((a, b) => nameOf(names, a.memberId).localeCompare(nameOf(names, b.memberId)));
+/** Tasks, presence and meetings: each is one row. Presence is a plain row; its date is the figure. */
+function entriesOf(answer: Answer, names: Names): Entry[] {
+  return answer.items.flatMap((item): Entry[] => {
+    if (item.kind === "presence") return [presenceEntry(item, names)];
+    if (item.kind === "task") return [taskEntry(item, names)];
+    if (item.kind === "meeting") return [meetingEntry(item, names)];
+    return [];
+  });
+}
+
+function presenceEntry(item: PresenceItem, names: Names): Entry {
+  return {
+    key: itemKey(item),
+    memberId: item.memberId,
+    name: item.memberId === null ? "" : nameOf(names, item.memberId),
+    title: PRESENCE_META[item.status].label,
+    from: null,
+    day: item.day,
+    right: dateRight(item.day),
+  };
+}
+
+function taskEntry(item: TaskItem, names: Names): Entry {
+  return {
+    key: itemKey(item),
+    memberId: item.memberId,
+    name: item.memberId === null ? "" : nameOf(names, item.memberId),
+    state: item.done ? "finished" : "inProgress",
+    dotWord: item.done ? "finished" : "open",
+    title: item.text,
+    from: null,
+    day: item.day,
+    right: dateRight(item.day),
+    body: (
+      <>
+        <Facts item={item} names={names} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Actions item={item} />
+        </div>
+      </>
+    ),
+  };
+}
+
+function meetingEntry(item: MeetingItem, names: Names): Entry {
+  return {
+    key: itemKey(item),
+    memberId: null,
+    name: "",
+    title: item.title,
+    from: null,
+    day: item.day,
+    right: dateRight(item.day),
+    body: (
+      <>
+        <Facts item={item} names={names} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Actions item={item} />
+        </div>
+      </>
+    ),
+  };
+}
+
+/** The line of one row: dot, person, title, source mark, and the figure. The title is one line, cut with an ellipsis. */
+function Line({ e, showInitials, byDate }: { e: Entry; showInitials: boolean; byDate: boolean }) {
+  const right = byDate ? (dateRight(e.day) ?? { text: "No date", title: "No date" }) : e.right;
+  const word = e.dotWord ?? (e.state ? STATE_LABEL[e.state] : "");
   return (
-    <ul className="mt-3 grid gap-2 text-sm">
-      {sorted.map((r) => (
-        <li key={r.memberId} className="tabular-nums">
-          <span className="font-medium">{nameOf(names, r.memberId)}</span>: {reviewLine(r)}
-        </li>
-      ))}
-    </ul>
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      {e.state && (
+        <span role="img" aria-label={word} title={word} className={`inline-block size-2 shrink-0 rounded-full ${DOT[e.state]}`} />
+      )}
+      {showInitials && e.memberId !== null && <Initials name={e.name} small />}
+      <bdi className="min-w-0 flex-1 truncate" title={e.title}>
+        {e.title}
+      </bdi>
+      {e.from && <SourceMark from={e.from} />}
+      {right && (
+        <span className="shrink-0 whitespace-nowrap pl-1 tabular-nums text-dim" title={right.title}>
+          {right.text}
+        </span>
+      )}
+    </span>
   );
 }
 
-function ChartBody({ answer, names }: { answer: Answer; names: Names }) {
-  if (answer.query.what === "reviews") {
-    const rows = [...(answer.reviews?.rows ?? [])].sort((a, b) =>
-      nameOf(names, a.memberId).localeCompare(nameOf(names, b.memberId)),
-    );
-    const max = Math.max(0, ...rows.map((r) => r.reviewsGiven));
+/** One row. Rows with a body open on press; `open` shows one already open (a follow-up points at it). */
+function EntryRow({
+  e,
+  place,
+  openId,
+  showInitials,
+  byDate,
+}: {
+  e: Entry;
+  place: number;
+  openId?: string;
+  showInitials: boolean;
+  byDate: boolean;
+}) {
+  if (e.body === undefined) {
     return (
-      <ul className="mt-3 grid gap-2">
-        {rows.map((r) => {
-          const name = nameOf(names, r.memberId);
-          return (
-            <li key={r.memberId} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
-              <span className="truncate">{name}</span>
-              <div>
-                <Bar
-                  max={max}
-                  label={`${name}: ${r.reviewsGiven} reviews given`}
-                  segments={[{ value: r.reviewsGiven, color: "bg-brand", title: `${r.reviewsGiven} reviews given` }]}
-                />
-                <p className="tabular-nums">{r.reviewsGiven} reviews given</p>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <li className="ask-row flex h-8 items-center" style={rowStyle(place)}>
+        <Line e={e} showInitials={showInitials} byDate={byDate} />
+      </li>
     );
   }
-  const groups = [...answer.groups].sort((a, b) => a.name.localeCompare(b.name));
-  const sum = (c: Record<string, number>) => Object.values(c).reduce((s, v) => s + v, 0);
-  // One shared scale for the whole part: the largest person total.
-  const max = Math.max(0, ...groups.map((g) => (g.counts ? sum(g.counts) : 0)));
   return (
-    <ul className="mt-3 grid gap-2">
-      {groups.map((g) => {
-        const name = g.name || "Nobody";
-        return (
-          <li
-            key={`${g.memberId}-${g.name}`}
-            className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm"
-          >
-            <span className="truncate">{name}</span>
-            {g.counts === null ? (
-              <p className="text-dim">no figures</p>
-            ) : (
-              <div>
-                <Bar
-                  max={max}
-                  label={`${name}: ${Object.entries(g.counts)
-                    .map(([k, v]) => `${v} ${countLabel(k)}`)
-                    .join(", ")}`}
-                  segments={Object.entries(g.counts).map(([k, v]) => ({
-                    value: v,
-                    color: SEGMENT[k] ?? "bg-dim",
-                    title: `${v} ${countLabel(k)}`,
-                  }))}
-                />
-                <p className="tabular-nums text-dim">
-                  {Object.entries(g.counts)
-                    .filter(([, v]) => v > 0)
-                    .map(([k, v]) => `${v} ${countLabel(k)}`)
-                    .join(" · ") || "none"}
-                </p>
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <li>
+      <details
+        data-row={e.key}
+        open={e.key === openId}
+        className="ask-row min-w-0"
+        style={rowStyle(place)}
+      >
+        <summary className="flex h-8 min-w-0 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
+          <Line e={e} showInitials={showInitials} byDate={byDate} />
+        </summary>
+        <div className="mb-1 grid gap-2 pl-5 text-sm text-dim">
+          <p className="break-words text-ink">
+            <bdi>{e.title}</bdi>
+          </p>
+          {e.body}
+        </div>
+      </details>
+    </li>
+  );
+}
+
+/** How many different people the rows name. Two or more put a dot-and-initials on every row. */
+const peopleIn = (entries: Entry[]): number =>
+  new Set(entries.flatMap((e) => (e.memberId === null ? [] : [e.memberId]))).size;
+
+/**
+ * The rows, LIMIT at a time. "N more" shows the rest up to CAP; past CAP the count is written out. An open row past
+ * the limit is always shown.
+ */
+function EntryList({
+  entries,
+  openId,
+  showInitials,
+  byDate = false,
+}: {
+  entries: Entry[];
+  openId?: string;
+  showInitials: boolean;
+  byDate?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (entries.length === 0) return null;
+  const shown = firstRows(entries, expanded ? CAP : LIMIT, (e) => e.key, openId);
+  const hidden = entries.length - shown.length;
+  return (
+    <>
+      <ul className="mt-3 grid gap-1 text-sm">
+        {shown.map((e, n) => (
+          <EntryRow key={e.key} e={e} place={n} openId={openId} showInitials={showInitials} byDate={byDate} />
+        ))}
+      </ul>
+      {hidden > 0 && !expanded && (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="mt-2 text-sm text-dim underline underline-offset-2 hover:text-ink"
+        >
+          {`${hidden} more`}
+        </button>
+      )}
+      {hidden > 0 && expanded && <p className="mt-2 text-sm text-dim">{`and ${hidden} more`}</p>}
+    </>
   );
 }
 
@@ -476,42 +455,30 @@ function sideColumns(parts: Part[], names: Names): Column[] {
   return cols;
 }
 
-function SideBySide({ parts, names, openId }: { parts: Part[]; names: Names; openId?: string }) {
+/** Side by side: one column per person, each with a name heading and its own rows. */
+function SideBySide({
+  entries,
+  parts,
+  names,
+  openId,
+  reviews,
+}: {
+  entries: Entry[];
+  parts: Part[];
+  names: Names;
+  openId?: string;
+  reviews?: ReviewFigures[];
+}) {
   const columns = sideColumns(parts, names);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {columns.map((col) => {
-        let place = 0;
+        const review = reviews?.find((r) => r.memberId === col.id);
         return (
           <section key={col.id ?? "nobody"} className="min-w-0">
             <h4 className="text-sm font-medium">{col.id === null ? "Nobody" : nameOf(names, col.id)}</h4>
-            {parts.map((p) => {
-              const all = p.answer.items.filter((i) => i.memberId === col.id);
-              const mine = firstRows(all, ROWS, itemKey, openId);
-              const more = all.length - mine.length;
-              const review = p.answer.reviews?.rows.find((r) => r.memberId === col.id);
-              return (
-                <div key={p.source} className="mt-1">
-                  <p className="text-xs text-dim">{`From ${p.source}`}</p>
-                  {review && <p className="text-sm tabular-nums">{reviewLine(review)}</p>}
-                  {mine.length === 0 ? (
-                    !review && <p className="text-sm text-dim">Nothing here.</p>
-                  ) : (
-                    <ul className="grid gap-1 text-sm">
-                      {mine.map((i) => {
-                        const n = place++;
-                        return (
-                          <li key={itemKey(i)} className="ask-row" style={rowStyle(n)}>
-                            <Row item={i} names={names} openId={openId} />
-                          </li>
-                        );
-                      })}
-                      {more > 0 && <li className="text-dim">and {more} more</li>}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
+            {review && <p className="mt-1 text-sm tabular-nums text-dim">{reviewLine(review)}</p>}
+            <EntryList entries={entries.filter((e) => e.memberId === col.id)} openId={openId} showInitials={false} />
           </section>
         );
       })}
@@ -519,38 +486,117 @@ function SideBySide({ parts, names, openId }: { parts: Part[]; names: Names; ope
   );
 }
 
-/** Timeline: rows by day, each with the person's name and its source. Parts merge by day. */
-function Timeline({ parts, names, openId }: { parts: Part[]; names: Names; openId?: string }) {
-  const all = parts
-    .flatMap((p) => p.answer.items.map((item) => ({ item, source: p.source })))
-    .sort((a, b) => (a.item.day ?? "").localeCompare(b.item.day ?? "") || a.source.localeCompare(b.source));
-  const rows = firstRows(all, ROWS * parts.length, ({ item }) => itemKey(item), openId);
+function reviewLine(r: ReviewFigures): string {
+  return `${r.reviewsGiven} given · ${r.commentsGiven} comments · ${r.unanswered} unanswered`;
+}
+
+/** Reviews: one row per person, in name order. */
+function ReviewList({ rows, names }: { rows: ReviewFigures[]; names: Names }) {
+  const sorted = [...rows].sort((a, b) => nameOf(names, a.memberId).localeCompare(nameOf(names, b.memberId)));
+  if (sorted.length === 0) return null;
   return (
-    <>
-      <ol className="mt-3 grid gap-1 text-sm">
-        {rows.map(({ item, source }, n) => (
-          <li key={`${source}-${itemKey(item)}`} className="ask-row flex flex-wrap gap-x-3" style={rowStyle(n)}>
-            <span className="whitespace-nowrap tabular-nums text-dim">
-              {item.day ? formatDay(item.day) : "No date"}
-            </span>
-            {item.kind !== "meeting" && (
-              <span className="w-36 shrink-0 truncate font-medium">{nameOf(names, item.memberId)}</span>
-            )}
-            <div className="min-w-0 flex-1">
-              <Row item={item} names={names} openId={openId} />
-            </div>
-            <span className="text-xs text-dim">{source}</span>
-          </li>
-        ))}
-      </ol>
-      {all.length > rows.length && <p className="mt-2 text-sm text-dim">and {all.length - rows.length} more</p>}
-    </>
+    <ul className="mt-3 grid gap-2 text-sm">
+      {sorted.map((r) => (
+        <li key={r.memberId} className="flex flex-wrap items-baseline justify-between gap-x-4 tabular-nums">
+          <span className="font-medium">{nameOf(names, r.memberId)}</span>
+          <span className="text-dim">{reviewLine(r)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
+/** Bars of counts per person on one shared scale. A null count reads "no figures". */
+type Bars = { name: string; counts: Record<string, number> | null }[];
+
+function ChartBody({ bars }: { bars: Bars }) {
+  const sum = (c: Record<string, number>) => Object.values(c).reduce((s, v) => s + v, 0);
+  // One shared scale: the largest person total.
+  const max = Math.max(0, ...bars.map((b) => (b.counts ? sum(b.counts) : 0)));
+  return (
+    <ul className="mt-3 grid gap-2">
+      {bars.map((b, i) => (
+        <li
+          key={`${b.name}-${i}`}
+          className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm"
+        >
+          <span className="truncate">{b.name}</span>
+          {b.counts === null ? (
+            <p className="text-dim">no figures</p>
+          ) : (
+            <div>
+              <Bar
+                max={max}
+                label={`${b.name}: ${Object.entries(b.counts)
+                  .map(([k, v]) => `${v} ${countLabel(k)}`)
+                  .join(", ")}`}
+                segments={Object.entries(b.counts).map(([k, v]) => ({
+                  value: v,
+                  color: SEGMENT[k] ?? "bg-dim",
+                  title: `${v} ${countLabel(k)}`,
+                }))}
+              />
+              <p className="tabular-nums text-dim">
+                {Object.entries(b.counts)
+                  .filter(([, v]) => v > 0)
+                  .map(([k, v]) => `${v} ${countLabel(k)}`)
+                  .join(" · ") || "none"}
+              </p>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Reviews chart: reviews given per person, on one scale. */
+function ReviewChart({ rows, names }: { rows: ReviewFigures[]; names: Names }) {
+  const sorted = [...rows].sort((a, b) => nameOf(names, a.memberId).localeCompare(nameOf(names, b.memberId)));
+  const max = Math.max(0, ...sorted.map((r) => r.reviewsGiven));
+  return (
+    <ul className="mt-3 grid gap-2">
+      {sorted.map((r) => {
+        const name = nameOf(names, r.memberId);
+        return (
+          <li key={r.memberId} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
+            <span className="truncate">{name}</span>
+            <div>
+              <Bar
+                max={max}
+                label={`${name}: ${r.reviewsGiven} reviews given`}
+                segments={[{ value: r.reviewsGiven, color: "bg-brand", title: `${r.reviewsGiven} reviews given` }]}
+              />
+              <p className="tabular-nums">{r.reviewsGiven} reviews given</p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Work counts per person come from the rows, so a ticket and its pull requests count once. */
+function workBars(rows: Row[], parts: Part[], names: Names): Bars {
+  return sideColumns(parts, names).map((col) => {
+    const counts: Record<string, number> = { finished: 0, inProgress: 0, blocked: 0 };
+    for (const r of rows) if (r.memberId === col.id) counts[r.state] += 1;
+    return { name: col.id === null ? "Nobody" : nameOf(names, col.id), counts };
+  });
+}
+
+const isWorkPart = (p: Part): boolean => p.answer.query.what === "tickets" || p.answer.query.what === "pulls";
+
+/** The rows in timeline order: by day, the undated last; then by name. */
+function byDay(entries: Entry[]): Entry[] {
+  const cmpDay = (a: string | null, b: string | null): number =>
+    a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
+  return [...entries].sort((a, b) => cmpDay(a.day, b.day) || a.name.localeCompare(b.name));
+}
+
 /**
- * The answer, from ready-made pieces. Every part says where it comes from: Jira, GitHub or Muster.
- * `openId` is the row to show open (see `itemKey`). Presentational: nothing is fetched here.
+ * The answer, from ready-made pieces: one list of rows, or one column per person, or the same rows by day, or a chart.
+ * `openId` is the row to show open (see the row keys). Presentational: nothing is fetched here.
  */
 export function AskAnswer({
   response,
@@ -564,33 +610,42 @@ export function AskAnswer({
   openId?: string;
 }) {
   const names: Names = new Map(members.map((m) => [m.id, m.name] as const));
-  const { period, parts } = response;
-  const range = `${formatDay(period.start)} to ${formatDay(period.end)}`;
-  const combined = view === "sideBySide" || view === "timeline";
-  const emptyText = (open: boolean) =>
-    open ? "Nothing to show for this filter now." : "Nothing found for this period.";
+  const { parts } = response;
+
+  const reviewParts = parts.filter((p) => p.answer.query.what === "reviews");
+  if (reviewParts.length > 0) {
+    const rows = reviewParts.flatMap((p) => p.answer.reviews?.rows ?? []);
+    if (view === "chart") return <ReviewChart rows={rows} names={names} />;
+    if (view === "sideBySide") return <SideBySide entries={[]} parts={parts} names={names} reviews={rows} />;
+    return <ReviewList rows={rows} names={names} />;
+  }
+
+  const work = workRows(response, members);
+  const entries = [
+    ...work.map((r) => workEntry(r, names)),
+    ...parts.filter((p) => !isWorkPart(p)).flatMap((p) => entriesOf(p.answer, names)),
+  ];
+
+  if (view === "chart") {
+    const bars: Bars = parts.some(isWorkPart)
+      ? workBars(work, parts, names)
+      : parts
+          .flatMap((p) => p.answer.groups)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((g) => ({ name: g.name || "Nobody", counts: g.counts }));
+    return <ChartBody bars={bars} />;
+  }
+  if (view === "sideBySide") {
+    return <SideBySide entries={entries} parts={parts} names={names} openId={openId} />;
+  }
+  const timeline = view === "timeline";
+  const list = timeline ? byDay(entries) : entries;
   return (
-    <div className="grid gap-5">
-      {combined
-        ? parts.map((p) => <Heading key={p.source} part={p} range={range} names={names} />)
-        : parts.map((p) => (
-            <section key={p.source} className="min-w-0">
-              <Heading part={p} range={range} names={names} />
-              {view === "chart" ? (
-                <ChartBody answer={p.answer} names={names} />
-              ) : p.answer.query.what === "reviews" ? (
-                <ReviewList rows={p.answer.reviews?.rows ?? []} names={names} />
-              ) : (
-                <ListBody answer={p.answer} names={names} openId={openId} />
-              )}
-              {isEmpty(p.answer) && <p className="text-dim">{emptyText(openOnly(p.answer))}</p>}
-            </section>
-          ))}
-      {view === "sideBySide" && <SideBySide parts={parts} names={names} openId={openId} />}
-      {view === "timeline" && <Timeline parts={parts} names={names} openId={openId} />}
-      {combined && parts.every((p) => isEmpty(p.answer)) && (
-        <p className="text-dim">{emptyText(parts.every((p) => openOnly(p.answer)))}</p>
-      )}
-    </div>
+    <EntryList
+      entries={list}
+      openId={openId}
+      showInitials={peopleIn(list) >= 2}
+      byDate={timeline}
+    />
   );
 }

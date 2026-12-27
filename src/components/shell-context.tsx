@@ -33,11 +33,11 @@ export function DemoNotice() {
 }
 
 /** Initials on a colour that belongs to this name: the first six team members each have their own tone. */
-export function Initials({ name }: { name: string }) {
+export function Initials({ name, small = false }: { name: string; small?: boolean }) {
   return (
     <span
       aria-hidden
-      className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium"
+      className={`grid shrink-0 place-items-center rounded-full font-medium ${small ? "size-6 text-xs" : "size-9 text-sm"}`}
       style={{ backgroundColor: toneFor(name, useTeam()), color: "#ffffff" }}
     >
       {name

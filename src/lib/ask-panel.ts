@@ -58,6 +58,19 @@ export function viewsFor(what: Chips["what"]): View[] {
   return [...(what === "work" ? VIEWS_FOR.tickets : VIEWS_FOR[what])];
 }
 
+/**
+ * The views that make sense for these chips: side by side only for two or more people, and the chart for the team or
+ * two or more people (never one person alone).
+ */
+export function viewChoices(chips: Chips): View[] {
+  const several = Array.isArray(chips.who) && chips.who.length >= 2;
+  return viewsFor(chips.what).filter((v) => {
+    if (v === "sideBySide") return several;
+    if (v === "chart") return chips.who === "team" || several;
+    return true;
+  });
+}
+
 /** Resets a filter or view that the subject does not have to "all" or "list". */
 export function fix(chips: Chips): Chips {
   const filter = filtersFor(chips.what).includes(chips.filter) ? chips.filter : "all";

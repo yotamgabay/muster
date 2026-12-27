@@ -174,6 +174,8 @@ export interface TicketItem extends Base {
   pull?: { title: string; url: string };
   /** What the ticket is worth without story points: its estimate, or how long such work usually takes. */
   effort?: string;
+  /** Whole working days in the state: from start to finish, or to now. null when the start is unknown. */
+  days?: number | null;
 }
 export interface PullItem extends Base {
   kind: "pull";
@@ -183,6 +185,10 @@ export interface PullItem extends Base {
   state: State;
   /** Working days since the last activity. Only with quietDays. */
   quiet?: number;
+  /** Whole working days from creation to merge, or to now. */
+  days?: number | null;
+  /** The Jira key the pull request names, if any. Rows join it to the ticket with that key. */
+  issueKey?: string | null;
 }
 export interface PresenceItem extends Base {
   kind: "presence";
@@ -246,6 +252,12 @@ function latestMoves(transitions: Transition[]): Map<string, number> {
     if (prev === undefined || at > prev) out.set(t.issueKey, at);
   }
   return out;
+}
+
+/** Whole working days from a start to an end, or null when the start is missing or unreadable. */
+function daysFrom(s: Snapshot, start: string | null | undefined, end: string): number | null {
+  if (!start || !Number.isFinite(Date.parse(start))) return null;
+  return Math.floor(workingDaysBetween(s, null, start, end));
 }
 
 /** Latest of the ticket's update and its moves. null when Jira never said when it last changed. */
@@ -384,16 +396,20 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
       if (!wanted(memberId)) continue;
       let state: State;
       let day: string | null;
+      let days: number | null;
       if (f.doneAt) {
         state = "finished";
         day = toDay(new Date(f.doneAt));
         if (!inPeriod(day)) continue;
+        days = daysFrom(s, f.devStartedAt, f.doneAt);
       } else if (f.blockedSince) {
         state = "blocked";
         day = toDay(new Date(f.blockedSince));
+        days = daysFrom(s, f.blockedSince, nowIso);
       } else if (isUnderWay(f)) {
         state = "inProgress";
         day = f.devStartedAt ? toDay(new Date(f.devStartedAt)) : null;
+        days = daysFrom(s, f.devStartedAt, nowIso);
       } else continue;
       if (!wantState(state)) continue;
       let quiet: number | null = null;
@@ -412,6 +428,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         ...(effort === null ? {} : { effort }),
         memberId,
         day,
+        days,
         key: issue.key,
         title: issue.summary,
         url: issue.url,
@@ -436,13 +453,16 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
       if (!author || !wanted(author.id)) continue;
       let state: State;
       let day: string;
+      let days: number | null;
       if (p.mergedAt) {
         state = "finished";
         day = toDay(new Date(p.mergedAt));
         if (!inPeriod(day)) continue;
+        days = daysFrom(s, p.createdAt, p.mergedAt);
       } else if (!p.closedAt) {
         state = "inProgress";
         day = toDay(new Date(p.createdAt));
+        days = daysFrom(s, p.createdAt, nowIso);
       } else continue; // Closed without merging.
       if (!wantState(state)) continue;
       let quiet: number | null = null;
@@ -460,10 +480,12 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
         kind: "pull",
         memberId: author.id,
         day,
+        days,
         id: p.id,
         title: p.title,
         url: p.url,
         state,
+        issueKey: p.issueKey ?? null,
         ...(quiet === null ? {} : { quiet }),
       });
     }

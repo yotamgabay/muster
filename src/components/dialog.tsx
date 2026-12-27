@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 const VARIANT = {
   center: "m-auto w-[min(34rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
   wide: "m-auto w-[min(60rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
+  card: "m-auto w-[min(44rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
   drawer: "ml-auto mr-0 my-0 h-dvh max-h-dvh max-w-none w-[min(28rem,100%)] drawer",
 };
 
@@ -11,6 +12,7 @@ const VARIANT = {
  * A native modal dialog. Escape closes it, and so does a click on the backdrop.
  * Focus goes back to whatever opened it. Children exist only while it is open, unless `keepMounted`
  * keeps them there, so a form keeps what was typed or what is still running when the dialog closes.
+ * `bare` keeps the title for screen readers only and puts the close button in the top right corner.
  */
 export function Dialog({
   open,
@@ -19,6 +21,7 @@ export function Dialog({
   mark,
   variant = "center",
   keepMounted = false,
+  bare = false,
   children,
 }: {
   open: boolean;
@@ -28,6 +31,7 @@ export function Dialog({
   mark?: ReactNode;
   variant?: keyof typeof VARIANT;
   keepMounted?: boolean;
+  bare?: boolean;
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -70,25 +74,44 @@ export function Dialog({
       }}
       className={`${VARIANT[variant]} bg-panel p-0 text-ink backdrop:bg-side/60`}
     >
-      <div className="p-4 sm:p-5">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 id={titleId} className="min-w-0 text-[15px] font-semibold leading-snug break-words">
+      {bare ? (
+        <div className="relative p-4 sm:p-5">
+          <h2 id={titleId} className="sr-only">
             {title}
-            {mark}
           </h2>
           <button
             type="button"
             aria-label="Close"
             onClick={() => ref.current?.close()}
-            className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-panel hover:border-ink"
+            className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-lg hover:bg-sunk"
           >
             <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-2">
               <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
             </svg>
           </button>
+          {(open || keepMounted) && children}
         </div>
-        {(open || keepMounted) && children}
-      </div>
+      ) : (
+        <div className="p-4 sm:p-5">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <h2 id={titleId} className="min-w-0 text-[15px] font-semibold leading-snug break-words">
+              {title}
+              {mark}
+            </h2>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => ref.current?.close()}
+              className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-panel hover:border-ink"
+            >
+              <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-2">
+                <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+          {(open || keepMounted) && children}
+        </div>
+      )}
     </dialog>
   );
 }
