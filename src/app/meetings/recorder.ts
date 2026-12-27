@@ -61,11 +61,14 @@ interface Session {
   people: number;
   stream: MediaStream;
   context: AudioContext;
+  node: AudioWorkletNode;
   waiting: Int16Array<ArrayBuffer>[];
   sent: number;
   sending: Promise<void> | null;
   timer: ReturnType<typeof setInterval>;
   lock: WakeLockSentinel | null;
+  /** Set while stop() waits for the worklet to hand over its part-filled block. */
+  handed: (() => void) | null;
 }
 let session: Session | null = null;
 
@@ -140,19 +143,27 @@ export async function record(about: About, people: number): Promise<number | str
       people,
       stream,
       context,
+      node,
       waiting: [],
       sent: 0,
       sending: null,
       // Every second, so that the words on screen keep up with the talk.
       timer: setInterval(() => flush(s), 1000),
       lock: null,
+      handed: null,
     };
     session = s;
     let heard = 0;
-    node.port.onmessage = ({ data }: MessageEvent<{ samples: Int16Array<ArrayBuffer>; peak: number }>) => {
-      s.waiting.push(data.samples);
-      heard += data.samples.length;
-      set({ seconds: heard / RATE, level: data.peak });
+    node.port.onmessage = ({
+      data,
+    }: MessageEvent<{ samples: Int16Array<ArrayBuffer>; peak: number; last?: boolean }>) => {
+      // An empty block cannot be sent: Muster answers it with 400.
+      if (data.samples.length > 0) {
+        s.waiting.push(data.samples);
+        heard += data.samples.length;
+        set({ seconds: heard / RATE, level: data.peak });
+      }
+      if (data.last) s.handed?.();
     };
     stream.getAudioTracks()[0]?.addEventListener("ended", () => {
       void stop().then(() => set({ problem: "The microphone was disconnected, so the recording ended." }));
@@ -173,12 +184,27 @@ export async function pause(on: boolean) {
   set({ status: on ? "paused" : "on", level: 0 });
 }
 
+/** Asks the worklet for the block it has part-filled. Gives up after a second, so Finish cannot hang. */
+async function handOver(s: Session): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const answered = new Promise<void>((done) => {
+    s.handed = done;
+    s.node.port.postMessage("hand over");
+  });
+  const cutOff = new Promise<void>((done) => {
+    timer = setTimeout(done, 1000);
+  });
+  await Promise.race([answered, cutOff]);
+  clearTimeout(timer);
+  s.handed = null;
+}
+
 /** Ends the recording, waits until all of it is saved, and starts the transcript. */
 export async function stop(): Promise<void> {
   const s = session;
   if (!s || state.status === "saving") return;
   set({ status: "saving", level: 0 });
-  await wait(300); // the last samples are still on their way from the worklet
+  await handOver(s);
   clearInterval(s.timer);
   for (const t of s.stream.getTracks()) t.stop();
   void s.context.close();
