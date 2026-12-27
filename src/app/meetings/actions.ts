@@ -159,6 +159,14 @@ export async function setVoice(voiceId: unknown, memberId: unknown, name: unknow
   return store.nameVoice(voiceId, { member }) ? done() : fail("That voice no longer exists.");
 }
 
+/** The lead agrees with a name Muster suggested from the voice. The name stays; see store.confirmVoice. */
+export async function confirmVoice(voiceId: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(voiceId)) return fail("That voice no longer exists.");
+  if (store.writingVoice(voiceId)) return fail("The transcript is being written. Name the voices when it is done.");
+  return store.confirmVoice(voiceId) ? done() : fail("That voice no longer exists.");
+}
+
 /**
  * A task can be given to one of the meeting's voices, or to an active team member; nothing else can.
  * Other kinds of point have no owner.

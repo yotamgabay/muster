@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Report, Spoken } from "../../worker/transcribe";
 import { DIR, getMode, getSettings, type Mode } from "../db";
-import type { Transcript } from "../types";
+import type { Transcript, VoicePrint } from "../types";
 import { getMeeting, getRecording, openRecordings, saveTranscript, setRecording } from "./store";
 
 /** 16 kHz mono, 16 bit: what the speech model listens to, and about 115 MB an hour. */
@@ -51,12 +51,14 @@ export function deleteSound(id: number) {
 }
 
 /** Speakers are numbered from 1, in the order they are first heard. */
-export function toTranscript(segments: Spoken[], seconds: number): Transcript {
+export function toTranscript(segments: Spoken[], seconds: number, prints?: (VoicePrint | null)[]): Transcript {
   const speakers = [...new Set(segments.map((s) => s.speaker))];
   return {
     voices: speakers.map((_, i) => `Speaker ${i + 1}`),
     lines: segments.map((s) => ({ voice: speakers.indexOf(s.speaker), at: s.start, text: s.text })),
     seconds: Math.round(seconds),
+    // Prints come by speaker number; the voices are in the order of `speakers`.
+    ...(prints ? { prints: speakers.map((s) => prints[s] ?? null) } : {}),
   };
 }
 
@@ -113,7 +115,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
       if ("error" in r) problem = r.error;
       else if ("stage" in r) setRecording(mode, id, { stage: r.stage, share: r.share });
       else {
-        saveTranscript(mode, id, toTranscript(r.segments, r.seconds));
+        saveTranscript(mode, id, toTranscript(r.segments, r.seconds, r.prints));
         ready = true;
       }
     } catch {

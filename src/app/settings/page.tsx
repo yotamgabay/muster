@@ -6,10 +6,13 @@ import { Field, inputClass, PageHead, Panel } from "@/components/ui";
 import { UpdatePanel } from "@/components/update";
 import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
+import { hasPrints, rememberedVoices } from "@/lib/meetings/store";
 import { unlistedStatuses } from "@/lib/metrics";
 import type { Holiday, Settings, SyncRun, WordsModel } from "@/lib/types";
 import {
   addHoliday,
+  forgetVoice,
+  forgetVoices,
   removeHoliday,
   removeLlm,
   saveHebrewHolidays,
@@ -172,6 +175,51 @@ function WordsPanel({ choice, mode }: { choice: WordsModel; mode: Mode }) {
   );
 }
 
+/** Voices Muster has learnt from names the lead gave. Kept here only; nothing is sent. */
+function RememberedVoices({ mode }: { mode: Mode }) {
+  const people = rememberedVoices();
+  const stored = hasPrints();
+  return (
+    <Panel
+      title="Remembered voices"
+      note="Kept on this computer only and never sent. Muster keeps a voice print of each voice in a recording, and remembers the person when you name it as a team member. Delete all also deletes the prints of voices with no name."
+    >
+      {people.length > 0 ? (
+        <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">
+          {people.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-x-3 py-2">
+              <span className="min-w-0 flex-1 break-words">{p.name}</span>
+              <span className="text-dim">
+                from {p.meetings} {p.meetings === 1 ? "meeting" : "meetings"}
+              </span>
+              <ActionButton
+                action={forgetVoice.bind(null, mode, p.id)}
+                pendingLabel="Deleting…"
+                aria-label={`Delete the remembered voice of ${p.name}`}
+              >
+                Delete
+              </ActionButton>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-dim">
+          {stored
+            ? "No team member's voice is remembered yet. Voice prints from your meetings are kept until you name the voices or delete them."
+            : "No voices are remembered yet."}
+        </p>
+      )}
+      {stored && (
+        <div className="mt-4">
+          <ActionButton action={forgetVoices.bind(null, mode)} pendingLabel="Deleting…">
+            Delete all
+          </ActionButton>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 function WorkingWeek({ workWeek, mode }: { workWeek: number[]; mode: Mode }) {
   return (
     <Section title="Working week" value={weekText(workWeek)}>
@@ -285,7 +333,16 @@ export default function Page() {
         label="Settings sections"
         tabs={[
           { id: "connections", label: "Connections", content: <Connections mode={mode} settings={s} /> },
-          { id: "meetings", label: "Meetings", content: <WordsPanel choice={s.wordsModel} mode={mode} /> },
+          {
+            id: "meetings",
+            label: "Meetings",
+            content: (
+              <div className="grid gap-4">
+                <WordsPanel choice={s.wordsModel} mode={mode} />
+                <RememberedVoices mode={mode} />
+              </div>
+            ),
+          },
           {
             id: "workflow",
             label: "Workflow",

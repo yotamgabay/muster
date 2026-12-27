@@ -191,6 +191,14 @@ export interface Voice {
   memberId: number | null;
   /** Typed name for someone outside the team; also kept when a linked person is deleted. */
   name: string;
+  /** Named by Muster from the voice, not yet checked by the lead. 0 or 1 in the database. */
+  suggested: boolean | number;
+}
+/** What a voice sounds like: a vector from the voice model, kept on this computer only. Never sent anywhere. */
+export interface VoicePrint {
+  print: number[];
+  /** How long the voice was heard, in seconds. */
+  seconds: number;
 }
 export interface MeetingLine {
   n: number;
@@ -236,6 +244,8 @@ export interface Transcript {
   voices: string[];
   lines: { voice: number; at: number | null; text: string }[];
   seconds: number;
+  /** Per voice, in the same order as `voices`. Only from the transcription, never from a file. */
+  prints?: (VoicePrint | null)[];
 }
 
 /** Everything the pure metrics code needs. */

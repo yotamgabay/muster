@@ -1,8 +1,8 @@
 "use client";
 import { useState, useTransition } from "react";
-import { inputClass } from "@/components/ui";
+import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
-import { setVoice } from "../actions";
+import { confirmVoice, type Result, setVoice } from "../actions";
 import { dirOf, shown } from "../shared";
 
 export interface VoiceRow {
@@ -10,6 +10,8 @@ export interface VoiceRow {
   label: string;
   memberId: number | null;
   name: string;
+  /** Named by Muster from the voice, and not checked yet. */
+  suggested: boolean;
   quotes: { text: string; at: number | null }[];
 }
 const OTHER = "other";
@@ -18,21 +20,33 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
   const [choice, setChoice] = useState(voice.memberId ? String(voice.memberId) : voice.name ? OTHER : "");
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
-  const save = (memberId: number | null, name: string) =>
+  const run = (act: () => Promise<Result>) =>
     start(async () => {
       try {
-        const r = await setVoice(voice.id, memberId, name, from);
+        const r = await act();
         setError(r.message);
       } catch {
         setError("Not saved. Is Muster still running?");
       }
     });
+  const save = (memberId: number | null, name: string) => run(() => setVoice(voice.id, memberId, name, from));
   const pick = (value: string) => {
     setChoice(value);
     if (value !== OTHER) save(value ? Number(value) : null, "");
   };
   return (
     <div className="grid content-start gap-2">
+      {voice.suggested && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm">Suggested from their voice</p>
+          <Button kind="primary" disabled={busy} onClick={() => run(() => confirmVoice(voice.id, from))}>
+            Confirm
+          </Button>
+          <Button disabled={busy} onClick={() => save(null, "")}>
+            Remove
+          </Button>
+        </div>
+      )}
       <select
         aria-label={`Who is ${voice.label}?`}
         value={choice}
@@ -112,7 +126,8 @@ export function Voices({
             <p className="mb-1 font-medium">
               <bdi>{v.label}</bdi>
             </p>
-            <VoiceName voice={v} team={team} from={from} />
+            {/* Keyed by the name and its state, so the choice on screen follows a change made elsewhere. */}
+            <VoiceName key={`${v.memberId ?? ""}|${v.name}|${v.suggested}`} voice={v} team={team} from={from} />
           </div>
           <ul className="grid gap-2">
             {v.quotes.map((q) => (

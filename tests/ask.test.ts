@@ -421,8 +421,8 @@ describe("answer: meetings and tasks", () => {
     { id: 2, title: "Empty", day: "2026-01-07", kind: "other", seconds: 0, summary: "", missed: 0 },
   ];
   const voices: Voice[] = [
-    { id: 1, meetingId: 1, label: "Speaker 1", memberId: 2, name: "" },
-    { id: 2, meetingId: 1, label: "Speaker 2", memberId: null, name: "Guest" },
+    { id: 1, meetingId: 1, label: "Speaker 1", memberId: 2, name: "", suggested: false },
+    { id: 2, meetingId: 1, label: "Speaker 2", memberId: null, name: "Guest", suggested: false },
   ];
   const point = (id: number, over: Partial<MeetingPoint>): MeetingPoint => ({
     id,
