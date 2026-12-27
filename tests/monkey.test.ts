@@ -26,7 +26,7 @@ import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { Sprint } from "@/lib/types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const MOODS: Mood[] = ["idle", "alert", "point", "party", "sleep"];
+const MOODS: Mood[] = ["idle", "alert", "point", "party", "sleep", "listening"];
 
 describe("the header, the lane and the one monkey", () => {
   it("leaves the header without a monkey", () => {
@@ -65,7 +65,7 @@ describe("the drawing", () => {
     expect(MONKEY_SVG).toBe(sketch);
   });
 
-  it("gives each of the five moods its class, with moving only when asked", () => {
+  it("gives each of the six moods its class, with moving only when asked", () => {
     for (const mood of MOODS) {
       expect(renderToStaticMarkup(createElement(MonkeyArt, { mood, moving: false }))).toContain(
         `class="monkey ${mood}"`,

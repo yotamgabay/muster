@@ -6,6 +6,7 @@ import { AskAnswer } from "@/components/ask-answer";
 import { Dialog } from "@/components/dialog";
 import { useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
+import { TalkButton } from "@/components/talk-button";
 import { inputClass } from "@/components/ui";
 import type { View } from "@/lib/ask";
 import type { Free } from "@/lib/ask-free";
@@ -98,7 +99,7 @@ export function AskPanel({
   const router = useRouter();
   const { id: recordingId, status } = useRecorder();
   const demo = useDemo();
-  const { muted, setMuted, tour } = useShlomi();
+  const { muted, setMuted, tour, recording: shlomiRecording } = useShlomi();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [chips, setChips] = useState<Chips>(DEFAULT_CHIPS);
@@ -107,6 +108,7 @@ export function AskPanel({
   const [said, setSaid] = useState<Said>(null);
   // Counts each Enter, open, close and chip change. A LiteLLM reply applies only if the count has not moved.
   const round = useRef(0);
+  const field = useRef<HTMLInputElement>(null);
   const saving = status === "saving";
   const items = paletteItems(members, meetings, recordingId, tickets, demo, saving);
   const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
@@ -232,22 +234,35 @@ export function AskPanel({
 
   return (
     <Dialog variant="wide" open={open} onClose={close} title="Ask Shlomi">
-      <input
-        ref={(el) => {
-          // The dialog focuses the first element with autofocus when it opens.
-          el?.setAttribute("autofocus", "");
-        }}
-        type="text"
-        aria-label="Ask Shlomi"
-        dir="auto"
-        autoComplete="off"
-        placeholder="Ask about your team, or say open Sprint, find ORB-12, what is blocked"
-        value={text}
-        maxLength={500}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={run}
-        className={inputClass}
-      />
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          ref={(el) => {
+            // The dialog focuses the first element with autofocus when it opens.
+            el?.setAttribute("autofocus", "");
+            field.current = el;
+          }}
+          type="text"
+          aria-label="Ask Shlomi"
+          dir="auto"
+          autoComplete="off"
+          placeholder="Ask about your team, or say open Sprint, find ORB-12, what is blocked"
+          value={text}
+          maxLength={500}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={run}
+          className={`${inputClass} min-w-0 flex-1 basis-64`}
+        />
+        <TalkButton
+          recording={recordingId !== 0 || shlomiRecording}
+          onText={(heard) => {
+            // What was heard fills the box; Enter still runs it as typed text, so a word can be fixed first.
+            round.current++;
+            setSaid(null);
+            setText(heard.slice(0, 500));
+            field.current?.focus();
+          }}
+        />
+      </div>
 
       {said?.kind === "thinking" && (
         <p className="mt-3 text-sm text-dim" role="status">

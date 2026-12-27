@@ -40,6 +40,11 @@ export function useRecorder(): RecorderState {
   );
 }
 
+/** The two ways the browser can refuse the microphone. Shared with talking to Shlomi. */
+export const NO_MICROPHONE = "No microphone was found.";
+export const MICROPHONE_DENIED =
+  "Muster may not use the microphone. Allow it in the browser’s address bar, then try again.";
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The meeting was deleted, or is as long as it may be. Sending again would not help. */
 class Refused extends Error {}
@@ -115,9 +120,7 @@ export async function record(about: About, people: number): Promise<number | str
     });
   } catch (e) {
     set(IDLE);
-    return (e as Error).name === "NotFoundError"
-      ? "No microphone was found."
-      : "Muster may not use the microphone. Allow it in the browser’s address bar, then try again.";
+    return (e as Error).name === "NotFoundError" ? NO_MICROPHONE : MICROPHONE_DENIED;
   }
   const context = new AudioContext({ sampleRate: RATE });
   const giveUp = (message: string) => {

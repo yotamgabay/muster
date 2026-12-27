@@ -51,10 +51,15 @@ type MonkeyState = {
   onSnooze: (item: HeadsUp) => void;
 };
 
-/** The mute and the tour, for the Ask Shlomi panel's footer. */
-export function useShlomi(): { muted: boolean; setMuted: (muted: boolean) => void; tour: HeadsUp[] } {
-  const { muted, setMuted, tour } = useContext(MonkeyContext);
-  return { muted, setMuted, tour };
+/** The mute, the tour and whether a meeting is being recorded, for the Ask Shlomi panel. */
+export function useShlomi(): {
+  muted: boolean;
+  setMuted: (muted: boolean) => void;
+  tour: HeadsUp[];
+  recording: boolean;
+} {
+  const { muted, setMuted, tour, recording } = useContext(MonkeyContext);
+  return { muted, setMuted, tour, recording };
 }
 
 /** Without a provider the monkey is awake, quiet and still, so pages render on their own. */

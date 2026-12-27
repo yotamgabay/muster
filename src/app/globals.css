@@ -244,6 +244,13 @@ main > :not(header, dialog, [data-shlomi]) {
 .monkey.antic-banana .armR {
   transform: rotate(-100deg);
 }
+/* Talking to Shlomi: his hand by his ear. Static, so it holds with reduced motion too. */
+.monkey.listening .head {
+  transform: rotate(10deg);
+}
+.monkey.listening .armR {
+  transform: rotate(-135deg);
+}
 .monkey-lean {
   transform-origin: 50% 100%;
 }
