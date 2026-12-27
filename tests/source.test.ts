@@ -272,7 +272,8 @@ it("carries a source on each conversation starter, and none on the vacation prom
 it("marks the sprint's estimate advice from Jira", () => {
   const s = base({
     sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
-    issues: [issue("A-1", { sprintId: 1, points: null })],
+    // A sized ticket makes the team count in points; with no sizes at all there is no estimate advice to mark.
+    issues: [issue("A-1", { sprintId: 1, points: null }), issue("B-1", { points: 3 })],
   });
   const plan = planSprint(s, { start: day(7), end: day(9), sprintId: 1 }, now);
   const advice = plan.advice.find((a) => a.title === "1 sprint ticket has no estimate");

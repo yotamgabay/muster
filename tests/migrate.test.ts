@@ -207,6 +207,9 @@ INSERT INTO issue (key, summary, type, status, statusCategory, assigneeId, point
       sprintId: null,
       url: "https://acme.atlassian.net/browse/ORB-1",
       updatedAt: null,
+      // Estimate columns are new: a ticket from before them has none until the next sync.
+      estimate: null,
+      estimateText: null,
     },
   ]);
   db.saveJira({
