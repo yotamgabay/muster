@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { Monkey } from "@/components/monkey";
-import { type HeadsUp } from "@/lib/headsup";
+import type { HeadsUp } from "@/lib/headsup";
 
 // There is no DOM here, so the component is called by hand. Its state lives in its own slots, which the mocked hooks reuse.
 const hooks = vi.hoisted(() => ({
