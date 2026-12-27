@@ -3,8 +3,8 @@ import { type ReactNode, useMemo, useOptimistic, useState, useTransition } from 
 import { Dialog } from "@/components/dialog";
 import { Button, PageHead, Panel, PRESENCE_META } from "@/components/ui";
 import { plural } from "@/lib/brief";
-import type { Mode } from "@/lib/db";
 import { formatDay } from "@/lib/dates";
+import type { Mode } from "@/lib/db";
 import type { PresenceCount, PresenceEntry } from "@/lib/types";
 import { bookRange, markOfficeToday, paint, type Result } from "./actions";
 import { BrushBar } from "./brush-bar";
@@ -124,8 +124,11 @@ export function Board({
   }
   const named = namedDays(days);
   const markEveryone = () =>
-    marks.run(null, () => markOfficeToday(mode), (n) =>
-      n ? `Marked ${plural(n, "person", "people")} in the office today.` : "Everyone is already marked for today.",
+    marks.run(
+      null,
+      () => markOfficeToday(mode),
+      (n) =>
+        n ? `Marked ${plural(n, "person", "people")} in the office today.` : "Everyone is already marked for today.",
     );
 
   return (

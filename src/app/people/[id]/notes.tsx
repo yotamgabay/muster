@@ -2,8 +2,8 @@
 import { type FormEvent, useState, useTransition } from "react";
 import { shown } from "@/app/meetings/shared";
 import { Button, inputClass } from "@/components/ui";
-import type { Mode } from "@/lib/db";
 import { formatDay } from "@/lib/dates";
+import type { Mode } from "@/lib/db";
 import type { Note } from "@/lib/types";
 import { createNote, type Result, removeNote, tickNote } from "./actions";
 
