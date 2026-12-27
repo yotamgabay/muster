@@ -630,6 +630,45 @@ describe("Reviews page", () => {
     expect(html).not.toContain("than before");
     expect(html).not.toContain("same as before");
   });
+
+  it("shows the grid when a review in the period is on a pull request closed before it", async () => {
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#41", { author: "ana", createdAt: ago(60), mergedAt: ago(45), closedAt: ago(45) }),
+        pull("acme/web#42", { author: "ana", createdAt: ago(5) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#41", { readyAt: ago(60), reviews: [{ author: "ben", state: "approved", at: ago(4) }] }),
+      ],
+      historyDays: 90,
+    });
+    const html = await page();
+    const section = html.split("<section").find((s) => s.includes("Who reviews whom")) ?? "";
+    expect(section).toMatch(/<th scope="row"[\s\S]*>Ana<\/a>/);
+    expect(section).not.toContain("No review data");
+  });
+
+  it("shows the grid, and the No review data chip, when the only review in the period is by someone outside the team", async () => {
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#41", { author: "ana", createdAt: ago(60), mergedAt: ago(45), closedAt: ago(45) }),
+        pull("acme/web#42", { author: "ana", createdAt: ago(5) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#41", {
+          readyAt: ago(60),
+          reviews: [{ author: "outsider", state: "approved", at: ago(4) }],
+        }),
+      ],
+      historyDays: 90,
+    });
+    const html = await page();
+    const section = html.split("<section").find((s) => s.includes("Who reviews whom")) ?? "";
+    expect(section).toMatch(/<th scope="row"[\s\S]*>Ana<\/a>/);
+    expect(html).toContain("No review data for 1 of 1 PRs");
+  });
 });
 
 describe("Reviews page with sample data", () => {

@@ -307,7 +307,7 @@ export default async function ReviewsPage({
           {period.resync && <TextLink href="/settings">Sync GitHub again</TextLink>}
         </div>
       )}
-      {teamUnread.unread > 0 && (!teamGone || !peopleGone) && (
+      {teamUnread.unread > 0 && (!teamGone || !peopleGone || page.grid.authors.length > 0) && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
           <Chip>{`No review data for ${teamUnread.unread} of ${teamUnread.total} PRs`}</Chip>
         </div>
@@ -452,7 +452,7 @@ export default async function ReviewsPage({
           }
           className="xl:col-span-2"
         >
-          {teamGone ? (
+          {teamGone && page.grid.authors.length === 0 ? (
             noData
           ) : page.grid.authors.length ? (
             <ReviewGridTable grid={page.grid} />
