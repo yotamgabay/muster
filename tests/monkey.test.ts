@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Monkey, MonkeyArt, MonkeyProvider, MonkeySwitch } from "@/components/monkey";
+import { HeadsUpBubble, Monkey, MonkeyArt, MonkeyProvider, MonkeySwitch } from "@/components/monkey";
 import { PageHead } from "@/components/ui";
 import {
   ANTIC_MS,
@@ -22,39 +22,65 @@ import {
   readCheered,
   readMuted,
 } from "@/lib/monkey";
+import type { HeadsUp } from "@/lib/headsup";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { Sprint } from "@/lib/types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const MOODS: Mood[] = ["idle", "alert", "point", "party", "sleep", "listening"];
 
-describe("the header, the lane and the one monkey", () => {
+describe("the header and the one floating monkey", () => {
   it("leaves the header without a monkey", () => {
     const html = renderToStaticMarkup(createElement(PageHead, { title: "Team" }));
     expect(html).not.toContain('class="monkey ');
-    expect(html).toContain("lg:-mr-[168px]");
-    expect(html).toContain("lg:pr-[168px]");
+    expect(html).not.toContain("168px");
   });
 
-  it("gives main the lane, and puts the one monkey last in it", () => {
+  it("gives main room for the floating monkey, and puts the one monkey last in it", () => {
     const layout = read("../src/app/layout.tsx");
-    expect(layout).toMatch(/<main className="[^"]*lg:pr-\[168px\]"/);
+    expect(layout).not.toContain("168px");
+    expect(layout).toMatch(/<main className="[^"]*\bpb-36\b[^"]*"/);
     expect(layout).toMatch(/\{children\}\s*<Monkey \/>\s*<\/main>/);
     expect(layout.match(/<Monkey \/>/g)).toHaveLength(1);
   });
 
-  it("renders exactly one monkey, a 110px button, and the lane placement classes", () => {
+  it("renders exactly one monkey, a 110px button, fixed at the bottom right on every size", () => {
     const html = renderToStaticMarkup(createElement(MonkeyProvider, { muted: false }, createElement(Monkey)));
     expect(html.match(/class="monkey /g)).toHaveLength(1);
     expect(html).toContain("w-[110px]");
-    expect(html).toContain("lg:fixed");
-    expect(html).toContain("lg:right-[29px]");
+    expect(html).toContain('class="pointer-events-none fixed bottom-2 right-[29px] z-20"');
+    expect(html).toContain('class="pointer-events-none block h-[128px] w-[110px] rounded-full"');
+    expect(html).not.toContain("lg:");
+    expect(html).not.toContain("max-lg:");
+    expect(read("../src/app/globals.css")).toContain(
+      "[data-shlomi] .monkey svg * {\n  pointer-events: visiblePainted;",
+    );
     expect(html).toContain('class="monkey-lean');
     expect(html).toContain('class="monkey-bob');
     // The wrapper carries the attribute the global width rule leaves out, so he keeps his own width.
     expect(html).toContain('data-shlomi=""');
     expect(read("../src/app/globals.css")).toContain("main > :not(header, dialog, [data-shlomi])");
     expect(html).not.toContain("w-auto");
+  });
+
+  it("lets the heads-up bubble catch the pointer, so it can be read and clicked", () => {
+    const item: HeadsUp = {
+      id: "sample-1",
+      kind: "review",
+      level: 1,
+      text: "PR #3 waits for review",
+      action: "Open the pull request",
+      href: "https://github.com/acme/billing/pull/3",
+      shownOn: [],
+      stamp: "s1",
+      ref: "#3",
+    };
+    const noop = () => {};
+    const html = renderToStaticMarkup(
+      createElement(HeadsUpBubble, { item, onOpen: noop, onSnooze: noop, onMute: noop }),
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain("pointer-events-auto");
   });
 });
 

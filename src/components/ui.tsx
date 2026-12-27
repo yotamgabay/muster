@@ -19,7 +19,7 @@ export function PageHead({
 }) {
   return (
     <>
-      <header className="-order-2 -mx-4 mb-6 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1 sm:-mx-6 sm:px-6 lg:-mr-[168px] lg:pr-[168px]">
+      <header className="-order-2 -mx-4 mb-6 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1 sm:-mx-6 sm:px-6">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
           <h1 className="text-[15px] font-semibold leading-snug">
             <bdi>{title}</bdi>

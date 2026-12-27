@@ -234,7 +234,7 @@ export function MonkeyArt({ mood, moving, antic = null }: { mood: Mood; moving: 
 type Talk = { kind: "heads"; item: HeadsUp } | { kind: "tour"; items: HeadsUp[]; at: number };
 
 /**
- * The monkey at the bottom right of the page, in a lane of its own. Unprompted he only moves and shows '!'.
+ * The monkey at the bottom right of the page, floating over the page. Unprompted he only moves and shows '!'.
  * A click talks: the heads-up. With nothing to say, a click opens Ask Shlomi. Muted, a click wakes him.
  * On a wide screen he flies to the item he talks about and points at it, and goes home when done.
  */
@@ -433,7 +433,7 @@ export function Monkey() {
     <div
       ref={wrap}
       data-shlomi=""
-      className="max-lg:relative max-lg:mt-auto max-lg:self-end shrink-0 lg:fixed lg:bottom-2 lg:right-[29px] lg:z-20"
+      className="pointer-events-none fixed bottom-2 right-[29px] z-20"
     >
       <button
         ref={button}
@@ -441,7 +441,7 @@ export function Monkey() {
         aria-label={muted ? "Wake Shlomi" : headsUp ? "Shlomi, 1 heads-up" : "Shlomi"}
         aria-expanded={muted ? undefined : talk !== null}
         onClick={onButton}
-        className="block h-[128px] w-[110px] rounded-full"
+        className="pointer-events-none block h-[128px] w-[110px] rounded-full"
       >
         <span ref={lean} className="monkey-lean block size-full">
           <span className={`monkey-bob block size-full${moving ? " moving" : ""}`}>
@@ -495,7 +495,7 @@ export function HeadsUpBubble({
   return (
     <div
       role="status"
-      className={`absolute left-1/2 z-20 max-h-[60vh] w-[152px] -translate-x-1/2 overflow-auto break-words rounded-[10px] bg-ink text-panel p-3 text-sm ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
+      className={`pointer-events-auto absolute left-1/2 z-20max-h-[60vh] w-[152px] -translate-x-1/2 overflow-auto break-words rounded-[10px] bg-ink text-panel p-3 text-sm ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
     >
       <p>{item.text}</p>
       {/* Keyed by item, so a clicked link keeps its own address when the tour moves on. The rest stays in place, so
