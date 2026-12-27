@@ -445,7 +445,7 @@ function FromJira({
   const [picked, setPicked] = useState<string[]>([]);
   const chosen = picked.filter((id) => users.some((u) => u.id === id));
   return (
-    <Panel title="Add from Jira" note="People seen in your Jira projects who are not on the team yet.">
+    <Panel title="Add from Jira">
       <form
         onSubmit={(e) => {
           e.preventDefault();

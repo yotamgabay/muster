@@ -275,6 +275,20 @@ describe("TeamList embedded", () => {
     expect(out).toContain("Add from Jira");
     expect(out).not.toContain('href="/settings"');
   });
+
+  it("shows Add from Jira without a note", () => {
+    for (const embedded of [true, false]) {
+      const out = renderToStaticMarkup(createElement(TeamList, { members, directory, mode: "live", embedded }));
+      expect(out).toContain("Priya Shah");
+      expect(out).toContain('type="checkbox"');
+      expect(out).toContain("to the team");
+      expect(out).not.toContain("People seen in your Jira projects");
+      expect(out).not.toContain("not on the team yet.");
+      const from = out.indexOf(">Add from Jira</h2>");
+      expect(from).toBeGreaterThan(-1);
+      expect(out.slice(from, out.indexOf("<form", from))).not.toContain("<p");
+    }
+  });
 });
 
 describe("MemberForm", () => {
