@@ -242,7 +242,9 @@ export default async function MeetingPage({ params }: Props) {
   const rec = getRecording(m.id);
   const warn = ownerWarning(m.id);
   const bytes = soundBytes(m.id);
-  const sound = rec?.state === "done" && bytes > 0;
+  // A failed or stopped transcribing again keeps the old lines, and they still play.
+  const kept = rec?.state === "failed" && lines.length > 0;
+  const sound = (rec?.state === "done" || kept) && bytes > 0;
   const dir = dirOf([m.summary, ...points.map((p) => p.text)].join(" ") || m.title);
 
   const writing = rec?.state === "working";
@@ -422,7 +424,7 @@ export default async function MeetingPage({ params }: Props) {
       </Part>
       {m.summary && !unnamed && <Part title="Who is who?">{naming}</Part>}
       {m.summary && <Part title="Write the summary again">{writer}</Part>}
-      {sound && (
+      {sound && rec?.state === "done" && (
         <Part title="Transcribe again">
           <p className="mb-3 max-w-[70ch] text-dim">
             Use this when voices are mixed up. It replaces the transcript, its names and what was written from it.
@@ -454,8 +456,8 @@ export default async function MeetingPage({ params }: Props) {
         }
       />
       <div className="grid gap-4">
-        {rec && rec.state !== "done" && (
-          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} from={from}>
+        {rec && rec.state !== "done" && !(kept && !bytes) && (
+          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} kept={kept} from={from}>
             <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}

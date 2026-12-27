@@ -240,12 +240,15 @@ export function RecordingPanel({
   seconds,
   children,
   warn,
+  kept,
   from,
 }: {
   rec: Recording;
   seconds: number;
   children?: ReactNode;
   warn?: string;
+  /** The last transcribing failed, but the transcript from before is still there. */
+  kept?: boolean;
   /** The data the page was drawn from. */
   from: Mode;
 }) {
@@ -278,8 +281,15 @@ export function RecordingPanel({
       </Panel>
     );
   const early = rec.state === "recording";
+  const title = !seconds
+    ? "Nothing was recorded"
+    : kept
+      ? "The old transcript was kept"
+      : rec.state === "failed"
+        ? "No transcript yet"
+        : "Recording saved";
   return (
-    <Panel title={!seconds ? "Nothing was recorded" : rec.state === "failed" ? "No transcript yet" : "Recording saved"}>
+    <Panel title={title}>
       <p className="mb-4 max-w-[70ch]">
         {rec.state === "failed" && `${rec.message} `}
         {seconds > 0 && `${length(seconds)} saved on this computer. `}

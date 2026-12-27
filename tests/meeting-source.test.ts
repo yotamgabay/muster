@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Row } from "@/app/meetings/points";
 
@@ -10,13 +11,19 @@ let db: typeof import("@/lib/db");
 let store: typeof import("@/lib/meetings/store");
 let Tabs: typeof import("@/components/tabs").Tabs;
 let Points: typeof import("@/app/meetings/points").Points;
+let recording: typeof import("@/lib/meetings/recording");
+let Sound: typeof import("@/app/meetings/[id]/sound").Sound;
+let RecordingPanel: typeof import("@/app/meetings/[id]/recording").RecordingPanel;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
   store = await import("@/lib/meetings/store");
+  recording = await import("@/lib/meetings/recording");
   ({ Tabs } = await import("@/components/tabs"));
   ({ Points } = await import("@/app/meetings/points"));
+  ({ Sound } = await import("@/app/meetings/[id]/sound"));
+  ({ RecordingPanel } = await import("@/app/meetings/[id]/recording"));
   db.setMode("live");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -53,6 +60,45 @@ describe("naming while the transcript is written again", () => {
     expect(holds(await MeetingPage({ params: Promise.resolve({ id: String(id) }) }), Voices)).toBe(false);
     store.setRecording("live", id, { state: "failed" });
     expect(holds(await MeetingPage({ params: Promise.resolve({ id: String(id) }) }), Voices)).toBe(true);
+    store.deleteMeeting(id);
+  });
+});
+
+describe("a transcript kept when transcribing again stopped", () => {
+  it("keeps the sound and says the old transcript was kept", async () => {
+    const id = store.addRecording(about, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1"],
+      lines: [{ voice: 0, at: 0, text: "Ship the build on Friday." }],
+      seconds: 10,
+    });
+    recording.writeSound(id, 0, new Uint8Array(32000), "live");
+    store.setRecording("live", id, { state: "failed", message: "Stopped." });
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    expect(holds(page, Sound)).toBe(true);
+    const html = renderToStaticMarkup(elements(page).find((el) => el.type === RecordingPanel)!);
+    expect(html).toContain("The old transcript was kept");
+    expect(html).toContain("Stopped.");
+    expect(html).not.toContain("No transcript yet");
+
+    recording.deleteSound(id);
+    expect(holds(await MeetingPage({ params: Promise.resolve({ id: String(id) }) }), RecordingPanel)).toBe(false);
+    store.deleteMeeting(id);
+  });
+
+  it("still says there is no transcript when a failed recording has no lines", async () => {
+    const id = store.addRecording(about, 2);
+    recording.writeSound(id, 0, new Uint8Array(32000), "live");
+    store.setRecording("live", id, { state: "failed", message: "Stopped." });
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const html = renderToStaticMarkup(elements(page).find((el) => el.type === RecordingPanel)!);
+    expect(html).toContain("No transcript yet");
+
+    recording.deleteSound(id);
     store.deleteMeeting(id);
   });
 });
