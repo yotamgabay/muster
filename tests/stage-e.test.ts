@@ -241,7 +241,9 @@ describe("stage E source", () => {
 
   it("says Jira times a ticket with no linked pull request on the delivery page", () => {
     const page = read("../src/app/flow/page.tsx").replace(/\s+/g, " ");
-    expect(page).toContain("For a ticket with no linked pull request, Jira times both");
+    expect(page).toContain(
+      "With no linked pull request, Dev ends at the first move into a review status, and Review at Done.",
+    );
   });
 
   it("shows initials beside each person in standup, planner and delivery times", () => {
