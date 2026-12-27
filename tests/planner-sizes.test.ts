@@ -71,7 +71,11 @@ afterAll(() => {
 
 const page = async () => renderToStaticMarkup(await PlannerPage({ searchParams: Promise.resolve({}) }));
 /** The list item of one estimate size, by its number of days. */
-const row = (html: string, points: number) => html.split("<li class=").find((x) => x.includes(`>${points}<span`)) ?? "";
+const row = (html: string, points: number) =>
+  html
+    .split("</li>")
+    .map((x) => x.slice(x.lastIndexOf("<li class=")))
+    .find((x) => x.includes(`>${points}<span`)) ?? "";
 
 describe("Sprint size rows with no cycle time", () => {
   it("says only No data for an estimate whose finished tickets have no cycle time", async () => {
