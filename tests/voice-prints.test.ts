@@ -308,6 +308,15 @@ describe("remembering voices in the meetings", () => {
     expect(printRows()).toBe(0);
   });
 
+  it("forgets the print of a voice that takes a typed name in a merge", () => {
+    const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
+    const [a, b] = voicesOf(id);
+    store.nameVoice(a!.id, { name: "Dana" });
+    expect(store.mergeVoices(a!.id, b!.id)).toBe(true);
+    expect(voicesOf(id)).toMatchObject([{ id: b!.id, memberId: null, name: "Dana" }]);
+    expect(printRows()).toBe(0);
+  });
+
   it("clears a deleted member's suggestions, and keeps confirmed names as text (criterion 7)", () => {
     const roy = person("Roy");
     const confirmed = meeting(talk([P([1, 0, 0])]));

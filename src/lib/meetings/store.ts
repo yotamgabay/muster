@@ -318,6 +318,9 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
         Number(from.suggested ?? 0),
         intoId,
       );
+    // As in nameVoice: nothing is learnt of someone with a typed name.
+    if (into.memberId === null && into.name === "" && from.memberId === null && from.name)
+      d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(intoId);
     // Notes of a stopped summary name the speakers as they were; the notes are written again. Corrections stay.
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(Number(from.meetingId), FIX_FROM);
     // Last: the lines of this voice would go with it.
