@@ -75,7 +75,7 @@ export function FixLines({
         if (r.ok) setTarget(null);
         else setError(r.message);
       } catch {
-        setError("Not saved. Is Muster still running?");
+        setError("Not saved. Is Troop still running?");
       }
     });
   };

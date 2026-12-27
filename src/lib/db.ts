@@ -260,7 +260,7 @@ export function saveMember(m: Omit<Member, "id"> & { id?: number }): number {
   });
 }
 /**
- * Their voice prints go with them, and names Muster suggested for them are taken back. A name the lead confirmed stays
+ * Their voice prints go with them, and names Troop suggested for them are taken back. A name the lead confirmed stays
  * as text, as it does for any deleted person.
  */
 export function deleteMember(id: number) {
@@ -384,7 +384,7 @@ export const listSprints = (): Sprint[] =>
     clean: s.clean === null ? null : !!s.clean,
   }));
 export const listDirectory = () => all<DirectoryUser>("SELECT * FROM directory ORDER BY name");
-/** Sample data links nowhere outside Muster: its tickets and pull requests all open the sample dialog. */
+/** Sample data links nowhere outside Troop: its tickets and pull requests all open the sample dialog. */
 function sampled<T extends { url: string }>(rows: T[]): T[] {
   return getMode() === "demo" ? rows.map((r) => ({ ...r, url: SAMPLE_HREF })) : rows;
 }

@@ -33,7 +33,7 @@ function Heard({ words, on }: { words: string[]; on: boolean }) {
   return (
     <section aria-label="Words heard" className="w-full max-w-xl rounded-xl bg-sunk px-4 py-3">
       <div className="mb-1 flex items-center justify-between gap-2 text-sm text-dim">
-        <h3>What Muster hears</h3>
+        <h3>What Troop hears</h3>
         <button type="button" className="rounded underline underline-offset-2" onClick={() => setHidden(!hidden)}>
           {hidden ? "Show words" : "Hide words"}
         </button>
@@ -124,7 +124,7 @@ function Live() {
             </span>
           </p>
         )}
-        <p className="text-sm text-dim">You can use the rest of Muster meanwhile. Keep this tab open.</p>
+        <p className="text-sm text-dim">You can use the rest of Troop meanwhile. Keep this tab open.</p>
       </div>
       <p role="status" className="rounded-md bg-warn-soft px-3 py-2 font-medium empty:hidden">
         {trouble}
@@ -185,7 +185,7 @@ function Working({ rec, onStop, busy }: { rec: Recording; onStop: () => void; bu
       <Bar share={share} label={label} />
       <p className="mb-4 text-sm text-dim">
         {left !== null && `About ${length(left)} left for this step. `}
-        Next, you give each voice a name. You can close this page, but keep Muster and the computer awake.
+        Next, you give each voice a name. You can close this page, but keep Troop and the computer awake.
       </p>
       <p role="status" className="sr-only">
         {label}
@@ -206,7 +206,7 @@ export function Again({ rec, label, warn, from }: { rec: Recording; label: strin
     start(async () => {
       const r: Result = await startTranscript(rec.meetingId, people, from).catch(() => ({
         ok: false,
-        message: "That did not work. Is Muster still running?",
+        message: "That did not work. Is Troop still running?",
       }));
       setError(r.message);
     });
@@ -236,7 +236,7 @@ export function Again({ rec, label, warn, from }: { rec: Recording; label: strin
 
 /** Only while a transcript is written in another tab or process: it looks for progress, and the router is needed for that alone. */
 function Looking() {
-  // Never while recording: when Muster does not answer, a refresh reloads the page and ends the recording.
+  // Never while recording: when Troop does not answer, a refresh reloads the page and ends the recording.
   useProgress(true, 3000);
   return null;
 }

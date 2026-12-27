@@ -13,5 +13,5 @@ export function proxy(request: NextRequest) {
     // Not a host name; refused below.
   }
   if (hostname === "localhost" || hostname === "127.0.0.1") return;
-  return new NextResponse("Open Muster at localhost:4747.", { status: 403 });
+  return new NextResponse("Open Troop at localhost:4747.", { status: 403 });
 }

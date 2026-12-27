@@ -28,7 +28,7 @@ function Ask({
         if (r.ok) after?.();
         else setError(r.message);
       } catch {
-        setError("Not deleted. Is Muster still running?");
+        setError("Not deleted. Is Troop still running?");
       }
     });
   if (!asking) return <Button onClick={() => setAsking(true)}>{label}</Button>;

@@ -216,7 +216,7 @@ interface Input {
   kind: MeetingKind;
   model: string;
   lines: Said[];
-  /** Muster heard this itself, so English words need correcting first. */
+  /** Troop heard this itself, so English words need correcting first. */
   fix: boolean;
 }
 interface Job {

@@ -26,7 +26,7 @@ const isTime = (v: unknown): v is number => typeof v === "number" && v >= 0 && v
 const GONE = "That meeting no longer exists.";
 const KINDLESS = "Choose what kind of meeting it was.";
 const NAMELESS = "Give the meeting a name of up to 120 characters.";
-const STALE = "Muster now shows other data than this page. Reload the page.";
+const STALE = "Troop now shows other data than this page. Reload the page.";
 
 /** The browser reads the file, but its result is checked again here. */
 function checked(t: unknown): Transcript | null {
@@ -69,7 +69,7 @@ export async function importMeeting(about: unknown, transcript: unknown): Promis
   const a = checkAbout(about);
   if (typeof a === "string") return fail(a);
   const t = checked(transcript);
-  if (!t) return fail("Muster could not read that transcript.");
+  if (!t) return fail("Troop could not read that transcript.");
   return { ...done(), id: store.addMeeting(a, t) };
 }
 
@@ -77,9 +77,9 @@ const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number
 
 /** Makes the meeting that the sound is then sent to, piece by piece; see api/sound. */
 export async function startRecording(about: unknown, people: unknown, listen: unknown = false): Promise<Added> {
-  // Set by POST /api/update just before Muster exits to restart; a recording started now would be cut off.
+  // Set by POST /api/update just before Troop exits to restart; a recording started now would be cut off.
   if ((globalThis as { musterRestarting?: boolean }).musterRestarting)
-    return fail("Muster is restarting for an update. Start the recording when it is back.");
+    return fail("Troop is restarting for an update. Start the recording when it is back.");
   const a = checkAbout(about);
   if (typeof a === "string") return fail(a);
   if (!isCount(people)) return fail("Choose how many people spoke.");
@@ -196,14 +196,14 @@ export async function mergeVoices(fromId: unknown, intoId: unknown, from: unknow
   return store.mergeVoices(fromId, intoId) ? done() : fail("That voice no longer exists.");
 }
 
-/** The lead agrees with a name Muster suggested from the voice. The name stays; see store.confirmVoice. */
+/** The lead agrees with a name Troop suggested from the voice. The name stays; see store.confirmVoice. */
 export async function confirmVoice(voiceId: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
   if (!isId(voiceId)) return fail("That voice no longer exists.");
   if (store.writingVoice(voiceId)) return fail("The transcript is being written. Name the voices when it is done.");
   return store.confirmVoice(voiceId) ? done() : fail("That suggestion is no longer there. Reload the page.");
 }
-/** The lead does not agree with a name Muster suggested. A name confirmed or typed since the page was drawn stays. */
+/** The lead does not agree with a name Troop suggested. A name confirmed or typed since the page was drawn stays. */
 export async function removeSuggestion(voiceId: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
   if (!isId(voiceId)) return fail("That voice no longer exists.");

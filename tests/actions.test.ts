@@ -343,7 +343,7 @@ describe("a page left open on the other data set", () => {
     // The reason matters: some of these would be refused anyway here (no directory account, a day off today).
     for (const result of results) {
       expect(result.ok).toBe(false);
-      expect(JSON.stringify(result)).toContain("Muster now shows other data than this page.");
+      expect(JSON.stringify(result)).toContain("Troop now shows other data than this page.");
     }
     expect(db.listMembers()).toEqual(people);
     expect(db.listNotes(ana)).toEqual(ourNotes);
@@ -382,7 +382,7 @@ describe("a page left open on the other data set", () => {
         await settings.saveHistory(page, form({ historyDays: "90" })),
       ];
       for (const result of results)
-        expect(result).toEqual({ ok: false, message: "Muster now shows other data than this page. Reload the page." });
+        expect(result).toEqual({ ok: false, message: "Troop now shows other data than this page. Reload the page." });
       expect(state()).toEqual(before);
       db.setHoliday(day, null);
     }

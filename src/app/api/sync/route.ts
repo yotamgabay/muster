@@ -9,7 +9,7 @@ const fail = (message: string): Result => ({ ok: false, message });
 const DEMO = "Connections are off while you are looking at the sample team. Switch to your own data first.";
 
 /**
- * Syncs Jira, GitHub or both, from Muster's own page. A sync can take minutes, and a server action waits its turn
+ * Syncs Jira, GitHub or both, from Troop's own page. A sync can take minutes, and a server action waits its turn
  * behind the others in the tab, so every save would wait until it ended. A route handler gets no origin check from
  * Next, so the Origin is checked here.
  */

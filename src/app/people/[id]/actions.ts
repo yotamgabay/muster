@@ -10,7 +10,7 @@ const done = (): Result => {
 };
 const fail = (message: string): Result => ({ ok: false, message });
 const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
-const STALE = "Muster now shows other data than this page. Reload the page.";
+const STALE = "Troop now shows other data than this page. Reload the page.";
 
 export async function createNote(memberId: unknown, text: unknown, page: unknown): Promise<Result> {
   if (page !== getMode()) return fail(STALE);

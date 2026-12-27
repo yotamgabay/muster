@@ -7,7 +7,7 @@ const lines = () => document.querySelectorAll<HTMLElement>("#transcript > li");
 
 /**
  * Shows only the lines with these words or by this person. Returns how many have the words, and null
- * without words: Muster does not count how much one person said.
+ * without words: Troop does not count how much one person said.
  */
 function show(words: string, who: string): number | null {
   const all = !words && !who;

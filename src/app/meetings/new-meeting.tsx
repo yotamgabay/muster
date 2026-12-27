@@ -69,7 +69,7 @@ export function NewMeeting({
       if (typeof r === "number") router.push(`/meetings/${r}`);
       else fail(r);
     } catch {
-      fail("Not saved. Is Muster still running?");
+      fail("Not saved. Is Troop still running?");
     } finally {
       setBusy("");
     }

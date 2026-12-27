@@ -90,7 +90,7 @@ describe("checkUpdate", () => {
     try {
       expect(await check.checkUpdate(true)).toEqual({ build: null, latest: null, failed: null });
       expect(fetched).not.toHaveBeenCalled();
-      expect((await update()).body).toEqual({ ok: false, message: "Updates are for an installed Muster." });
+      expect((await update()).body).toEqual({ ok: false, message: "Updates are for an installed Troop." });
     } finally {
       fetched.mockRestore();
       env.root = saved;
@@ -183,7 +183,7 @@ describe("POST /api/update", () => {
     ageSound(id);
     // Nothing newer exists, so the refusal can only come from the check itself.
     env.latest = 37;
-    expect((await update()).body).toEqual({ ok: false, message: "Muster is already up to date." });
+    expect((await update()).body).toEqual({ ok: false, message: "Troop is already up to date." });
   });
 
   it("returns the build it installed, which is the one the page waits for, and asks to restart", async () => {
@@ -239,7 +239,7 @@ describe("POST /api/update", () => {
     try {
       expect(await meetings.startRecording({ title: "Late", day: "2026-03-01", kind: "retro" }, 3)).toEqual({
         ok: false,
-        message: "Muster is restarting for an update. Start the recording when it is back.",
+        message: "Troop is restarting for an update. Start the recording when it is back.",
       });
     } finally {
       flags.musterRestarting = false;

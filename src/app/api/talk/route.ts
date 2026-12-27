@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (bytes.length > MAX_BYTES) return say(413, "That is too long to hear.");
   if (bytes.length % 2 || bytes.length < MIN_BYTES) return say(400, "That is not sound, or it is too short.");
   // Checked and taken in the same step, so two talks at once cannot both start.
-  if (talking()) return say(409, "Muster is still writing down the last thing you said.");
+  if (talking()) return say(409, "Troop is still writing down the last thing you said.");
   const heard = await hearSaid(bytes, req.signal);
   if ("error" in heard) return say(500, heard.error);
   return Response.json({ text: heard.text });

@@ -1,5 +1,5 @@
 /**
- * Installs ready-built releases of Muster from GitHub, beside the running version. Nothing downloaded is run here:
+ * Installs ready-built releases of Troop from GitHub, beside the running version. Nothing downloaded is run here:
  * the archive is checked against its SHA-256, unpacked, and only then does the launcher start it (release/launcher.mjs).
  * Data lives in muster/data and is never touched.
  */
@@ -76,7 +76,7 @@ export function failedBuild(root: string): number | null {
 
 const headers = { "user-agent": "muster", accept: "application/vnd.github+json" };
 
-/** The build number of the newest release, or null when that release is not a Muster build. */
+/** The build number of the newest release, or null when that release is not a Troop build. */
 export async function latestBuild(source: Source = SOURCE): Promise<number | null> {
   const res = await fetch(`${source.api}/repos/${REPO}/releases/latest`, {
     headers,
@@ -133,7 +133,7 @@ export async function install(
   source: Source,
   platform: Platform,
 ): Promise<void> {
-  if (!Number.isSafeInteger(build) || build < 1 || build > 999999) throw new UpdateError("That is not a Muster build.");
+  if (!Number.isSafeInteger(build) || build < 1 || build > 999999) throw new UpdateError("That is not a Troop build.");
   if (build === current.version || build === current.previous) throw new UpdateError("That version is in use.");
   const name = `muster-${platform}-x64.tar.gz`;
   const url = `${source.downloads}/build-${build}/${name}`;
@@ -151,7 +151,7 @@ export async function install(
     const info: { build?: unknown } = existsSync(join(from, "version.json"))
       ? (JSON.parse(readFileSync(join(from, "version.json"), "utf8")) as { build?: unknown })
       : {};
-    if (info.build !== build) throw new UpdateError("The download is not the Muster build it says it is.");
+    if (info.build !== build) throw new UpdateError("The download is not the Troop build it says it is.");
 
     const to = join(root, "versions", folderOf(build));
     rmSync(to, { recursive: true, force: true }); // left over from an earlier try; the running ones are never this

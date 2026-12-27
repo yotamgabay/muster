@@ -9,10 +9,10 @@ const SIX_HOURS = 6 * 60 * 60_000;
 const POLL_MS = 1000;
 /** A new version that has not answered after this long is probably stuck, and the lead is told how to start it. */
 const GIVE_UP_MS = 3 * 60_000;
-/** Shown when the request itself fails, for example because Muster is closed. */
-const REQUEST_FAILED = "That did not work. Is Muster still running? Reload the page and try again.";
+/** Shown when the request itself fails, for example because Troop is closed. */
+const REQUEST_FAILED = "That did not work. Is Troop still running? Reload the page and try again.";
 
-/** Asks Muster for the newest build. A plain request, not a server action, so a save in this tab does not wait for it. Throws unless Muster answered. */
+/** Asks Troop for the newest build. A plain request, not a server action, so a save in this tab does not wait for it. Throws unless Troop answered. */
 async function askUpdate(force = false): Promise<UpdateCheck> {
   const body = new FormData();
   body.set("what", "update");
@@ -70,7 +70,7 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
           location.reload();
         }
       } catch {
-        // Muster is restarting; a request that fails now is no news.
+        // Troop is restarting; a request that fails now is no news.
       }
     }, POLL_MS);
   }
@@ -93,7 +93,7 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
       </Button>
       {!bar && recording && <p className={note}>Finish the recording first.</p>}
       {phase === "restarting" && <p className={note}>Restarting…</p>}
-      {phase === "late" && <p className={note}>Muster is taking long to start. Run the start file again.</p>}
+      {phase === "late" && <p className={note}>Troop is taking long to start. Run the start file again.</p>}
       {!busy && problem && <p className={note}>{problem}</p>}
     </div>
   );
@@ -158,7 +158,7 @@ export function UpdatePanel() {
   if (build === null)
     return (
       <Panel title="Updates" className="mt-6">
-        <p className="text-dim">Running from source. Updates are for an installed Muster.</p>
+        <p className="text-dim">Running from source. Updates are for an installed Troop.</p>
       </Panel>
     );
   return (

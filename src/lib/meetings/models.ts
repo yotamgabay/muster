@@ -28,7 +28,7 @@ async function liteModels(a: LlmAccess, typed: string): Promise<{ names: string[
   try {
     return { names: await chatModels(a), problem: "" };
   } catch (e) {
-    const problem = e instanceof SyncError ? e.message : "LiteLLM gave an answer Muster could not read.";
+    const problem = e instanceof SyncError ? e.message : "LiteLLM gave an answer Troop could not read.";
     return typed ? { names: [typed], problem: "" } : { names: [], problem };
   }
 }

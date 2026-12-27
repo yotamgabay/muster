@@ -231,7 +231,7 @@ export function AskPanel({
   members: { id: number; name: string; role: string; active: boolean }[];
   meetings: { id: number; title: string; day: string }[];
   tickets: Ticket[];
-  /** How far back Muster keeps history (historyDays), and how far the last sync reached (synced). */
+  /** How far back Troop keeps history (historyDays), and how far the last sync reached (synced). */
   reach: { historyDays: number; synced: number };
 }) {
   const router = useRouter();
@@ -340,7 +340,7 @@ export function AskPanel({
     const say = (line: Said) => {
       if (mine === round.current) setSaid(line);
     };
-    const note = { kind: "note" as const, text: "Muster did not answer." };
+    const note = { kind: "note" as const, text: "Troop did not answer." };
     fetch("/api/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -764,7 +764,7 @@ export function AskPanel({
         {load.status === "error" && <p className="text-dim">{load.message}</p>}
         {load.status === "failed" && (
           <p className="flex flex-wrap items-center gap-3 text-dim">
-            Muster did not answer.
+            Troop did not answer.
             <button type="button" onClick={() => setAttempt((n) => n + 1)} className="underline">
               Retry
             </button>

@@ -43,7 +43,7 @@ export default function TodayPage() {
   if (!members.length) {
     return (
       <>
-        <PageHead title="Welcome to Muster" />
+        <PageHead title="Welcome to Troop" />
         <Empty title="Start with the people you lead">
           <TextLink href="/settings">Connect Jira</TextLink> to pull them in, or{" "}
           <TextLink href="/team/manage">add them by hand</TextLink>.
