@@ -521,7 +521,7 @@ export function memberStats(
           return firstAt ? workingDaysBetween(s, m.id, from, firstAt) : null;
         }),
       ),
-      mergedPulls: pulls.length,
+      mergedPulls: m.githubLogin ? pulls.length : null,
       readPulls: pulls.filter((p) => byPull.has(p.id)).length,
       medianPullSize: dist(pulls.map((p) => p.additions + p.deletions)).median,
       availableDays,
