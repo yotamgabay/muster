@@ -3,6 +3,7 @@ import { type From, reviewFrom } from "@/components/source";
 import { addDays, dayRange, formatDay, toDay } from "./dates";
 import {
   type ActiveFlow,
+  amount,
   dist,
   isAuthor,
   isDoneIssue,
@@ -13,7 +14,9 @@ import {
   loginKey,
   memberStats,
   overdue,
+  sizing,
   statusOn,
+  type Unit,
   usualDays,
   workingDaysBetween,
 } from "./metrics";
@@ -205,11 +208,16 @@ const SAYS: Record<Health, string> = {
   unknown: "",
 };
 /** The sprint in words: a title and how much is left. */
-export function sprintWords(name: string, plan: SprintPlan, left: number): { title: string; left: string } {
+export function sprintWords(
+  name: string,
+  plan: SprintPlan,
+  left: number,
+  unit: Unit = "points",
+): { title: string; left: string } {
   const health = sprintHealth(plan);
   return {
     title: health === "unknown" ? `${name} is running` : `${name} ${SAYS[health]}`,
-    left: `${plural(plan.assigned + plan.unassigned, "point")} left and ${left ? plural(left, "working day") : "no working days"} to go.`,
+    left: `${amount(plan.assigned + plan.unassigned, unit)} left and ${left ? plural(left, "working day") : "no working days"} to go.`,
   };
 }
 
@@ -314,7 +322,7 @@ export function teamRows(s: Snapshot, now: Date = new Date()): TeamRow[] {
     .map((member) => {
       const mine = flows.filter((f): f is ActiveFlow => isUnderWay(f) && f.memberId === member.id);
       const beyond = (f: ActiveFlow) => {
-        const usual = limit(f.issue.points).usual;
+        const usual = limit(f.issue).usual;
         return usual === null ? f.ageDays : f.ageDays - usual;
       };
       // A blocked task comes first, the one blocked longest; otherwise the one furthest past its usual time.
@@ -322,7 +330,7 @@ export function teamRows(s: Snapshot, now: Date = new Date()): TeamRow[] {
         .filter((f): f is ActiveFlow & { blockedSince: string } => f.blockedSince !== null)
         .sort((a, b) => Date.parse(a.blockedSince) - Date.parse(b.blockedSince));
       const task: ActiveFlow | null = stuck[0] ?? [...mine].sort((a, b) => beyond(b) - beyond(a))[0] ?? null;
-      const lim = task ? limit(task.issue.points) : null;
+      const lim = task ? limit(task.issue) : null;
       const usual = lim?.usual ?? null;
       return {
         member,
@@ -348,7 +356,8 @@ export interface Burndown {
 export function burndown(s: Snapshot, sprint: Sprint, now: Date = new Date()): Burndown | null {
   if (!sprint.startAt || !sprint.endAt) return null;
   const issues = s.issues.filter((x) => x.sprintId === sprint.id);
-  const total = issues.reduce((n, x) => n + (x.points ?? 0), 0);
+  const sz = sizing(s);
+  const total = issues.reduce((n, x) => n + (sz.of(x) ?? 0), 0);
   if (!total) return null;
   const day = toDay(now);
   const start = toDay(new Date(sprint.startAt));
@@ -362,7 +371,7 @@ export function burndown(s: Snapshot, sprint: Sprint, now: Date = new Date()): B
     .filter((x) => isDoneIssue(s, x))
     .map((x) => {
       const at = flows.get(x.key)?.doneAt ?? x.resolvedAt;
-      return { points: x.points ?? 0, day: at ? toDay(new Date(at)) : start };
+      return { points: sz.of(x) ?? 0, day: at ? toDay(new Date(at)) : start };
     });
   const ideal = [
     total,
@@ -486,7 +495,8 @@ export function talkingPoints(
   const recent = flows.filter(
     (f) => f.memberId === memberId && f.doneAt && toDay(new Date(f.doneAt)) >= addDays(day, -14),
   );
-  const best = [...recent].sort((a, b) => (b.issue.points ?? 0) - (a.issue.points ?? 0))[0];
+  const sz = sizing(s);
+  const best = [...recent].sort((a, b) => (sz.of(b.issue) ?? 0) - (sz.of(a.issue) ?? 0))[0];
   if (best) out.push({ text: `Finished ${best.issue.key}, ${best.issue.summary}. Worth a mention.`, from: "jira" });
   for (const { flow } of overdue(s, flows, day)
     .filter((x) => x.flow.memberId === memberId)

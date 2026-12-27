@@ -218,6 +218,7 @@ function Facts({ item, names }: { item: Item; names: Names }) {
       {item.day && <p>{`${verb} ${formatDay(item.day)}`}</p>}
       {item.quiet !== undefined && <p>{quietText(item.quiet)}</p>}
       {updated && <p>{`Last updated ${updated}`}</p>}
+      {item.kind === "ticket" && item.effort && <p>{item.effort}</p>}
       {item.kind === "ticket" && item.pull && (
         <p>
           Pull request: <Ref href={item.pull.url}>{item.pull.title}</Ref>

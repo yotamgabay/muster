@@ -1,6 +1,7 @@
 import { reviewFrom } from "@/components/source";
 import { addDays, dayRange, toDay } from "./dates";
 import {
+  amount,
   dist,
   firstSeen,
   isDoneIssue,
@@ -11,11 +12,17 @@ import {
   memberStats,
   overdue,
   quantile,
+  type Sizing,
   sizeTable,
+  sizing,
+  type Unit,
 } from "./metrics";
 import type { Advice, Issue, IssueFlow, Member, MemberPlan, MemberStats, Snapshot, SprintPlan } from "./types";
 
-const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+/** Points keep their old plain wording; days and tickets always say what they count. */
+const sized = (n: number, unit: Unit) => (unit === "points" ? `${n}` : amount(n, unit));
+const pts = (n: number, unit: Unit = "points") => amount(n, unit);
+const round1 = (n: number) => Math.round(n * 10) / 10;
 const days = (n: number) => `${n.toFixed(1)} working days`;
 const list = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
@@ -30,12 +37,13 @@ function pointsSpread(
   flows: IssueFlow[],
   from: string,
   todayDay: string,
+  sz: Sizing,
 ): [number, number] | null {
   const points = new Map<string, number>();
   for (const f of flows) {
     if (f.memberId !== memberId || !f.doneAt) continue;
     const day = toDay(new Date(f.doneAt));
-    points.set(day, (points.get(day) ?? 0) + (f.issue.points ?? 0));
+    points.set(day, (points.get(day) ?? 0) + (sz.of(f.issue) ?? 0));
   }
   const seen = firstSeen(s, memberId, flows);
   const rates: number[] = [];
@@ -61,9 +69,11 @@ interface Team {
   teamDays: string[];
   from: string;
   todayDay: string;
+  /** Points, estimated days or tickets: what the load is counted in. */
+  sz: Sizing;
 }
 
-const sumPoints = (issues: Issue[]) => issues.reduce((n, i) => n + (i.points ?? 0), 0);
+const sumPoints = (issues: Issue[], sz: Sizing) => issues.reduce((n, i) => n + (sz.of(i) ?? 0), 0);
 
 function planMember(team: Team, m: Member): MemberPlan {
   const { snapshot: s, teamDays } = team;
@@ -74,7 +84,7 @@ function planMember(team: Team, m: Member): MemberPlan {
   else if (team.rate !== null) basis = "team";
   // Own history already reflects time spent away from sprint work; focus only adjusts the team average.
   const likely = own !== null ? own * availableDays : (team.rate ?? 0) * availableDays * (m.focus / 100);
-  const spread = basis === "own" ? pointsSpread(s, m.id, team.flows, team.from, team.todayDay) : null;
+  const spread = basis === "own" ? pointsSpread(s, m.id, team.flows, team.from, team.todayDay, team.sz) : null;
   const low = spread ? spread[0] * availableDays : likely * 0.75;
   const high = spread ? spread[1] * availableDays : likely * 1.25;
   return {
@@ -84,7 +94,12 @@ function planMember(team: Team, m: Member): MemberPlan {
     low: Math.round(Math.min(low, likely)),
     likely: Math.round(likely),
     high: Math.round(Math.max(high, likely)),
-    assigned: sumPoints(team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId)),
+    assigned: round1(
+      sumPoints(
+        team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId),
+        team.sz,
+      ),
+    ),
     basis,
   };
 }
@@ -112,6 +127,7 @@ export function planSprint(
     teamDays: dayRange(start, end).filter((d) => isWorkingDay(s, null, d)),
     from,
     todayDay,
+    sz: sizing(s),
   };
 
   const members = active.map((m) => planMember(team, m));
@@ -124,21 +140,26 @@ export function planSprint(
     low: total("low"),
     likely: total("likely"),
     high: total("high"),
-    assigned: total("assigned"),
-    unassigned: sumPoints(team.open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId))),
+    assigned: round1(total("assigned")),
+    unassigned: round1(
+      sumPoints(
+        team.open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId)),
+        team.sz,
+      ),
+    ),
   };
 
   return { ...plan, advice: advise(team, active, plan, sprintId !== null) };
 }
 
 /** What the Sprint page states about one person: plain figures, the same wording for everyone. */
-export function loadFacts(m: MemberPlan, hasSprint: boolean): string {
+export function loadFacts(m: MemberPlan, hasSprint: boolean, unit: Unit = "points"): string {
   if (m.basis === "none") {
-    return hasSprint && m.assigned > 0 ? `${m.assigned} assigned, no history yet` : "No history yet";
+    return hasSprint && m.assigned > 0 ? `${sized(m.assigned, unit)} assigned, no history yet` : "No history yet";
   }
-  if (m.availableDays === 0) return m.assigned > 0 ? `Away, ${m.assigned} assigned` : "Away";
+  if (m.availableDays === 0) return m.assigned > 0 ? `Away, ${sized(m.assigned, unit)} assigned` : "Away";
   const usual = m.basis === "own" ? `usually ${m.likely}` : `team average ${m.likely}`;
-  if (hasSprint) return `${m.assigned} assigned, ${usual}`;
+  if (hasSprint) return `${sized(m.assigned, unit)} assigned, ${usual}`;
   return usual.charAt(0).toUpperCase() + usual.slice(1);
 }
 
@@ -155,13 +176,14 @@ export function loadWords(
   name: string,
   load: number,
   range: { low: number; likely: number; high: number },
+  unit: Unit = "points",
 ): { verdict: string; tone: Advice["tone"]; title: string } {
   const { low, likely, high } = range;
   if (load > high)
     return {
-      verdict: `${name} has about ${pts(load - likely)} too many`,
+      verdict: `${name} has about ${pts(load - likely, unit)} too many`,
       tone: "warn",
-      title: `Sprint load is ${pts(load - high)} above the team's range`,
+      title: `Sprint load is ${pts(load - high, unit)} above the team's range`,
     };
   if (load > likely)
     return {
@@ -173,23 +195,27 @@ export function loadWords(
     return { verdict: `${name} is full`, tone: "good", title: "Sprint load matches the usual figure" };
   if (load >= low)
     return {
-      verdict: `${name} has room for about ${pts(likely - load)}`,
+      verdict: `${name} has room for about ${pts(likely - load, unit)}`,
       tone: "good",
       title: "Sprint load is below the usual figure, still within the range",
     };
   return {
-    verdict: `${name} has room for about ${pts(likely - load)}`,
+    verdict: `${name} has room for about ${pts(likely - load, unit)}`,
     tone: "info",
-    title: `Sprint has room for about ${pts(likely - load)}`,
+    title: `Sprint has room for about ${pts(likely - load, unit)}`,
   };
 }
 
 /** The sprint as a whole. The wording follows the team figures, even if one person is over theirs. */
-function loadAdvice(plan: Plan): Advice[] {
-  const load = plan.assigned + plan.unassigned;
+function loadAdvice(plan: Plan, unit: Unit): Advice[] {
+  const load = round1(plan.assigned + plan.unassigned);
   const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
-  const detail = `${pts(load)} open in the sprint${loose}. The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
-  const { tone, title } = loadWords("Sprint", load, plan);
+  const range =
+    unit === "tickets"
+      ? `The team usually finishes ${plan.low} to ${plan.high}, likely ${plan.likely}.`
+      : `The team estimate is ${plan.low} to ${plan.high}, likely ${plan.likely}.`;
+  const detail = `${pts(load, unit)} open in the sprint${loose}. ${range}`;
+  const { tone, title } = loadWords("Sprint", load, plan, unit);
   return [{ tone, title, detail, from: "jira" }];
 }
 
@@ -236,8 +262,10 @@ function overdueAdvice(team: Team, name: Name): Advice[] {
   ];
 }
 
-function estimateAdvice(open: Issue[]): Advice[] {
-  const missing = open.filter((i) => i.points === null);
+function estimateAdvice(open: Issue[], sz: Sizing): Advice[] {
+  // Counting tickets needs no estimate, so there is nothing missing to point out.
+  if (sz.unit === "tickets") return [];
+  const missing = open.filter((i) => sz.of(i) === null);
   if (!missing.length) return [];
   const one = missing.length === 1;
   const keys = list(missing.map((i) => i.key));
@@ -254,14 +282,18 @@ function estimateAdvice(open: Issue[]): Advice[] {
 /** Points to the smallest size that tends not to fit in a sprint. */
 function sizeAdvice(team: Team): Advice[] {
   const sprintDays = team.teamDays.length;
-  if (!sprintDays) return [];
+  if (!sprintDays || team.sz.unit === "tickets") return [];
+  const unit = team.sz.unit;
   for (const { points, cycle } of sizeTable(team.snapshot, team.from, team.todayDay)) {
     if (cycle.n >= 3 && cycle.p85 !== null && cycle.p85 > sprintDays) {
+      // Days read "2 days" here: "estimated" is already said by the words around it.
+      const size = unit === "points" ? pts(points) : `${points} ${points === 1 ? "day" : "days"}`;
+      const of = unit === "points" ? `${points} point tickets` : `tickets estimated at ${size}`;
       return [
         {
           tone: "info",
-          title: `Split work estimated at ${pts(points)} or more`,
-          detail: `85% of ${points} point tickets finished within ${days(cycle.p85)} (${cycle.n} finished), longer than the sprint's ${sprintDays}.`,
+          title: `Split work estimated at ${size} or more`,
+          detail: `85% of ${of} finished within ${days(cycle.p85)} (${cycle.n} finished), longer than the sprint's ${sprintDays}.`,
           from: "jira",
         },
       ];
@@ -286,17 +318,18 @@ function reviewAdvice(team: Team): Advice[] {
   ];
 }
 
-function historyAdvice(plan: Plan, name: Name): Advice[] {
+function historyAdvice(plan: Plan, name: Name, unit: Unit): Advice[] {
   const thin = plan.members.filter((m) => m.basis !== "own");
   if (!thin.length) return [];
   const nobody = plan.members.every((m) => m.basis === "none");
+  const done = unit === "tickets" ? "finished work" : "finished, estimated work";
   return [
     {
       tone: "info",
       ...about(thin),
       title: "Not enough history for some estimates",
       detail: nobody
-        ? "Nobody has enough finished, estimated work yet, so no capacity is suggested."
+        ? `Nobody has enough ${done} yet, so no capacity is suggested.`
         : `${list(thin.map((m) => name(m.memberId)))}: the team average is used instead.`,
       from: "jira",
     },
@@ -310,12 +343,12 @@ function advise(team: Team, active: Member[], plan: Plan, hasSprint: boolean): A
   const known = hasSprint ? plan.members.filter((m) => m.basis !== "none") : [];
 
   return [
-    ...(known.length ? loadAdvice(plan) : []),
+    ...(known.length ? loadAdvice(plan, team.sz.unit) : []),
     ...awayAdvice(plan, name),
     ...overdueAdvice(team, name),
-    ...estimateAdvice(team.open),
+    ...estimateAdvice(team.open, team.sz),
     ...sizeAdvice(team),
     ...reviewAdvice(team),
-    ...historyAdvice(plan, name),
+    ...historyAdvice(plan, name, team.sz.unit),
   ].slice(0, 6);
 }

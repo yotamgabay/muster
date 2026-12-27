@@ -51,6 +51,10 @@ export interface Issue {
   url: string;
   /** When Jira last changed the ticket. Null for data synced before it was kept. */
   updatedAt?: string | null;
+  /** The team's own estimate in working days, read from its estimate field. Null when none. */
+  estimate?: number | null;
+  /** The estimate field's raw value when it could not be read, such as "Large". */
+  estimateText?: string | null;
 }
 export interface Transition {
   issueKey: string;
@@ -167,6 +171,12 @@ export interface Settings {
   llmModel: string;
   /** Which model writes the words of a meeting transcript. */
   wordsModel: WordsModel;
+  /** The Jira custom field the team writes its estimate in. Null = none. */
+  estimateField?: { id: string; name: string } | null;
+  /** Jira custom fields seen at the last sync, for the picker. */
+  jiraFields?: { id: string; name: string }[];
+  /** The estimate field the stored estimates were read from. Null when none. */
+  estimateReadId?: string | null;
 }
 export type SecretName = "jiraToken" | "githubToken" | "llmKey";
 

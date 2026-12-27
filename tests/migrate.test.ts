@@ -49,6 +49,24 @@ INSERT INTO note (id, memberId, day, text, done) VALUES (1, 1, '2026-01-05', 'As
   expect(again.listPullActivity()).toEqual([]);
 });
 
+it("opens a database from before the estimate columns, with its tickets intact", async () => {
+  const own = mkdtempSync(join(tmpdir(), "muster-estimate-"));
+  process.env.MUSTER_DATA_DIR = own;
+  const old = new DatabaseSync(join(own, "muster.db"));
+  old.exec(`
+CREATE TABLE issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT, updatedAt TEXT);
+INSERT INTO issue (key, summary, points) VALUES ('WEB-1', 'Thing', 3);
+`);
+  old.close();
+
+  vi.resetModules();
+  const db = await import("@/lib/db");
+  db.setMode("live");
+  expect(db.loadSnapshot().issues[0]).toMatchObject({ key: "WEB-1", points: 3, estimate: null, estimateText: null });
+  rmSync(own, { recursive: true, force: true });
+  vi.resetModules();
+});
+
 it("gives a sample file from before review activity its sample activity, and keeps its pull requests", async () => {
   process.env.MUSTER_DATA_DIR = dir;
   const db = await import("@/lib/db");
@@ -189,6 +207,9 @@ INSERT INTO issue (key, summary, type, status, statusCategory, assigneeId, point
       sprintId: null,
       url: "https://acme.atlassian.net/browse/ORB-1",
       updatedAt: null,
+      // Estimate columns are new: a ticket from before them has none until the next sync.
+      estimate: null,
+      estimateText: null,
     },
   ]);
   db.saveJira({

@@ -20,12 +20,14 @@ import { inDays, talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import { getMode, listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
 import {
+  amount,
   dist,
   issueFlows,
   isWorkingDay,
   memberStats,
   presenceCounts,
   sizeTable,
+  sizing,
   weeklyTrend,
   workingDaysBetween,
 } from "@/lib/metrics";
@@ -89,16 +91,30 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const firstReviewTeam = median(all.map((x) => x.firstReview.median));
   durations.push({ label: "First review", d: me.firstReview, team: firstReviewTeam, from: "github" });
   const num = (n: number | null, digits = 0) => (n === null ? "–" : n.toFixed(digits));
+  const sz = sizing(s);
+  // Counting tickets, the two size rows would only repeat "Finished tickets".
+  const sizeRows =
+    sz.unit === "tickets"
+      ? []
+      : ([
+          [
+            sz.unit === "points" ? "Finished points" : "Finished estimated days",
+            num(me.donePoints, Number.isInteger(me.donePoints) ? 0 : 1),
+            num(median(all.map((x) => x.donePoints)), 1),
+            "",
+            "jira",
+          ],
+          [
+            sz.unit === "points" ? "Points per available day" : "Estimated days per available day",
+            num(me.pointsPerDay, 2),
+            num(median(all.map((x) => x.pointsPerDay)), 2),
+            `${me.availableDays} available days`,
+            "jira",
+          ],
+        ] as const);
   const counts = [
     ["Finished tickets", num(me.doneIssues), num(median(all.map((x) => x.doneIssues)), 1), "", "jira"],
-    ["Finished points", num(me.donePoints), num(median(all.map((x) => x.donePoints)), 1), "", "jira"],
-    [
-      "Points per available day",
-      num(me.pointsPerDay, 2),
-      num(median(all.map((x) => x.pointsPerDay)), 2),
-      `${me.availableDays} available days`,
-      "jira",
-    ],
+    ...sizeRows,
     ["Merged pull requests", num(me.mergedPulls), num(median(all.map((x) => x.mergedPulls)), 1), "", "github"],
     [
       "Median pull request size",
@@ -232,7 +248,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                           <dd className="col-span-2 text-sm text-dim">
                             Team median {team}
                             {unit && `, ${unit}`}
-                            {label.startsWith("Finished") || label.startsWith("Points")
+                            {from === "jira"
                               ? me.doneIssues === 0
                                 ? ". None finished"
                                 : me.doneIssues < 5
@@ -286,23 +302,25 @@ export default async function PersonPage({ params, searchParams }: Props) {
                         </>
                       }
                     >
-                      <WeeklyTrend points={weeklyTrend(s, start, end, member.id)} />
+                      <WeeklyTrend points={weeklyTrend(s, start, end, member.id)} unit={sz.unit} />
                     </Panel>
-                    <Panel
-                      title={
-                        <>
-                          What each estimate takes them
-                          <SourceMark from="jira" />
-                        </>
-                      }
-                      note="Cycle time by story points, in working days"
-                    >
-                      {sizes.length ? (
-                        <SizeChart rows={sizes} />
-                      ) : (
-                        <p className="text-dim">No estimated tickets finished in this range.</p>
-                      )}
-                    </Panel>
+                    {sz.unit !== "tickets" && (
+                      <Panel
+                        title={
+                          <>
+                            What each estimate takes them
+                            <SourceMark from="jira" />
+                          </>
+                        }
+                        note={`Cycle time by ${sz.unit === "points" ? "story points" : "estimate"}, in working days`}
+                      >
+                        {sizes.length ? (
+                          <SizeChart rows={sizes} unit={sz.unit} />
+                        ) : (
+                          <p className="text-dim">No estimated tickets finished in this range.</p>
+                        )}
+                      </Panel>
+                    )}
                     <Panel
                       title={
                         <>
@@ -314,7 +332,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                       className="xl:col-span-2"
                     >
                       {mine.length ? (
-                        <FinishedTable flows={mine.slice(0, 15)} />
+                        <FinishedTable flows={mine.slice(0, 15)} unit={sz.unit} />
                       ) : (
                         <p className="text-dim">Nothing finished in this range.</p>
                       )}
@@ -401,8 +419,9 @@ export default async function PersonPage({ params, searchParams }: Props) {
                             )}
                             <span className="block text-sm text-dim">
                               {f.issue.status}
-                              {f.issue.points !== null &&
-                                `, ${f.issue.points} ${f.issue.points === 1 ? "point" : "points"}`}
+                              {sz.unit !== "tickets" &&
+                                sz.of(f.issue) !== null &&
+                                `, ${amount(sz.of(f.issue) ?? 0, sz.unit)}`}
                             </span>
                           </td>
                           <td className="whitespace-nowrap py-2 text-right font-medium tabular-nums">
@@ -449,6 +468,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
       {hasWork && (
         <section aria-label="Trends" className="mt-4">
           <Trends
+            unit={sz.unit}
             name={member.name}
             points={trend(s, flows, new Date(), member.id)}
             team={trend(loaded, flows, new Date())}

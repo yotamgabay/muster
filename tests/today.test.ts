@@ -84,10 +84,10 @@ it("gives the usual limit that overdue uses, and how many finished tasks it rest
   });
   const flows = issueFlows(s, now);
   const limit = usualDays(s, flows, day(7));
-  const one = limit(1);
+  const one = limit(issue("A-1", { points: 1 }));
   expect(one.n).toBe(3);
   expect(one.usual).not.toBeNull();
-  expect(limit(null)).toEqual({ usual: null, n: 0 });
+  expect(limit(issue("A-1", { points: null }))).toEqual({ usual: null, n: 0 });
   const [slow] = overdue(s, flows, day(7));
   expect(slow?.usual).toBe(one.usual);
 });
@@ -314,7 +314,7 @@ it("offers Mark today by the Team heading only when asked", () => {
 
 it("shows the burndown without a projected carry-over paragraph", () => {
   const html = renderToStaticMarkup(
-    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3 }),
+    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3, unit: "points" }),
   );
   expect(html).not.toContain("Projected carry-over:");
   expect(html).toContain("projected carry-over 3");

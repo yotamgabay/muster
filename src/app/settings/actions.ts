@@ -1,12 +1,22 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
-import { getMode, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
+import {
+  clearEstimates,
+  getMode,
+  getSettings,
+  hasSecret,
+  saveSettings,
+  setHoliday,
+  setMode,
+  setSecret,
+} from "@/lib/db";
 import { LITE } from "@/lib/meetings/models";
 import * as store from "@/lib/meetings/store";
 import { isToken } from "@/lib/sync/http";
 import { normalizeJiraSite, normalizeLlmUrl, PROJECT_KEY } from "@/lib/sync/validate";
 import { BAD_TOKEN, DEMO, githubAccess, list, repoList, text } from "./check";
+import { fieldLabels } from "./field-labels";
 
 /** `saved` is true when the form's values were stored, even if the check then failed. */
 export type Result = { ok: boolean; message: string; saved?: boolean };
@@ -43,8 +53,32 @@ export async function saveJiraConnection(form: FormData): Promise<Result> {
   if (!token && hasSecret("jiraToken") && previous && previous !== site)
     return fail("Enter the API token again to use a different site.");
   saveSettings({ jiraSite: site, jiraEmail: email, jiraProjects: projects, jiraBoardId: board ? Number(board) : null });
+  // Another site has other fields, so the pick and everything read through it no longer mean anything.
+  if (previous && previous !== site) {
+    saveSettings({ estimateField: null, jiraFields: [], estimateReadId: null });
+    clearEstimates();
+  }
   if (token) setSecret("jiraToken", token);
   return done(hasSecret("jiraToken") ? "Jira connection saved." : "Saved. Add an API token before syncing.");
+}
+
+/** The team's estimate field, chosen from the fields of the last sync. Empty or "none" picks no field. */
+export async function saveEstimateField(page: unknown, form: FormData): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  if (getMode() === "demo") return fail(DEMO);
+  const typed = text(form, "field");
+  const { jiraFields = [], estimateField } = getSettings();
+  const found =
+    typed === "" || typed.toLowerCase() === "none"
+      ? null
+      : fieldLabels(jiraFields).find((f) => f.label === typed || f.id === typed);
+  if (found === undefined) return fail("Choose a field from the list.");
+  const next = found && { id: found.id, name: found.name };
+  if ((next?.id ?? null) !== (estimateField?.id ?? null)) {
+    saveSettings({ estimateField: next });
+    clearEstimates();
+  }
+  return done("Estimate field saved.");
 }
 
 export async function saveGithubConnection(form: FormData): Promise<Result> {

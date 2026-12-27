@@ -7,7 +7,7 @@ import { PageHead } from "@/components/ui";
 import { headcount, isCount, reviewStat } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { getMode, listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
-import { issueFlows, memberStats } from "@/lib/metrics";
+import { issueFlows, memberStats, sizing } from "@/lib/metrics";
 import { trend } from "@/lib/trends";
 import { lastDays, syncNote } from "../flow/shared";
 import { TeamList } from "./manage/team-list";
@@ -70,6 +70,7 @@ export default function TeamPage() {
       {hasWork && (
         <section aria-label="How the team is doing" className="mb-4">
           <Trends
+            unit={sizing(s).unit}
             name="Team"
             points={trend(s, flows, clock)}
             counts={review ? { review: `Median of ${review.n} in the last 4 weeks` } : undefined}

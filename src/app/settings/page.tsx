@@ -8,13 +8,14 @@ import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
 import { hasPrints, rememberedVoices } from "@/lib/meetings/store";
 import { unlistedStatuses } from "@/lib/metrics";
-import type { Holiday, Settings, SyncRun, WordsModel } from "@/lib/types";
+import type { Holiday, Issue, Settings, SyncRun, WordsModel } from "@/lib/types";
 import {
   addHoliday,
   forgetVoice,
   forgetVoices,
   removeHoliday,
   removeLlm,
+  saveEstimateField,
   saveHebrewHolidays,
   saveHistory,
   saveWordsModel,
@@ -23,6 +24,8 @@ import {
 } from "./actions";
 import { ConnectionCard } from "./card";
 import { GithubForm, JiraForm, type LastSync } from "./connections";
+import { EstimateFieldForm } from "./estimate-field";
+import { fieldLabels } from "./field-labels";
 import { ActionButton, SaveForm } from "./form";
 import { LlmForm } from "./llm-form";
 import { StagesForm } from "./stages";
@@ -298,6 +301,54 @@ function Holidays({ holidays, hebrew, mode }: { holidays: Holiday[]; hebrew: boo
   );
 }
 
+/** How many tickets the last sync could read from the picked field, and the values it could not. */
+function ReadSummary({ issues }: { issues: Issue[] }) {
+  const read = issues.filter((i) => typeof i.estimate === "number").length;
+  const unread = new Map<string, number>();
+  for (const i of issues) {
+    if (i.estimateText) unread.set(i.estimateText, (unread.get(i.estimateText) ?? 0) + 1);
+  }
+  const top = [...unread].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20);
+  return (
+    <div className="mt-4 text-sm text-dim">
+      <p>
+        Read {read} of {issues.length} tickets
+      </p>
+      {top.length > 0 && (
+        <p className="break-words">
+          Could not read:{" "}
+          {top.map(([value, n], i) => (
+            <Fragment key={value}>
+              {i > 0 && ", "}
+              <bdi>{value}</bdi> ({n})
+            </Fragment>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function EstimateField({ settings: s, issues, mode }: { settings: Settings; issues: Issue[]; mode: Mode }) {
+  const fields = fieldLabels(s.jiraFields ?? []);
+  const picked = s.estimateField ?? null;
+  return (
+    <Section title="Estimate field" value={picked?.name ?? "none"}>
+      {fields.length ? (
+        <EstimateFieldForm
+          options={fields.map((f) => f.label)}
+          value={fields.find((f) => f.id === picked?.id)?.label ?? ""}
+          connected={connectedSources().includes("jira")}
+          action={saveEstimateField.bind(null, mode)}
+        />
+      ) : (
+        <p className="text-dim">Sync Jira to list its fields</p>
+      )}
+      {picked && s.estimateReadId === picked.id && <ReadSummary issues={issues} />}
+    </Section>
+  );
+}
+
 function HistoryWindow({ days, mode }: { days: number; mode: Mode }) {
   return (
     <Section title="History window" value={`${days} days`}>
@@ -370,6 +421,7 @@ export default function Page() {
                 <WorkingWeek workWeek={s.workWeek} mode={mode} />
                 <Holidays holidays={listHolidays()} hebrew={s.hebrewHolidays} mode={mode} />
                 <HistoryWindow days={s.historyDays} mode={mode} />
+                <EstimateField settings={s} issues={issues} mode={mode} />
               </div>
             ),
           },

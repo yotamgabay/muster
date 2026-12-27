@@ -44,6 +44,42 @@ const marked = () =>
     .presence.map((p) => p.day)
     .sort();
 
+describe("estimate field", () => {
+  const issue = {
+    key: "WEB-1",
+    summary: "Thing",
+    type: "Story",
+    status: "To Do",
+    statusCategory: "todo" as const,
+    assigneeId: null,
+    points: null,
+    createdAt: "2026-01-05T10:00:00.000Z",
+    resolvedAt: null,
+    sprintId: null,
+    url: "u",
+    estimate: 2,
+    estimateText: null,
+  };
+
+  it("refuses unknown fields and clears old estimates when the pick changes", async () => {
+    db.saveJira({
+      issues: [issue],
+      transitions: [],
+      sprints: [],
+      users: [],
+      fields: [{ id: "customfield_9", name: "Estimate" }],
+    });
+    expect((await settings.saveEstimateField("live", form({ field: "Nope" }))).ok).toBe(false);
+    expect((await settings.saveEstimateField("demo", form({ field: "Estimate" }))).ok).toBe(false);
+    expect(db.getSettings().estimateField ?? null).toBeNull();
+    expect(db.loadSnapshot().issues[0]?.estimate).toBe(2);
+
+    expect((await settings.saveEstimateField("live", form({ field: "Estimate" }))).ok).toBe(true);
+    expect(db.getSettings().estimateField).toEqual({ id: "customfield_9", name: "Estimate" });
+    expect(db.loadSnapshot().issues[0]?.estimate).toBeNull();
+  });
+});
+
 describe("presence", () => {
   it("refuses unknown statuses, people, days and oversized requests without writing", async () => {
     const cell = { memberId: ana, day: "2026-01-05" };

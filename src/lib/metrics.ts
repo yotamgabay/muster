@@ -128,6 +128,51 @@ export function dist(values: (number | null)[]): Dist {
     : { n: 0, median: null, p85: null };
 }
 
+/* ---------- sizing: what a ticket is measured in ---------- */
+
+/** points = story points; days = the team's own estimate in working days; tickets = plain counts. */
+export type Unit = "points" | "days" | "tickets";
+export interface Sizing {
+  unit: Unit;
+  /** The size of one ticket in `unit`, or null when it has none. Tickets always count 1. */
+  of: (issue: Issue) => number | null;
+}
+
+const sizings = new WeakMap<Issue[], { field: string | null; out: Sizing }>();
+
+/**
+ * How the team's work is measured. With an estimate field picked, never points: days when any ticket has an estimate,
+ * else counts. Without one, points when any ticket has points, else counts. Indexed once per list of issues.
+ */
+export function sizing(s: Pick<Snapshot, "issues" | "settings">): Sizing {
+  const field = s.settings.estimateField?.id ?? null;
+  const cached = sizings.get(s.issues);
+  if (cached && cached.field === field) return cached.out;
+  let out: Sizing;
+  if (field !== null) {
+    out = s.issues.some((i) => typeof i.estimate === "number")
+      ? { unit: "days", of: (i) => i.estimate ?? null }
+      : { unit: "tickets", of: () => 1 };
+  } else {
+    out = s.issues.some((i) => typeof i.points === "number")
+      ? { unit: "points", of: (i) => i.points ?? null }
+      : { unit: "tickets", of: () => 1 };
+  }
+  sizings.set(s.issues, { field, out });
+  return out;
+}
+
+const rounded = (n: number) => Math.round(n * 10) / 10;
+/** A size in words that match its unit: "1 point", "2.5 estimated days", "3 tickets". */
+export function amount(n: number, unit: Unit): string {
+  const v = rounded(n);
+  const one = v === 1;
+  const num = String(v);
+  if (unit === "points") return `${num} ${one ? "point" : "points"}`;
+  if (unit === "days") return `${num} estimated ${one ? "day" : "days"}`;
+  return `${num} ${one ? "ticket" : "tickets"}`;
+}
+
 /* ---------- people and pull requests ---------- */
 
 /** GitHub logins are compared without regard to case. */
@@ -346,20 +391,21 @@ export function usualDays(
   s: Snapshot,
   flows: IssueFlow[],
   today: string,
-): (points: number | null) => { usual: number | null; n: number } {
+): (issue: Issue) => { usual: number | null; n: number } {
   const from = addDays(today, -(Math.max(1, jiraDays(s.settings)) - 1));
   const finished = finishedIn(flows, from, today);
   const everything = dist(finished.map((f) => f.cycleDays));
+  const sz = sizing(s);
   const limits = new Map<number | null, { usual: number | null; n: number }>();
-  return (points) => {
-    const known = limits.get(points);
+  return (issue) => {
+    const size = sz.of(issue);
+    const known = limits.get(size);
     if (known) return known;
-    const same =
-      points === null ? null : dist(finished.filter((f) => f.issue.points === points).map((f) => f.cycleDays));
+    const same = size === null ? null : dist(finished.filter((f) => sz.of(f.issue) === size).map((f) => f.cycleDays));
     let out = { usual: everything.n >= 5 ? everything.p85 : null, n: everything.n };
     if (same && same.n >= 3) out = { usual: same.p85, n: same.n };
     if (out.usual === null) out = { usual: null, n: 0 };
-    limits.set(points, out);
+    limits.set(size, out);
     return out;
   };
 }
@@ -377,7 +423,7 @@ export function overdue(
     .filter((flow) => flow.blockedSince === null)
     .flatMap((flow) => {
       const { memberId } = flow;
-      const usual = limit(flow.issue.points).usual;
+      const usual = limit(flow.issue).usual;
       return memberId !== null && active.has(memberId) && usual !== null && flow.ageDays > usual
         ? [{ flow: { ...flow, memberId }, usual }]
         : [];
@@ -401,7 +447,8 @@ function finishedIn(
   return out;
 }
 
-const sumPoints = (flows: IssueFlow[]) => flows.reduce((n, f) => n + (f.issue.points ?? 0), 0);
+/** The total size of the flows in the team's unit: points, estimated days, or the number of tickets. */
+const sumPoints = (flows: IssueFlow[], sz: Sizing) => flows.reduce((n, f) => n + (sz.of(f.issue) ?? 0), 0);
 const activeMembers = (s: Snapshot): Member[] => s.members.filter((m) => m.active);
 
 /** Earliest day with any trace of the person: presence, Jira work or a pull request. */
@@ -436,6 +483,7 @@ export function memberStats(
   const todayDay = toDay(now);
   const elapsed = dayRange(start, end < todayDay ? end : todayDay);
   const byPull = new Map(activity.map((a) => [a.pullId, a]));
+  const sz = sizing(s);
 
   return activeMembers(s).map((m) => {
     const mine = finished.filter((f) => f.memberId === m.id);
@@ -447,8 +495,8 @@ export function memberStats(
     // Days before someone joined must not dilute their rate.
     const seen = firstSeen(s, m.id, flows);
     const availableDays = elapsed.filter((d) => (!seen || d >= seen) && isWorkingDay(s, m.id, d)).length;
-    const donePoints = sumPoints(mine);
-    const estimated = mine.filter((f) => f.issue.points !== null).length;
+    const donePoints = sumPoints(mine, sz);
+    const estimated = mine.filter((f) => sz.of(f.issue) !== null).length;
     return {
       memberId: m.id,
       doneIssues: mine.length,
@@ -475,6 +523,47 @@ export function memberStats(
         .sort((a, b) => b.ageDays - a.ageDays),
     };
   });
+}
+
+/**
+ * Working days each ticket spent in progress and in review, from its status changes only. Every stretch counts, so a
+ * ticket that went back and forth adds up. Before the first move it sits in the status it was moved from, from
+ * creation. Blocked time is not counted. A stretch still open ends now unless the ticket is done.
+ */
+export function statusDays(
+  s: Snapshot,
+  issues: Issue[],
+  now: Date = new Date(),
+): Map<string, { progress: number; review: number }> {
+  const dev = statusSet(s.settings.devStatuses);
+  const review = statusSet(s.settings.reviewStatuses);
+  const blocked = statusSet(s.settings.blockedStatuses);
+  const members = new Map(s.members.flatMap((m) => (m.jiraAccountId ? [[m.jiraAccountId, m.id] as const] : [])));
+  const history = groupBy(s.transitions, (t) => t.issueKey);
+  const nowIso = now.toISOString();
+  const out = new Map<string, { progress: number; review: number }>();
+  for (const issue of issues) {
+    const moves = [...(history.get(issue.key) ?? [])].sort((a, b) => byTime(a.at, b.at));
+    const memberId = (issue.assigneeId ? members.get(issue.assigneeId) : null) ?? null;
+    const total = { progress: 0, review: 0 };
+    const count = (status: string, from: string, to: string) => {
+      const key = norm(status);
+      if (blocked.has(key)) return;
+      if (dev.has(key)) total.progress += workingDaysBetween(s, memberId, from, to);
+      else if (review.has(key)) total.review += workingDaysBetween(s, memberId, from, to);
+    };
+    const first = moves[0];
+    let status = first ? first.from : issue.status;
+    let since = issue.createdAt;
+    for (const t of moves) {
+      count(status, since, t.at);
+      status = t.to;
+      since = t.at;
+    }
+    if (!isDoneIssue(s, issue)) count(status, since, nowIso);
+    out.set(issue.key, total);
+  }
+  return out;
 }
 
 /**
@@ -526,13 +615,14 @@ export function weeklyTrend(s: Snapshot, start: string, end: string, memberId?: 
   const first = firstWorkday(s.settings.workWeek);
   const finished = finishedIn(issueFlows(s), start, end, memberId);
   const weeks = groupBy(finished, (f) => weekStart(f.doneDay, first));
+  const sz = sizing(s);
   const out: WeekPoint[] = [];
   for (let w = weekStart(start, first); w <= end; w = addDays(w, 7)) {
     const flows = weeks.get(w) ?? [];
     out.push({
       weekStart: w,
       issues: flows.length,
-      points: sumPoints(flows),
+      points: sumPoints(flows, sz),
       medianCycle: dist(flows.map((f) => f.cycleDays)).median,
     });
   }
@@ -540,9 +630,12 @@ export function weeklyTrend(s: Snapshot, start: string, end: string, memberId?: 
 }
 
 export function sizeTable(s: Snapshot, start: string, end: string, memberId?: number): SizeRow[] {
+  const sz = sizing(s);
+  // Counting tickets has no sizes to tell apart.
+  if (sz.unit === "tickets") return [];
   const sizes = new Map<number, (number | null)[]>();
   for (const f of finishedIn(issueFlows(s), start, end, memberId)) {
-    const p = f.issue.points;
+    const p = sz.of(f.issue);
     if (p === null) continue;
     const g = sizes.get(p);
     if (g) g.push(f.cycleDays);
