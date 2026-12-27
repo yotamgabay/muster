@@ -17,7 +17,7 @@ describe("paletteItems", () => {
   it("lists the actions, every page, every member and every meeting, in that order", () => {
     const items = paletteItems(members, meetings, 0);
     const labels = items.map((i) => i.label);
-    expect(labels.slice(0, 2)).toEqual(["Start standup", "New recording"]);
+    expect(labels.slice(0, 3)).toEqual(["Start standup", "New recording", "Ask Shlomi"]);
     for (const page of [
       "Today",
       "Presence",

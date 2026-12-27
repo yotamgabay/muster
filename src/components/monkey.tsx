@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
+import { ASK_EVENT, TOUR_EVENT } from "@/lib/ask-panel";
 import { toDay } from "@/lib/dates";
 import {
   EMPTY_MEMORY,
@@ -49,6 +50,12 @@ type MonkeyState = {
   recording: boolean;
   onSnooze: (item: HeadsUp) => void;
 };
+
+/** The mute and the tour, for the Ask Shlomi panel's footer. */
+export function useShlomi(): { muted: boolean; setMuted: (muted: boolean) => void; tour: HeadsUp[] } {
+  const { muted, setMuted, tour } = useContext(MonkeyContext);
+  return { muted, setMuted, tour };
+}
 
 /** Without a provider the monkey is awake, quiet and still, so pages render on their own. */
 const MonkeyContext = createContext<MonkeyState>({
@@ -223,15 +230,14 @@ type Talk = { kind: "heads"; item: HeadsUp } | { kind: "tour"; items: HeadsUp[];
 
 /**
  * The monkey at the bottom right of the page, in a lane of its own. Unprompted he only moves and shows '!'.
- * A click talks: the heads-up, or else a tour. With nothing to say, a click opens a menu with Mute. Muted, a click
- * wakes him. On a wide screen he flies to the item he talks about and points at it, and goes home when done.
+ * A click talks: the heads-up. With nothing to say, a click opens Ask Shlomi. Muted, a click wakes him.
+ * On a wide screen he flies to the item he talks about and points at it, and goes home when done.
  */
 export function Monkey() {
   const { muted, setMuted, mood, setMood, moving, headsUp, tour, recording, onSnooze } = useContext(MonkeyContext);
   const path = usePathname() ?? "";
   const quiet = muted || recording;
   const headsUpId = headsUp?.id ?? null;
-  const [open, setOpen] = useState(false);
   const [talk, setTalk] = useState<Talk | null>(null);
   const [below, setBelow] = useState(false);
   const [antic, setAntic] = useState<Antic | null>(null);
@@ -316,12 +322,20 @@ export function Monkey() {
     };
   }, [aimHref, aimName, flyTo, setMood]);
 
+  // The footer's "Show me around" starts the tour here, where the bubble lives.
+  useEffect(() => {
+    const start = () => {
+      if (tour.length > 0) setTalk({ kind: "tour", items: tour, at: 0 });
+    };
+    window.addEventListener(TOUR_EVENT, start);
+    return () => window.removeEventListener(TOUR_EVENT, start);
+  }, [tour]);
+
   // A new page closes whatever he was saying. A bubble also closes when its item goes, or when he is quiet.
   const pagePath = useRef(path);
   useEffect(() => {
     if (pagePath.current === path) return;
     pagePath.current = path;
-    setOpen(false);
     setTalk(null);
   }, [path]);
   useEffect(() => {
@@ -352,20 +366,16 @@ export function Monkey() {
     };
   }, [idle]);
 
-  // Escape closes the menu, and a bubble; either way the focus goes back to him. A click outside closes a bubble.
+  // Escape closes a bubble and the focus goes back to him. A click outside closes it too.
   useEffect(() => {
-    if (!open && talk === null) return;
+    if (talk === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      setOpen(false);
       setTalk(null);
       button.current?.focus();
     };
     const onPointer = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) {
-        setOpen(false);
-        setTalk(null);
-      }
+      if (!wrap.current?.contains(e.target as Node)) setTalk(null);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
@@ -373,24 +383,27 @@ export function Monkey() {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
     };
-  }, [open, talk]);
+  }, [talk]);
 
+  // Muted, a click wakes him. Talking, a click closes the bubble. With a heads-up, it shows; otherwise Ask Shlomi.
   const onButton = () => {
-    setOpen(false);
     if (muted) {
       setTalk(null);
       setMuted(false);
     } else if (talk !== null) setTalk(null);
     else if (headsUp) setTalk({ kind: "heads", item: headsUp });
-    else if (tour.length > 0) setTalk({ kind: "tour", items: tour, at: 0 });
-    else setOpen((o) => !o);
+    else window.dispatchEvent(new Event(ASK_EVENT));
   };
 
   const mute = () => {
-    setOpen(false);
     setTalk(null);
     setMuted(true);
     button.current?.focus();
+  };
+
+  const ask = () => {
+    setTalk(null);
+    window.dispatchEvent(new Event(ASK_EVENT));
   };
 
   // Snooze, or following the link, leaves the item quiet. In a tour he moves on to the next one.
@@ -421,7 +434,7 @@ export function Monkey() {
         ref={button}
         type="button"
         aria-label={muted ? "Wake Shlomi" : headsUp ? "Shlomi, 1 heads-up" : "Shlomi"}
-        aria-expanded={muted ? undefined : talk !== null || open}
+        aria-expanded={muted ? undefined : talk !== null}
         onClick={onButton}
         className="block h-[128px] w-[110px] rounded-full"
       >
@@ -431,15 +444,6 @@ export function Monkey() {
           </span>
         </span>
       </button>
-      {open && !muted && (
-        <div
-          className={`absolute left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md border border-line bg-panel p-1 shadow-sm ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
-        >
-          <button type="button" onClick={mute} className="rounded px-3 py-2 text-left text-sm hover:bg-sunk">
-            Mute Shlomi
-          </button>
-        </div>
-      )}
       {talk !== null && current !== null && (
         <HeadsUpBubble
           item={current}
@@ -452,6 +456,7 @@ export function Monkey() {
           onOpen={() => leave(current)}
           onSnooze={() => leave(current)}
           onMute={mute}
+          onAsk={talk.kind === "heads" ? ask : undefined}
         />
       )}
     </div>
@@ -469,6 +474,7 @@ export function HeadsUpBubble({
   onOpen,
   onSnooze,
   onMute,
+  onAsk,
 }: {
   item: HeadsUp;
   below?: boolean;
@@ -476,6 +482,8 @@ export function HeadsUpBubble({
   onOpen: () => void;
   onSnooze: () => void;
   onMute: () => void;
+  /** Opens Ask Shlomi from a heads-up. Left out in a tour. */
+  onAsk?: () => void;
 }) {
   const action = "mt-2 inline-block rounded-md bg-panel px-3 py-1 font-medium text-ink";
   const external = /^https?:\/\//.test(item.href) || item.href === SAMPLE_HREF;
@@ -500,6 +508,11 @@ export function HeadsUpBubble({
         {next && (
           <button type="button" onClick={next.onClick} className="rounded-md bg-panel px-3 py-1 font-medium text-ink">
             {next.label}
+          </button>
+        )}
+        {onAsk && (
+          <button type="button" onClick={onAsk} className="underline">
+            Ask Shlomi
           </button>
         )}
         <button type="button" onClick={onSnooze} className="underline">

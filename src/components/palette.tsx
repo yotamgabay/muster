@@ -5,6 +5,7 @@ import { useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
 import { useDemo } from "@/components/shell-context";
 import { inputClass } from "@/components/ui";
+import { ASK_EVENT } from "@/lib/ask-panel";
 import { filterItems, type Item, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
 import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
 import type { Ticket } from "@/lib/tickets";
@@ -62,6 +63,11 @@ export function Palette({
 
   const choose = (it: Item) => {
     setOpen(false);
+    if (it.id === "ask") {
+      // After the palette has closed, so the panel's own focus handling is not fought over.
+      window.setTimeout(() => window.dispatchEvent(new Event(ASK_EVENT)), 0);
+      return;
+    }
     if (it.href === SAMPLE_HREF) {
       window.dispatchEvent(new Event(SAMPLE_EVENT));
       return;
