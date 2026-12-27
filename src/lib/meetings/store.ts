@@ -105,11 +105,14 @@ const insertMeeting = (d: DatabaseSync, m: About) => {
 };
 
 function writeTranscript(d: DatabaseSync, id: number, t: Transcript) {
-  // The new voices get ids above the old ones, so an old id on an open page never names a new voice.
-  const top = Number(d.prepare("SELECT COALESCE(MAX(id), 0) AS m FROM voice").get()?.m ?? 0);
+  // The new voices get ids above every voice now and every one deleted before, including those of deleted meetings,
+  // so an old id on an open page never names a new voice.
+  const top = Number(
+    d.prepare("SELECT MAX(id) AS m FROM (SELECT id FROM voice UNION ALL SELECT id FROM voice_gone)").get()?.m ?? 0,
+  );
   d.prepare("UPDATE meeting SET seconds=? WHERE id=?").run(t.seconds, id);
-  const voice = d.prepare("INSERT INTO voice (meetingId, label) VALUES (?,?)");
-  const ids = t.voices.map((label) => Number(voice.run(id, label).lastInsertRowid));
+  const voice = d.prepare("INSERT INTO voice (id, meetingId, label) VALUES (?,?,?)");
+  const ids = t.voices.map((label, i) => Number(voice.run(top + 1 + i, id, label).lastInsertRowid));
   // Voices take their lines with them, so the lines are written only after this.
   d.prepare("DELETE FROM voice WHERE meetingId=? AND id<=?").run(id, top);
   const line = d.prepare("INSERT INTO meeting_line (meetingId, n, voiceId, at, text) VALUES (?,?,?,?,?)");
