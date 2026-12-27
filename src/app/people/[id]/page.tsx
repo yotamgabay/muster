@@ -245,7 +245,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                                 </strong>
                               ) : (
                                 <>
-                                  {nText(x.d.n)}
+                                  {x.d.n} {x.label === "First review" ? "reviewed" : "finished"}
                                   {x.label === "First review" && unreadNote}
                                 </>
                               )}

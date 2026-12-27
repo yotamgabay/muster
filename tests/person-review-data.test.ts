@@ -191,3 +191,17 @@ describe("person page: first review when pull requests are unread", () => {
     expect(row(panel, "Time to close")).not.toContain("No review data");
   });
 });
+
+describe("person page: first review count wording", () => {
+  it("says reviewed, not finished, for five or more reviewed pull requests", async () => {
+    const reviewed = (number: number): PullActivity => ({
+      ...read(number),
+      reviews: [{ author: "ben", state: "commented" as const, at: at(13) }],
+    });
+    const pulls = [1, 2, 3, 4, 5, 6].map((n) => pull(n, "ana"));
+    db.saveGithub({ pulls, users: [], activity: pulls.map((p) => reviewed(p.number)) });
+    const first = firstTimeRow(await render(ana));
+    expect(first).toContain("6 reviewed");
+    expect(first).not.toContain("finished");
+  });
+});
