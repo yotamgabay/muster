@@ -82,6 +82,13 @@ function liteStatus(res: Response, url: string, net: Net, body: string, limited:
   const said = shown(body, net.secret);
   if (limited || s === 429)
     return liteError("LiteLLM is rate limiting requests.", { ...facts, said, tip: "Try again in a few minutes." });
+  // A chat request that the server refuses is most often a model name it does not have.
+  if ((s === 400 || s === 404) && url.endsWith("/chat/completions"))
+    return liteError("LiteLLM did not accept this request.", {
+      ...facts,
+      said,
+      tip: "Check the model name, exactly as LiteLLM lists it. If it is right, check the address in Settings.",
+    });
   if (s === 401)
     return liteError("LiteLLM rejected the key.", {
       ...facts,

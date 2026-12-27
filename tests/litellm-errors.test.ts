@@ -243,17 +243,41 @@ describe("a model typed by hand", () => {
     routes["/v1/chat/completions"] = { status: 404, body: "no such model" };
     const r = await check.checkLlmModel(form({ model: "nope" }));
     expect(r.ok).toBe(false);
-    expect(r.message).toContain("LiteLLM has nothing at this address.");
+    expect(r.message).toContain("LiteLLM did not accept this request.");
+    expect(r.message).toContain("Try: Check the model name, exactly as LiteLLM lists it.");
+    expect(r.message).not.toContain("nothing at this address");
     expect(r.message).toContain(`Address: ${base}/v1/chat/completions`);
     expect(r.message).toContain("Status: 404");
+    expect(r.message).toContain("Server said: no such model");
+    expect(db.getSettings().llmModel).toBe("");
+  });
+
+  it("points at the model name when the server refuses it with 400", async () => {
+    routes["/v1/chat/completions"] = { status: 400, body: '{"error":"Invalid model name nope"}' };
+    const r = await check.checkLlmModel(form({ model: "nope" }));
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("LiteLLM did not accept this request.");
+    expect(r.message).toContain("Try: Check the model name, exactly as LiteLLM lists it.");
+    expect(r.message).toContain("Status: 400");
+    expect(r.message).toContain('Server said: {"error":"Invalid model name nope"}');
     expect(db.getSettings().llmModel).toBe("");
   });
 
   it("is cleared when the address changes", async () => {
-    db.saveSettings({ llmModel: "my-model" });
+    db.saveSettings({ llmModel: "my-model", summaryModel: "litellm:my-model" });
     const { saveLlm } = await import("@/app/settings/actions");
     const r = await saveLlm(form({ url: `${base}/elsewhere`, token: KEY }));
     expect(r.ok).toBe(true);
     expect(db.getSettings().llmModel).toBe("");
+    expect(db.getSettings().summaryModel).toBe("");
+  });
+
+  it("keeps a local Ollama choice when the address changes", async () => {
+    db.saveSettings({ llmModel: "my-model", summaryModel: "ollama:small:4b" });
+    const { saveLlm } = await import("@/app/settings/actions");
+    const r = await saveLlm(form({ url: `${base}/elsewhere`, token: KEY }));
+    expect(r.ok).toBe(true);
+    expect(db.getSettings().llmModel).toBe("");
+    expect(db.getSettings().summaryModel).toBe("ollama:small:4b");
   });
 });

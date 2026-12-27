@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 type Ask = { system: string; text: string; keep_alive: unknown };
-type Reply = string | number | Promise<string>;
+type Reply = string | number | null | Promise<string>;
 const dir = mkdtempSync(join(tmpdir(), "muster-meetings-"));
 let ollama: Server;
 let asked: Ask[] = [];
@@ -38,6 +38,7 @@ beforeAll(async () => {
     asked.push(a);
     const r = await reply(a, asked.length);
     if (typeof r === "number") res.writeHead(r).end("{}");
+    else if (r === null) res.end(JSON.stringify({ choices: [{ message: { content: null } }] }));
     else if (req.url === "/v1/chat/completions")
       res.end(JSON.stringify({ choices: [{ message: { content: `Sure!\n\`\`\`json\n${r}\n\`\`\`` } }] }));
     else res.end(JSON.stringify({ message: { content: r } }));
@@ -566,6 +567,19 @@ describe("the summary", () => {
     await settled(id);
     expect(asked.filter((a) => a.text.startsWith(bad))).toHaveLength(2);
     expect(store.getMeeting(id)?.missed).toBe(1);
+  });
+  it("a LiteLLM reply with no text is tried again, then skipped and counted, and the summary still finishes", async () => {
+    db.setSecret("llmKey", "secret-key");
+    db.saveSettings({ llmUrl: server() });
+    const id = await add(40);
+    const bad = "[1] ";
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : a.text.startsWith(bad) ? null : PART);
+    await summaries.startSummary(id, "litellm:team/chat", true, "live");
+    await settled(id);
+    expect(asked.filter((a) => a.text.startsWith(bad))).toHaveLength(2);
+    expect(store.jobView(id)?.state).not.toBe("failed");
+    expect(store.getMeeting(id)?.missed).toBe(1);
+    expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
   });
   it("keeps finished parts after a failure and goes on from there", async () => {
     const id = await add(40);

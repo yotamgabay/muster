@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
 import { getMode, getSettings, hasSecret, saveSettings, setHoliday, setMode, setSecret } from "@/lib/db";
+import { LITE } from "@/lib/meetings/models";
 import { isToken } from "@/lib/sync/http";
 import { normalizeJiraSite, normalizeLlmUrl, PROJECT_KEY } from "@/lib/sync/validate";
 import { BAD_TOKEN, DEMO, githubAccess, list, repoList, text } from "./check";
@@ -68,12 +69,16 @@ export async function saveLlm(form: FormData): Promise<Result> {
   if (!url) return fail("Enter the address of your LiteLLM server, such as https://litellm.yourcompany.com.");
   const key = text(form, "token");
   if (key && !isToken(key)) return fail(BAD_TOKEN);
-  const previous = getSettings().llmUrl;
+  const { llmUrl: previous, summaryModel } = getSettings();
   // A saved key belongs to the server it was saved for and must never be sent to another one.
   if (!key && hasSecret("llmKey") && previous && previous !== url)
     return fail("Enter the key again to use a different server.");
-  // A model typed by hand belongs to the server it was tried on.
-  saveSettings({ llmUrl: url, ...(previous !== url ? { llmModel: "" } : {}) });
+  // A model typed by hand, or a LiteLLM model in use, belongs to the server it was used on. A local Ollama choice stays.
+  const moved = previous !== url;
+  saveSettings({
+    llmUrl: url,
+    ...(moved ? { llmModel: "", ...(summaryModel.startsWith(LITE) ? { summaryModel: "" } : {}) } : {}),
+  });
   if (key) setSecret("llmKey", key);
   return { ...done("Saved."), saved: true };
 }
