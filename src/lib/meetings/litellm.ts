@@ -19,8 +19,12 @@ const net = (key: string): Net => ({
 });
 /** The headers of one style. With no key, none of the key headers. */
 function headers(a: LlmAccess, style: Style): Record<string, string> {
-  const keyHeader = style === "key" ? { "x-litellm-api-key": a.key } : { authorization: `Bearer ${a.key}` };
-  return { "content-type": "application/json", ...(a.key ? keyHeader : {}) };
+  const h: Record<string, string> = { "content-type": "application/json" };
+  if (a.key) {
+    if (style === "key") h["x-litellm-api-key"] = a.key;
+    else h.authorization = `Bearer ${a.key}`;
+  }
+  return h;
 }
 /** The style that last worked, per address and key. Kept in memory only: nothing is saved or logged. */
 const worked = new Map<string, Style>();
