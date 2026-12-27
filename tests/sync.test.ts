@@ -247,10 +247,23 @@ describe("jira", () => {
   });
 
   it("fails the sync when the assignable list cannot be read in full", async () => {
-    await expect(fetchJira(cfg, assignable(() => json({}, 429)))).rejects.toThrow();
-    await expect(fetchJira(cfg, assignable(() => json({}, 500)))).rejects.toThrow();
     await expect(
-      fetchJira(cfg, assignable(() => json({}, 403, { "retry-after": "3600" }))),
+      fetchJira(
+        cfg,
+        assignable(() => json({}, 429)),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      fetchJira(
+        cfg,
+        assignable(() => json({}, 500)),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      fetchJira(
+        cfg,
+        assignable(() => json({}, 403, { "retry-after": "3600" })),
+      ),
     ).rejects.toThrow(/rate limit/);
     await expect(
       fetchJira(
@@ -261,7 +274,10 @@ describe("jira", () => {
   });
 
   it("keeps the ticket assignees when the user list is refused", async () => {
-    const d = await fetchJira(cfg, assignable(() => json({}, 403)));
+    const d = await fetchJira(
+      cfg,
+      assignable(() => json({}, 403)),
+    );
     expect(d.users.map((u) => u.id)).toEqual(["a1"]);
   });
 });
