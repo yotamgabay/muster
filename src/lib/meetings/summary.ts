@@ -232,13 +232,28 @@ interface Job {
 const shared = globalThis as { musterSummaries?: Map<string, AbortController> };
 shared.musterSummaries ??= new Map();
 const runs = shared.musterSummaries;
-/** Corrections change lengths, and with them where parts end. An answer only counts for exactly the same lines. */
-function savedFor(job: Job, key: number, lines: Said[]): { value: unknown } | null {
-  const old = JSON.parse(job.saved.get(key) ?? "null") as { to: number; value: unknown } | null;
-  return old && old.to === lines.at(-1)?.n ? old : null;
+/** What an answer is saved with: where its part ends, and the speaker names it was given. */
+interface Saved {
+  to: number;
+  who: string[];
+  value: unknown;
+}
+/** Corrections change lengths, and with them where parts end. An answer only counts for the same lines and names. */
+function sameLines(old: Saved | null, lines: Said[]): boolean {
+  const who = JSON.stringify(lines.map((l) => l.who));
+  return old !== null && old.to === lines.at(-1)?.n && JSON.stringify(old.who) === who;
+}
+function savedFor(job: Job, key: number, lines: Said[]): Saved | null {
+  const old = JSON.parse(job.saved.get(key) ?? "null") as Saved | null;
+  return sameLines(old, lines) ? old : null;
 }
 const keep = (job: Job, key: number, lines: Said[], value: unknown) =>
-  savePart(job.mode, job.m.meetingId, key, JSON.stringify({ to: lines.at(-1)?.n, value }));
+  savePart(
+    job.mode,
+    job.m.meetingId,
+    key,
+    JSON.stringify({ to: lines.at(-1)?.n, who: lines.map((l) => l.who), value }),
+  );
 /** A correction is keyed by its part's first line and says where the part ends, so it covers every line in between. */
 function corrected(saved: Map<number, string>): Set<number> {
   const done = new Set<number>();
@@ -374,7 +389,7 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const kept = [...saved.keys()].filter((k) => k >= FIX_FROM).length;
   // Notes of parts that moved since the run that broke off are never used again, so they are dropped rather than counted.
   const stale = [...saved.keys()].filter(
-    (k) => k < FIX_FROM && !parts.some((p) => first(p) === k && JSON.parse(saved.get(k) ?? "null")?.to === p.at(-1)?.n),
+    (k) => k < FIX_FROM && !parts.some((p) => first(p) === k && sameLines(JSON.parse(saved.get(k) ?? "null"), p)),
   );
   // An earlier run of this meeting is ended here, so its answers cannot land on this one.
   const runKey = `${mode}-${m.meetingId}`;
