@@ -406,7 +406,7 @@ export default async function MeetingPage({ params }: Props) {
       <TranscriptLines lines={lines} names={names} points={points} sound={sound} />
     </Panel>
   );
-  const replayPrompt = m.summary ? null : writing ? null : replayWording(running, unnamed);
+  const replayPrompt = m.summary ? null : writing ? null : replayWording(running, unnamed, suggested);
   const tabs = [
     { id: "summary", label: "Summary", content: summaryTab },
     { id: "tasks", label: "Tasks", content: <div className="grid gap-4">{group("todo")}</div> },
@@ -485,6 +485,8 @@ export default async function MeetingPage({ params }: Props) {
 }
 
 /** What the Replay tab says is left before the summary exists. Nothing is left once it is written. */
-function replayWording(running: boolean, unnamed: number) {
-  return running ? "Writing the summary" : unnamed > 0 ? "Name the voices and get the summary" : "Get the summary";
+function replayWording(running: boolean, unnamed: number, suggested: number) {
+  if (running) return "Writing the summary";
+  if (unnamed > 0) return "Name the voices and get the summary";
+  return suggested > 0 ? "Check the suggested names and get the summary" : "Get the summary";
 }
