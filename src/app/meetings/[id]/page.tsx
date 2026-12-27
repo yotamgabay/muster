@@ -22,7 +22,7 @@ import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types"
 import { Check } from "../bar";
 import { FollowUp } from "../follow-up";
 import { AddPoint, Points, type Row } from "../points";
-import { dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
+import { dirOf, KIND_LABEL, lead, length, shown, stamp } from "../shared";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
@@ -65,13 +65,18 @@ function asText(m: Meeting, points: MeetingPoint[], who: (p: MeetingPoint) => st
   const line = (p: MeetingPoint) => {
     const name = who(p);
     const mark = name && dirOf(p.text) === "rtl" ? "\u200f" : "";
-    return `- ${shown(p.text)}${name ? `${mark} (${name})` : ""}`;
+    return `- ${lead(shown(p.text), dirOf(p.text))}${name ? `${mark} (${name})` : ""}`;
   };
   const groups = GROUPS.flatMap((g) => {
     const rows = points.filter((p) => p.kind === g.kind);
     return rows.length ? [`${g.title}\n${rows.map(line).join("\n")}`] : [];
   });
-  return [`${m.title}, ${formatDay(m.day)}`, shown(m.summary), ...groups].filter(Boolean).join("\n\n");
+  // Each line of the summary finds its own direction, while on screen the whole summary has one.
+  const summary = shown(m.summary)
+    .split("\n")
+    .map((l) => lead(l, dirOf(m.summary)))
+    .join("\n");
+  return [`${m.title}, ${formatDay(m.day)}`, summary, ...groups].filter(Boolean).join("\n\n");
 }
 
 const POINT_LABEL: Record<PointKind, string> = {

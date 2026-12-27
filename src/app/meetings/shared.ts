@@ -32,6 +32,12 @@ export function dirOf(text: string): "rtl" | "ltr" {
   const english = text.replace(/\b[A-Z][A-Z0-9]+-\d+\b/g, "");
   return count(/[\u0590-\u08ff]/g) * 5 > count(/[a-z]/gi, english) ? "rtl" : "ltr";
 }
+/** For plain text, which has no dir: marks a line whose first letter would read it the other way. */
+export const lead = (line: string, dir: "rtl" | "ltr") => {
+  const first = line.match(/[A-Za-z\u0590-\u08ff]/)?.[0];
+  if (!first || /[A-Za-z]/.test(first) !== (dir === "rtl")) return line;
+  return (dir === "rtl" ? "\u200f" : "\u200e") + line;
+};
 /**
  * For display only: ends a Hebrew sentence before the browser joins it to the English after it, and keeps a
  * Hebrew prefix ("ב-") on the same line as its English term.
