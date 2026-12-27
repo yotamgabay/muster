@@ -496,6 +496,16 @@ describe("AskAnswer without headings", () => {
     ).toHaveLength(1);
   });
 
+  it("says no figures in the chart for a person who could not be counted, never none", () => {
+    const answer: Answer = {
+      ...answerOf("tickets", "chart", []),
+      groups: [{ memberId: 1, name: "Ana Levi", counts: null }],
+    };
+    const html = render(responseOf("Jira", answer), "chart");
+    expect(html).toContain("no figures");
+    expect(html).not.toContain(">none<");
+  });
+
   it("offers side by side for two people, never for the team or one person, and the chart only for team or two", () => {
     const work = { ...DEFAULT_CHIPS, what: "work" as const };
     expect(viewChoices({ ...work, who: "team" })).not.toContain("sideBySide");
