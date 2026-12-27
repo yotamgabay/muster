@@ -87,13 +87,14 @@ export function paletteItems(
   recordingId: number,
   tickets: Ticket[] = [],
   demo = false,
+  saving = false,
 ): Item[] {
   const items: Item[] = [{ id: "standup", label: "Start standup", hint: "Action", href: "/standup" }];
   if (recordingId && demo) {
     items.push({
       id: "recording",
       label: "Go to recording",
-      hint: "Switch to your own data to stop",
+      hint: saving ? "Saving" : "Switch to your own data to stop",
       href: "/settings",
     });
   } else if (recordingId) {

@@ -23,15 +23,16 @@ export function Palette({
   tickets: Ticket[];
 }) {
   const router = useRouter();
-  const { id: recordingId } = useRecorder();
+  const { id: recordingId, status } = useRecorder();
   const demo = useDemo();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const base = useId();
+  const saving = status === "saving";
   const items = useMemo(
-    () => paletteItems(members, meetings, recordingId, tickets, demo),
-    [members, meetings, recordingId, tickets, demo],
+    () => paletteItems(members, meetings, recordingId, tickets, demo, saving),
+    [members, meetings, recordingId, tickets, demo, saving],
   );
   const shown = filterItems(items, query);
 
