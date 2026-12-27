@@ -3,8 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ checkGithub: vi.fn() }));
+const mocks = vi.hoisted(() => ({ checkGithub: vi.fn(), latestBuild: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/update", async (original) => ({
+  ...(await original<typeof import("@/lib/update")>()),
+  installed: () => ({ root: dir, build: 37 }),
+  systemOf: () => "linux",
+  latestBuild: mocks.latestBuild,
+}));
 vi.mock("@/lib/sync/github", () => ({ checkGithub: mocks.checkGithub, githubNet: () => ({}) }));
 
 const dir = mkdtempSync(join(tmpdir(), "muster-check-route-"));
@@ -80,6 +86,18 @@ describe("POST /api/check", () => {
       message: "Working week saved.",
     });
     expect(db.getSettings().workWeek).toEqual([1]);
+  });
+
+  it("waits for an update check that GitHub never answers, and still saves the working week", async () => {
+    mocks.latestBuild.mockReturnValue(never());
+    const pending = check({ what: "update", force: "on" });
+    await vi.waitFor(() => expect(mocks.latestBuild).toHaveBeenCalledTimes(1));
+    expect(await within(pending)).toBe("still waiting");
+    expect(await within(settings.saveWorkWeek(form({ day: "3" })))).toEqual({
+      ok: true,
+      message: "Working week saved.",
+    });
+    expect(db.getSettings().workWeek).toEqual([3]);
   });
 
   it("saves LiteLLM without waiting for the server, and a LiteLLM check can wait meanwhile", async () => {
