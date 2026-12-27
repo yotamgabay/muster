@@ -1,0 +1,78 @@
+name: Voice score
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/worker/**"
+      - "scripts/*voice*"
+      - ".github/workflows/voice-score.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm ci
+
+      - name: Download the test meetings
+        run: |
+          mkdir -p "$RUNNER_TEMP/voice-data"
+          cd "$RUNNER_TEMP/voice-data"
+          for id in ES2004a IS1009a TS3003a EN2002a; do
+            curl --fail --location --retry 3 -o "$id.wav" "https://groups.inf.ed.ac.uk/ami/AMICorpusMirror/amicorpus/$id/audio/$id.Array1-01.wav"
+            curl --fail --location --retry 3 -o "$id.rttm" "https://raw.githubusercontent.com/BUTSpeechFIT/AMI-diarization-setup/main/only_words/rttms/test/$id.rttm"
+          done
+
+      - name: Download the other voice models
+        run: |
+          cd "$RUNNER_TEMP/voice-data"
+          curl --fail --location --retry 3 -o nemo_en_titanet_large.onnx "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/nemo_en_titanet_large.onnx"
+          curl --fail --location --retry 3 -o wespeaker_en_voxceleb_resnet293_LM.onnx "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet293_LM.onnx"
+          mkdir "$RUNNER_TEMP/segmentation"
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/segmentation/segmentation.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2"
+          tar -xjf "$RUNNER_TEMP/segmentation/segmentation.tar.bz2" -C "$RUNNER_TEMP/segmentation"
+          mv "$RUNNER_TEMP/segmentation/sherpa-onnx-pyannote-segmentation-3-0" .
+
+      - name: Say what is measured
+        run: echo "Far microphone, English, not Hebrew. The app itself is not changed by this job." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Current voices
+        if: always()
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" current >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Current voices, smoothed
+        if: always()
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" smooth >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Thresholds
+        if: always()
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" thresholds >> "$GITHUB_STEP_SUMMARY"
+
+      - name: TitaNet voice prints
+        if: always()
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" titanet >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ResNet293 voice prints
+        if: always()
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" resnet293 >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pyannote segmentation with CAM++ prints
+        if: always()
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" pyannote-campplus >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pyannote segmentation with TitaNet prints
+        if: always()
+        run: node scripts/score-voices.ts "$RUNNER_TEMP/voice-data" pyannote-titanet >> "$GITHUB_STEP_SUMMARY"

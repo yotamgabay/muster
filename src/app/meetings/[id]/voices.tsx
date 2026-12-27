@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
-import { setVoice } from "../actions";
+import { mergeVoices, setVoice } from "../actions";
 import { dirOf, shown } from "../shared";
 
 export interface VoiceRow {
@@ -69,6 +69,64 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
   );
 }
 
+/**
+ * "Same person as": this voice's lines and tasks go into the chosen one. Nothing brings the voice back, so the button
+ * says so.
+ */
+function Merge({ voice, others, from }: { voice: VoiceRow; others: VoiceRow[]; from: Mode }) {
+  const [into, setInto] = useState("");
+  const [error, setError] = useState("");
+  const [busy, start] = useTransition();
+  const merge = () =>
+    start(async () => {
+      try {
+        const r = await mergeVoices(voice.id, Number(into), from);
+        setError(r.message);
+        if (r.ok) setInto("");
+      } catch {
+        setError("Not saved. Is Muster still running?");
+      }
+    });
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label={`Same person as ${voice.label}`}
+          value={into}
+          disabled={busy}
+          onChange={(e) => setInto(e.target.value)}
+          className={`${inputClass} w-auto! max-w-full`}
+        >
+          <option value="">Same person as…</option>
+          {others.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name ? `${o.label} (${o.name})` : o.label}
+            </option>
+          ))}
+        </select>
+        {into && (
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={merge}
+              className="min-h-9 rounded-md border border-line px-3 text-sm font-medium hover:border-ink disabled:opacity-50"
+            >
+              Merge
+            </button>
+            <span className="text-sm text-dim">Cannot be undone</span>
+          </>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm font-medium">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The label changes with data-on, which the player sets; see sound.tsx. */
 function Listen({ at }: { at: number }) {
   return (
@@ -113,6 +171,11 @@ export function Voices({
               <bdi>{v.label}</bdi>
             </p>
             <VoiceName voice={v} team={team} from={from} />
+            {voices.length > 1 && (
+              <div className="mt-3">
+                <Merge voice={v} others={voices.filter((x) => x.id !== v.id)} from={from} />
+              </div>
+            )}
           </div>
           <ul className="grid gap-2">
             {v.quotes.map((q) => (

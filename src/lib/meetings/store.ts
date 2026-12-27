@@ -149,6 +149,82 @@ export function writingVoice(id: number): boolean {
 export function voiceName(v: Voice, members: Member[]): string {
   return members.find((m) => m.id === v.memberId)?.name || v.name || v.label || "Unknown voice";
 }
+/** The meeting a voice belongs to, or null when no voice has that id. */
+export function meetingOfVoice(id: number): number | null {
+  const row = all<{ meetingId: number }>("SELECT meetingId FROM voice WHERE id=?", id)[0];
+  return row ? row.meetingId : null;
+}
+
+/**
+ * Lines `first` to `last` of a meeting go to one of its voices, or to a new voice when `voiceId` is null. A voice that
+ * loses its last line goes too, unless it has a name, a person or a task. False when there is no such line, or the
+ * voice is not of this meeting.
+ */
+export function moveLines(meetingId: number, first: number, last: number, voiceId: number | null): boolean {
+  const d = db();
+  return tx(d, () => {
+    if (!d.prepare("SELECT 1 FROM meeting_line WHERE meetingId=? AND n BETWEEN ? AND ?").get(meetingId, first, last))
+      return false;
+    let target = voiceId;
+    if (target !== null) {
+      if (!d.prepare("SELECT 1 FROM voice WHERE id=? AND meetingId=?").get(target, meetingId)) return false;
+    } else {
+      // Above every voice now and every one deleted before, as in writeTranscript.
+      const top = Number(
+        d.prepare("SELECT MAX(id) AS m FROM (SELECT id FROM voice UNION ALL SELECT id FROM voice_gone)").get()?.m ?? 0,
+      );
+      // One more than the highest "Speaker N" of this meeting.
+      const numbers = d
+        .prepare("SELECT label FROM voice WHERE meetingId=?")
+        .all(meetingId)
+        .map((r) => /^Speaker (\d+)$/.exec(String(r.label))?.[1])
+        .filter((n): n is string => n !== undefined)
+        .map(Number);
+      d.prepare("INSERT INTO voice (id, meetingId, label) VALUES (?,?,?)").run(
+        top + 1,
+        meetingId,
+        `Speaker ${Math.max(0, ...numbers) + 1}`,
+      );
+      target = top + 1;
+    }
+    const givers = d
+      .prepare("SELECT DISTINCT voiceId FROM meeting_line WHERE meetingId=? AND n BETWEEN ? AND ? AND voiceId<>?")
+      .all(meetingId, first, last, target)
+      .map((r) => Number(r.voiceId));
+    d.prepare("UPDATE meeting_line SET voiceId=? WHERE meetingId=? AND n BETWEEN ? AND ?").run(
+      target,
+      meetingId,
+      first,
+      last,
+    );
+    const emptied = d.prepare(
+      `DELETE FROM voice WHERE id=? AND meetingId=? AND memberId IS NULL AND name = ''
+       AND NOT EXISTS (SELECT 1 FROM meeting_line WHERE voiceId=?) AND NOT EXISTS (SELECT 1 FROM meeting_point WHERE voiceId=?)`,
+    );
+    for (const id of givers) emptied.run(id, meetingId, id, id);
+    return true;
+  });
+}
+/**
+ * Every line and task of voice `fromId` goes to `intoId`, and `fromId` is removed. `intoId` takes the person and the
+ * name of `fromId` when it has neither. False unless both voices are of the same meeting.
+ */
+export function mergeVoices(fromId: number, intoId: number): boolean {
+  const d = db();
+  return tx(d, () => {
+    const pair = d.prepare("SELECT id, meetingId, memberId, name FROM voice WHERE id IN (?,?)").all(fromId, intoId);
+    const from = pair.find((v) => Number(v.id) === fromId);
+    const into = pair.find((v) => Number(v.id) === intoId);
+    if (fromId === intoId || !from || !into || Number(from.meetingId) !== Number(into.meetingId)) return false;
+    d.prepare("UPDATE meeting_line SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
+    d.prepare("UPDATE meeting_point SET voiceId=? WHERE voiceId=?").run(intoId, fromId);
+    if (into.memberId === null && into.name === "")
+      d.prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(from.memberId, from.name, intoId);
+    // Last: the lines of this voice would go with it.
+    d.prepare("DELETE FROM voice WHERE id=?").run(fromId);
+    return true;
+  });
+}
 
 export function addPoint(
   meetingId: number,
