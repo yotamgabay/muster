@@ -319,8 +319,9 @@ function client(cfg: GithubAccess, net: Net): Graphql {
       const types = res.errors?.map((e) => e.type) ?? [];
       if (types.includes("RATE_LIMITED") || types.includes("RATE_LIMIT"))
         throw new SyncError(`GitHub rate limit reached while reading ${what}. Try again later.`);
-      if (types.includes("NOT_FOUND") || types.includes("FORBIDDEN"))
-        throw new SyncError(`No access to ${what} in GitHub. Check the name and your permissions.`, 403);
+      const denied = `No access to ${what} in GitHub. Check the name and your permissions.`;
+      if (types.includes("FORBIDDEN")) throw new SyncError(denied, 403);
+      if (types.includes("NOT_FOUND")) throw new SyncError(denied, 404);
       throw new SyncError(`GitHub could not answer the query for ${what}.`);
     }
     return res.data;
@@ -376,13 +377,13 @@ interface Read {
   reviews: RawReview[];
 }
 
-/** Reads every connection of one batch of pull requests in full. Null when GitHub refused. */
+/** Reads every connection of one batch of pull requests in full. The error itself when GitHub refused. */
 async function readBatch(
   graphql: Graphql,
   what: string,
   batch: Read[],
   checks: boolean,
-): Promise<PullActivity[] | null> {
+): Promise<PullActivity[] | SyncError> {
   const byId = new Map(batch.map((b) => [b.gid, b]));
   try {
     const res: { nodes: (RawDetail | null)[] | null } = await graphql(
@@ -456,7 +457,7 @@ async function readBatch(
     }
     return out;
   } catch (e) {
-    if (e instanceof SyncError) return null;
+    if (e instanceof SyncError) return e;
     throw e;
   }
 }
@@ -473,12 +474,12 @@ async function readActivity(
   for (let i = 0; i < reads.length; i += 10) {
     const batch = reads.slice(i, i + 10);
     let got = await readBatch(graphql, what, batch, checks);
-    if (!got && checks) {
+    if (got instanceof SyncError && got.status === 403 && checks) {
       // The token may lack the Checks permission: read the rest without check results.
       checks = false;
       got = await readBatch(graphql, what, batch, checks);
     }
-    if (!got) break;
+    if (got instanceof SyncError) break;
     activity.push(...got);
   }
   return { activity, unread: reads.length - activity.length };
