@@ -95,7 +95,7 @@ export function Status({ result }: { result: Result | null }) {
 
 /**
  * A form with a single Save button. With `check`, the saved LiteLLM server is checked afterwards, as its own request,
- * so a server that does not answer holds up nothing. `onResult` hears the answer of that check.
+ * so a server that does not answer holds up nothing.
  */
 export function SaveForm({
   action,
@@ -104,7 +104,6 @@ export function SaveForm({
   className = "",
   reset = false,
   check = false,
-  onResult,
 }: {
   action: (form: FormData) => Promise<Result>;
   children: ReactNode;
@@ -112,7 +111,6 @@ export function SaveForm({
   className?: string;
   reset?: boolean;
   check?: boolean;
-  onResult?: (r: Result) => void;
 }) {
   const { result, run, runSync, busy } = useAction();
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -134,7 +132,7 @@ export function SaveForm({
     const saveAndCheck = async () => {
       const saved = await runSync("save", () => action(data));
       after(saved);
-      if (saved.saved) await runSync("check", () => requestCheck("llm"), onResult);
+      if (saved.saved) await runSync("check", () => requestCheck("llm"));
     };
     void saveAndCheck();
   };

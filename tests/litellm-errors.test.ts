@@ -103,6 +103,7 @@ describe("checkLlm says what the server answered", () => {
     const r = await check.checkLlm();
     expect(r.message).toContain("Skipped as not writing text: text-embedding-3, whisper-1");
     expect(r.message).toContain("Status: 200");
+    expect(r.message).toContain("Model name in Settings, LiteLLM");
   });
 
   it("shows the start of a login page, asked once", async () => {
