@@ -114,10 +114,44 @@ describe("TeamTable", () => {
 });
 
 describe("PersonSummary", () => {
-  it("still shows the full usual-time sentence in the drawer", () => {
-    const row = { ...dana, usual: "A ticket usually takes 2.3 days (only 3 finished)" };
+  it("shows the usual time as a figure with its label and the Jira mark, and a Too few chip", () => {
+    const row = { ...dana, usual: "A ticket usually takes 2.3 days (only 3 finished)", days: 2.3, few: 3 };
     const out = renderToStaticMarkup(createElement(PersonSummary, { row, hasWork: true }));
-    expect(out).toContain("A ticket usually takes 2.3 days (only 3 finished)");
+    expect(out).toContain("2.3 days");
+    expect(out).toContain("Usual ticket time");
+    expect(out).toContain('Usual ticket time<span class="whitespace-nowrap">\u2060<svg');
+    expect(count(out, "Usual ticket time")).toBe(1);
+    expect(out).not.toContain("usually takes");
+    expect(out).toMatch(/title="Only 3, too few to judge"[^>]*>Too few<\/span>/);
+  });
+
+  it("has no Too few chip when few is null", () => {
+    const row = { ...dana, usual: "A ticket usually takes 2.3 days", days: 2.3, few: null };
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row, hasWork: true }));
+    expect(out).toContain("2.3 days");
+    expect(out).not.toContain("Too few");
+  });
+
+  it("shows a dash with the usual text only as a hover title when there are no finished tickets", () => {
+    const row = { ...omer, usual: "No finished tickets in 30 days", days: null };
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row, hasWork: true }));
+    expect(out).toContain('title="No finished tickets in 30 days"');
+    expect(out).not.toContain(">No finished tickets in 30 days<");
+    expect(out).toContain(">–<");
+  });
+
+  it("shows no note sentence when there are no notes, but keeps the name and the page link", () => {
+    const out = renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: true }));
+    expect(out).not.toContain("for 1:1");
+    expect(out).toContain("Omer Levi");
+    expect(out).toContain("Open their page");
+  });
+
+  it("shows the note count for 1:1 in the singular and the plural", () => {
+    const two = renderToStaticMarkup(createElement(PersonSummary, { row: { ...dana, notes: 2 }, hasWork: true }));
+    expect(two).toContain("2 notes for 1:1");
+    const one = renderToStaticMarkup(createElement(PersonSummary, { row: { ...dana, notes: 1 }, hasWork: true }));
+    expect(one).toContain("1 note for 1:1");
   });
 
   it("links to the person's page and lists every item in progress", () => {
@@ -153,7 +187,7 @@ describe("PersonSummary", () => {
   it("says No role set when the role is missing", () => {
     const out = renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: false }));
     expect(out).toContain("No role set");
-    expect(out).toContain("No notes for 1:1");
+    expect(out).not.toContain("for 1:1");
   });
 });
 
