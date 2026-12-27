@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
-import { checkUpdate, type Result, type UpdateCheck } from "@/app/settings/actions";
+import type { Result } from "@/app/settings/actions";
+import type { UpdateCheck } from "@/app/settings/check";
 import { Button, Panel } from "./ui";
 
 const SIX_HOURS = 6 * 60 * 60_000;
@@ -10,6 +11,16 @@ const POLL_MS = 1000;
 const GIVE_UP_MS = 3 * 60_000;
 /** Shown when the request itself fails, for example because Muster is closed. */
 const REQUEST_FAILED = "That did not work. Is Muster still running? Reload the page and try again.";
+
+/** Asks Muster for the newest build. A plain request, not a server action, so a save in this tab does not wait for it. Throws unless Muster answered. */
+async function askUpdate(force = false): Promise<UpdateCheck> {
+  const body = new FormData();
+  body.set("what", "update");
+  if (force) body.set("force", "on");
+  const res = await fetch("/api/check", { method: "POST", body });
+  if (!res.ok) throw new Error(`The update check answered ${res.status}`);
+  return (await res.json()) as UpdateCheck;
+}
 
 /** Starts the update, then waits for the new version to answer and reloads the page. `tone` is the text colour of the notes. */
 function Install({ tone }: { tone: string }) {
@@ -87,7 +98,7 @@ export function UpdateNotice() {
   useEffect(() => {
     let alive = true;
     const look = () =>
-      checkUpdate().then(
+      askUpdate().then(
         (r) => {
           if (alive) setInfo(r);
         },
@@ -116,14 +127,14 @@ export function UpdatePanel() {
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState("");
   useEffect(() => {
-    void checkUpdate().then(setInfo);
+    void askUpdate().then(setInfo);
   }, []);
 
   async function check() {
     setChecking(true);
     setProblem("");
     try {
-      setInfo(await checkUpdate(true));
+      setInfo(await askUpdate(true));
     } catch {
       setProblem(REQUEST_FAILED);
     } finally {
