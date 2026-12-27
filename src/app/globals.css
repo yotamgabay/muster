@@ -217,15 +217,16 @@ main > :not(header, dialog, [data-shlomi]) {
   font-weight: 800;
   line-height: 1;
 }
-/* What a pointer can hit: his middle, so the transparent corners let clicks through. Only the bubble's page can
-   reach him; elsewhere (the Ask panel) it stays out of the way. */
+/* What a pointer can hit: his middle and the '!', so the transparent corners let clicks through. Only the bubble's
+   page can reach him; elsewhere (the Ask panel) it stays out of the way. */
 .monkey-hit {
   position: absolute;
   inset: 6% 10% 2% 8%;
   border-radius: 50%;
   pointer-events: none;
 }
-[data-shlomi] .monkey-hit {
+[data-shlomi] .monkey-hit,
+[data-shlomi] .monkey-bang {
   pointer-events: auto;
 }
 /* Hand by his ear, while talking to Shlomi. `rotate` adds to the breathing instead of replacing it. */

@@ -187,9 +187,9 @@ describe("the monkey CSS", () => {
     }
   });
 
-  it("lets a tap reach him only on his painted middle", () => {
+  it("lets a tap reach him on his middle and the '!' only", () => {
     expect(still).toMatch(/\.monkey-hit\s*\{[^}]*pointer-events:\s*none/);
-    expect(section).toMatch(/\[data-shlomi\] \.monkey-hit\s*\{\s*pointer-events:\s*auto/);
+    expect(section).toMatch(/\[data-shlomi\] \.monkey-hit,\s*\[data-shlomi\] \.monkey-bang\s*\{\s*pointer-events:\s*auto/);
   });
 
   it("keeps the hand-by-ear lean static, outside the gate", () => {
