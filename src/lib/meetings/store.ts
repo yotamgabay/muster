@@ -271,6 +271,23 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
   });
 }
+/** What transcribing again would take away: tasks added by hand to voices nobody has named. "" when nothing. */
+export function ownerWarning(meetingId: number): string {
+  const rows = all<{ label: string }>(
+    `SELECT COALESCE(NULLIF(v.label, ''), 'Unknown voice') AS label FROM meeting_point p JOIN voice v ON v.id = p.voiceId
+     WHERE p.meetingId = ? AND p.kind = 'todo' AND p.auto = 0 AND v.name = '' ORDER BY v.id, p.id`,
+    meetingId,
+  );
+  if (!rows.length) return "";
+  const n = rows.length;
+  const labels = [...new Set(rows.map((r) => r.label))];
+  const many = labels.length > 1;
+  return [
+    `${n === 1 ? "1 task you added is" : `${n} tasks you added are`} for ${many ? "voices" : "a voice"} with no name (${labels.join(", ")}).`,
+    `Transcribing again leaves ${n === 1 ? "it without an owner" : "them without an owner"}.`,
+    `To keep the ${n === 1 ? "owner" : "owners"}, name ${many ? "those voices" : "that voice"} under Who is who? on the Summary tab first.`,
+  ].join(" ");
+}
 export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text: string }[]) {
   const d = db(mode);
   const q = d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=?");
