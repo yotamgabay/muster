@@ -75,7 +75,7 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const pull =(number: number, author: string): PullRequest => ({
+const pull = (number: number, author: string): PullRequest => ({
   id: `acme/app#${number}`,
   repo: "acme/app",
   number,
