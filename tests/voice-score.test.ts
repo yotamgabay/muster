@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { smooth } from "../src/worker/voices.ts";
 import { parseRttm, score } from "../scripts/voice-score.ts";
+import { smooth } from "../src/worker/voices.ts";
 
 const A = { start: 0, end: 10, speaker: "A" };
 const B = { start: 10, end: 20, speaker: "B" };
