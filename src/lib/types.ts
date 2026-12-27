@@ -70,6 +70,8 @@ export interface PullRequest {
   firstReviewAt: string | null;
   /** Last time it was marked ready for review. Filled when the snapshot loads, never stored in the pull table. */
   readyAt?: string | null;
+  /** When the review clock starts: first ready for review, else creation. Filled when the snapshot loads, never stored. */
+  clockFrom?: string;
   mergedAt: string | null;
   closedAt: string | null;
   additions: number;
@@ -277,7 +279,7 @@ export interface IssueFlow {
   doneAt: string | null;
   /** dev status -> PR opened (or review status when no PR is linked) */
   devDays: number | null;
-  /** PR opened -> merged (or review status -> done when no PR is linked) */
+  /** PR opened, or first ready when opened as a draft -> merged (or review status -> done when no PR is linked) */
   reviewDays: number | null;
   /** dev status -> done */
   cycleDays: number | null;
