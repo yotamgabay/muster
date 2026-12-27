@@ -230,7 +230,7 @@ it("gives each trend panel a title block and two blocks, with or without data", 
     const parts = html.split("<section").slice(1);
     expect(parts).toHaveLength(3);
     for (const part of parts) {
-      const body = part.split("</section>")[0];
+      const body = part.split("</section>")[0] ?? "";
       // Count direct child <div>s by tracking depth; the panel's own header and its two blocks.
       let depth = 0;
       let children = 0;
