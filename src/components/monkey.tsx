@@ -341,6 +341,8 @@ export function Monkey() {
   useEffect(() => {
     if (pagePath.current === path) return;
     pagePath.current = path;
+    // The bubble is still on the page here, so focus inside it can be moved before it goes.
+    if (wrap.current?.contains(document.activeElement)) button.current?.focus();
     setTalk(null);
   }, [path]);
   useEffect(() => {

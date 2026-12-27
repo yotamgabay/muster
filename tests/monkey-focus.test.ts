@@ -123,6 +123,58 @@ it("the bubble stays open, and focus is not moved, while its heads-up is the sam
   expect(after).toBe(talk);
 });
 
+/**
+ * Renders Monkey on "/" with an open bubble, as if the page had been "/team" before, and returns the effect that runs
+ * on a page change: the third effect in Monkey, after the aim and tour effects.
+ */
+function pageChangeEffect(talk: unknown) {
+  hooks.context = {
+    muted: false,
+    setMuted,
+    setMood,
+    mood: "idle",
+    moving: false,
+    headsUp: null,
+    tour: [],
+    recording: false,
+    onSnooze,
+  };
+  hooks.slots = [
+    talk, // talk
+    false, // below
+    null, // antic
+    { current: { contains: (node: unknown) => node === inside } }, // wrap
+    { current: null }, // lean
+    { current: { focus } }, // button
+    { current: null }, // flight
+    { current: null }, // tilt
+    { current: false }, // away
+    { current: "/team" }, // pagePath
+  ];
+  hooks.cursor = 0;
+  hooks.effects.length = 0;
+  Monkey();
+  const pageChange = hooks.effects[2];
+  if (pageChange === undefined) throw new Error("Monkey renders no page-change effect");
+  pageChange();
+  return hooks.slots[0];
+}
+
+it("focus moves to the monkey when a page change closes a tour bubble and focus was in it", () => {
+  activeElement = inside;
+  const talk = { kind: "tour", items: [item("a"), item("b")], at: 0 };
+  const after = pageChangeEffect(talk);
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(after).toBeNull();
+});
+
+it("focus stays where it is when a page change closes the bubble and focus was outside it", () => {
+  const talk = { kind: "tour", items: [item("a"), item("b")], at: 0 };
+  const after = pageChangeEffect(talk);
+  expect(focus).not.toHaveBeenCalled();
+  expect(after).toBeNull();
+});
+
 it("focus moves to the monkey before Ask Shlomi from a heads-up opens the panel", () => {
   const dispatch = vi.fn();
   vi.stubGlobal("window", { dispatchEvent: dispatch });
