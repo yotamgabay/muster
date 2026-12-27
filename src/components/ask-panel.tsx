@@ -383,6 +383,7 @@ export function AskPanel({
   return (
     <Dialog variant="card" bare open={open} onClose={close} title="Ask Shlomi">
       <TalkButton
+        className="pr-10"
         recording={recordingId !== 0 || shlomiRecording}
         mood={panelMood({
           muted,

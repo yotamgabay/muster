@@ -239,7 +239,7 @@ function daysRight(days: number | null, state: State): Entry["right"] {
 function WorkBody({ row, names }: { row: Row; names: Names }) {
   const own = row.ticket ?? row.pulls[0];
   if (!own) return null;
-  const extras = row.ticket ? row.pulls.filter((p) => p.url !== row.ticket?.pull?.url) : row.pulls.slice(1);
+  const extras = row.ticket ? row.pulls : row.pulls.slice(1);
   return (
     <>
       <Facts item={own} names={names} />

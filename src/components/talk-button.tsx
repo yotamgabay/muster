@@ -81,6 +81,7 @@ export function TalkButton({
   mood = "idle",
   moving = false,
   children,
+  className = "",
 }: {
   recording: boolean;
   onText: (text: string) => void;
@@ -89,6 +90,8 @@ export function TalkButton({
   moving?: boolean;
   /** The text box the microphone sits in, at its right edge. */
   children?: ReactNode;
+  /** Extra classes for the row, e.g. space for something at its right. */
+  className?: string;
 }) {
   const [held, setHeld] = useState(false);
   const [status, setStatus] = useState("");
@@ -196,7 +199,7 @@ export function TalkButton({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
       <span className="block h-[52px] w-[50px] shrink-0">
         <MonkeyArt mood={held ? "listening" : mood} moving={held || moving} />
       </span>
