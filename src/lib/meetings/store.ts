@@ -138,6 +138,11 @@ export function nameVoice(id: number, who: { member: Member } | { name: string }
   const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, who.name];
   return Number(db().prepare("UPDATE voice SET memberId=?, name=? WHERE id=?").run(memberId, name, id).changes) > 0;
 }
+/** True while the meeting of this voice is written again, so the voice is about to be replaced. */
+export function writingVoice(id: number): boolean {
+  const row = all<{ meetingId: number }>("SELECT meetingId FROM voice WHERE id=?", id)[0];
+  return !!row && getRecording(row.meetingId)?.state === "working";
+}
 export function voiceName(v: Voice, members: Member[]): string {
   return members.find((m) => m.id === v.memberId)?.name || v.name || v.label || "Unknown voice";
 }

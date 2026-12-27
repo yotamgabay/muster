@@ -29,6 +29,34 @@ function elements(node: unknown): ReactElement<Record<string, unknown>>[] {
   return [node, ...elements(node.props.children)];
 }
 
+/** Whether the element, or one anywhere in its props, is of this type. Tabs and the header menu keep their content in props. */
+function holds(node: unknown, type: unknown): boolean {
+  if (Array.isArray(node)) return node.some((n) => holds(n, type));
+  if (isValidElement<Record<string, unknown>>(node)) return node.type === type || holds(node.props, type);
+  return typeof node === "object" && node !== null && Object.values(node).some((v) => holds(v, type));
+}
+
+describe("naming while the transcript is written again", () => {
+  it("offers no voice names on the page while it is written, and offers them once that has failed", async () => {
+    const id = store.addRecording(about, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: [
+        { voice: 0, at: 0, text: "Ship the build on Friday." },
+        { voice: 1, at: 5, text: "Agreed." },
+      ],
+      seconds: 10,
+    });
+    const { Voices } = await import("@/app/meetings/[id]/voices");
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    store.setRecording("live", id, { state: "working" });
+    expect(holds(await MeetingPage({ params: Promise.resolve({ id: String(id) }) }), Voices)).toBe(false);
+    store.setRecording("live", id, { state: "failed" });
+    expect(holds(await MeetingPage({ params: Promise.resolve({ id: String(id) }) }), Voices)).toBe(true);
+    store.deleteMeeting(id);
+  });
+});
+
 describe("a point said at 0:00", () => {
   it("says when it was said, and only a line with no time says 'In the transcript'", async () => {
     const id = store.addMeeting(about, {

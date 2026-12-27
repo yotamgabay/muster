@@ -324,6 +324,18 @@ describe("following up", () => {
     expect(store.listPoints(id)).toEqual([]);
     await actions.removeMeeting(id, "live");
   });
+  it("refuses a name while the transcript is being written again, and allows it once that has failed", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, long(2));
+    const voice = store.listVoices(id)[0]!.id;
+    store.setRecording("live", id, { state: "working" });
+    expect((await actions.setVoice(voice, null, "Noor", "live")).ok).toBe(false);
+    expect(store.listVoices(id).map((v) => v.name)).toEqual(["", ""]);
+    store.setRecording("live", id, { state: "failed" });
+    expect((await actions.setVoice(voice, null, "Noor", "live")).ok).toBe(true);
+    expect(store.listVoices(id)[0]).toMatchObject({ name: "Noor" });
+    await actions.removeMeeting(id, "live");
+  });
   it("refuses a deleted meeting's voice id after another meeting is added", async () => {
     const first = (await actions.importMeeting(about, long(2))).id!;
     const old = store.listVoices(first)[0]!.id;
