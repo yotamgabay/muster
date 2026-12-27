@@ -164,6 +164,10 @@ function share(hours: number, total: number, closed: number) {
   };
 }
 
+/** No review, comment, answered or unanswered request in these figures: the People table has nothing to show. */
+const nothingCounted = (rows: ReviewFigures[]) =>
+  rows.every((r) => !r.reviewsGiven && !r.commentsGiven && !r.response.n && !r.unanswered);
+
 /** The Reviews page: GitHub review figures and Jira ticket times for a period, against the earlier one. */
 export default async function ReviewsPage({
   searchParams,
@@ -250,10 +254,10 @@ export default async function ReviewsPage({
   const earlierGone = allUnread(coverageOf(s, activity, period.before.start, period.before.end, isTeam));
   const figures = reviewFigures(s, activity, period.start, period.end);
   // The People table also counts outsiders' pull requests, so it is hidden only when nothing was counted at all.
-  const peopleGone =
-    teamGone && figures.every((r) => !r.reviewsGiven && !r.commentsGiven && !r.response.n && !r.unanswered);
-  const before =
-    period.comparable && !earlierGone ? reviewFigures(s, activity, period.before.start, period.before.end) : null;
+  const peopleGone = teamGone && nothingCounted(figures);
+  const earlier = period.comparable ? reviewFigures(s, activity, period.before.start, period.before.end) : null;
+  const before = earlierGone ? null : earlier;
+  const peopleBefore = earlier && earlierGone && nothingCounted(earlier) ? null : earlier;
   const totals = teamFigures(figures);
   const beforeTotals = before ? teamFigures(before) : null;
   const page: ReviewPage = reviewPage(s, activity, period.start, period.end, now);
@@ -427,7 +431,11 @@ export default async function ReviewsPage({
           {peopleGone ? (
             noData
           ) : (
-            <PeopleTable figures={figures} before={before} names={new Map(s.members.map((m) => [m.id, m.name]))} />
+            <PeopleTable
+              figures={figures}
+              before={peopleBefore}
+              names={new Map(s.members.map((m) => [m.id, m.name]))}
+            />
           )}
         </Panel>
 
