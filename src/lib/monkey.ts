@@ -1,3 +1,4 @@
+import { SAMPLE_HREF } from "./sample-link";
 import type { Sprint } from "./types";
 
 /** The monkey helper's drawing, copied from docs/monkey-design.md. */
@@ -6,44 +7,15 @@ export const MONKEY_SVG = `<svg class="m" viewBox="0 0 120 140" aria-hidden="tru
 export type Mood = "idle" | "alert" | "point" | "party" | "sleep";
 
 export const MONKEY_COOKIE = "muster_monkey";
-/** How long the monkey moves after something changes. */
-export const MOVE_MS = 5000;
-
-export const isMuted = (value?: string): boolean => value === "muted";
-
-/** One line per page, shown the first time the page is opened. The key is also the page's `data-tip`. */
-export type TipKey =
-  | "today"
-  | "presence"
-  | "sprint"
-  | "meetings"
-  | "meeting"
-  | "team"
-  | "person"
-  | "manage"
-  | "standup"
-  | "flow"
-  | "settings";
-export const TIPS: Record<TipKey, string> = {
-  today: "Start with Needs attention each morning. The rest can wait.",
-  presence: "Pick a brush, then drag across days to mark who is where.",
-  sprint: "Who can take what: each person's load against what they usually finish.",
-  meetings: "Open a meeting for its summary, tasks and decisions.",
-  meeting: "Everything from this meeting is in these tabs.",
-  team: "Pick a person to prepare your next 1:1.",
-  person: "This is what they are working on now.",
-  manage: "Link each person to Jira and GitHub here.",
-  standup: "Go down the list, one person at a time.",
-  flow: "See where the time goes: development or review.",
-  settings: "Connections is where your own Jira and GitHub come in.",
-};
-export const isTipKey = (value: unknown): value is TipKey =>
-  typeof value === "string" && (Object.keys(TIPS) as string[]).includes(value);
-
-export const SEEN_COOKIE = "muster_monkey_seen";
 export const CHEERED_COOKIE = "muster_monkey_cheered";
 /** A sprint closed this recently gets its cheer; older news does not. */
 export const CHEER_DAYS = 14;
+/** How long the wordless party of a clean sprint lasts. */
+export const CHEER_PARTY_MS = 10_000;
+/** How long an idle antic lasts. */
+export const ANTIC_MS = 3000;
+
+export const isMuted = (value?: string): boolean => value === "muted";
 
 /** A closed sprint that ended with all its committed work done. */
 export type Cheer = { id: number; name: string };
@@ -67,34 +39,12 @@ export function readMuted(cookieHeader: string): boolean {
 export const monkeyCookie = (muted: boolean): string =>
   `${MONKEY_COOKIE}=${muted ? "muted" : "awake"}; ${COOKIE_ATTRS}`;
 
-/** The tips already shown. Missing or unknown names read as none. */
-export function readSeen(cookieHeader: string): TipKey[] {
-  return (readCookie(cookieHeader, SEEN_COOKIE) ?? "").split(".").filter(isTipKey);
-}
-export const seenCookie = (keys: TipKey[]): string => `${SEEN_COOKIE}=${[...new Set(keys)].join(".")}; ${COOKIE_ATTRS}`;
-
 /** The id of the sprint already cheered for. Missing or junk reads as none. */
 export function readCheered(cookieHeader: string): number | null {
   const value = readCookie(cookieHeader, CHEERED_COOKIE);
   return value !== undefined && /^\d+$/.test(value) ? Number(value) : null;
 }
 export const cheeredCookie = (id: number): string => `${CHEERED_COOKIE}=${id}; ${COOKIE_ATTRS}`;
-
-export type Bubble = { kind: "tip"; key: TipKey } | { kind: "cheer"; id: number; name: string };
-
-/** What the monkey says now. A cheer comes first; a tip shows once per page. Nothing while muted. */
-export function pickBubble(o: {
-  muted: boolean;
-  cheer: Cheer | null;
-  cheered: number | null;
-  tip: string | null;
-  seen: string[];
-}): Bubble | null {
-  if (o.muted) return null;
-  if (o.cheer && o.cheer.id !== o.cheered) return { kind: "cheer", id: o.cheer.id, name: o.cheer.name };
-  if (isTipKey(o.tip) && !o.seen.includes(o.tip)) return { kind: "tip", key: o.tip };
-  return null;
-}
 
 /** The latest closed sprint, if it was clean and completed within CHEER_DAYS. */
 export function cheerFor(sprints: Sprint[], now: Date): Cheer | null {
@@ -113,32 +63,66 @@ export function cheerFor(sprints: Sprint[], now: Date): Cheer | null {
   return { id: latest.id, name: latest.name };
 }
 
-type MovingDoc = {
-  hidden: boolean;
-  addEventListener(type: "visibilitychange", listener: () => void): void;
-  removeEventListener(type: "visibilitychange", listener: () => void): void;
-};
+/** The top of the monkey, in pixels, so that he sits level with the middle of a target, inside the viewport. */
+export function landingTop(target: { top: number; bottom: number }, viewportH: number, monkeyH: number): number {
+  const top = (target.top + target.bottom) / 2 - monkeyH / 2;
+  return Math.min(Math.max(top, 8), viewportH - monkeyH - 8);
+}
 
 /**
- * Starts a movement that lasts `ms`, or stops early when the page gets hidden.
- * A hidden page never starts one. Returns the cleanup, which stops it.
+ * The keyframes of a flight from `fromDy` to `toDy` (pixels down from home). It arcs 24px to the left at the
+ * middle, then squashes on landing and springs back. The last frame is at `toDy`.
  */
-export function startMoving(doc: MovingDoc, set: (moving: boolean) => void, ms: number): () => void {
-  if (doc.hidden) {
-    set(false);
-    return () => {};
+export function flightFrames(fromDy: number, toDy: number): { transform: string }[] {
+  const mid = (fromDy + toDy) / 2;
+  return [
+    { transform: `translate(0px, ${fromDy}px)` },
+    { transform: `translate(-24px, ${mid}px)` },
+    { transform: `translate(0px, ${toDy}px)` },
+    { transform: `translate(0px, ${toDy}px) scale(1.08, 0.9)` },
+    { transform: `translate(0px, ${toDy}px)` },
+  ];
+}
+
+export type Antic = "scratch" | "banana";
+
+/** The next idle antic: one of two, between 20 and 45 seconds from now. */
+export function nextAntic(random: () => number): { kind: Antic; delayMs: number } {
+  return {
+    kind: random() < 0.5 ? "scratch" : "banana",
+    delayMs: 20000 + Math.floor(random() * 25001),
+  };
+}
+
+/** What a page element looks like to the monkey: enough to find it and to measure it. */
+export interface PageHit {
+  getAttribute(name: string): string | null;
+  textContent: string | null;
+  closest(selector: string): PageHit | null;
+  getBoundingClientRect(): { top: number; bottom: number };
+}
+
+/**
+ * The element a heads-up talks about, inside `root`. First a link to its href (never the sample link, which
+ * is shared by all sample items), else the first row whose text names its ref. A ref is never a prefix of a longer
+ * one: ORB-54 does not match ORB-540. Matches inside the monkey itself are skipped.
+ */
+export function findTarget<T extends PageHit>(
+  root: { querySelectorAll(selector: string): ArrayLike<T> },
+  want: { href: string; ref: string },
+): T | null {
+  const outside = (el: PageHit) => el.closest("[data-shlomi]") === null;
+  if (want.href !== "" && want.href !== SAMPLE_HREF) {
+    const link = Array.from(root.querySelectorAll("a[href]")).find(
+      (a) => outside(a) && a.getAttribute("href") === want.href,
+    );
+    if (link) return link;
   }
-  set(true);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const stop = () => {
-    clearTimeout(timer);
-    doc.removeEventListener("visibilitychange", onChange);
-    set(false);
-  };
-  const onChange = () => {
-    if (doc.hidden) stop();
-  };
-  timer = setTimeout(stop, ms);
-  doc.addEventListener("visibilitychange", onChange);
-  return stop;
+  if (want.ref === "") return null;
+  const name = new RegExp(`${want.ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d)`);
+  const row = Array.from(root.querySelectorAll("li, tr")).find(
+    (el) => outside(el) && name.test(el.textContent ?? ""),
+  );
+  if (!row) return null;
+  return (row.closest("li, tr") ?? row) as T;
 }

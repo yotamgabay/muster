@@ -2,8 +2,6 @@
  * Heads-ups for the monkey helper: which one to show, and what the browser remembers about it.
  * Pure and client-safe. The rules that find the items are in headsup-rules.ts.
  */
-import { isDay } from "./dates";
-
 export type HeadsUpKind = "retro" | "failed" | "blocked" | "review" | "unowned";
 /** Most urgent kinds first; used to order items of the same level. */
 export const KIND_ORDER: HeadsUpKind[] = ["retro", "failed", "blocked", "review", "unowned"];
@@ -20,15 +18,19 @@ export interface HeadsUp {
   href: string;
   /** Pages where the current page already shows this, so the monkey stays quiet there. */
   shownOn: string[];
+  /** Changes only when the item itself changes (never its level or a day count). A snooze holds until then. */
+  stamp: string;
+  /** The work item it names, to find on the page: a ticket key or a pull request number. "" when none. */
+  ref: string;
 }
 
 /** What the browser remembers. Days are local "YYYY-MM-DD" strings. */
 export interface Memory {
   /** Item id -> the highest level it has been shown at. */
   seen: Record<string, number>;
-  /** Item id -> the day "Later" was chosen for it. */
-  later: Record<string, string>;
-  /** Item ids dismissed for good. */
+  /** Item id -> the stamp it was snoozed with. Quiet while the stamp stays the same. */
+  snoozed: Record<string, string>;
+  /** Item ids dismissed for good by an older version. Still honoured. */
   dismissed: string[];
   /** The item shown last. */
   current: string;
@@ -42,7 +44,7 @@ export const HEADS_UP_EVERY_MS = 5 * 60_000;
 /** Each part of the memory keeps this many of its newest entries. */
 export const MEMORY_KEEP = 200;
 
-export const EMPTY_MEMORY: Memory = { seen: {}, later: {}, dismissed: [], current: "", newDay: "" };
+export const EMPTY_MEMORY: Memory = { seen: {}, snoozed: {}, dismissed: [], current: "", newDay: "" };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -66,15 +68,15 @@ export function readMemory(raw: string | null): Memory {
   const seen: Record<string, number> = isRecord(data.seen)
     ? Object.fromEntries(Object.entries(data.seen).filter((e): e is [string, 1 | 2] => e[1] === 1 || e[1] === 2))
     : {};
-  const later: Record<string, string> = isRecord(data.later)
-    ? Object.fromEntries(Object.entries(data.later).filter((e): e is [string, string] => isDay(e[1])))
+  const snoozed: Record<string, string> = isRecord(data.snoozed)
+    ? Object.fromEntries(Object.entries(data.snoozed).filter((e): e is [string, string] => typeof e[1] === "string"))
     : {};
   const dismissed = Array.isArray(data.dismissed)
     ? data.dismissed.filter((x): x is string => typeof x === "string")
     : [];
   return {
     seen: keepNewest(seen),
-    later: keepNewest(later),
+    snoozed: keepNewest(snoozed),
     dismissed: dismissed.slice(-MEMORY_KEEP),
     current: typeof data.current === "string" ? data.current : "",
     newDay: typeof data.newDay === "string" ? data.newDay : "",
@@ -93,14 +95,14 @@ export function note(mem: Memory, item: HeadsUp, day: string): Memory {
   };
 }
 
-/** "Later": hidden for the rest of this day. */
-export function later(mem: Memory, id: string, day: string): Memory {
-  return { ...mem, later: withKey(mem.later, id, day) };
+/** "Snooze": quiet until the item's stamp changes, on any day and at any level. */
+export function snooze(mem: Memory, item: HeadsUp): Memory {
+  return { ...mem, snoozed: withKey(mem.snoozed, item.id, item.stamp) };
 }
 
-/** "Dismiss": hidden for good, whatever its level. */
-export function dismiss(mem: Memory, id: string): Memory {
-  return { ...mem, dismissed: [...mem.dismissed.filter((x) => x !== id), id].slice(-MEMORY_KEEP) };
+/** The items that are not dismissed and not snoozed with their current stamp. */
+export function openItems(items: HeadsUp[], mem: Memory): HeadsUp[] {
+  return items.filter((x) => !mem.dismissed.includes(x.id) && mem.snoozed[x.id] !== x.stamp);
 }
 
 /**
@@ -108,9 +110,7 @@ export function dismiss(mem: Memory, id: string): Memory {
  * when no new one has been shown today; the one shown last; any item shown before.
  */
 export function pickHeadsUp(items: HeadsUp[], mem: Memory, day: string, path: string): HeadsUp | null {
-  const open = items.filter(
-    (x) => !mem.dismissed.includes(x.id) && mem.later[x.id] !== day && !x.shownOn.includes(path),
-  );
+  const open = openItems(items, mem).filter((x) => !x.shownOn.includes(path));
   const worse = open.find((x) => {
     const was = mem.seen[x.id];
     return was !== undefined && x.level > was;

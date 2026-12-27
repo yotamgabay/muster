@@ -304,7 +304,6 @@ export default function Page() {
     <Fragment key={mode}>
       <PageHead title="Settings" />
       <Tabs
-        tip="settings"
         label="Settings sections"
         tabs={[
           { id: "connections", label: "Connections", content: <Connections mode={mode} settings={s} /> },

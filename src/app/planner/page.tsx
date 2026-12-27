@@ -145,7 +145,6 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         )}
         <div className="grid items-start gap-4 xl:grid-cols-2">
           <Panel
-            tip="sprint"
             title={
               <>
                 Who can take what
