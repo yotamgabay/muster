@@ -101,13 +101,7 @@ export default function TodayPage() {
       {fresh && <SyncLine updated={fresh.updated} failed={fresh.failed} />}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_290px]">
-        <TodayTable
-          people={people}
-          groups={groups}
-          work={work}
-          where={isCount(count)}
-          links={ticketLinks(s.issues)}
-        />
+        <TodayTable people={people} groups={groups} work={work} where={isCount(count)} links={ticketLinks(s.issues)} />
 
         <div className="min-w-0 space-y-4">
           {plan && sprint && active ? (

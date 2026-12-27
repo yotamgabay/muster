@@ -170,7 +170,9 @@ function PersonRows({
             (row ? (
               <RowCells row={row} links={links} />
             ) : (
-              <td colSpan={5} className="py-2 pr-4 text-dim">No ticket</td>
+              <td colSpan={5} className="py-2 pr-4 text-dim">
+                No ticket
+              </td>
             ))}
         </tr>
       ))}
@@ -226,7 +228,9 @@ export function TodayTable({
                       {usual && <Info>Slow: longer than 85% of similar finished work took.</Info>}
                     </span>
                   </th>
-                  <th className="py-2 pr-4 text-left font-medium"><span className="sr-only">Flags</span></th>
+                  <th className="py-2 pr-4 text-left font-medium">
+                    <span className="sr-only">Flags</span>
+                  </th>
                 </>
               )}
             </tr>
@@ -279,7 +283,13 @@ export function AwayCard({
   return (
     <Panel
       title="Away"
-      actions={mark ? <Link href="/presence" className={buttonClass.plain}>Mark today</Link> : null}
+      actions={
+        mark ? (
+          <Link href="/presence" className={buttonClass.plain}>
+            Mark today
+          </Link>
+        ) : null
+      }
     >
       {thin && (
         <Link href={thin.href} className="mb-3 block truncate rounded-lg bg-sunk px-3 py-2 text-sm hover:underline">
