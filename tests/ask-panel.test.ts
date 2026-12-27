@@ -219,6 +219,15 @@ describe("understand", () => {
       expect(understood(text), text).toEqual({ kind: "unknown" });
     }
   });
+
+  it("does not show finished work for a question about what is open", () => {
+    expect(understood("what does Ana have open")).toEqual({ kind: "unknown" });
+    expect(understood("open Levi")).toMatchObject({ kind: "go", item: { href: "/people/1" } });
+    expect(understood("what open tickets are blocked")).toEqual({
+      kind: "ask",
+      chips: { what: "tickets", filter: "blocked", period: "today", view: "list", who: "team" },
+    });
+  });
 });
 
 describe("answer sentences and views", () => {
