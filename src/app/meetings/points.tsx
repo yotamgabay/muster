@@ -93,7 +93,6 @@ export function Points({ rows, tick, remove, dir }: { rows: Row[]; tick: boolean
                   {r.source && (
                     <a
                       href={r.source.href}
-                      aria-label={`In the transcript${r.source.time && `, at ${r.source.time}`}`}
                       className="underline underline-offset-2 hover:text-ink"
                     >
                       {r.source.time ? `Said at ${r.source.time}` : "In the transcript"}
