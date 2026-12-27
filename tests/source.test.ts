@@ -187,7 +187,7 @@ it("says the review note comes from Jira statuses when there are no pull request
 
 it("puts no space between a panel title and its source mark", () => {
   const both = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "both" }));
-  expect(both).not.toMatch(/\s<svg role="img" aria-label="From /);
+  expect(both).not.toMatch(/\s\u2060?<svg role="img" aria-label="From /);
 });
 
 it("carries a source on each conversation starter, and none on the vacation prompt", () => {
