@@ -534,6 +534,19 @@ describe("warning before a task's owner is lost", () => {
     expect(store.ownerWarning(id)).toBe("");
     store.deleteMeeting(id);
   });
+  it("does not give a task to a suggested name, and warns about it until the lead confirms", () => {
+    const id = meeting();
+    const noor = member("Noor");
+    store.addPoint(id, "todo", "Write docs", voice(id, "S2").id);
+    db.db("live")
+      .prepare("UPDATE voice SET memberId=?, name=?, suggested=1 WHERE id=?")
+      .run(noor.id, "Noor", voice(id, "S2").id);
+    expect(store.ownerWarning(id)).toContain("1 task");
+    store.saveTranscript("live", id, transcript);
+    expect(store.listPoints(id)[0]).toMatchObject({ voiceId: null, memberId: null, owner: "" });
+    store.deleteMeeting(id);
+    db.deleteMember(noor.id);
+  });
 });
 
 describe("people of a meeting", () => {
