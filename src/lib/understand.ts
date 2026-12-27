@@ -75,6 +75,38 @@ export function periodIn(text: string): Period | undefined {
   return undefined;
 }
 
+const PERIOD_PHRASES = /\btoday\b|\blast\s+(5|10)\s+(working\s+)?days\b|\blast\s+(30|90)\s+days\b|\bsprint\b/g;
+/** Plain words that add no subject, filter or period, in the name rule. */
+const PLAIN_WORDS = new Set(
+  "what did do does is are was were has have been working worked work on doing the a in for of and with this s show open me מה עשה עשתה עשו היום".split(
+    " ",
+  ),
+);
+/** The `blocked` rule also allows its own words and the plain words of a team question. */
+const BLOCKED_WORDS = new Set([
+  ...PLAIN_WORDS,
+  "blocked",
+  "ticket",
+  "tickets",
+  "which",
+  "team",
+  "our",
+  "who",
+  "anything",
+]);
+
+/**
+ * Does every word of the sentence belong to a named person, a period phrase, or the allowed words? If not, the rule
+ * would be answering a different question, so the sentence is left "unknown" for the model.
+ */
+const wholeSentence = (t: string, people: Person[], allowed: Set<string>): boolean => {
+  const names = new Set(people.flatMap((m) => words(m.name).split(" ")));
+  return words(t.replace(PERIOD_PHRASES, " "))
+    .split(" ")
+    .filter((w) => w !== "" && !names.has(w))
+    .every((w) => allowed.has(w));
+};
+
 /** Works out what a sentence means. `items` are the palette items: pages, people, meetings and tickets. */
 export function understand(text: string, { members, items }: { members: Person[]; items: Item[] }): Understood {
   const t = text
@@ -100,6 +132,7 @@ export function understand(text: string, { members, items }: { members: Person[]
   };
 
   if (/\bblocked\b/.test(t)) {
+    if (!wholeSentence(t, [...named, ...ambiguous], BLOCKED_WORDS)) return { kind: "unknown" };
     if (ambiguous.length > 0) return chooseAmbiguous();
     return {
       kind: "ask",
@@ -128,6 +161,9 @@ export function understand(text: string, { members, items }: { members: Person[]
   }
 
   // Someone's work. Two or more names compare side by side. The filter is reset, so an old one does not carry over.
+  if (named.length + ambiguous.length > 0 && !wholeSentence(t, [...named, ...ambiguous], PLAIN_WORDS)) {
+    return { kind: "unknown" };
+  }
   if (ambiguous.length > 0) return chooseAmbiguous();
   if (named.length > 0) {
     const period = periodIn(t);
