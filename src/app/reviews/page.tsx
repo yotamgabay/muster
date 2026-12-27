@@ -382,9 +382,7 @@ export default async function ReviewsPage({
             </>
           }
           actions={
-            <Info>
-              Distinct pull requests, without self-reviews. A ring marks an author&apos;s only reviewer.
-            </Info>
+            <Info>Distinct pull requests, without self-reviews. A ring marks an author&apos;s only reviewer.</Info>
           }
           className="xl:col-span-2"
         >
