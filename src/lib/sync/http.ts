@@ -151,7 +151,8 @@ async function serviceJson<T>(res: Response, service: string, what: string): Pro
  * A secondary-limit 403 (named only in its body, with no retry-after) is not retried: GitHub asks for a minute or more.
  * A request that timed out is not retried either: a server that stops answering would hold the caller for every try.
  * `what` names the thing being read, for error messages. `tries` caps the attempts (default 4).
- * LiteLLM errors say the address, the status, the server's text and what to try; redirects are reported, never followed.
+ * Redirects are reported, never followed, for every service. LiteLLM errors say the address, the status, the server's
+ * text and what to try.
  */
 export async function request<T>(
   net: Net,
@@ -168,10 +169,10 @@ export async function request<T>(
     const backoff = 500 * 2 ** (attempt - 1);
     let res: Response;
     try {
-      // redirect "error": credentials are only ever sent to the host we validated. LiteLLM reports a redirect instead.
+      // redirect "manual": credentials go only to the validated host; a redirect is reported, never followed.
       res = await net.fetch(url, {
         ...init,
-        redirect: lite ? "manual" : "error",
+        redirect: "manual",
         signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(init.signal ? [init.signal] : [])]),
       });
       if (res.ok) return lite ? await liteJson<T>(res, url, net) : await serviceJson<T>(res, service, what);
@@ -216,6 +217,11 @@ export async function request<T>(
       continue;
     }
     if (lite) throw liteStatus(res, url, net, await bodyText(), limited && !secondary);
+    if (res.status >= 300 && res.status < 400)
+      throw new SyncError(
+        `${service} sent the request somewhere else while reading ${what}. Check the address or sign-in.`,
+        res.status,
+      );
     if (limited) throw new SyncError(`${service} rate limit reached while reading ${what}. Try again later.`, 429);
     if (res.status === 403 && net.hints?.sso && res.headers.get("x-github-sso")?.startsWith("required"))
       throw new SyncError(net.hints.sso, 403);
