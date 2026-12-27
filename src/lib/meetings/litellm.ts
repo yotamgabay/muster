@@ -59,9 +59,9 @@ const refused = (e: unknown) =>
   (e.status === 200 || e.status === 401 || e.status === 403 || (e.status >= 300 && e.status < 400));
 /** No HTTP answer at all (unreachable, timed out): asking again only makes the wait longer. */
 const noAnswer = (e: unknown) => !(e instanceof SyncError) || e.status === undefined;
-/** Which refusal to show: the first, except that a 403 (the key was read) says more than a 401. */
+/** Which refusal to show: the first, except that a 403 (the key was read) says more than any other. */
 const telling = (first: unknown, next: unknown) =>
-  first === undefined || ((first as SyncError).status === 401 && (next as SyncError).status === 403) ? next : first;
+  first === undefined || ((first as SyncError).status !== 403 && (next as SyncError).status === 403) ? next : first;
 /**
  * Sends with the remembered style first. The other style is tried only when the server refuses this one.
  * When both are refused, the error shown is LiteLLM's 403 if there is one, else the first refusal: a 401 may come from the style the server does not read.
