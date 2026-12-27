@@ -7,14 +7,22 @@ import { Fragment } from "react";
 export function TicketText({ text, links }: { text: string; links?: Record<string, string> }) {
   if (!links) return <>{text}</>;
   const parts = text.split(/([A-Za-z][A-Za-z0-9_]*-\d+)/);
+  // Each part's start offset in `text` is unique and stable, so it serves as the key.
+  const offsets: number[] = [];
+  let offset = 0;
+  for (const part of parts) {
+    offsets.push(offset);
+    offset += part.length;
+  }
   return (
     <>
-      {parts.map((part, i) => {
+      {parts.map((part, n) => {
+        const key = offsets[n];
         const upper = part.toUpperCase();
-        if (!Object.hasOwn(links, upper)) return <Fragment key={i}>{part}</Fragment>;
+        if (!Object.hasOwn(links, upper)) return <Fragment key={key}>{part}</Fragment>;
         return (
           <a
-            key={i}
+            key={key}
             href={links[upper]}
             target="_blank"
             rel="noreferrer"
