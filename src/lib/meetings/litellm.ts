@@ -63,7 +63,8 @@ async function inStyles<T>(a: LlmAccess, send: (h: Record<string, string>) => Pr
   throw refusal;
 }
 /** Models that do something else than write. */
-const OTHER = /embed|whisper|transcri|tts|speech|rerank|image|dall-e|moderation/i;
+const OTHER =
+  /(^|[/.])(text-embedding-|gemini-embedding-|textembedding-|multimodalembedding|imagen-\d|imagegeneration|stable-image-|playai-tts|embed-(english|multilingual|v-?\d)|(titan|nomic|mxbai|snowflake-arctic)-embed|titan-image|bge-|(distil-)?whisper(-\d|-large)|tts-\d|dall-e-\d|gpt-image-|(omni|text)-moderation|rerank-(english|multilingual|v\d))|(^|\/)(embed(ding)?s?|whisper|tts|speech|image|dall-e|rerank|moderation|transcri(be|ption))$|(^|\/)(gpt|gemini)-[\w.-]*-(tts|transcribe)(-|$)|(^|\/)(chatgpt-image-|(gemini|grok)-[\w.-]*-image(-|$))|[-_](embed$|embeddings?(-v?\d[\w.:]*)?$|reranker([-_]|$))/i;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The models of /model/info that write text (mode chat or responses, or none), once each. Their settings are never read. */
