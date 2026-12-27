@@ -286,11 +286,13 @@ function sizeAdvice(team: Team): Advice[] {
   const unit = team.sz.unit;
   for (const { points, cycle } of sizeTable(team.snapshot, team.from, team.todayDay)) {
     if (cycle.n >= 3 && cycle.p85 !== null && cycle.p85 > sprintDays) {
-      const of = unit === "points" ? `${points} point tickets` : `tickets estimated at ${amount(points, unit)}`;
+      // Days read "2 days" here: "estimated" is already said by the words around it.
+      const size = unit === "points" ? pts(points) : `${points} ${points === 1 ? "day" : "days"}`;
+      const of = unit === "points" ? `${points} point tickets` : `tickets estimated at ${size}`;
       return [
         {
           tone: "info",
-          title: `Split work estimated at ${pts(points, unit)} or more`,
+          title: `Split work estimated at ${size} or more`,
           detail: `85% of ${of} finished within ${days(cycle.p85)} (${cycle.n} finished), longer than the sprint's ${sprintDays}.`,
           from: "jira",
         },
