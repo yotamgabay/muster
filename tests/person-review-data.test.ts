@@ -118,5 +118,12 @@ describe("person page: first review when pull requests are unread", () => {
     const html = await render(ana);
     expect(html).toContain("None reviewed");
     expect(html).not.toContain("No review data");
+    expect(html).not.toContain("no review data for");
+  });
+
+  it("says how many merged pull requests are unread when only some were read", async () => {
+    db.saveGithub({ pulls: [pull(1, "ana"), pull(3, "ana")], users: [], activity: [read(1)] });
+    const html = await render(ana);
+    expect(html).toContain("None reviewed, no review data for 1 of 2");
   });
 });
