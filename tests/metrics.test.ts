@@ -234,6 +234,23 @@ describe("aggregates", () => {
     ]).toEqual([2, 8, 9, null, 1, 15]);
     expect(m!.firstReview.median).toBeCloseTo(0.25);
   });
+  it("leaves merged pull requests unknown for someone with no GitHub login", () => {
+    const bo = {
+      id: 2,
+      name: "Bo",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: "j2",
+      githubLogin: null,
+      active: true,
+    };
+    const stats = memberStats({ ...s, members: [...s.members, bo] }, d(5), d(30), new Date(at(16, 18)));
+    expect(stats.map((x) => x.mergedPulls)).toEqual([1, null]);
+    expect(dist(stats.map((x) => x.mergedPulls)).median).toBe(1);
+    const cy = { ...s.members[0]!, githubLogin: "Cy" };
+    expect(memberStats({ ...s, members: [cy] }, d(5), d(30), new Date(at(16, 18)))[0]!.mergedPulls).toBe(0);
+  });
   it("does not count days before a new hire's first trace", () => {
     const stats = (presence: Snapshot["presence"]) =>
       memberStats(snap({ presence }), d(5), d(16), new Date(at(16, 18)))[0]!.availableDays;

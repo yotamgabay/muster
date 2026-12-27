@@ -91,7 +91,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
-  const unread = me.mergedPulls - me.readPulls;
+  const unread = (me.mergedPulls ?? 0) - me.readPulls;
   const unreadNote = unread > 0 ? `, no review data for ${unread} of ${me.mergedPulls}` : "";
   const durations: { label: string; d: Dist; team: number | null; from: From }[] = (
     [
