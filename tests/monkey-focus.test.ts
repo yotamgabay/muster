@@ -75,7 +75,7 @@ function closingEffect(talk: unknown, headsUp: HeadsUp | null, muted: boolean, r
   hooks.slots = [
     talk, // talk
     false, // below
-    null, // antic
+    false, // nap
     { current: { contains: (node: unknown) => node === inside } }, // wrap
     { current: null }, // lean
     { current: { focus } }, // button
@@ -142,7 +142,7 @@ function pageChangeEffect(talk: unknown) {
   hooks.slots = [
     talk, // talk
     false, // below
-    null, // antic
+    false, // nap
     { current: { contains: (node: unknown) => node === inside } }, // wrap
     { current: null }, // lean
     { current: { focus } }, // button
@@ -193,7 +193,7 @@ it("focus moves to the monkey before Ask Shlomi from a heads-up opens the panel"
   hooks.slots = [
     talk, // talk
     false, // below
-    null, // antic
+    false, // nap
     { current: null }, // wrap
     { current: null }, // lean
     { current: { focus } }, // button

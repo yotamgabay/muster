@@ -23,6 +23,7 @@ import {
   TOUR_EVENT,
   viewsFor,
 } from "@/lib/ask-panel";
+import { panelMood } from "@/lib/monkey";
 import { type Item, paletteItems } from "@/lib/palette";
 import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
 import type { Ticket } from "@/lib/tickets";
@@ -100,7 +101,7 @@ export function AskPanel({
   const router = useRouter();
   const { id: recordingId, status } = useRecorder();
   const demo = useDemo();
-  const { muted, setMuted, tour, recording: shlomiRecording } = useShlomi();
+  const { muted, setMuted, tour, recording: shlomiRecording, moving } = useShlomi();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [chips, setChips] = useState<Chips>(DEFAULT_CHIPS);
@@ -257,6 +258,12 @@ export function AskPanel({
         />
         <TalkButton
           recording={recordingId !== 0 || shlomiRecording}
+          mood={panelMood({
+            muted,
+            thinking: said?.kind === "thinking" || load.status === "loading",
+            answered: said !== null || load.status === "ok",
+          })}
+          moving={moving}
           onText={(heard) => {
             // What was heard fills the box; Enter still runs it as typed text, so a word can be fixed first.
             round.current++;

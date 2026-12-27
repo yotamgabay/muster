@@ -18,21 +18,23 @@ import {
   snooze,
 } from "@/lib/headsup";
 import {
-  ANTIC_MS,
-  type Antic,
+  BEAT_MS,
   CHEER_PARTY_MS,
   type Cheer,
   cheeredCookie,
   findTarget,
   flightFrames,
   landingTop,
-  MONKEY_SVG,
   type Mood,
   monkeyCookie,
-  nextAntic,
+  NAP_MS,
+  nextNap,
   type PageHit,
+  POSES,
+  poseFor,
   readCheered,
   readMuted,
+  tiltFor,
 } from "@/lib/monkey";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 
@@ -57,9 +59,10 @@ export function useShlomi(): {
   setMuted: (muted: boolean) => void;
   tour: HeadsUp[];
   recording: boolean;
+  moving: boolean;
 } {
-  const { muted, setMuted, tour, recording } = useContext(MonkeyContext);
-  return { muted, setMuted, tour, recording };
+  const { muted, setMuted, tour, recording, moving } = useContext(MonkeyContext);
+  return { muted, setMuted, tour, recording, moving };
 }
 
 /** Without a provider the monkey is awake, quiet and still, so pages render on their own. */
@@ -217,16 +220,74 @@ export function MonkeyProvider({
   );
 }
 
-/** The drawing alone. Its class names drive the animations in globals.css. */
-export function MonkeyArt({ mood, moving, antic = null }: { mood: Mood; moving: boolean; antic?: Antic | null }) {
-  const pose = antic !== null && mood === "idle" ? ` antic-${antic}` : "";
+/**
+ * The picture alone: four stacked pictures, one shown at a time and cross-faded. All four are mounted, so the browser
+ * loads them up front. Only transforms move him. Its class names drive the animations in globals.css.
+ */
+export function MonkeyArt({ mood, moving }: { mood: Mood; moving: boolean }) {
+  const [beat, setBeat] = useState(false);
+  const tilt = useRef<HTMLSpanElement>(null);
+  const pose = poseFor(mood, beat);
+
+  // A talk alternates between the talking and the happy picture. Nothing runs when hidden or with reduced motion.
+  useEffect(() => {
+    if (!moving || (mood !== "talking" && mood !== "point")) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => setBeat((b) => !b), BEAT_MS);
+    return () => {
+      clearInterval(timer);
+      setBeat(false);
+    };
+  }, [moving, mood]);
+
+  // He leans toward the pointer, at most one frame at a time. Nothing runs asleep, hidden or with reduced motion.
+  useEffect(() => {
+    const el = tilt.current;
+    if (!moving || mood === "sleep" || !el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    let at = { x: 0, y: 0 };
+    const onMove = (e: PointerEvent) => {
+      at = { x: e.clientX, y: e.clientY };
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const r = el.getBoundingClientRect();
+        const t = tiltFor(at.x - (r.left + r.width / 2), at.y - (r.top + r.height / 2));
+        el.style.transform = `perspective(400px) rotateX(${t.x}deg) rotateY(${t.y}deg)`;
+      });
+    };
+    window.addEventListener("pointermove", onMove);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(frame);
+      el.style.transform = "";
+    };
+  }, [moving, mood]);
+
   return (
-    <span
-      aria-hidden
-      className={`monkey ${mood}${moving ? " moving" : ""}${pose}`}
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: the drawing is a constant string, never user input
-      dangerouslySetInnerHTML={{ __html: MONKEY_SVG }}
-    />
+    <span aria-hidden className={`monkey ${mood}${moving ? " moving" : ""}`}>
+      <span className="monkey-shadow" />
+      <span ref={tilt} className="monkey-tilt">
+        <span className="monkey-float">
+          <span className="monkey-breath">
+            {POSES.map((p) => (
+              <img
+                key={p}
+                src={`/shlomi/${p}.webp`}
+                alt=""
+                width={384}
+                height={400}
+                draggable={false}
+                data-on={pose === p || undefined}
+              />
+            ))}
+          </span>
+        </span>
+        <span className="monkey-hit" />
+      </span>
+      {mood === "alert" && <span className="monkey-bang">!</span>}
+    </span>
   );
 }
 
@@ -245,7 +306,7 @@ export function Monkey() {
   const headsUpId = headsUp?.id ?? null;
   const [talk, setTalk] = useState<Talk | null>(null);
   const [below, setBelow] = useState(false);
-  const [antic, setAntic] = useState<Antic | null>(null);
+  const [nap, setNap] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const lean = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -352,27 +413,26 @@ export function Monkey() {
     setTalk(null);
   }, [talk, quiet, headsUpId]);
 
-  // An idle antic now and then, only while the page is shown and he is awake and idle. Nothing runs when hidden.
+  // Now and then, while idle, awake and shown, he naps for a few seconds. Only the picture changes. Nothing runs hidden.
   const idle = mood === "idle" && !muted && moving;
   useEffect(() => {
     if (!idle) return;
     let next: ReturnType<typeof setTimeout> | undefined;
     let end: ReturnType<typeof setTimeout> | undefined;
     const schedule = () => {
-      const picked = nextAntic(Math.random);
       next = setTimeout(() => {
-        setAntic(picked.kind);
+        setNap(true);
         end = setTimeout(() => {
-          setAntic(null);
+          setNap(false);
           schedule();
-        }, ANTIC_MS);
-      }, picked.delayMs);
+        }, NAP_MS);
+      }, nextNap(Math.random));
     };
     schedule();
     return () => {
       clearTimeout(next);
       clearTimeout(end);
-      setAntic(null);
+      setNap(false);
     };
   }, [idle]);
 
@@ -435,8 +495,11 @@ export function Monkey() {
     } else setTalk({ ...talk, at: talk.at + 1 });
   };
 
+  // Talking shows the talking picture. A nap shows the sleeping one; the label and the click stay as awake.
+  const art: Mood = muted ? "sleep" : talk !== null ? "talking" : nap && mood === "idle" ? "sleep" : mood;
+
   return (
-    <div ref={wrap} data-shlomi="" className="pointer-events-none fixed bottom-2 right-[29px] z-20">
+    <div ref={wrap} data-shlomi="" className="pointer-events-none fixed bottom-2 right-[29px] z-20 origin-bottom">
       <button
         ref={button}
         type="button"
@@ -446,9 +509,7 @@ export function Monkey() {
         className="pointer-events-none block h-[128px] w-[110px] rounded-full"
       >
         <span ref={lean} className="monkey-lean block size-full">
-          <span className={`monkey-bob block size-full${moving ? " moving" : ""}`}>
-            <MonkeyArt mood={muted ? "sleep" : mood} moving={moving} antic={antic} />
-          </span>
+          <MonkeyArt mood={art} moving={moving} />
         </span>
       </button>
       {talk !== null && current !== null && (
