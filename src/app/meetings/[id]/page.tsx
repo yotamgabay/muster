@@ -232,7 +232,8 @@ export default async function MeetingPage({ params }: Props) {
       text: p.text,
       who: who(p),
       done: p.done,
-      source: time === undefined || p.line === null ? null : { href: `#l${p.line}`, time: time === null ? "" : stamp(time) },
+      source:
+        time === undefined || p.line === null ? null : { href: `#l${p.line}`, time: time === null ? "" : stamp(time) },
     };
   };
   const job = jobView(m.id);
