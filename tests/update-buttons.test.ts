@@ -27,12 +27,13 @@ vi.mock("react", async (original) => ({
   },
 }));
 vi.mock("@/app/meetings/recorder", () => ({ useRecorder: () => ({ status: "idle" }) }));
+const installAction = vi.hoisted(() => vi.fn(() => Promise.reject(new Error("Muster is not running"))));
 vi.mock("@/app/settings/actions", () => ({
   checkUpdate: (force?: unknown) =>
     force === true
       ? Promise.reject(new Error("Muster is not running"))
       : Promise.resolve({ build: 37, latest: 38, failed: null }),
-  installUpdate: () => Promise.reject(new Error("Muster is not running")),
+  installUpdate: installAction,
 }));
 
 function render<P>(component: (props: P) => unknown, props: P, slots: unknown[]): ReactElement {
@@ -74,7 +75,7 @@ it("the check button is usable again, with the failure, when checking rejects", 
   expect(text(after)).toContain("did not work");
 });
 
-it("the update button is usable again, with the failure, when the install rejects", async () => {
+it("the update button uses a plain request and is usable again when it fails", async () => {
   const panelSlots: unknown[] = [];
   await openPanel(panelSlots);
   const offered = elements(render(UpdatePanel, {}, panelSlots)).find(
@@ -84,7 +85,17 @@ it("the update button is usable again, with the failure, when the install reject
   const install = () =>
     render(offered.type as (props: Record<string, unknown>) => unknown, offered.props, installSlots);
   const update = () => elements(install()).find((el) => el.type === Button)!;
-  await (update().props.onClick as () => Promise<void>)().catch(() => {});
+  const fetched = vi.fn(() => Promise.reject(new Error("Muster is not running")));
+  vi.stubGlobal("fetch", fetched);
+  try {
+    await (update().props.onClick as () => Promise<void>)().catch(() => {});
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  // A download in a server action would hold up every other save in the tab until it ends.
+  expect(fetched).toHaveBeenCalledTimes(1);
+  expect(fetched).toHaveBeenCalledWith("/api/update", { method: "POST" });
+  expect(installAction).not.toHaveBeenCalled();
 
   const after = install();
   expect(update().props.disabled).toBe(false);

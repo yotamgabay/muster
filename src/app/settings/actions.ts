@@ -1,6 +1,5 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { isDay } from "@/lib/dates";
 import {
   connectedSources,
@@ -15,8 +14,6 @@ import {
 } from "@/lib/db";
 import { syncFailed } from "@/lib/freshness";
 import { chatModels } from "@/lib/meetings/litellm";
-import { busy } from "@/lib/meetings/recording";
-import { runningJob } from "@/lib/meetings/store";
 import { syncGithub, syncJira } from "@/lib/sync";
 import { checkGithub, githubNet } from "@/lib/sync/github";
 import { isToken, SyncError } from "@/lib/sync/http";
@@ -27,17 +24,7 @@ import {
   normalizeRepo,
   PROJECT_KEY,
 } from "@/lib/sync/validate";
-import {
-  failedBuild,
-  install,
-  installed,
-  latestBuild,
-  readState,
-  SOURCE,
-  systemOf,
-  UpdateError,
-  writeState,
-} from "@/lib/update";
+import { failedBuild, installed, latestBuild, systemOf } from "@/lib/update";
 
 export type Result = { ok: boolean; message: string };
 /** `latest` is null when the newest release could not be read; `error` then says so. */
@@ -305,53 +292,4 @@ export async function checkUpdate(force?: unknown): Promise<UpdateCheck> {
   const latest = await latestBuild().catch(() => null);
   shared.musterLatest = { at: Date.now(), latest };
   return answer(latest);
-}
-
-/**
- * Downloads and unpacks the newest build, then restarts through the launcher. Only from Muster's own page, and never
- * while a meeting is recorded or transcribed or a summary is written. Takes no input from the page.
- */
-export async function installUpdate(): Promise<Result & { build?: number }> {
-  const me = installed();
-  const system = systemOf();
-  if (!me || !system) return fail("Updates are for an installed Muster.");
-  // DNS rebinding: another site's name can resolve to this computer, but its Host header is still its own.
-  const host = (await headers()).get("host") ?? "";
-  let hostname = "";
-  try {
-    hostname = new URL(`http://${host}`).hostname;
-  } catch {
-    // Not a host name; refused below.
-  }
-  if (hostname !== "localhost" && hostname !== "127.0.0.1") return fail("Update from Muster at localhost:4747.");
-  if (busy()) return fail("A meeting is being recorded or transcribed. Update when it is finished.");
-  if (runningJob() !== null) return fail("A summary is being written. Update when it is finished.");
-  if (shared.musterUpdating) return fail("An update is already running.");
-
-  shared.musterUpdating = true;
-  let restarting = false;
-  try {
-    const latest = await latestBuild();
-    if (latest === null) return fail(UPDATE_CHECK_FAILED);
-    if (latest <= me.build) return fail("Muster is already up to date.");
-    const before = readState(me.root);
-    await install(me.root, before, latest, SOURCE, system);
-    shared.musterLatest = { at: Date.now(), latest };
-    // A meeting or summary may have started while the archive came down. Then the update waits, and the old state is put back.
-    if (busy() || runningJob() !== null) {
-      writeState(me.root, before);
-      return fail("A meeting or summary started while the update was downloading, so the update waits.");
-    }
-    // No await between the check and this flag, so no recording can start in between.
-    restarting = true;
-    shared.musterRestarting = true;
-    // Exit 75 tells the launcher to start the version named in current.json. The response goes out first.
-    setTimeout(() => process.exit(75), 500);
-    return { ok: true, message: "Restarting…", build: latest };
-  } catch (e) {
-    const message = "The update could not be installed. Muster stays on this version.";
-    return fail(e instanceof UpdateError ? e.message : message);
-  } finally {
-    if (!restarting) shared.musterUpdating = false;
-  }
 }

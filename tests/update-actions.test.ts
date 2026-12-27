@@ -15,7 +15,6 @@ const env = vi.hoisted(() => ({
   /** What the fake download does, so a test can change things while the archive "comes down". */
   onInstall: (_root: string, _build: number) => {},
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: env.host }) }));
 vi.mock("@/lib/update", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/update")>();
   return {
@@ -35,6 +34,7 @@ let db: typeof import("@/lib/db");
 let store: typeof import("@/lib/meetings/store");
 let recording: typeof import("@/lib/meetings/recording");
 let settings: typeof import("@/app/settings/actions");
+let route: typeof import("@/app/api/update/route");
 const flags = globalThis as {
   musterUpdating?: boolean;
   musterRestarting?: boolean;
@@ -48,6 +48,7 @@ beforeAll(async () => {
   store = await import("@/lib/meetings/store");
   recording = await import("@/lib/meetings/recording");
   settings = await import("@/app/settings/actions");
+  route = await import("@/app/api/update/route");
   db.setMode("live");
   env.root = join(dir, "muster");
   mkdirSync(env.root, { recursive: true });
@@ -71,6 +72,16 @@ const ageSound = (id: number) => {
   utimesSync(recording.soundFile(id, "live"), old, old);
 };
 
+/** Calls POST /api/update. The Origin is this computer's unless `origin` says otherwise; `null` sends none. */
+async function update(opts: { host?: string; origin?: string | null } = {}) {
+  const host = opts.host ?? env.host;
+  const origin = opts.origin === undefined ? `http://${host}` : opts.origin;
+  const headers = new Headers({ host });
+  if (origin !== null) headers.set("origin", origin);
+  const res = await route.POST(new Request("http://localhost:4747/api/update", { method: "POST", headers }));
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
 describe("checkUpdate", () => {
   it("sends nothing and says nothing when Muster is not installed", async () => {
     const saved = env.root;
@@ -79,7 +90,7 @@ describe("checkUpdate", () => {
     try {
       expect(await settings.checkUpdate(true)).toEqual({ build: null, latest: null, failed: null });
       expect(fetched).not.toHaveBeenCalled();
-      expect(await settings.installUpdate()).toEqual({ ok: false, message: "Updates are for an installed Muster." });
+      expect((await update()).body).toEqual({ ok: false, message: "Updates are for an installed Muster." });
     } finally {
       fetched.mockRestore();
       env.root = saved;
@@ -101,17 +112,42 @@ describe("checkUpdate", () => {
   });
 });
 
-describe("installUpdate", () => {
+describe("POST /api/update", () => {
+  it("refuses an Origin that is not this Muster, before anything else", async () => {
+    const id = meeting("Foreign");
+    recording.writeSound(id, 0, new Uint8Array(64));
+    try {
+      expect(await update({ origin: "http://evil.example:4747" })).toEqual({
+        status: 403,
+        body: { message: "Not allowed." },
+      });
+      expect(flags.musterUpdating).toBe(false);
+      expect(env.calls).toBe(0);
+    } finally {
+      ageSound(id);
+    }
+  });
+
+  it("refuses the Origin 'null', which a sandboxed page sends", async () => {
+    expect((await update({ origin: "null" })).status).toBe(403);
+    expect(env.calls).toBe(0);
+  });
+
+  it("refuses a request with no Origin", async () => {
+    expect((await update({ origin: null })).status).toBe(403);
+    expect(env.calls).toBe(0);
+  });
+
   it("refuses a Host that is not this computer", async () => {
     env.host = "evil.example:4747";
-    const result = await settings.installUpdate();
-    expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/localhost/) });
+    const result = await update();
+    expect(result.body).toMatchObject({ ok: false, message: expect.stringMatching(/localhost/) });
   });
 
   it("refuses while a meeting is being recorded", async () => {
     const id = meeting("Live one");
     recording.writeSound(id, 0, new Uint8Array(64));
-    expect(await settings.installUpdate()).toMatchObject({ ok: false, message: expect.stringMatching(/recorded/) });
+    expect((await update()).body).toMatchObject({ ok: false, message: expect.stringMatching(/recorded/) });
     // Its sound stops here, so that later tests see no live recording.
     ageSound(id);
   });
@@ -120,7 +156,7 @@ describe("installUpdate", () => {
     flags.musterJobs ??= new Map();
     flags.musterJobs.set("live-999", {});
     try {
-      expect(await settings.installUpdate()).toMatchObject({ ok: false, message: expect.stringMatching(/recorded/) });
+      expect((await update()).body).toMatchObject({ ok: false, message: expect.stringMatching(/recorded/) });
     } finally {
       flags.musterJobs.delete("live-999");
     }
@@ -130,7 +166,7 @@ describe("installUpdate", () => {
     const id = meeting("Summarised");
     store.startJob("live", id, 2, true);
     try {
-      expect(await settings.installUpdate()).toMatchObject({ ok: false, message: expect.stringMatching(/summary/) });
+      expect((await update()).body).toMatchObject({ ok: false, message: expect.stringMatching(/summary/) });
     } finally {
       db.db("live").prepare("DELETE FROM summary_job WHERE meetingId=?").run(id);
     }
@@ -138,7 +174,7 @@ describe("installUpdate", () => {
 
   it("refuses a second click while an update runs", async () => {
     flags.musterUpdating = true;
-    expect(await settings.installUpdate()).toEqual({ ok: false, message: "An update is already running." });
+    expect((await update()).body).toEqual({ ok: false, message: "An update is already running." });
   });
 
   it("does not let an old abandoned recording hold the update back", async () => {
@@ -147,14 +183,14 @@ describe("installUpdate", () => {
     ageSound(id);
     // Nothing newer exists, so the refusal can only come from the check itself.
     env.latest = 37;
-    expect(await settings.installUpdate()).toEqual({ ok: false, message: "Muster is already up to date." });
+    expect((await update()).body).toEqual({ ok: false, message: "Muster is already up to date." });
   });
 
   it("returns the build it installed, which is the one the page waits for, and asks to restart", async () => {
     vi.useFakeTimers();
     const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
     try {
-      expect(await settings.installUpdate()).toEqual({ ok: true, message: "Restarting…", build: 38 });
+      expect((await update()).body).toEqual({ ok: true, message: "Restarting…", build: 38 });
       expect(flags.musterRestarting).toBe(true);
       expect(flags.musterLatest).toEqual({ at: expect.any(Number), latest: 38 });
     } finally {
@@ -171,7 +207,7 @@ describe("installUpdate", () => {
       writeFileSync(join(root, "current.json"), JSON.stringify({ version: 38, previous: 37, pending: true }));
     };
     try {
-      expect(await settings.installUpdate()).toMatchObject({ ok: false, message: expect.stringMatching(/waits/) });
+      expect((await update()).body).toMatchObject({ ok: false, message: expect.stringMatching(/waits/) });
       expect(JSON.parse(readFileSync(join(env.root, "current.json"), "utf8"))).toEqual({ version: 37 });
       expect(flags.musterRestarting).toBe(false);
     } finally {
@@ -188,7 +224,7 @@ describe("installUpdate", () => {
       writeFileSync(join(root, "current.json"), JSON.stringify({ version: 38, previous: 37, pending: true }));
     };
     try {
-      expect(await settings.installUpdate()).toMatchObject({ ok: false, message: expect.stringMatching(/waits/) });
+      expect((await update()).body).toMatchObject({ ok: false, message: expect.stringMatching(/waits/) });
       expect(JSON.parse(readFileSync(join(env.root, "current.json"), "utf8"))).toEqual({ version: 37 });
       expect(flags.musterRestarting).toBe(false);
     } finally {
