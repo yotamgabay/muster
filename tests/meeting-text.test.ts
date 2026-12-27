@@ -89,6 +89,8 @@ describe("full stop in Hebrew", () => {
       "(2 builds failed) נפל",
       "(#42 failed) נפל",
       "(@dana) אמר",
+      "#backend נפל",
+      "(#backend) נפל",
     ];
     for (const rest of opening) expect(shown(start + rest)).toBe(`${marked}\u200e${rest}`);
     // A Hebrew sentence that only opens with a bracketed term or a number needs no second mark.

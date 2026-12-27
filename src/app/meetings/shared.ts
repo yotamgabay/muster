@@ -52,7 +52,7 @@ export const shown = (text: string) =>
         // Left to right from a number that opens an all-English sentence, or a quote with more English after it.
         // Anywhere else the mark would move the number, or split the pair of quotes.
         .replace(
-          /(\u200f\s+)(?=\d[^A-Za-zא-ת]*[A-Za-z](?:[^א-ת.!?]|[.!?](?!\s))*(?:[.!?]\s|$)|["'“‘«״׳](?![^א-ת]*[^\sא-ת]["'”’»״׳][^A-Za-zא-ת]*(?:[א-ת]|$))[^א-ת]*?["'”’»״׳](?![A-Za-z])[^A-Za-zא-ת]*[A-Za-z]|@(?=[A-Za-z0-9])|#\d[^A-Za-zא-ת]*[A-Za-z]|[([{](?:@(?=[A-Za-z0-9])|#?\d[^A-Za-z)\]}א-ת]*[A-Za-z])|[([{#](?:[^א-ת.!?]|[.!?](?!\s))*(?:[.!?]\s|$)|[([{][^)\]}א-ת]*[)\]}](?![A-Za-z])[^A-Za-zא-ת]*[A-Za-z])/g,
+          /(\u200f\s+)(?=\d[^A-Za-zא-ת]*[A-Za-z](?:[^א-ת.!?]|[.!?](?!\s))*(?:[.!?]\s|$)|["'“‘«״׳](?![^א-ת]*[^\sא-ת]["'”’»״׳][^A-Za-zא-ת]*(?:[א-ת]|$))[^א-ת]*?["'”’»״׳](?![A-Za-z])[^A-Za-zא-ת]*[A-Za-z]|@(?=[A-Za-z0-9])|#(?=[A-Za-z])|#\d[^A-Za-zא-ת]*[A-Za-z]|[([{](?:@(?=[A-Za-z0-9])|#(?=[A-Za-z])|#?\d[^A-Za-z)\]}א-ת]*[A-Za-z])|[([{#](?:[^א-ת.!?]|[.!?](?!\s))*(?:[.!?]\s|$)|[([{][^)\]}א-ת]*[)\]}](?![A-Za-z])[^A-Za-zא-ת]*[A-Za-z])/g,
           "$1\u200e",
         )
     : text
