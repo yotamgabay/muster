@@ -1,0 +1,31 @@
+<!doctype html><meta charset=utf-8><style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body{width:1200px;height:720px;background:#f6f5f9;color:#17131f;overflow:hidden;font-size:13px}
+nav{height:56px;background:#24124f;color:#fff;display:flex;align-items:center;padding:0 24px;gap:2px}
+.logo{font-size:19px;font-weight:800;letter-spacing:-.6px;margin-right:34px} .logo s{text-decoration:none;color:#ff8a3d}
+nav span{height:56px;line-height:56px;padding:0 14px;color:#bfb3dd} nav span.on{color:#fff;font-weight:600;box-shadow:inset 0 -3px #ff8a3d}
+.ask{margin-left:auto;display:flex;align-items:center;gap:9px;background:#382566;border-radius:8px;padding:5px 12px 5px 6px;width:270px;color:#cfc4ea}
+.ask img{width:26px;height:26px;border-radius:6px;object-fit:cover;object-position:50% 18%;background:#fff} .ask kbd{margin-left:auto;font-size:11px;opacity:.7}
+main{padding:22px 24px;display:grid;grid-template-columns:1fr 290px;gap:18px}
+h1{font-size:20px;letter-spacing:-.4px;grid-column:1/-1;display:flex;align-items:baseline;gap:12px} h1 small{font-size:13px;color:#77708a;font-weight:500}
+.card{background:#fff;border:1px solid #e7e4ef;border-radius:10px;box-shadow:0 8px 24px -18px rgba(36,18,79,.45)}
+.hd,.r{display:grid;grid-template-columns:170px 74px 1fr 100px 96px 30px;align-items:center;gap:10px;padding:0 18px}
+.hd{height:38px;color:#77708a;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.r{height:48px} .r.first{border-top:1px solid #eeecf4}
+.who{display:flex;align-items:center;gap:9px;font-weight:600} i{width:26px;height:26px;border-radius:50%;color:#fff;font:700 10px/26px system-ui;text-align:center;font-style:normal}
+code{font-family:ui-monospace,monospace;font-size:11px;color:#77708a} b{font-weight:500}
+.st{justify-self:start;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:600;background:#efeafd;color:#4c2fb0}
+.review .st{background:#24124f;color:#fff} .done .st{background:#f0eff4;color:#77708a} .done b{color:#77708a}
+.blocked{background:#fff3ea;box-shadow:inset 3px 0 #ff8a3d} .blocked .st{background:#ff8a3d;color:#2a1200}
+.age{display:flex;gap:3px} u{width:15px;height:6px;border-radius:2px;background:#e9e6f1} u.f{background:#7c5ce0} .blocked u.f{background:#ff8a3d} .done u.f{background:#c3bdd4}
+em{font-style:normal;color:#77708a;text-align:right}
+aside{display:flex;flex-direction:column;gap:18px} aside .card{padding:16px 18px}
+h2{font-size:11px;color:#77708a;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+.n{font-size:34px;font-weight:800;letter-spacing:-1px} .n small{font-size:13px;font-weight:500;color:#77708a;letter-spacing:0;margin-left:6px}
+.ev{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid #eeecf4}
+</style><nav><div class=logo>troop<s>.</s></div><span class=on>Today</span><span>Sprint</span><span>Reviews</span><span>Meetings</span><span>Team</span><div class=ask><img src=../../public/shlomi/happy.webp>Ask Shlomi<kbd>Ctrl K</kbd></div></nav>
+<main><h1>Today <small>Sunday 27 December</small></h1>
+<div class=card><div class=hd><span>Person</span><span>Ticket</span><span></span><span>Status</span><span>Days</span><span></span></div><div class="r review first"><div class=who><i style="background:#e8598b">ML</i>Maya Lindqvist</div><code>ORB-494</code><b>Address form errors</b><span class=st>In review</span><div class=age><u class="f"></u><u class="f"></u><u class="f"></u><u class="f"></u><u class="f"></u></div><em>5d</em></div><div class="r doing "><div class=who></div><code>ORB-495</code><b>Search filters</b><span class=st>In progress</span><div class=age><u class="f"></u><u class=""></u><u class=""></u><u class=""></u><u class=""></u></div><em>1d</em></div><div class="r doing first"><div class=who><i style="background:#3b82f6">EN</i>Eli Novak</div><code>ORB-501</code><b>Upload retries</b><span class=st>In progress</span><div class=age><u class="f"></u><u class="f"></u><u class="f"></u><u class=""></u><u class=""></u></div><em>3d</em></div><div class="r done first"><div class=who><i style="background:#0ea5a0">NH</i>Noor Haddad</div><code>ORB-488</code><b>Audit log export</b><span class=st>Done</span><div class=age><u class="f"></u><u class="f"></u><u class=""></u><u class=""></u><u class=""></u></div><em>2d</em></div><div class="r done "><div class=who></div><code>ORB-490</code><b>Login redirect</b><span class=st>Done</span><div class=age><u class="f"></u><u class=""></u><u class=""></u><u class=""></u><u class=""></u></div><em>1d</em></div><div class="r blocked first"><div class=who><i style="background:#64748b">SW</i>Sam Whitlock</div><code>ORB-540</code><b>Payment provider keys</b><span class=st>Blocked</span><div class=age><u class="f"></u><u class="f"></u><u class=""></u><u class=""></u><u class=""></u></div><em>2d</em></div><div class="r doing first"><div class=who><i style="background:#8b5cf6">DO</i>Dana Okafor</div><code>ORB-502</code><b>Release notes</b><span class=st>In progress</span><div class=age><u class="f"></u><u class=""></u><u class=""></u><u class=""></u><u class=""></u></div><em>1d</em></div><div class="r done "><div class=who></div><code>ORB-497</code><b>CI cache</b><span class=st>Done</span><div class=age><u class="f"></u><u class=""></u><u class=""></u><u class=""></u><u class=""></u></div><em>1d</em></div></div>
+<aside><div class=card><h2>Sprint 28</h2><div class=n>5<small>days left</small></div>
+<svg width="100%" height="120" viewBox="0 0 270 120"><path d="M0 14 L270 106" stroke="#cfc9df" stroke-width="2" stroke-dasharray="4 4" fill="none"/><polyline points="0,14 30,14 60,24 90,31 120,45 150,52" fill="none" stroke="#5b3cc4" stroke-width="2.5"/><circle cx="150" cy="52" r="4.5" fill="#ff8a3d" stroke="#fff" stroke-width="2"/></svg></div>
+<div class=card><h2>Away</h2><div class=ev><b>Noor Haddad</b><em>Mon–Fri</em></div><div class=ev><b>Dana Okafor</b><em>Wed–Fri</em></div></div></aside></main>
