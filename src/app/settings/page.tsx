@@ -171,7 +171,7 @@ function LanguageModel({ url, saved }: { url: string; saved: boolean }) {
   );
 }
 
-function WordsPanel({ choice }: { choice: WordsModel }) {
+function WordsPanel({ choice, mode }: { choice: WordsModel; mode: Mode }) {
   return (
     <Panel title="Meetings">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
@@ -184,7 +184,7 @@ function WordsPanel({ choice }: { choice: WordsModel }) {
         ).map(([v, label]) => (
           <ActionButton
             key={v}
-            action={saveWordsModel.bind(null, v)}
+            action={saveWordsModel.bind(null, mode, v)}
             kind={choice === v ? "primary" : "plain"}
             aria-pressed={choice === v}
             pendingLabel="Saving…"
@@ -197,10 +197,10 @@ function WordsPanel({ choice }: { choice: WordsModel }) {
   );
 }
 
-function WorkingWeek({ workWeek }: { workWeek: number[] }) {
+function WorkingWeek({ workWeek, mode }: { workWeek: number[]; mode: Mode }) {
   return (
     <Section title="Working week" value={weekText(workWeek)}>
-      <SaveForm action={saveWorkWeek}>
+      <SaveForm action={saveWorkWeek.bind(null, mode)}>
         <fieldset className="flex flex-wrap gap-2">
           <legend className="sr-only">Working days</legend>
           {DAYS.map((name, i) => (
@@ -226,12 +226,12 @@ function WorkingWeek({ workWeek }: { workWeek: number[] }) {
 }
 
 /** Only the holidays added by hand are listed; computed Hebrew days have no remove button. */
-function Holidays({ holidays, hebrew }: { holidays: Holiday[]; hebrew: boolean }) {
+function Holidays({ holidays, hebrew, mode }: { holidays: Holiday[]; hebrew: boolean; mode: Mode }) {
   const added = holidays.length ? `${holidays.length} added` : "none added";
   return (
     <Section title="Holidays" value={hebrew ? `${added}, Hebrew holidays on` : added}>
       <p className="mb-4 text-sm text-dim">Days nobody works. They are left out of durations and capacity.</p>
-      <SaveForm action={saveHebrewHolidays} className="mb-6">
+      <SaveForm action={saveHebrewHolidays.bind(null, mode)} className="mb-6">
         <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-md border border-line px-3 has-checked:border-ink has-checked:bg-sunk">
           <input type="checkbox" name="hebrewHolidays" defaultChecked={hebrew} className="size-4 accent-ink" />
           <span>Show Hebrew holidays (Israel)</span>
@@ -241,7 +241,7 @@ function Holidays({ holidays, hebrew }: { holidays: Holiday[]; hebrew: boolean }
         </p>
       </SaveForm>
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <SaveForm action={addHoliday} label="Add holiday" reset>
+        <SaveForm action={addHoliday.bind(null, mode)} label="Add holiday" reset>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Date" htmlFor="holiday-day">
               <input id="holiday-day" name="day" type="date" className={inputClass} />
@@ -260,7 +260,7 @@ function Holidays({ holidays, hebrew }: { holidays: Holiday[]; hebrew: boolean }
                 </span>
                 <span className="min-w-0 flex-1 break-words">{h.name}</span>
                 <ActionButton
-                  action={removeHoliday.bind(null, h.day)}
+                  action={removeHoliday.bind(null, mode, h.day)}
                   pendingLabel="Removing…"
                   aria-label={`Remove ${h.name}`}
                 >
@@ -275,10 +275,10 @@ function Holidays({ holidays, hebrew }: { holidays: Holiday[]; hebrew: boolean }
   );
 }
 
-function HistoryWindow({ days }: { days: number }) {
+function HistoryWindow({ days, mode }: { days: number; mode: Mode }) {
   return (
     <Section title="History window" value={`${days} days`}>
-      <SaveForm action={saveHistory} className="max-w-xs">
+      <SaveForm action={saveHistory.bind(null, mode)} className="max-w-xs">
         <Field label="How far back to look" htmlFor="historyDays" hint="Sync again after widening it.">
           <select id="historyDays" name="historyDays" defaultValue={days} className={inputClass}>
             {[30, 60, 90, 180].map((n) => (
@@ -310,7 +310,7 @@ export default function Page() {
         label="Settings sections"
         tabs={[
           { id: "connections", label: "Connections", content: <Connections mode={mode} settings={s} /> },
-          { id: "meetings", label: "Meetings", content: <WordsPanel choice={s.wordsModel} /> },
+          { id: "meetings", label: "Meetings", content: <WordsPanel choice={s.wordsModel} mode={mode} /> },
           {
             id: "workflow",
             label: "Workflow",
@@ -333,11 +333,11 @@ export default function Page() {
                   value={`work starts at ${s.devStatuses[0] ?? "none"}, ends at ${s.doneStatuses[0] ?? "none"}`}
                 >
                   <p className="mb-4 text-sm text-dim">Jira status names for each stage, separated by commas.</p>
-                  <StagesForm initial={s} seen={seen} />
+                  <StagesForm initial={s} seen={seen} page={mode} />
                 </Section>
-                <WorkingWeek workWeek={s.workWeek} />
-                <Holidays holidays={listHolidays()} hebrew={s.hebrewHolidays} />
-                <HistoryWindow days={s.historyDays} />
+                <WorkingWeek workWeek={s.workWeek} mode={mode} />
+                <Holidays holidays={listHolidays()} hebrew={s.hebrewHolidays} mode={mode} />
+                <HistoryWindow days={s.historyDays} mode={mode} />
               </div>
             ),
           },

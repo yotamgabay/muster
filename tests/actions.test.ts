@@ -90,7 +90,7 @@ describe("settings", () => {
 
   it("refuses a status in two stages, names it and both stages, and saves nothing", async () => {
     const before = db.getSettings();
-    const refused = (fields: Record<string, string>) => settings.saveStages(form(fields));
+    const refused = (fields: Record<string, string>) => settings.saveStages("live", form(fields));
 
     const blockedTwice = { devStatuses: "Doing, Blocked", reviewStatuses: "Review", doneStatuses: "Done" };
     expect(await refused({ ...blockedTwice, blockedStatuses: "Blocked" })).toEqual({
@@ -115,6 +115,7 @@ describe("settings", () => {
   it("keeps one spelling of a status typed twice in the same stage", async () => {
     const before = db.getSettings();
     const saved = await settings.saveStages(
+      "live",
       form({ devStatuses: "Doing, doing", reviewStatuses: "Review", doneStatuses: "Done", blockedStatuses: "" }),
     );
     expect(saved).toEqual({ ok: true, message: "Workflow stages saved." });
@@ -129,37 +130,37 @@ describe("settings", () => {
 
   it("starts on the fast words model, saves either choice, and keeps the old one when refused", async () => {
     expect(db.DEFAULT_SETTINGS.wordsModel).toBe("fast");
-    expect(await settings.saveWordsModel("accurate")).toEqual({ ok: true, message: "Saved." });
+    expect(await settings.saveWordsModel("live", "accurate")).toEqual({ ok: true, message: "Saved." });
     expect(db.getSettings().wordsModel).toBe("accurate");
-    expect((await settings.saveWordsModel("turbo")).ok).toBe(false);
-    expect((await settings.saveWordsModel(undefined)).ok).toBe(false);
+    expect((await settings.saveWordsModel("live", "turbo")).ok).toBe(false);
+    expect((await settings.saveWordsModel("live", undefined)).ok).toBe(false);
     expect(db.getSettings().wordsModel).toBe("accurate");
-    await settings.saveWordsModel("fast");
+    await settings.saveWordsModel("live", "fast");
     expect(db.getSettings().wordsModel).toBe("fast");
   });
 
   it("keeps Hebrew holidays off by default, switches them on and off, and refuses a bad value", async () => {
     expect(db.getSettings().hebrewHolidays).toBe(false);
-    expect((await settings.saveHebrewHolidays(form({ hebrewHolidays: "yes" }))).ok).toBe(false);
-    expect((await settings.saveHebrewHolidays("on" as never)).ok).toBe(false);
+    expect((await settings.saveHebrewHolidays("live", form({ hebrewHolidays: "yes" }))).ok).toBe(false);
+    expect((await settings.saveHebrewHolidays("live", "on" as never)).ok).toBe(false);
     expect(db.getSettings().hebrewHolidays).toBe(false);
 
-    expect(await settings.saveHebrewHolidays(form({ hebrewHolidays: "on" }))).toEqual({
+    expect(await settings.saveHebrewHolidays("live", form({ hebrewHolidays: "on" }))).toEqual({
       ok: true,
       message: "Hebrew holidays saved.",
     });
     expect(db.getSettings().hebrewHolidays).toBe(true);
-    await settings.saveHistory(form({ historyDays: "90" }));
+    await settings.saveHistory("live", form({ historyDays: "90" }));
     expect(db.getSettings().hebrewHolidays).toBe(true);
 
     // An unticked box sends no field at all.
-    expect((await settings.saveHebrewHolidays(form({}))).ok).toBe(true);
+    expect((await settings.saveHebrewHolidays("live", form({}))).ok).toBe(true);
     expect(db.getSettings().hebrewHolidays).toBe(false);
   });
 
   it("counts Hebrew days off as holidays, leaves label days working, and keeps a hand-added name", async () => {
     const { isWorkingDay } = await import("@/lib/metrics");
-    await settings.saveHebrewHolidays(form({ hebrewHolidays: "on" }));
+    await settings.saveHebrewHolidays("live", form({ hebrewHolidays: "on" }));
     expect(isWorkingDay(db.loadSnapshot(), null, "2026-09-21")).toBe(false);
     expect(isWorkingDay(db.loadSnapshot(), null, "2027-03-23")).toBe(true);
     expect(db.loadSnapshot().holidays.some((h) => h.day === "2027-03-23")).toBe(false);
@@ -171,7 +172,7 @@ describe("settings", () => {
     ]);
     db.setHoliday("2026-09-21", null);
 
-    await settings.saveHebrewHolidays(form({}));
+    await settings.saveHebrewHolidays("live", form({}));
     expect(isWorkingDay(db.loadSnapshot(), null, "2026-09-21")).toBe(true);
   });
 
@@ -311,5 +312,44 @@ describe("a page left open on the other data set", () => {
     expect(db.listMembers()).toEqual(people);
     expect(db.listNotes(ana)).toEqual(ourNotes);
     expect(marked()).toEqual([]);
+  });
+
+  it("refuses the Settings saves and removals of an old tab in both directions and writes nothing", async () => {
+    const day = "2026-03-02";
+    const state = () => {
+      const now = db.getMode();
+      const out = (["live", "demo"] as const).map((m) => {
+        db.setMode(m);
+        return { settings: db.getSettings(), holidays: db.listHolidays() };
+      });
+      db.setMode(now);
+      return out;
+    };
+    for (const [page, current] of [
+      ["live", "demo"],
+      ["demo", "live"],
+    ] as const) {
+      db.setMode(current);
+      // The same day is a holiday on the data set now shown, so a removal from the old tab would hit it.
+      db.setHoliday(day, "Office closed");
+      const before = state();
+      const results = [
+        await settings.saveStages(
+          page,
+          form({ devStatuses: "Doing", reviewStatuses: "Review", doneStatuses: "Done", blockedStatuses: "" }),
+        ),
+        await settings.saveWorkWeek(page, form({ day: "1" })),
+        await settings.saveHebrewHolidays(page, form({ hebrewHolidays: "on" })),
+        await settings.saveWordsModel(page, "accurate"),
+        await settings.addHoliday(page, form({ day: "2026-03-03", name: "Team day" })),
+        await settings.removeHoliday(page, day),
+        await settings.saveHistory(page, form({ historyDays: "90" })),
+      ];
+      for (const result of results)
+        expect(result).toEqual({ ok: false, message: "Muster now shows other data than this page. Reload the page." });
+      expect(state()).toEqual(before);
+      db.setHoliday(day, null);
+    }
+    db.setMode("live");
   });
 });
