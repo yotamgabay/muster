@@ -4,7 +4,6 @@ import { DemoNotice } from "./shell-context";
 
 export { Initials } from "./shell-context";
 
-/** The top of every page: title, a short subtitle, and the main actions on the right. */
 /** Section labels and table headers. */
 export const labelClass = "text-[11px] font-semibold uppercase tracking-wider text-dim";
 /** Big figures. */
@@ -12,6 +11,7 @@ export const figureClass = "font-extrabold tracking-tight tabular-nums";
 /** A small status chip. */
 export const statusClass = "rounded-md px-2 py-0.5 text-xs font-semibold";
 
+/** The top of every page: title, a short subtitle, and the main actions on the right. */
 export function PageHead({
   title,
   sub,
