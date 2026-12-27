@@ -217,7 +217,7 @@ it("marks the sprint's estimate advice from Jira", () => {
   expect(advice?.from).toBe("jira");
 });
 
-it("words the slow-review starter from Jira without pull requests, and from GitHub with them", () => {
+it("words the slow-review starter the same with or without pull requests, and marks its source", () => {
   const decAt = (d: number, h = 9) => new Date(2025, 11, d, h).toISOString();
   // Ana's three tickets sat in review from December; Bo's and Cy's cleared within a day.
   const plan = [
