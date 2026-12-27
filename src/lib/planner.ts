@@ -216,8 +216,9 @@ function overdueAdvice(team: Team, name: Name): Advice[] {
   const [worst, ...rest] = overdue(team.snapshot, team.flows, team.todayDay);
   if (!worst) return [];
   const { flow: f, usual } = worst;
-  const more = rest.length
-    ? ` ${rest.length === 1 ? "1 more ticket is" : `${rest.length} more tickets are`} also past the usual time.`
+  const others = rest.map((r) => r.flow.issue.key);
+  const more = others.length
+    ? ` ${others.length === 1 ? "1 more ticket is" : `${others.length} more tickets are`} also past the usual time: ${list(others)}.`
     : "";
   // ageDays counts from the start of work, development included, so only a review stage is named as such.
   const state = isReviewIssue(team.snapshot, f.issue)
