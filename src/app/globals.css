@@ -14,30 +14,31 @@
 
 :root {
   color-scheme: light dark;
-  --c-ground: light-dark(#fbfbfa, #101213);
-  --c-panel: light-dark(#ffffff, #17191a);
-  --c-sunk: light-dark(#f2f2f0, #202324);
-  --c-line: light-dark(#e7e7e4, #2c3032);
-  --c-ink: light-dark(#17191a, #eceeee);
-  --c-dim: light-dark(#6f7476, #9aa0a3);
-  --c-brand: light-dark(#0f6f68, #3fb5ab);
-  --c-on-brand: light-dark(#ffffff, #08201e);
-  --c-accent: light-dark(#c2410c, #f08a50);
-  --c-review: light-dark(#e0591b, #e8713a);
+  --c-ground: light-dark(#f6f5f9, #120d1f);
+  --c-panel: light-dark(#ffffff, #1b1530);
+  --c-sunk: light-dark(#f0eff4, #251e3d);
+  --c-line: light-dark(#e7e4ef, #332b4f);
+  --c-ink: light-dark(#17131f, #eeebf6);
+  --c-dim: light-dark(#6b647d, #a59dbd);
+  --c-brand: light-dark(#5b3cc4, #a48cf5);
+  --c-on-brand: light-dark(#ffffff, #1a0f3a);
+  --c-accent: light-dark(#b4500f, #ff9d5c);
+  --c-review: light-dark(#24124f, #d9d0f5);
   --c-good-soft: light-dark(#d3efe3, #16382f);
   --c-warn-soft: light-dark(#fbe9b7, #3d3312);
   --c-bad-soft: light-dark(#fddccb, #472413);
-  --c-side: light-dark(#0e3336, #0a2628);
-  --c-side-raised: light-dark(#17464a, #12373a);
-  --c-side-ink: #eaf5f3;
-  --c-side-dim: #a9c9c6;
-  --c-spark: #f97316;
+  --c-side: light-dark(#24124f, #1c0e3e);
+  --c-side-raised: light-dark(#382566, #2e1d5c);
+  --c-side-ink: #ffffff;
+  --c-side-dim: #bfb3dd;
+  --c-spark: #ff8a3d;
   --c-office: light-dark(#1f7a4d, #3fae78);
   --c-remote: light-dark(#2b62c9, #6c9bf5);
   --c-vacation: light-dark(#e0a100, #f0bb35);
   --c-sick: light-dark(#c2255c, #f06595);
   --c-other: light-dark(#7a4fb5, #a988dd);
-  --c-shadow: light-dark(rgb(16 24 32 / 0.08), rgb(0 0 0 / 0.45));
+  --c-shadow: light-dark(rgb(36 18 79 / 0.06), rgb(0 0 0 / 0.4));
+  --c-shadow-deep: light-dark(rgb(36 18 79 / 0.45), rgb(0 0 0 / 0.7));
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -72,7 +73,7 @@
   --color-spark: var(--c-spark);
   --color-transparent: transparent;
   --color-current: currentColor;
-  --shadow-card: 0 1px 2px var(--c-shadow), 0 6px 16px var(--c-shadow);
+  --shadow-card: 0 1px 2px var(--c-shadow), 0 8px 24px -18px var(--c-shadow-deep);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 @layer base {
@@ -98,10 +99,10 @@
     outline: 2px solid var(--c-brand);
     outline-offset: 2px;
   }
-  aside :focus-visible {
+  [data-topbar] :focus-visible {
     outline-color: var(--c-side-ink);
   }
-  aside dialog :focus-visible {
+  [data-topbar] dialog :focus-visible {
     outline-color: var(--c-brand);
   }
   h1,
@@ -111,11 +112,17 @@
   }
 }
 
-/* The header bar is the only child of main that spans the full width; the rest is capped (see layout.tsx).
-   Dialogs and Shlomi set their own width, so they are left out here. */
-main > :not(header, dialog, [data-shlomi]) {
+/* Page content is capped and centred; dialogs and Shlomi set their own width, so they are left out here. */
+main > :not(dialog, [data-shlomi]) {
   width: 100%;
-  max-width: 1320px;
+  max-width: 1392px;
+  margin-inline: auto;
+}
+/* The top bar is 56px tall, so a jump to an anchor lands below it. */
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-top: 56px;
+  }
 }
 /* Words found in a transcript; see meetings/[id]/find.tsx. */
 ::highlight(found) {

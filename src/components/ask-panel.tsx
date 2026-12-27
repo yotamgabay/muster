@@ -259,9 +259,11 @@ export function AskPanel({
   const choose = (id: string | null) => setPick({ scope, named: id === null ? null : { id } });
 
   useEffect(() => {
-    const show = () => {
+    // A typed question from the palette comes along as the detail; a plain event (from Shlomi) opens it empty.
+    const show = (e: Event) => {
+      const detail = (e as CustomEvent<unknown>).detail;
       round.current++;
-      setText("");
+      setText(typeof detail === "string" ? detail.slice(0, 500) : "");
       setSaid(null);
       setPick(NO_PICK);
       setOpen(true);

@@ -417,7 +417,7 @@ describe("stage E source", () => {
   });
 
   it("leaves dialogs out of the main column width rule", () => {
-    expect(read("../src/app/globals.css")).toContain("main > :not(header, dialog, [data-shlomi])");
+    expect(read("../src/app/globals.css")).toContain("main > :not(dialog, [data-shlomi])");
   });
 
   it("describes the team image as a table", () => {

@@ -11,8 +11,8 @@ import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
 import type { Ticket } from "@/lib/tickets";
 
 /**
- * The sidebar button and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, starts something,
- * or opens a ticket in Jira in a new tab.
+ * The Ask Shlomi box in the top bar and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, starts
+ * something, or opens a ticket in Jira in a new tab. Nothing found is offered as a question for Ask Shlomi.
  */
 export function Palette({
   members,
@@ -35,6 +35,9 @@ export function Palette({
     [members, meetings, recordingId, tickets, demo, status],
   );
   const shown = filterItems(items, query);
+  // Nothing matched a typed question: the one option sends it to Ask Shlomi.
+  const asked: Item = { id: "ask-typed", label: "Ask Shlomi", hint: "", href: "#ask" };
+  const list = shown.length === 0 && query.trim() !== "" ? [asked] : shown;
 
   // Every open starts with an empty search and the first item highlighted.
   const show = () => {
@@ -62,9 +65,11 @@ export function Palette({
 
   const choose = (it: Item) => {
     setOpen(false);
-    if (it.id === "ask") {
+    if (it.id === "ask" || it.id === "ask-typed") {
       // After the palette has closed, so the panel's own focus handling is not fought over.
-      window.setTimeout(() => window.dispatchEvent(new Event(ASK_EVENT)), 0);
+      // A typed question goes along as the detail; Ask Shlomi starts empty.
+      const detail = it.id === "ask-typed" ? query : "";
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail })), 0);
       return;
     }
     if (it.href === SAMPLE_HREF) {
@@ -79,31 +84,33 @@ export function Palette({
     router.push(it.id === "new" ? `/meetings?new=${Date.now()}` : it.href);
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    const next = moveIndex(index, e.key, shown.length);
+    const next = moveIndex(index, e.key, list.length);
     if (next !== null) {
       e.preventDefault();
       setIndex(next);
-    } else if (e.key === "Enter" && shown[index]) {
+    } else if (e.key === "Enter" && list[index]) {
       e.preventDefault();
-      choose(shown[index]);
+      choose(list[index]);
     }
   };
-  const active = shown[index];
+  const active = list[index];
 
   return (
     <>
       <button
         type="button"
         onClick={show}
-        className="flex min-h-9 w-full items-center gap-2 rounded-lg bg-side-raised px-3 text-side-dim hover:text-side-ink"
+        className="flex h-10 w-36 items-center gap-2 rounded-lg bg-side-raised px-2 text-side-ink hover:bg-side-raised/80 sm:w-44 xl:w-[270px]"
       >
-        <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 fill-none stroke-current stroke-2">
-          <path d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM21 21l-4.4-4.4" strokeLinecap="round" />
-        </svg>
-        <span className="min-w-0 flex-1 truncate text-left">Find or do…</span>
-        <kbd className="rounded border border-side-dim/40 px-1.5 text-xs">Ctrl K</kbd>
+        <img
+          src="/shlomi/happy.webp"
+          alt=""
+          className="size-[26px] shrink-0 rounded-md bg-white object-cover object-[50%_18%]"
+        />
+        <span className="min-w-0 flex-1 truncate text-left">Ask Shlomi</span>
+        <kbd className="rounded border border-side-dim/40 px-1.5 text-xs text-side-dim max-sm:hidden">Ctrl K</kbd>
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Find or do">
+      <Dialog open={open} onClose={() => setOpen(false)} title="Ask Shlomi">
         <input
           ref={(el) => {
             // The dialog focuses the first element with autofocus when it opens.
@@ -115,10 +122,10 @@ export function Palette({
           aria-autocomplete="list"
           aria-controls={`${base}-list`}
           aria-activedescendant={active ? `${base}-${index}` : undefined}
-          aria-label="Find or do"
+          aria-label="Ask Shlomi"
           dir="auto"
           autoComplete="off"
-          placeholder="Search pages, people, meetings, tickets"
+          placeholder="Search or ask"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -127,14 +134,14 @@ export function Palette({
           onKeyDown={onKey}
           className={inputClass}
         />
-        {shown.length > 0 ? (
+        {list.length > 0 && (
           <div
             role="listbox"
             id={`${base}-list`}
             aria-label="Results"
             className="mt-3 max-h-[60dvh] overflow-y-auto overscroll-contain"
           >
-            {shown.map((it, i) => (
+            {list.map((it, i) => (
               // Focus stays in the search field (aria-activedescendant), so the options are not tab stops.
               <button
                 type="button"
@@ -152,8 +159,6 @@ export function Palette({
               </button>
             ))}
           </div>
-        ) : (
-          <p className="mt-3 px-3 py-2 text-dim">Nothing found</p>
         )}
       </Dialog>
     </>

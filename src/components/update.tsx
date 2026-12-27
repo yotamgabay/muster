@@ -92,7 +92,7 @@ function Install({ tone }: { tone: string }) {
   );
 }
 
-/** The sidebar's quiet notice. Shows nothing unless a newer build is out and it has not just failed to start. */
+/** The top bar's quiet notice. Shows nothing unless a newer build is out and it has not just failed to start. */
 export function UpdateNotice() {
   const [info, setInfo] = useState<UpdateCheck | null>(null);
   useEffect(() => {
@@ -114,8 +114,8 @@ export function UpdateNotice() {
   const latest = info?.latest;
   if (!info || info.build === null || latest == null || latest <= info.build || latest === info.failed) return null;
   return (
-    <div className="mt-3 px-3 text-sm lg:mt-0 lg:mb-3">
-      <p className="mb-1 text-side-dim">Update available</p>
+    <div className="flex items-center gap-2 text-sm max-w-64">
+      <p className="text-side-dim max-xl:sr-only">Update available</p>
       <Install tone="text-side-dim" />
     </div>
   );

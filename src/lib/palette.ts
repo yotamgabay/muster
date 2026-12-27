@@ -91,7 +91,11 @@ export function paletteItems(
   demo = false,
   status: RecorderState["status"] = "on",
 ): Item[] {
-  const items: Item[] = [{ id: "standup", label: "Start standup", hint: "Action", href: "/standup" }];
+  // Ask Shlomi comes first, so Enter on an empty box opens it.
+  const items: Item[] = [
+    { id: "ask", label: "Ask Shlomi", hint: "Action", href: "#ask" },
+    { id: "standup", label: "Start standup", hint: "Action", href: "/standup" },
+  ];
   if (recordingId && demo) {
     items.push({
       id: "recording",
@@ -105,7 +109,6 @@ export function paletteItems(
   } else {
     items.push({ id: "new", label: "New recording", hint: "Action", href: "/meetings?new=1" });
   }
-  items.push({ id: "ask", label: "Ask Shlomi", hint: "Action", href: "#ask" });
   for (const [href, label] of PAGES) items.push({ id: `page:${href}`, label, hint: "Page", href });
   for (const m of members) {
     items.push({

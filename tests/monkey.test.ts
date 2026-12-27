@@ -66,7 +66,7 @@ describe("the header and the one floating monkey", () => {
     expect(html).toContain('class="monkey-lean');
     // The wrapper carries the attribute the global width rule leaves out, so he keeps his own width.
     expect(html).toContain('data-shlomi=""');
-    expect(read("../src/app/globals.css")).toContain("main > :not(header, dialog, [data-shlomi])");
+    expect(read("../src/app/globals.css")).toContain("main > :not(dialog, [data-shlomi])");
     expect(html).not.toContain("w-auto");
   });
 

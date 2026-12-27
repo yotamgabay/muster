@@ -17,7 +17,7 @@ describe("paletteItems", () => {
   it("lists the actions, every page, every member and every meeting, in that order", () => {
     const items = paletteItems(members, meetings, 0);
     const labels = items.map((i) => i.label);
-    expect(labels.slice(0, 3)).toEqual(["Start standup", "New recording", "Ask Shlomi"]);
+    expect(labels.slice(0, 3)).toEqual(["Ask Shlomi", "Start standup", "New recording"]);
     for (const page of [
       "Today",
       "Presence",
@@ -38,7 +38,12 @@ describe("paletteItems", () => {
     expect(at("Dana Cohen")).toBeLessThan(at("Planning"));
   });
 
-  it("lists Reviews right after Sprint, as the sidebar does", () => {
+  it("puts Ask Shlomi first, so Enter on an empty box opens it", () => {
+    expect(paletteItems([], [], 0)[0]?.id).toBe("ask");
+    expect(filterItems(paletteItems([], [], 0), "")[0]?.id).toBe("ask");
+  });
+
+  it("lists Reviews right after Sprint, as the top bar does", () => {
     const labels = paletteItems(members, meetings, 0).map((i) => i.label);
     expect(labels.indexOf("Reviews")).toBe(labels.indexOf("Sprint") + 1);
     expect(paletteItems([], [], 0).find((i) => i.label === "Reviews")?.href).toBe("/reviews");
@@ -327,10 +332,30 @@ function findSameAvatar(): [string, string] {
   }
 }
 
+describe("palette source", () => {
+  it("offers Ask Shlomi when nothing matches, and sends the typed text along as the event detail", () => {
+    const src = read("../src/components/palette.tsx");
+    expect(src).toContain('{ id: "ask-typed", label: "Ask Shlomi"');
+    expect(src).toContain("shown.length === 0 && query.trim() !== \"\" ? [asked] : shown");
+    expect(src).toContain("new CustomEvent(ASK_EVENT, { detail })");
+    expect(src).toContain('const detail = it.id === "ask-typed" ? query : ""');
+    expect(src).not.toContain("Nothing found");
+  });
+
+  it("keeps the Ask Shlomi box's face and Ctrl K hint, and the palette title", () => {
+    const src = read("../src/components/palette.tsx");
+    expect(src).toContain('src="/shlomi/happy.webp"');
+    expect(src).toContain("<kbd");
+    expect(src).toContain("Ctrl K");
+    expect(src).toContain('title="Ask Shlomi"');
+    expect(src).toContain('placeholder="Search or ask"');
+  });
+});
+
 describe("design tokens and DESIGN.md", () => {
   it("DESIGN.md names the approved colours", () => {
     const design = read("../DESIGN.md");
-    for (const hex of ["#fbfbfa", "#e7e7e4", "#0f6f68", "#c2410c", "#0e3336", "#f97316"]) {
+    for (const hex of ["#f6f5f9", "#e7e4ef", "#5b3cc4", "#b4500f", "#24124f", "#ff8a3d"]) {
       expect(design).toContain(hex);
     }
   });
@@ -338,22 +363,29 @@ describe("design tokens and DESIGN.md", () => {
   it("globals.css holds the light values, each with a dark pair", () => {
     const css = read("../src/app/globals.css");
     const pairs: [string, string, string][] = [
-      ["ground", "#fbfbfa", "#101213"],
-      ["panel", "#ffffff", "#17191a"],
-      ["sunk", "#f2f2f0", "#202324"],
-      ["line", "#e7e7e4", "#2c3032"],
-      ["ink", "#17191a", "#eceeee"],
-      ["dim", "#6f7476", "#9aa0a3"],
-      ["brand", "#0f6f68", "#3fb5ab"],
-      ["accent", "#c2410c", "#f08a50"],
-      ["side", "#0e3336", "#0a2628"],
-      ["side-raised", "#17464a", "#12373a"],
+      ["ground", "#f6f5f9", "#120d1f"],
+      ["panel", "#ffffff", "#1b1530"],
+      ["sunk", "#f0eff4", "#251e3d"],
+      ["line", "#e7e4ef", "#332b4f"],
+      ["ink", "#17131f", "#eeebf6"],
+      ["dim", "#6b647d", "#a59dbd"],
+      ["brand", "#5b3cc4", "#a48cf5"],
+      ["on-brand", "#ffffff", "#1a0f3a"],
+      ["accent", "#b4500f", "#ff9d5c"],
+      ["review", "#24124f", "#d9d0f5"],
+      ["side", "#24124f", "#1c0e3e"],
+      ["side-raised", "#382566", "#2e1d5c"],
+      ["shadow", "rgb(36 18 79 / 0.06)", "rgb(0 0 0 / 0.4)"],
+      ["shadow-deep", "rgb(36 18 79 / 0.45)", "rgb(0 0 0 / 0.7)"],
     ];
     for (const [name, light, dark] of pairs) {
       expect(css).toContain(`--c-${name}: light-dark(${light}, ${dark});`);
     }
-    expect(css).toContain("--c-spark: #f97316;");
+    expect(css).toContain("--c-side-ink: #ffffff;");
+    expect(css).toContain("--c-side-dim: #bfb3dd;");
+    expect(css).toContain("--c-spark: #ff8a3d;");
     expect(css).toContain("--color-spark: var(--c-spark);");
+    expect(css).toContain("--shadow-card: 0 1px 2px var(--c-shadow), 0 8px 24px -18px var(--c-shadow-deep);");
     expect(css).toContain("font-size: 13.5px;");
     expect(css).toContain("font-variant-numeric: tabular-nums;");
   });
