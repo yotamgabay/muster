@@ -9,7 +9,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 // A fake company gateway: LiteLLM sits behind it, reached through a path that carries the real address.
 const PREFIX = "/forward/https://litellm.example.com";
-type Mode = "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse" | "bearerRefuse" | "denyAll" | "redirectKey" | "loginKey";
+type Mode =
+  "key" | "ignore" | "bearer" | "noInfo" | "echo" | "refuse" | "bearerRefuse" | "denyAll" | "redirectKey" | "loginKey";
 type Seen = { url: string; key: string | string[] | undefined; auth: string | undefined };
 const dir = mkdtempSync(join(tmpdir(), "muster-litellm-gateway-"));
 const ANSWER = { who: "team", what: "work", period: "d5", filter: "all", view: "list" };
