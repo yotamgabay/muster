@@ -6,8 +6,9 @@ import { FinishedTable } from "@/components/charts";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { Trends } from "@/components/trends";
 import { type Attention, type TeamRow, talkingPoints } from "@/lib/brief";
-import type { ActiveFlow } from "@/lib/metrics";
+import { type ActiveFlow, issueFlows } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
+import { type TrendPoint, trend } from "@/lib/trends";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
 
 /** January 2026: the 5th is a Monday. */
@@ -117,10 +118,12 @@ it("joins every mark to the word before it with a word joiner, so a line break c
   }
 });
 
-it("takes review figures from GitHub only when there are pull requests", () => {
+it("takes review figures from GitHub only where a linked pull request gave that figure a number", () => {
   const pull = { number: 1 } as unknown as PullRequest;
-  expect(reviewFrom([])).toBe("jira");
-  expect(reviewFrom([pull])).toBe("both");
+  expect(reviewFrom([], "devDays")).toBe("jira");
+  expect(reviewFrom([flow({ devDays: 1 })], "devDays", "reviewDays")).toBe("jira");
+  expect(reviewFrom([flow({ pull, devDays: 1 })], "reviewDays")).toBe("jira");
+  expect(reviewFrom([flow({ pull, devDays: 1 })], "devDays")).toBe("both");
 });
 
 it("marks the Team table's ticket column once, with the Ticket header", () => {
@@ -151,7 +154,7 @@ it("marks review items from GitHub, blocked and slow items from Jira, and presen
   expect(githubMarks(unmarked)).toBe(0);
 });
 
-it("writes Ticket, and marks Dev and Review from GitHub only when pull requests back them", () => {
+it("writes Ticket, and marks Dev and Review from GitHub only when a linked pull request gave them a number", () => {
   const done: IssueFlow & { doneDay: string } = {
     issue: issue("A-1", { status: "Done", statusCategory: "done", url: "u/A-1" }),
     memberId: 1,
@@ -165,28 +168,38 @@ it("writes Ticket, and marks Dev and Review from GitHub only when pull requests 
     ageDays: null,
     doneDay: day(6),
   };
-  const jira = renderToStaticMarkup(createElement(FinishedTable, { flows: [done], review: "jira" }));
+  const jira = renderToStaticMarkup(createElement(FinishedTable, { flows: [done] }));
   expect(jira).toContain("Ticket");
   expect(jira).not.toContain(">Issue<");
   expect(githubMarks(jira)).toBe(0);
-  const both = renderToStaticMarkup(createElement(FinishedTable, { flows: [done], review: "both" }));
+  const linked = { ...done, pull: { number: 1 } as unknown as PullRequest };
+  const both = renderToStaticMarkup(createElement(FinishedTable, { flows: [linked] }));
   expect(githubMarks(both)).toBe(2);
   expect(both).toContain("Ticket");
   expect(both).not.toContain(">Issue<");
 });
 
-it("says the review note comes from Jira statuses when there are no pull requests", () => {
-  const jira = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "jira" }));
+const point = (over: Partial<TrendPoint> = {}): TrendPoint => ({
+  day: day(7),
+  pace: null,
+  task: null,
+  review: null,
+  linked: false,
+  ...over,
+});
+
+it("says the review note comes from Jira statuses unless a linked pull request timed a ticket", () => {
+  const jira = renderToStaticMarkup(createElement(Trends, { points: [point()], name: "Team" }));
   expect(githubMarks(jira)).toBe(0);
   expect(jira).toContain("Time in review status");
   expect(jira).toContain("Time per ticket");
-  const both = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "both" }));
+  const both = renderToStaticMarkup(createElement(Trends, { points: [point({ linked: true })], name: "Team" }));
   expect(githubMarks(both)).toBe(1);
   expect(both).toContain("Pull request to merge, or review status");
 });
 
 it("puts no space between a panel title and its source mark", () => {
-  const both = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "both" }));
+  const both = renderToStaticMarkup(createElement(Trends, { points: [point({ linked: true })], name: "Team" }));
   expect(both).not.toMatch(/\s(<span class="whitespace-nowrap">)?\u2060?<svg role="img" aria-label="From /);
 });
 
@@ -266,7 +279,15 @@ it("words the slow-review starter the same with or without pull requests, and ma
   // Pull requests are synced but none is linked to a ticket: Jira still times every ticket.
   const unlinked = starter([openPull]);
   expect(unlinked?.text).toMatch(/^Their tickets wait in review \d+\.\d days, the team’s usual is \d+\.\d\./);
-  expect(unlinked?.from).toBe("both");
+  expect(unlinked?.from).toBe("jira");
+
+  // The same snapshot on the Trends panels: no linked pull request, so Jira times review too.
+  const unlinkedSnapshot = snapshot([openPull]);
+  const trends = trend(unlinkedSnapshot, issueFlows(unlinkedSnapshot, now), now);
+  const panels = renderToStaticMarkup(createElement(Trends, { points: trends, name: "Team" }));
+  expect(githubMarks(panels)).toBe(0);
+  expect(jiraMarks(panels)).toBe(3);
+  expect(panels).toContain("Time in review status");
 
   // One of Ana's tickets has a merged pull request; the other two are timed by Jira.
   const merged = {

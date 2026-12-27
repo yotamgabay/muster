@@ -38,21 +38,21 @@ function inWords(c: Change, up: string, down: string): string {
 
 /**
  * Three small charts. With `team`, the person is drawn against the team as grey context. `counts` adds a sample size to a note.
- * `review` says where the review times come from; without pull requests, Jira statuses time them.
+ * Review comes from GitHub only in the windows where a linked pull request timed a ticket; otherwise from Jira statuses.
  */
 export function Trends({
   points,
   name,
   team,
   counts,
-  review,
 }: {
   points: TrendPoint[];
   name: string;
   team?: TrendPoint[];
   counts?: Partial<Record<TrendKey, string>>;
-  review: From;
 }) {
+  const github = [...points, ...(team ?? [])].some((p) => p.linked);
+  const review: From = github ? "both" : "jira";
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {MEASURES.map((m) => {

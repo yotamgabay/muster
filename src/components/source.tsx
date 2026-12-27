@@ -1,8 +1,11 @@
+import type { IssueFlow } from "@/lib/types";
+
 /** Where a figure comes from: Jira (tickets), GitHub (pull requests), or both. */
 export type From = "jira" | "github" | "both";
 
-/** Review figures come from GitHub when there are pull requests, per ticket by its linked pull request; Jira statuses time the rest. */
-export const reviewFrom = (pulls: unknown[]): From => (pulls.length ? "both" : "jira");
+/** Review figures come from GitHub only where a ticket with a linked pull request gave that figure a number; Jira statuses time the rest. */
+export const reviewFrom = (flows: IssueFlow[], ...keys: ("devDays" | "reviewDays")[]): From =>
+  flows.some((f) => f.pull && keys.some((k) => f[k] !== null)) ? "both" : "jira";
 
 const JIRA = "M8 1l7 7-7 7-7-7ZM8 5.5L5.5 8 8 10.5 10.5 8Z";
 const GITHUB =

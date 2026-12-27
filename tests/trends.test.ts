@@ -102,7 +102,7 @@ it("needs two finished tasks before it reports a time", () => {
 
 it("compares with four weeks earlier and calls small moves steady", () => {
   const points = (values: (number | null)[]): TrendPoint[] =>
-    values.map((task) => ({ day: TODAY, pace: null, review: null, task }));
+    values.map((task) => ({ day: TODAY, pace: null, review: null, task, linked: false }));
   expect(change(points([4, 0, 0, 0, 3]), "task")).toEqual({ now: 3, before: 4, direction: "down" });
   expect(change(points([4, 0, 0, 0, 4.2]), "task")?.direction).toBe("steady");
   expect(change(points([null, 0, 0, 0, 3]), "task")?.direction).toBe("unknown");
