@@ -4,6 +4,9 @@ import type { IssueFlow } from "@/lib/types";
 
 export type Search = Record<string, string | string[] | undefined>;
 export const parseDays = (v: Search[string]) => (v === "60" ? 60 : v === "90" ? 90 : 30);
+/** Warning for a range longer than the history Settings keeps. The range ends today, so it starts before the oldest kept day only when `days` is larger. */
+export const partialNote = (days: number, kept: number) =>
+  days > kept ? `These figures are partial: Settings keeps only ${kept} days of history.` : null;
 /** Inclusive range of `days` calendar days ending today (or ending `back` days earlier). */
 export function lastDays(days: number, back = 0) {
   const end = addDays(today(), -back);

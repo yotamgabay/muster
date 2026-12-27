@@ -9,7 +9,7 @@ import { formatDay, formatDays } from "@/lib/dates";
 import { listPullActivity, loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats, sizeTable, weeklyTrend } from "@/lib/metrics";
 import { reviewFigures, reviewPeriods, teamFigures } from "@/lib/reviews";
-import { finishedIn, lastDays, nText, parseDays, type Search } from "./shared";
+import { finishedIn, lastDays, nText, parseDays, partialNote, type Search } from "./shared";
 
 export const metadata: Metadata = { title: "Delivery times" };
 
@@ -17,6 +17,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const days = parseDays((await searchParams).days);
   const s = loadSnapshot();
   const { start, end } = lastDays(days);
+  const partial = partialNote(days, s.settings.historyDays);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
   const names = new Map(s.members.map((m) => [m.id, m.name]));
 
@@ -104,6 +105,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               <p className="mb-3 text-sm text-dim">
                 {finished.length > 20 ? `Latest 20 of ${finished.length}` : `${finished.length} in this range`}
               </p>
+              {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
               {finished.length ? (
                 <FinishedTable flows={finished.slice(0, 20)} names={names} review={review} />
               ) : (
@@ -131,6 +133,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
           </>
         }
       />
+      {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel
           title={
