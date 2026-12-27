@@ -150,11 +150,12 @@ export function addPoint(
     .prepare("INSERT INTO meeting_point (meetingId, kind, text, voiceId, memberId, owner) VALUES (?,?,?,?,?,?)")
     .run(meetingId, kind, text, voiceId, member?.id ?? null, member?.name ?? "");
 }
-export function setPointDone(id: number, done: boolean) {
-  db().prepare("UPDATE meeting_point SET done=? WHERE id=?").run(Number(done), id);
+/** False when no point has that id, so an old page can be told so. */
+export function setPointDone(id: number, done: boolean): boolean {
+  return Number(db().prepare("UPDATE meeting_point SET done=? WHERE id=?").run(Number(done), id).changes) > 0;
 }
-export function deletePoint(id: number) {
-  db().prepare("DELETE FROM meeting_point WHERE id=?").run(id);
+export function deletePoint(id: number): boolean {
+  return Number(db().prepare("DELETE FROM meeting_point WHERE id=?").run(id).changes) > 0;
 }
 
 /* The summary runs for a long time, so its progress lives here: a restart picks up where it stopped. */

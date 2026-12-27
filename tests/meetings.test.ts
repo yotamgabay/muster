@@ -299,6 +299,49 @@ describe("following up", () => {
     expect(store.listPoints(id)).toEqual([]);
     await actions.removeMeeting(id);
   });
+  it("refuses a point id from before the point was replaced", async () => {
+    const refuses = async (old: number, id: number, text: string) => {
+      expect((await actions.tickPoint(old, true)).ok).toBe(false);
+      expect((await actions.removePoint(old)).ok).toBe(false);
+      expect(store.listPoints(id)).toEqual([expect.objectContaining({ text, done: false })]);
+    };
+    const onlyPoint = (id: number) => store.listPoints(id)[0]!.id;
+    const automatic = [{ kind: "todo", text: "Add an alert", voiceId: null, line: null }] as const;
+
+    const removed = await add();
+    await actions.createPoint(removed, "todo", "Add an alert");
+    const gone = onlyPoint(removed);
+    await actions.removePoint(gone);
+    await actions.createPoint(removed, "todo", "Name a reviewer");
+    await refuses(gone, removed, "Name a reviewer");
+
+    const twice = await add();
+    store.finishJob("live", twice, { summary: "One.", missed: 0, points: [...automatic] });
+    const first = onlyPoint(twice);
+    store.finishJob("live", twice, {
+      summary: "Two.",
+      missed: 0,
+      points: [{ kind: "todo", text: "Name a reviewer", voiceId: null, line: null }],
+    });
+    await refuses(first, twice, "Name a reviewer");
+
+    const transcribed = await add();
+    store.finishJob("live", transcribed, { summary: "One.", missed: 0, points: [...automatic] });
+    const before = onlyPoint(transcribed);
+    store.saveTranscript("live", transcribed, long(2));
+    await actions.createPoint(transcribed, "todo", "Name a reviewer");
+    await refuses(before, transcribed, "Name a reviewer");
+
+    const deleted = await add();
+    await actions.createPoint(deleted, "todo", "Add an alert");
+    const old = onlyPoint(deleted);
+    await actions.removeMeeting(deleted);
+    const next = await add();
+    await actions.createPoint(next, "todo", "Name a reviewer");
+    await refuses(old, next, "Name a reviewer");
+
+    for (const m of [removed, twice, transcribed, next]) await actions.removeMeeting(m);
+  });
   it("renames a meeting, and finds who said something and when", async () => {
     const id = await add();
     for (const [target, title] of [

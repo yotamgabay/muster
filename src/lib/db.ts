@@ -76,6 +76,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     d.exec(SCHEMA);
     addGroupColumn(d);
     addPointOwnerColumns(d);
+    pointIdsNeverReused(d);
     addSprintCompletedColumn(d);
     open.set(file, d);
     if (mode === "demo") {
@@ -106,6 +107,25 @@ function addPointOwnerColumns(d: DatabaseSync) {
       d.exec("ALTER TABLE meeting_point ADD COLUMN memberId INTEGER REFERENCES member(id) ON DELETE SET NULL");
     if (!cols.some((c) => c.name === "owner"))
       d.exec("ALTER TABLE meeting_point ADD COLUMN owner TEXT NOT NULL DEFAULT ''");
+  });
+}
+
+/**
+ * A point's id is never given out again, so a page opened before a point was deleted cannot name the point that
+ * replaces it. Plain INTEGER PRIMARY KEY reuses the highest id after a delete; AUTOINCREMENT does not.
+ */
+function pointIdsNeverReused(d: DatabaseSync) {
+  tx(d, () => {
+    const sql = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='meeting_point'").get()?.sql;
+    if (typeof sql !== "string" || /AUTOINCREMENT/i.test(sql)) return;
+    const next = sql
+      .replace(/^CREATE TABLE meeting_point\b/, "CREATE TABLE meeting_point_new")
+      .replace(/\bid INTEGER PRIMARY KEY\b/, "id INTEGER PRIMARY KEY AUTOINCREMENT");
+    d.exec(next);
+    d.exec("INSERT INTO meeting_point_new SELECT * FROM meeting_point");
+    d.exec("DROP TABLE meeting_point");
+    d.exec("ALTER TABLE meeting_point_new RENAME TO meeting_point");
+    d.exec("CREATE INDEX IF NOT EXISTS point_meeting ON meeting_point (meetingId)");
   });
 }
 
