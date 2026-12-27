@@ -249,7 +249,7 @@ export default async function ReviewsPage({
   // An earlier period with no activity read at all would compare against false zeros, so it is left out.
   const earlierGone = allUnread(coverageOf(s, activity, period.before.start, period.before.end, isTeam));
   const figures = reviewFigures(s, activity, period.start, period.end);
-  // The People table counts every read pull request, so it stays only when none of them counted anything.
+  // The People table also counts outsiders' pull requests, so it is hidden only when nothing was counted at all.
   const peopleGone =
     teamGone && figures.every((r) => !r.reviewsGiven && !r.commentsGiven && !r.response.n && !r.unanswered);
   const before =
