@@ -86,9 +86,17 @@ export function paletteItems(
   meetings: { id: number; title: string; day: string }[],
   recordingId: number,
   tickets: Ticket[] = [],
+  demo = false,
 ): Item[] {
   const items: Item[] = [{ id: "standup", label: "Start standup", hint: "Action", href: "/standup" }];
-  if (recordingId) {
+  if (recordingId && demo) {
+    items.push({
+      id: "recording",
+      label: "Go to recording",
+      hint: "Switch to your own data to stop",
+      href: "/settings",
+    });
+  } else if (recordingId) {
     items.push({ id: "recording", label: "Go to recording", hint: "Recording now", href: `/meetings/${recordingId}` });
   } else {
     items.push({ id: "new", label: "New recording", hint: "Action", href: "/meetings?new=1" });

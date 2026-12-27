@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useDemo } from "@/components/shell-context";
 import { Button, Field, inputClass } from "@/components/ui";
 import { toDay } from "@/lib/dates";
 import { decode, parseTranscript } from "@/lib/meetings/parse";
@@ -31,6 +32,7 @@ export function NewMeeting({
 }) {
   const router = useRouter();
   const recorder = useRecorder();
+  const demo = useDemo();
   const form = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const recordButton = useRef<HTMLButtonElement | null>(null);
@@ -99,9 +101,15 @@ export function NewMeeting({
     return (
       <p>
         A meeting is being recorded.{" "}
-        <Link href={`/meetings/${recorder.id}`} className="font-medium underline underline-offset-2">
-          Go to it
-        </Link>
+        {demo ? (
+          <Link href="/settings" className="font-medium underline underline-offset-2">
+            Switch to your own data to stop it
+          </Link>
+        ) : (
+          <Link href={`/meetings/${recorder.id}`} className="font-medium underline underline-offset-2">
+            Go to it
+          </Link>
+        )}
       </p>
     );
   const off = busy !== "" || recorder.status !== "idle";
