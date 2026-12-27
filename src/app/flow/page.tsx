@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bar, FinishedTable, Legend, RangeSwitch, SizeChart, TextLink, WeeklyTrend } from "@/components/charts";
+import { Bar, FinishedTable, Legend, RangeSwitch, TextLink, WeeklyTrend } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { TeamTabs } from "@/components/team-tabs";
 import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
-import { issueFlows, memberStats, sizeTable, sizing, weeklyTrend } from "@/lib/metrics";
+import { issueFlows, memberStats, sizing, weeklyTrend, withoutPoints } from "@/lib/metrics";
 import { finishedIn, lastDays, nText, parseDays, partialNote, type Search } from "./shared";
 
 export const metadata: Metadata = { title: "Delivery times" };
 
 export default async function FlowPage({ searchParams }: { searchParams: Promise<Search> }) {
   const days = parseDays((await searchParams).days);
-  const s = loadSnapshot();
+  const s = withoutPoints(loadSnapshot());
   const { start, end } = lastDays(days);
   const partial = partialNote(days, s.settings);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
@@ -48,7 +48,6 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   });
   const max = Math.max(0, ...rows.map((r) => (r.st.dev.median ?? 0) + (r.st.review.median ?? 0)));
   const finished = finishedIn(issueFlows(s), start, end);
-  const sizes = sizeTable(s, start, end);
   const { unit } = sizing(s);
   const review = reviewFrom(
     finished.filter((f) => members.some((m) => m.id === f.memberId)),
@@ -108,7 +107,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
           <TextLink href="/settings">Settings</TextLink>
         </div>
       )}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-4">
         <Panel
           title={
             <>
@@ -117,7 +116,6 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
             </>
           }
           actions={<Info>Median dev plus median review. Listed by name.</Info>}
-          className="xl:col-span-2"
         >
           <Legend
             items={[
@@ -196,27 +194,9 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               <SourceMark from="jira" />
             </>
           }
-          className={unit === "tickets" ? "xl:col-span-2" : ""}
         >
           <WeeklyTrend points={weeklyTrend(s, start, end)} unit={unit} />
         </Panel>
-        {unit !== "tickets" && (
-          <Panel
-            title={
-              <>
-                What each estimate really takes
-                <SourceMark from="jira" />
-              </>
-            }
-            note={`Cycle time by ${unit === "points" ? "story points" : "estimate"}, in working days`}
-          >
-            {sizes.length ? (
-              <SizeChart rows={sizes} unit={unit} />
-            ) : (
-              <p className="text-dim">No estimated tickets finished in this range.</p>
-            )}
-          </Panel>
-        )}
       </div>
       <p className="mt-4">{reviewsLink}</p>
     </>

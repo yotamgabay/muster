@@ -237,6 +237,21 @@ it("delivery times: the note sits behind the i mark, rows lead with figures, and
   expect(html).not.toContain("Code review figures are on");
 });
 
+it("delivery times: no estimate panel and no story points, and the panels keep their names", async () => {
+  const html = renderToStaticMarkup(await FlowPage({ searchParams: Promise.resolve({}) }));
+  expect(html).not.toContain("What each estimate really takes");
+  expect(html.replace(/ points="[^"]*"/g, "")).not.toMatch(/\bpoints?\b/i);
+  expect(html).toContain("Dev and review time by person");
+  expect(html).toContain("Week by week");
+  expect(html).toContain("Reviews");
+});
+
+it("delivery times: the page source does not use the size chart or size table", () => {
+  const source = readFileSync(join(process.cwd(), "src/app/flow/page.tsx"), "utf8");
+  expect(source).not.toContain("SizeChart");
+  expect(source).not.toContain("sizeTable");
+});
+
 it("person page: ticket time leads with figures, and the privacy note sits behind the i mark", async () => {
   const html = renderToStaticMarkup(
     await PersonPage({ params: Promise.resolve({ id: String(ana) }), searchParams: Promise.resolve({}) }),
