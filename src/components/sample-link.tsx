@@ -18,7 +18,8 @@ export function SampleLinkDialog() {
       e.preventDefault();
       setOpen(true);
     };
-    const show = () => setOpen(true);
+    // Sent by a dialog that is closing: open after it has closed and given focus back to its opener.
+    const show = () => setTimeout(() => setOpen(true), 0);
     document.addEventListener("click", click);
     window.addEventListener(SAMPLE_EVENT, show);
     // A middle or modified click opens a new Muster tab with the hash, so the dialog opens there instead.

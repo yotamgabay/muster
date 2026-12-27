@@ -63,11 +63,17 @@ it("leaves a modified click on a sample link to the browser, and ignores other l
   expect(setOpen).not.toHaveBeenCalled();
 });
 
-it("opens the dialog when the palette sends the sample event", () => {
-  const { windowListeners } = mount();
-  expect(setOpen).not.toHaveBeenCalled();
-  windowListeners[SAMPLE_EVENT]!();
-  expect(setOpen).toHaveBeenCalledWith(true);
+it("opens the dialog a moment after the palette sends the sample event, once the sender has closed", () => {
+  vi.useFakeTimers();
+  try {
+    const { windowListeners } = mount();
+    windowListeners[SAMPLE_EVENT]!();
+    expect(setOpen).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(setOpen).toHaveBeenCalledWith(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("opens the dialog on a page loaded with the sample hash, and removes the hash", () => {
