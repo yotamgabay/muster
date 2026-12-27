@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Bar, FinishedTable, Legend, RangeSwitch, SizeChart, TextLink, WeeklyTrend } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { reviewFrom, SourceMark } from "@/components/source";
+import { TeamTabs } from "@/components/team-tabs";
 import { Empty, Initials, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
@@ -23,7 +24,8 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   if (!members.length || !s.issues.length) {
     return (
       <>
-        <PageHead title="Delivery times" />
+        <PageHead title="Team" />
+        <TeamTabs current="delivery" />
         {!members.length ? (
           <Empty title="No one on the team yet">
             <TextLink href="/team/manage">Add your people</TextLink> first.
@@ -57,7 +59,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHead
-        title="Delivery times"
+        title="Team"
         mark={<SourceMark from={review} />}
         sub={`${formatDay(start)} to ${formatDay(end)}, in working days`}
         actions={
@@ -101,6 +103,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
           </>
         }
       />
+      <TeamTabs current="delivery" />
       {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel

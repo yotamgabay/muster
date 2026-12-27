@@ -208,10 +208,48 @@ describe("Nav", () => {
     nav.path = "/";
     const html = renderToStaticMarkup(createElement(Nav));
     const links = html.split("<a ").slice(1);
-    expect(links).toHaveLength(6);
+    expect(links).toHaveLength(7);
     for (const link of links) {
       expect(link).toMatch(/<svg[^>]*aria-hidden="true"/);
     }
+  });
+
+  const hrefs = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  const tagTo = (html: string, href: string) => html.match(new RegExp(`<a [^>]*href="${href}"[^>]*>`))?.[0] ?? "";
+
+  it("puts Delivery times right after Team, with an icon hidden from screen readers", () => {
+    nav.path = "/";
+    const html = renderToStaticMarkup(createElement(Nav));
+    const list = hrefs(html);
+    expect(list.indexOf("/flow")).toBe(list.indexOf("/team") + 1);
+    const sub = html.slice(html.indexOf('href="/flow"')).split("</a>")[0];
+    expect(sub).toContain("Delivery times");
+    expect(sub).toMatch(/<svg[^>]*aria-hidden="true"/);
+  });
+
+  it("marks only Delivery times as the page on /flow, and keeps Team highlighted as a section", () => {
+    nav.path = "/flow";
+    const html = renderToStaticMarkup(createElement(Nav));
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(tagTo(html, "/flow")).toContain('aria-current="page"');
+    expect(tagTo(html, "/team")).toContain('aria-current="true"');
+    expect(tagTo(html, "/team")).toContain("bg-panel");
+  });
+
+  it("marks Team as the page on /team and on a person page, and Delivery times not at all", () => {
+    for (const path of ["/team", "/people/1"]) {
+      nav.path = path;
+      const html = renderToStaticMarkup(createElement(Nav));
+      expect(tagTo(html, "/team")).toContain('aria-current="page"');
+      expect(tagTo(html, "/flow")).not.toContain("aria-current");
+    }
+  });
+
+  it("hides the Delivery times sub-item below the large breakpoint", () => {
+    nav.path = "/team";
+    const html = renderToStaticMarkup(createElement(Nav));
+    expect(tagTo(html, "/flow")).toContain("max-lg:hidden");
+    expect(tagTo(html, "/team")).not.toContain("max-lg:hidden");
   });
 
   it("renders Settings as its own link with an icon, at the foot of the sidebar", () => {
