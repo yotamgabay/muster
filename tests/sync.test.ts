@@ -539,6 +539,38 @@ describe("github", () => {
     expect(calls.filter((c) => c.body.query.includes("nodes(ids"))).toHaveLength(2);
   });
 
+  for (const [name, failure] of [
+    ["RATE_LIMITED", () => json({ errors: [{ type: "RATE_LIMITED" }] })],
+    ["NOT_FOUND", () => json({ errors: [{ type: "NOT_FOUND" }] })],
+    ["an HTTP 403 rate limit", () => json({}, 403, { "retry-after": "3600" })],
+    ["an HTTP 403 without rate limit headers", () => json({}, 403)],
+  ] as const) {
+    it(`does not turn check results off for ${name}, which is not a permission refusal`, async () => {
+      let refused = false;
+      const { net, calls } = fake((_u, body) => {
+        if (body.query.includes("nodes(ids")) {
+          if (refused)
+            return json({
+              data: {
+                nodes: (body.variables.ids ?? []).map((id) =>
+                  detail(id, { commits: conn([commitNode("2026-12-02T12:00:00Z")]) }),
+                ),
+              },
+            });
+          refused = true;
+          return failure();
+        }
+        return json({
+          data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes: [pull(1)] } } },
+        });
+      });
+      const d = await fetchGithub(gh, net, NOW);
+      expect(d.activity).toEqual([]);
+      expect(d.unread).toBe(1);
+      expect(calls.filter((c) => c.body.query.includes("nodes(ids"))).toHaveLength(1);
+    });
+  }
+
   it("keeps the pull requests when their activity cannot be read, and counts them as unread", async () => {
     const { net } = fake((_u, body) =>
       body.query.includes("nodes(ids")
