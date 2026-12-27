@@ -133,7 +133,7 @@ describe("person page: first review when pull requests are unread", () => {
     const reviewed = { ...read(1), reviews: [{ author: "ben", state: "commented" as const, at: at(13) }] };
     db.saveGithub({ pulls: [pull(1, "ana"), pull(3, "ana")], users: [], activity: [reviewed] });
     const html = await render(ana);
-    expect(html).toContain("Only 1 reviewed, no review data for 1 of 2");
+    expect(html).toContain(">only 1 reviewed, no review data for 1 of 2</strong>");
   });
 
   it("shows only a dash for First review when this member has no GitHub login, even though others were reviewed", async () => {
