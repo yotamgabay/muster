@@ -144,7 +144,8 @@ describe("what is sent", () => {
     await ask("what does Ana have open", team);
     const messages = (chatCalls()[0]?.body?.messages ?? []) as { role: string; content: string }[];
     const system = messages[0]?.content ?? "";
-    expect(system).toContain("open or unfinished");
+    expect(system).toContain('"all" includes finished work');
+    expect(system).toContain('asks for open or unfinished work: if what is pulls or tasks use filter "inProgress"');
     expect(system).toContain('for tickets or work reply {"cannot":true}');
   });
 
