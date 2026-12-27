@@ -26,7 +26,7 @@ export function SyncLine({ updated, failed }: { updated: string; failed: string 
       <button
         type="button"
         disabled={syncing}
-        onClick={() => runSync(() => requestSync("all"))}
+        onClick={() => runSync("sync", () => requestSync("all"))}
         className="min-h-8 font-medium text-ink underline underline-offset-2"
       >
         {syncing ? "Syncing…" : "Sync now"}
