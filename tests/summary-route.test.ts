@@ -206,3 +206,71 @@ describe("the summary start is a route, not a server action", () => {
     store.deleteMeeting(id);
   });
 });
+
+describe("a hint about unchecked suggested names", () => {
+  const HINT = "Some suggested names are not checked yet";
+  const base = {
+    meetingId: 1,
+    job: null,
+    offer,
+    onCheck: () => {},
+    preferred: "",
+    again: false,
+    unnamed: false,
+    from: "live" as const,
+  };
+
+  it("shows the hint and keeps Write the summary enabled when a name is unchecked", () => {
+    const page = render(Summarise, { ...base, unchecked: true }, []);
+    expect(text(page)).toContain(HINT);
+    const write = elements(page).find((el) => el.type === Button && text(el.props.children) === "Write the summary")!;
+    expect(write).toBeDefined();
+    expect(write.props.disabled).toBe(false);
+  });
+
+  it("does not show the hint when unchecked is false or left out", () => {
+    expect(text(render(Summarise, { ...base, unchecked: false }, []))).not.toContain(HINT);
+    expect(text(render(Summarise, base, []))).not.toContain(HINT);
+  });
+
+  it("shows the hint together with Write it again", () => {
+    const page = render(Summarise, { ...base, again: true, unchecked: true }, []);
+    expect(text(page)).toContain(HINT);
+    expect(elements(page).some((el) => el.type === Button && text(el.props.children) === "Write it again")).toBe(true);
+  });
+
+  it("the meeting page passes unchecked to the offer until the name is confirmed", async () => {
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const { SummaryOffer } = await import("@/app/meetings/[id]/summarise");
+    const id = store.addMeeting(about, transcript);
+    const voiceId = store.listVoices(id)[0]!.id;
+    db.db().prepare("UPDATE voice SET name='Ana', suggested=1 WHERE id=?").run(voiceId);
+
+    const find = (node: unknown): ReactElement<{ unchecked?: boolean }> | undefined => {
+      if (Array.isArray(node)) {
+        for (const n of node) {
+          const hit = find(n);
+          if (hit) return hit;
+        }
+        return undefined;
+      }
+      if (isValidElement<Record<string, unknown>>(node)) {
+        if (node.type === SummaryOffer) return node as ReactElement<{ unchecked?: boolean }>;
+        return find(node.props);
+      }
+      if (node && typeof node === "object") {
+        for (const v of Object.values(node)) {
+          const hit = find(v);
+          if (hit) return hit;
+        }
+      }
+      return undefined;
+    };
+    const open = async () => find(await MeetingPage({ params: Promise.resolve({ id: String(id) }) }))!;
+
+    expect((await open()).props.unchecked).toBe(true);
+    expect(store.confirmVoice(voiceId)).toBe(true);
+    expect((await open()).props.unchecked).toBe(false);
+    store.deleteMeeting(id);
+  });
+});

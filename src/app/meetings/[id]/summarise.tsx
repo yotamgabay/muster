@@ -70,6 +70,7 @@ export function Summarise({
   preferred,
   again,
   unnamed,
+  unchecked,
   from,
 }: {
   meetingId: number;
@@ -80,6 +81,8 @@ export function Summarise({
   preferred: string;
   again: boolean;
   unnamed: boolean;
+  /** Some suggested names have not been checked yet. */
+  unchecked?: boolean;
   /** The data the page was drawn from. */
   from: Mode;
 }) {
@@ -223,6 +226,11 @@ export function Summarise({
           ))}
         </select>
       </div>
+      {unchecked && (
+        <p className="mt-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
+          Some suggested names are not checked yet
+        </p>
+      )}
       {offer.problem && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="max-w-[70ch] text-dim">
