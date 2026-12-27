@@ -89,7 +89,9 @@ export async function startRecording(about: unknown, people: unknown, listen: un
   return { ...done(), id };
 }
 /** Also used to finish a recording whose browser went away, and to try again. */
-export async function startTranscript(id: unknown, people: unknown): Promise<Result> {
+/** `from` is sent by a meeting page; the recorder, which is the recording on screen, leaves it out. */
+export async function startTranscript(id: unknown, people: unknown, from: unknown = null): Promise<Result> {
+  if (from !== null && from !== getMode()) return fail(STALE);
   const rec = isId(id) ? store.getRecording(id, RECORDED) : null;
   if (!rec) return fail(GONE);
   if (!isCount(people)) return fail("Choose how many people spoke.");

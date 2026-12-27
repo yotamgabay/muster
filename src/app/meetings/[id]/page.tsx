@@ -423,7 +423,7 @@ export default async function MeetingPage({ params }: Props) {
           <p className="mb-3 max-w-[70ch] text-dim">
             Use this when voices are mixed up. It replaces the transcript, its names and what was written from it.
           </p>
-          <Again rec={rec} warn={warn} label="Transcribe again" />
+          <Again rec={rec} warn={warn} from={from} label="Transcribe again" />
         </Part>
       )}
       <Deleting meetingId={m.id} sound={sound} from={from} />
