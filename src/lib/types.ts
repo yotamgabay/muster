@@ -279,7 +279,7 @@ export interface IssueFlow {
   doneAt: string | null;
   /** dev status -> PR opened (or review status when no PR is linked) */
   devDays: number | null;
-  /** PR opened -> merged (or review status -> done when no PR is linked) */
+  /** PR opened, or first ready when opened as a draft -> merged (or review status -> done when no PR is linked) */
   reviewDays: number | null;
   /** dev status -> done */
   cycleDays: number | null;
