@@ -10,7 +10,7 @@ const root = process.cwd();
 
 /** Every file under this folder, as paths relative to the repository. */
 function filesUnder(folder: string): string[] {
-  return readdirSync(join(root, folder), { recursive: true })
+  return readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })
     .map((name) => join(folder, name))
     .filter((path) => statSync(join(root, path)).isFile());
 }
@@ -26,7 +26,7 @@ it("titles the pages Troop and '<page> · Troop'", () => {
 });
 
 it("titles the release Troop version N and keeps the build tag", () => {
-  expect(read("../.github/workflows/release.yml")).toContain('--title "Troop version ${{ github.run_number }}"');
+  expect(read("../.github/workflows/release.yml")).toContain(`--title "Troop version \${{ github.run_number }}"`);
 });
 
 it("opens a muster.db from before the rename with its rows, and creates no troop.db", async () => {
