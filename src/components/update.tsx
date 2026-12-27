@@ -8,6 +8,8 @@ const SIX_HOURS = 6 * 60 * 60_000;
 const POLL_MS = 1000;
 /** A new version that has not answered after this long is probably stuck, and the lead is told how to start it. */
 const GIVE_UP_MS = 3 * 60_000;
+/** Shown when the request itself fails, for example because Muster is closed. */
+const REQUEST_FAILED = "That did not work. Is Muster still running? Reload the page and try again.";
 
 /** Starts the update, then waits for the new version to answer and reloads the page. `tone` is the text colour of the notes. */
 function Install({ tone }: { tone: string }) {
@@ -21,7 +23,14 @@ function Install({ tone }: { tone: string }) {
   async function start() {
     setPhase("working");
     setProblem("");
-    const result = await installUpdate();
+    let result: Awaited<ReturnType<typeof installUpdate>>;
+    try {
+      result = await installUpdate();
+    } catch {
+      setPhase("idle");
+      setProblem(REQUEST_FAILED);
+      return;
+    }
     if (!result.ok || result.build === undefined) {
       setPhase("idle");
       setProblem(result.message);
@@ -105,14 +114,21 @@ export function UpdateNotice() {
 export function UpdatePanel() {
   const [info, setInfo] = useState<UpdateCheck | null>(null);
   const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState("");
   useEffect(() => {
     void checkUpdate().then(setInfo);
   }, []);
 
   async function check() {
     setChecking(true);
-    setInfo(await checkUpdate(true));
-    setChecking(false);
+    setProblem("");
+    try {
+      setInfo(await checkUpdate(true));
+    } catch {
+      setProblem(REQUEST_FAILED);
+    } finally {
+      setChecking(false);
+    }
   }
 
   if (!info) return null;
@@ -130,6 +146,7 @@ export function UpdatePanel() {
         {checking ? "Checking…" : "Check for updates"}
       </Button>
       <div className="mt-3 space-y-2" aria-live="polite">
+        {problem && <p className="text-dim">{problem}</p>}
         {error && <p className="text-dim">{error}</p>}
         {failed !== null && failed !== build && (
           <p className="text-dim">
