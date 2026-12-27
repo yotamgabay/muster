@@ -504,7 +504,7 @@ export function talkingPoints(
   if (theirs !== null && usual !== null && theirs > usual * 1.5 && theirs - usual >= 0.5) {
     const source = reviewFrom(s.pulls);
     out.push({
-      text: `${source === "both" ? "Their pull requests wait" : "Their tickets wait in review"} ${theirs.toFixed(1)} days${source === "both" ? " to merge" : ""}, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
+      text: `Their tickets wait in review ${theirs.toFixed(1)} days, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
       from: source,
     });
   }

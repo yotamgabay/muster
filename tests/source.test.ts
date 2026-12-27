@@ -182,7 +182,7 @@ it("says the review note comes from Jira statuses when there are no pull request
   expect(jira).toContain("Time per ticket");
   const both = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "both" }));
   expect(githubMarks(both)).toBe(1);
-  expect(both).toContain("From pull request to merge");
+  expect(both).toContain("Pull request to merge, or review status");
 });
 
 it("puts no space between a panel title and its source mark", () => {
@@ -217,7 +217,7 @@ it("marks the sprint's estimate advice from Jira", () => {
   expect(advice?.from).toBe("jira");
 });
 
-it("words the slow-review starter from Jira without pull requests, and from GitHub with them", () => {
+it("words the slow-review starter the same with or without pull requests, and marks its source", () => {
   const decAt = (d: number, h = 9) => new Date(2025, 11, d, h).toISOString();
   // Ana's three tickets sat in review from December; Bo's and Cy's cleared within a day.
   const plan = [
@@ -263,7 +263,22 @@ it("words the slow-review starter from Jira without pull requests, and from GitH
   expect(jira?.text).toMatch(/^Their tickets wait in review \d+\.\d days, the team’s usual is \d+\.\d\./);
   expect(jira?.from).toBe("jira");
 
-  const both = starter([openPull]);
-  expect(both?.text).toMatch(/^Their pull requests wait \d+\.\d days to merge, the team’s usual is \d+\.\d\./);
-  expect(both?.from).toBe("both");
+  // Pull requests are synced but none is linked to a ticket: Jira still times every ticket.
+  const unlinked = starter([openPull]);
+  expect(unlinked?.text).toMatch(/^Their tickets wait in review \d+\.\d days, the team’s usual is \d+\.\d\./);
+  expect(unlinked?.from).toBe("both");
+
+  // One of Ana's tickets has a merged pull request; the other two are timed by Jira.
+  const merged = {
+    ...openPull,
+    id: "o/r#2",
+    number: 2,
+    createdAt: decAt(12),
+    mergedAt: decAt(15),
+    closedAt: decAt(15),
+    issueKey: "A-1",
+  } as PullRequest;
+  const mixed = starter([merged]);
+  expect(mixed?.text).toMatch(/^Their tickets wait in review \d+\.\d days, the team’s usual is \d+\.\d\./);
+  expect(mixed?.from).toBe("both");
 });
