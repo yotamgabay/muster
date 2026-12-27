@@ -244,6 +244,8 @@ export interface ReviewPeriods {
   before: { start: string; end: string; sprint: string | null };
   /** False when the earlier period starts before the history kept in settings. */
   comparable: boolean;
+  /** True when the current period starts before the history kept, so its figures are cut off. */
+  partial: boolean;
 }
 
 /** Works out the period for the review panel. Sprints without both dates are ignored. */
@@ -293,12 +295,14 @@ export function reviewPeriods(s: Snapshot, now: Date): ReviewPeriods {
       sprint: null,
     };
   }
+  const oldest = addDays(today, 1 - s.settings.historyDays);
   return {
     sprint: sprint?.name ?? null,
     start,
     end,
     before,
-    comparable: before.start >= addDays(today, 1 - s.settings.historyDays),
+    comparable: before.start >= oldest,
+    partial: start < oldest,
   };
 }
 

@@ -8,6 +8,8 @@ import type { ReviewFigures, ReviewTotals } from "@/lib/types";
 
 /** Fewer answers than this, and a figure says it is too few to judge. */
 const FEW = 5;
+const PARTIAL =
+  "These figures are partial: this period starts before the history kept in Settings, so there is no comparison either.";
 
 /** Hours as words: "under 1 hour", "3 hours", "1 hour", or days from 24 hours up. */
 export function formatHours(h: number | null): string {
@@ -127,7 +129,11 @@ export function ReviewPanel({
       note={periodNote(period)}
       actions={actions}
     >
-      {!before && <p className="mb-2 text-sm text-dim">Not enough history to compare with the earlier period.</p>}
+      {period.partial ? (
+        <p className="mb-2 text-sm text-dim">{PARTIAL}</p>
+      ) : (
+        !before && <p className="mb-2 text-sm text-dim">Not enough history to compare with the earlier period.</p>
+      )}
       <ul className="divide-y divide-line">
         <Row
           label="Reviews given"
@@ -228,7 +234,7 @@ const Cell = ({ value, sub, before }: { value: string; sub?: string; before: str
 );
 
 /** The team's review figures, one row per person in the order given. Nothing is ranked or totalled. */
-export function ReviewByPerson({ people }: { people: PersonReviews[] }) {
+export function ReviewByPerson({ people, partial = false }: { people: PersonReviews[]; partial?: boolean }) {
   const head = [
     "Reviews given",
     "Response time (median)",
@@ -240,6 +246,7 @@ export function ReviewByPerson({ people }: { people: PersonReviews[] }) {
   ];
   return (
     <div className="overflow-x-auto">
+      {partial && <p className="mb-3 text-sm text-dim">{PARTIAL}</p>}
       <table className="w-full min-w-[48rem] text-left">
         <thead className="text-sm text-dim">
           <tr>

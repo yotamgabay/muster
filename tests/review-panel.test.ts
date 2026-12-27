@@ -15,6 +15,7 @@ const period: ReviewPeriods = {
   end: "2026-01-15",
   before: { start: "2025-12-24", end: "2026-01-06", sprint: "S1" },
   comparable: true,
+  partial: false,
 };
 const totals = (over: Partial<ReviewTotals> = {}): ReviewTotals => ({
   reviewsGiven: 0,
@@ -48,6 +49,14 @@ it("says when the earlier period is too old, and shows no earlier figure", () =>
   expect(html).not.toContain("Sprint before");
   expect(html).not.toContain("days before");
   expect(html).toContain("Sprint S2, 7 Jan to 15 Jan");
+});
+
+it("says the figures are partial when the period starts before the history kept", () => {
+  const cut = { ...period, comparable: false, partial: true };
+  const now = totals({ reviewsGiven: 3 });
+  const html = renderToStaticMarkup(createElement(ReviewPanel, { now, before: null, period: cut }));
+  expect(html).toContain("These figures are partial: this period starts before the history kept in Settings");
+  expect(html).not.toContain("Not enough history to compare with the earlier period.");
 });
 
 it("marks the panel from GitHub once, and says what each figure counts", () => {
