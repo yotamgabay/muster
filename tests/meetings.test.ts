@@ -741,6 +741,19 @@ describe("LiteLLM", () => {
       vi.unstubAllGlobals();
     }
   });
+  it("does not send a summary request again after LiteLLM timed out", async () => {
+    const { askLite } = await import("@/lib/meetings/litellm");
+    const never = vi.fn(() => Promise.reject(new DOMException("timeout", "TimeoutError")));
+    vi.stubGlobal("fetch", never);
+    try {
+      await expect(
+        askLite({ url: "https://llm.example.com", key: "" }, { model: "m", system: "", text: "", schema: {} }),
+      ).rejects.toThrow("Could not reach LiteLLM");
+      expect(never).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("corrects English words in what Muster heard, once, and summarises the corrected text", async () => {
     const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
     const heard = ["פתחתי פול ריקווסט אתמול", "בסדר גמור"];

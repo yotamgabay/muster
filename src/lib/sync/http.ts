@@ -39,6 +39,7 @@ function retryAfterMs(h: Headers): number | null {
 /**
  * Fetches JSON with a timeout, retrying 429, 5xx, rate-limit 403 and network failures a few times.
  * A secondary-limit 403 (named only in its body, with no retry-after) is not retried: GitHub asks for a minute or more.
+ * A LiteLLM request that timed out is not retried either: a server that stops answering would hold the caller for every try.
  * `what` names the thing being read, for error messages. `tries` caps the attempts (default 4).
  */
 export async function request<T>(
@@ -67,7 +68,8 @@ export async function request<T>(
       init.signal?.throwIfAborted();
       const code = String((e as { cause?: { code?: unknown } } | null)?.cause?.code ?? "");
       if (net.hints?.certificate && CERT_ERROR.test(code)) throw new SyncError(net.hints.certificate);
-      if (attempt >= tries)
+      const timedOut = service === "LiteLLM" && (e as { name?: unknown } | null)?.name === "TimeoutError";
+      if (timedOut || attempt >= tries)
         throw new SyncError(
           `Could not reach ${service} while reading ${what}. ${net.hints?.unreachable ?? "Check your network and try again."}`,
         );
