@@ -112,7 +112,10 @@ export function Trends({
                   )}
                 </>
               ) : (
-                <p className={`text-3xl ${figureClass} text-dim`} title="Not enough finished work in the last four weeks.">
+                <p
+                  className={`text-3xl ${figureClass} text-dim`}
+                  title="Not enough finished work in the last four weeks."
+                >
                   –<span className="sr-only">Not enough finished work in the last four weeks.</span>
                 </p>
               )}

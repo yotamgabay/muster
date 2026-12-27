@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Bar } from "@/components/charts";
 import { Dialog } from "@/components/dialog";
 import { SourceMark } from "@/components/source";
-import { Chip, Figure, Initials, PresenceTag, labelClass } from "@/components/ui";
+import { Chip, Figure, Initials, labelClass, PresenceTag } from "@/components/ui";
 import { plural } from "@/lib/brief";
 import { formatDays } from "@/lib/dates";
 import type { PresenceStatus } from "@/lib/types";

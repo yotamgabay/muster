@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
-import { buttonClass, labelClass, Info, Initials, Panel, PRESENCE_META, statusClass } from "@/components/ui";
+import { buttonClass, Info, Initials, labelClass, Panel, PRESENCE_META, statusClass } from "@/components/ui";
 import { type Attention, type Away, inDays, type TeamGroup, type TodayPerson, type TodayRow } from "@/lib/brief";
 import { addDays, formatDay } from "@/lib/dates";
 import { type PresenceStatus, WORKING_STATUSES } from "@/lib/types";

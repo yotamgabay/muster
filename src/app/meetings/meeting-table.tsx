@@ -65,9 +65,7 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
                     <td className="whitespace-nowrap px-4 py-3">{formatDay(m.day, FULL)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-dim">{m.seconds ? length(m.seconds) : ""}</td>
                     <td className="px-4 py-3">
-                      {NEXT[m.next] && (
-                        <span className={`${statusClass} bg-brand/10 text-brand`}>{NEXT[m.next]}</span>
-                      )}
+                      {NEXT[m.next] && <span className={`${statusClass} bg-brand/10 text-brand`}>{NEXT[m.next]}</span>}
                     </td>
                   </tr>
                 ))}

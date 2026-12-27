@@ -3,9 +3,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { type TeamRowView, TeamTable } from "@/app/team/team-table";
-import { Figure, Panel } from "@/components/ui";
-import { Tabs } from "@/components/tabs";
 import { toggleClass } from "@/components/ask-tiles";
+import { Tabs } from "@/components/tabs";
+import { Figure, Panel } from "@/components/ui";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
