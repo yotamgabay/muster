@@ -502,7 +502,16 @@ export function talkingPoints(
   const theirs = mine && mine.review.n >= 3 ? mine.review.median : null;
   const usual = team.n >= 3 ? team.median : null;
   if (theirs !== null && usual !== null && theirs > usual * 1.5 && theirs - usual >= 0.5) {
-    const source = reviewFrom(s.pulls);
+    const activeIds = new Set(s.members.filter((m) => m.active).map((m) => m.id));
+    const finishedTeam = flows.filter(
+      (f) =>
+        f.memberId !== null &&
+        activeIds.has(f.memberId) &&
+        f.doneAt !== null &&
+        toDay(new Date(f.doneAt)) >= from &&
+        toDay(new Date(f.doneAt)) <= day,
+    );
+    const source = reviewFrom(finishedTeam, "reviewDays");
     out.push({
       text: `Their tickets wait in review ${theirs.toFixed(1)} days, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
       from: source,

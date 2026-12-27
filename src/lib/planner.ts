@@ -280,7 +280,7 @@ function reviewAdvice(team: Team): Advice[] {
       tone: "info",
       title: "Review is a large share of delivery time",
       detail: `Median review takes ${days(review.median)} of a ${cycle.median.toFixed(1)} day cycle (${review.n} finished). A daily review slot could shorten it.`,
-      from: reviewFrom(team.snapshot.pulls),
+      from: reviewFrom(recent, "reviewDays"),
     },
   ];
 }

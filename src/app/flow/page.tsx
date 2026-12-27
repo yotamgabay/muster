@@ -86,7 +86,11 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const max = Math.max(0, ...rows.map((r) => (r.st.dev.median ?? 0) + (r.st.review.median ?? 0)));
   const finished = finishedIn(issueFlows(s), start, end);
   const sizes = sizeTable(s, start, end);
-  const review = reviewFrom(s.pulls);
+  const review = reviewFrom(
+    finished.filter((f) => members.some((m) => m.id === f.memberId)),
+    "devDays",
+    "reviewDays",
+  );
 
   return (
     <>
@@ -108,7 +112,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               </p>
               {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
               {finished.length ? (
-                <FinishedTable flows={finished.slice(0, 20)} names={names} review={review} />
+                <FinishedTable flows={finished.slice(0, 20)} names={names} />
               ) : (
                 <p className="text-dim">Nothing finished in this range.</p>
               )}

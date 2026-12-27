@@ -15,8 +15,10 @@ export interface TrendPoint {
   task: number | null;
   /** Median working days from pull request to merge, or review status to done for tickets with no linked pull request. */
   review: number | null;
+  /** A ticket in the window has a linked pull request that gave review a number, so GitHub times part of it. */
+  linked: boolean;
 }
-export type TrendKey = Exclude<keyof TrendPoint, "day">;
+export type TrendKey = Exclude<keyof TrendPoint, "day" | "linked">;
 
 const WINDOW = 28;
 const STEP = 7;
@@ -52,11 +54,13 @@ export function trend(s: Snapshot, flows: IssueFlow[], now: Date, memberId?: num
       0,
     );
     const finished = window.reduce((n, f) => n + (f.issue.points ?? 0), 0);
+    const review = median(window.map((f) => f.reviewDays));
     points.push({
       day: end,
       pace: available >= MIN_DAYS ? (finished / available) * s.settings.workWeek.length : null,
       task: median(window.map((f) => f.cycleDays)),
-      review: median(window.map((f) => f.reviewDays)),
+      review,
+      linked: review !== null && window.some((f) => f.pull && f.reviewDays !== null),
     });
   }
   return points.reverse();

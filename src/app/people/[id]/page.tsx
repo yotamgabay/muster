@@ -73,12 +73,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
   // Sample logins can be real people's accounts, so on the sample team they are shown as plain text.
   const sample = getMode() === "demo";
 
-  // Review figures come from GitHub when there are pull requests, otherwise from Jira statuses.
-  const review = reviewFrom(s.pulls);
+  // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
+  const mineReview = reviewFrom(mine, "devDays", "reviewDays");
   const durations: { label: string; d: Dist; team: number | null; from: From }[] = (
     [
-      ["Dev time", "devDays", me.dev, review],
-      ["Review time", "reviewDays", me.review, review],
+      ["Dev time", "devDays", me.dev, reviewFrom(teamDone, "devDays")],
+      ["Review time", "reviewDays", me.review, reviewFrom(teamDone, "reviewDays")],
       ["Cycle time", "cycleDays", me.cycle, "jira"],
     ] as const
   ).map(([label, k, d, from]) => ({ label, d, team: dist(teamDone.map((f) => f[k])).median, from }));
@@ -305,7 +305,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                       className="xl:col-span-2"
                     >
                       {mine.length ? (
-                        <FinishedTable flows={mine.slice(0, 15)} review={review} />
+                        <FinishedTable flows={mine.slice(0, 15)} />
                       ) : (
                         <p className="text-dim">Nothing finished in this range.</p>
                       )}
@@ -332,7 +332,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                   {me.cycle.median === null
                     ? "No finished work yet"
                     : `A ticket usually takes ${formatDays(me.cycle.median)}`}
-                  <SourceMark from={review} />
+                  <SourceMark from={mineReview} />
                 </>
               }
               note={
@@ -443,7 +443,6 @@ export default async function PersonPage({ params, searchParams }: Props) {
             name={member.name}
             points={trend(s, flows, new Date(), member.id)}
             team={trend(loaded, flows, new Date())}
-            review={review}
           />
         </section>
       )}
