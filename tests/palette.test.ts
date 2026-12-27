@@ -336,7 +336,7 @@ describe("palette source", () => {
   it("offers Ask Shlomi when nothing matches, and sends the typed text along as the event detail", () => {
     const src = read("../src/components/palette.tsx");
     expect(src).toContain('{ id: "ask-typed", label: "Ask Shlomi"');
-    expect(src).toContain("shown.length === 0 && query.trim() !== \"\" ? [asked] : shown");
+    expect(src).toContain('shown.length === 0 && query.trim() !== "" ? [asked] : shown');
     expect(src).toContain("new CustomEvent(ASK_EVENT, { detail })");
     expect(src).toContain('const detail = it.id === "ask-typed" ? query : ""');
     expect(src).not.toContain("Nothing found");
