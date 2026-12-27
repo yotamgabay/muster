@@ -51,7 +51,7 @@ function ByHand({ model }: { model: string }) {
     void runSync("model", () => requestCheck("llm-model", data));
   };
   const hint = model && (
-    <span className="block break-words">{`Saved: ${model}. Used by default for summaries and questions.`}</span>
+    <span className="block break-words">{`Saved: ${model}. Used when the server's list gives no model.`}</span>
   );
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 border-t border-line pt-4" noValidate>

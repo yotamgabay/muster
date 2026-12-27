@@ -23,6 +23,7 @@ describe("LlmForm model name field", () => {
     const html = render({ url: "https://litellm.example.com", saved: false, model: "my-model" });
     expect(html).toMatch(/<input[^>]*id="llm-model"[^>]*value="my-model"/);
     expect(html).toContain("Saved: my-model.");
+    expect(html).not.toContain("Used by default");
   });
 
   it("leaves the field empty with no hint when no name is saved", () => {
