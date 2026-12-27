@@ -263,13 +263,20 @@ function WhereTime({ totals, before }: { totals: ReviewTotals; before: ReviewTot
   if (totals.closed === 0) return <p className="text-dim">No pull requests closed in this period.</p>;
   const h = totals.hours;
   const sum = h.reviewer + h.author + h.checks;
+  // With no check result known, failing checks are "not known", never shown as zero.
+  const checksKnown = totals.checksKnown > 0;
+  const beforeChecksKnown = before !== null && before.checksKnown > 0;
   const parts = [
     ["Waiting for reviewer", "bg-brand", "reviewer"],
     ["Waiting for author", "bg-remote", "author"],
     ["Failing checks", "bg-accent", "checks"],
   ] as const;
   const text = `Team time on ${countText(totals.closed)}: ${parts
-    .map(([name, , k]) => `${name.toLowerCase()} ${Math.round((h[k] / (sum || 1)) * 100)}%`)
+    .map(([name, , k]) =>
+      k === "checks" && !checksKnown
+        ? "failing checks not known"
+        : `${name.toLowerCase()} ${Math.round((h[k] / (sum || 1)) * 100)}%`,
+    )
     .join(", ")}`;
   return (
     <>
@@ -281,7 +288,10 @@ function WhereTime({ totals, before }: { totals: ReviewTotals; before: ReviewTot
         segments={parts.map(([name, color, k]) => ({
           value: h[k],
           color,
-          title: `${name}: ${formatDays(share(h[k], sum, totals.closed).perPull)} per pull request`,
+          title:
+            k === "checks" && !checksKnown
+              ? `${name}: not known`
+              : `${name}: ${formatDays(share(h[k], sum, totals.closed).perPull)} per pull request`,
         }))}
       />
       <ul className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -293,17 +303,24 @@ function WhereTime({ totals, before }: { totals: ReviewTotals; before: ReviewTot
           return (
             <li key={k}>
               <p className="text-sm text-dim">{name}</p>
-              <p className="text-2xl font-medium tabular-nums">
-                {formatDays(now.perPull)} <span className="text-base font-normal text-dim">per pull request</span>
-              </p>
-              <p className="text-sm tabular-nums">
-                {now.pct === null ? "–" : `${now.pct}%`} of the time
-                {prev && (
-                  <span className="block text-dim">
-                    before: {formatDays(prev.perPull)}, {prev.pct === null ? "–" : `${prev.pct}%`}
-                  </span>
-                )}
-              </p>
+              {k === "checks" && !checksKnown ? (
+                <p className="text-2xl font-medium">Not known</p>
+              ) : (
+                <>
+                  <p className="text-2xl font-medium tabular-nums">
+                    {formatDays(now.perPull)} <span className="text-base font-normal text-dim">per pull request</span>
+                  </p>
+                  <p className="text-sm tabular-nums">{now.pct === null ? "–" : `${now.pct}%`} of the time</p>
+                </>
+              )}
+              {prev && (
+                <p className="text-sm tabular-nums text-dim">
+                  before:{" "}
+                  {k === "checks" && !beforeChecksKnown
+                    ? "not known"
+                    : `${formatDays(prev.perPull)}, ${prev.pct === null ? "–" : `${prev.pct}%`}`}
+                </p>
+              )}
             </li>
           );
         })}

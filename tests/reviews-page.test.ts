@@ -385,10 +385,62 @@ describe("Reviews page", () => {
     expect(html.indexOf(">Ana</a>")).toBeLessThan(html.indexOf(">Ben</a>"));
   });
 
+  it("shows failing checks as not known, not zero, when no commit reports checks", async () => {
+    // acme/web#1 is closed in the period and has no commits, so no check result is known.
+    const html = await page();
+    expect(html).toMatch(/Failing checks<\/p><p[^>]*>Not known<\/p>/);
+    expect(html).toContain("failing checks not known");
+    expect(html).toContain("before: not known");
+    expect(html).not.toMatch(/Failing checks<\/p><p[^>]*>[^<]*0\.0 days/);
+  });
+
   it("Delivery times links to Reviews instead of showing review figures", async () => {
     const nav = renderToStaticMarkup(await FlowPage({ searchParams: Promise.resolve({}) }));
     expect(nav).not.toContain("Team reviews");
     expect(nav).not.toContain("By person");
     expect(nav).toContain('href="/reviews"');
+  });
+});
+
+describe("Reviews page with sample data", () => {
+  const HEADINGS = [
+    "How fast is review?",
+    "Where does the time go?",
+    "Who is carrying review?",
+    "Who reviews whose work?",
+    "Are big pull requests slow?",
+    "What took longest, and why?",
+  ];
+  const render = async (period: string) =>
+    renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({ period }) }));
+
+  beforeAll(() => {
+    db.setMode("demo");
+  });
+  afterAll(() => {
+    // Back to live, so the other blocks of this file keep their state.
+    db.setMode("live");
+  });
+
+  it.each(["sprint", "last", "30", "90"])("shows all six blocks with real content for period %s", async (period) => {
+    const html = await render(period);
+    for (const heading of HEADINGS) expect(html).toContain(heading);
+    expect(html).not.toContain("GitHub is not connected");
+    expect(html).not.toContain("No review data from GitHub yet");
+  });
+
+  it("lists the sample people in name order, with a grid row and weekly medians over 90 days", async () => {
+    const html = await render("90");
+    const names = ["Alex Moran", "Dana Okafor", "Eli Novak", "Maya Lindqvist", "Noor Haddad", "Sam Whitlock"];
+    const at = names.map((n) => html.indexOf(`>${n}</a>`));
+    for (const i of at) expect(i).toBeGreaterThan(-1);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(html).toMatch(/Week of [^<"]+: [^<"]+ median to first review, \d+ pull requests?/);
+    expect(html).toMatch(/<th scope="row"/);
+  });
+
+  it("links the ticket of a slow closed pull request in What took longest", async () => {
+    const html = await render("90");
+    expect(html).toMatch(/<a href="[^"]*" target="_blank" rel="noreferrer"[^>]*>ORB-\d+<\/a>/);
   });
 });
