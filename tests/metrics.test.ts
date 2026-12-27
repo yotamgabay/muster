@@ -6,6 +6,7 @@ import {
   memberStats,
   presenceCounts,
   sizeTable,
+  unlistedStatuses,
   weeklyTrend,
   workingDaysBetween,
 } from "@/lib/metrics";
@@ -252,5 +253,50 @@ describe("work that never had a move into In progress", () => {
   it("leaves out a ticket in To Do with no moves", () => {
     const todo = snap({ issues: [issue("A-4", { status: "To Do", statusCategory: "todo" })] });
     expect(issueFlows(todo, now)).toEqual([]);
+  });
+});
+
+describe("unlistedStatuses", () => {
+  const doing = (status: string, over: Partial<Issue> = {}) =>
+    issue("A-1", { status, statusCategory: "doing", ...over });
+
+  it("names an under-way status that no stage lists", () => {
+    expect(unlistedStatuses(snap({ issues: [doing("Testing")] }))).toEqual([{ status: "Testing", tickets: 1 }]);
+  });
+  it("ignores statuses listed in any stage, whatever the case and spaces", () => {
+    const issues = [doing("In Progress"), doing(" in review "), doing("BLOCKED")];
+    expect(unlistedStatuses(snap({ issues }))).toEqual([]);
+  });
+  it("ignores To Do and Backlog tickets", () => {
+    const issues = [
+      issue("A-2", { status: "To Do", statusCategory: "todo" }),
+      issue("A-3", { status: "Backlog", statusCategory: "todo" }),
+    ];
+    expect(unlistedStatuses(snap({ issues }))).toEqual([]);
+  });
+  it("ignores finished tickets, by category or by a done status", () => {
+    const s = snap({
+      issues: [issue("A-4", { status: "Testing", statusCategory: "done" }), doing("Released")],
+      settings: { ...snap().settings, doneStatuses: ["Done", "Released"] },
+    });
+    expect(unlistedStatuses(s)).toEqual([]);
+  });
+  it("groups one status written in different cases and spacings", () => {
+    const issues = [doing("Testing"), doing("testing "), doing("TESTING")];
+    expect(unlistedStatuses(snap({ issues }))).toEqual([{ status: "Testing", tickets: 3 }]);
+  });
+  it("sorts several unlisted statuses by name", () => {
+    const issues = [doing("Testing"), doing("QA"), doing("Acceptance")];
+    expect(unlistedStatuses(snap({ issues })).map((u) => u.status)).toEqual(["Acceptance", "QA", "Testing"]);
+  });
+  it("stops naming a status once a stage lists it", () => {
+    const s = snap({
+      issues: [doing("Testing")],
+      settings: { ...snap().settings, reviewStatuses: ["In Review", "Testing"] },
+    });
+    expect(unlistedStatuses(s)).toEqual([]);
+  });
+  it("returns nothing without issues", () => {
+    expect(unlistedStatuses(snap())).toEqual([]);
   });
 });
