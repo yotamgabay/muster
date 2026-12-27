@@ -198,6 +198,12 @@ describe("understand", () => {
       chips: { who: [2, 3], what: "work", filter: "all", view: "sideBySide" },
     });
   });
+
+  it("passes on a sentence about a named person that says something else", () => {
+    for (const text of ["Ana reviews last 30 days", "Ana meetings", "show Ana tasks", "Ben blocked pull requests"]) {
+      expect(understood(text), text).toEqual({ kind: "unknown" });
+    }
+  });
 });
 
 describe("answer sentences and views", () => {
