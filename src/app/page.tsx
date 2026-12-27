@@ -134,7 +134,7 @@ export default function TodayPage() {
                     {HEALTH_CHIP[health].word}
                   </span>
                 )}
-                {health !== "unknown" && <Info>The team usually finishes about {plan.likely} in that time.</Info>}
+                {health !== "unknown" && <Info>The team usually finishes about {amount(plan.likely, unit)} in that time.</Info>}
               </div>
               <p className="text-sm text-dim">{left}d to go</p>
               <div className="mt-3">
