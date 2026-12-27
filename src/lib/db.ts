@@ -436,12 +436,12 @@ export function saveGithub(data: {
   const d = db();
   tx(d, () => {
     d.exec("DELETE FROM pull; DELETE FROM directory WHERE source='github';"); // pull_activity cascades
-    // readyAt comes from the activity, not the pull table, so it is left out here.
+    // readyAt and clockFrom come from the activity when the snapshot loads, not the pull table, so they are left out here.
     upsert(
       d,
       "pull",
       ["id"],
-      data.pulls.map(({ readyAt: _readyAt, ...p }) => p),
+      data.pulls.map(({ readyAt: _readyAt, clockFrom: _clockFrom, ...p }) => p),
     );
     upsert(d, "directory", ["source", "id"], data.users);
     upsert(
