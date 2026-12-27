@@ -8,6 +8,7 @@ const STAGES = [
   ["devStatuses", "In development"],
   ["reviewStatuses", "In review"],
   ["doneStatuses", "Done"],
+  ["blockedStatuses", "Blocked"],
 ] as const;
 type Key = (typeof STAGES)[number][0];
 const split = (s: string) =>
@@ -21,6 +22,7 @@ export function StagesForm({ initial, seen }: { initial: Record<Key, string[]>; 
     devStatuses: initial.devStatuses.join(", "),
     reviewStatuses: initial.reviewStatuses.join(", "),
     doneStatuses: initial.doneStatuses.join(", "),
+    blockedStatuses: initial.blockedStatuses.join(", "),
   });
   const used = new Set(
     Object.values(values)

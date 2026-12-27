@@ -357,6 +357,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                           </td>
                           <td className="min-w-0 py-2 pr-3">
                             {f.issue.summary}
+                            {f.blockedSince && <span className="block font-medium text-accent">Blocked</span>}
                             <span className="block text-sm text-dim">
                               {f.issue.status}
                               {f.issue.points !== null &&

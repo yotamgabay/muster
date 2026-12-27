@@ -46,6 +46,7 @@ function snap(tasks: { day: string; points: number; length: number }[], over: Pa
       devStatuses: ["In Progress"],
       reviewStatuses: [],
       doneStatuses: ["Done"],
+      blockedStatuses: ["Blocked"],
       historyDays: 60,
       jiraSite: "",
       jiraEmail: "",

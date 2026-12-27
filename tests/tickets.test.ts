@@ -7,6 +7,7 @@ const settings: Settings = {
   devStatuses: ["In Progress"],
   reviewStatuses: ["In Review"],
   doneStatuses: ["Done", "Closed"],
+  blockedStatuses: ["Blocked"],
   historyDays: 90,
   jiraSite: "acme.atlassian.net",
   jiraEmail: "",

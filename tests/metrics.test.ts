@@ -39,6 +39,7 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
       devStatuses: ["In Progress"],
       reviewStatuses: ["In Review"],
       doneStatuses: ["Done"],
+      blockedStatuses: ["Blocked"],
       historyDays: 90,
       jiraSite: "",
       jiraEmail: "",

@@ -51,27 +51,12 @@ type NextSprint = { name: string; plan: SprintPlan } | null;
 
 const taskKey = (key: string) => key.toUpperCase();
 
-/** Unfinished tasks in an active sprint whose status is Blocked, longest blocked first. */
-function blockedTasks(s: Snapshot, now: Date): { issue: Issue; days: number }[] {
-  const active = new Set(s.sprints.filter((x) => x.state === "active").map((x) => x.id));
-  // Latest transition per task: the move into its current status, whatever that status is called now.
-  const moved = new Map<string, string>();
-  for (const t of s.transitions) {
-    const prev = moved.get(t.issueKey);
-    if (!prev || Date.parse(t.at) > Date.parse(prev)) moved.set(t.issueKey, t.at);
-  }
-  return s.issues
-    .filter(
-      (issue) =>
-        issue.sprintId !== null &&
-        active.has(issue.sprintId) &&
-        issue.status.trim().toLowerCase() === "blocked" &&
-        !isDoneIssue(s, issue),
+/** Unfinished work in any blocked status, longest blocked first. Aged from the move into the blocked status. */
+function blockedTasks(s: Snapshot, flows: IssueFlow[], now: Date): { issue: Issue; days: number }[] {
+  return flows
+    .flatMap((f) =>
+      f.blockedSince ? [{ issue: f.issue, days: workingDaysBetween(s, null, f.blockedSince, now.toISOString()) }] : [],
     )
-    .map((issue) => ({
-      issue,
-      days: workingDaysBetween(s, null, moved.get(issue.key) ?? issue.createdAt, now.toISOString()),
-    }))
     .sort((a, b) => b.days - a.days);
 }
 
@@ -168,11 +153,12 @@ function unmarkedItems(s: Snapshot, members: Member[], day: string): Attention[]
 /** The work to look at: blocked, then waiting for review, then slow. Each task appears once. */
 export function workItems(s: Snapshot, now: Date = new Date()): Attention[] {
   const day = toDay(now);
+  const flows = issueFlows(s, now);
   // Each task appears once: blocked beats waiting for review, which beats slow.
   const shown = new Set<string>();
-  const blocked = firstPerTask(blockedTasks(s, now), (x) => x.issue.key, shown);
+  const blocked = firstPerTask(blockedTasks(s, flows, now), (x) => x.issue.key, shown);
   const review = firstPerTask(waitingForReview(s, now), (w) => w.pull.issueKey, shown);
-  const slow = firstPerTask(overdue(s, issueFlows(s, now), day), (x) => x.flow.issue.key, shown);
+  const slow = firstPerTask(overdue(s, flows, day), (x) => x.flow.issue.key, shown);
   return [...blockedItems(blocked), ...reviewItems(review), ...slowItems(slow)];
 }
 
@@ -331,7 +317,11 @@ export function teamRows(s: Snapshot, now: Date = new Date()): TeamRow[] {
         const usual = limit(f.issue.points).usual;
         return usual === null ? f.ageDays : f.ageDays - usual;
       };
-      const task: ActiveFlow | null = [...mine].sort((a, b) => beyond(b) - beyond(a))[0] ?? null;
+      // A blocked task comes first, the one blocked longest; otherwise the one furthest past its usual time.
+      const stuck = mine
+        .filter((f): f is ActiveFlow & { blockedSince: string } => f.blockedSince !== null)
+        .sort((a, b) => Date.parse(a.blockedSince) - Date.parse(b.blockedSince));
+      const task: ActiveFlow | null = stuck[0] ?? [...mine].sort((a, b) => beyond(b) - beyond(a))[0] ?? null;
       const lim = task ? limit(task.issue.points) : null;
       const usual = lim?.usual ?? null;
       return {
@@ -341,7 +331,7 @@ export function teamRows(s: Snapshot, now: Date = new Date()): TeamRow[] {
         more: task ? mine.length - 1 : 0,
         usual,
         n: lim?.n ?? 0,
-        over: task !== null && usual !== null && task.ageDays > usual,
+        over: task !== null && task.blockedSince === null && usual !== null && task.ageDays > usual,
       };
     });
 }
@@ -439,7 +429,9 @@ export function standupText(st: Standup, day: string): string {
     for (const f of r.finished) lines.push(`- Finished: ${issue(f)}`);
     for (const p of r.opened) lines.push(`- Opened pull request: ${p.title}`);
     for (const f of r.now)
-      lines.push(`- ${f.inReview ? "In review" : "In progress"}: ${issue(f)}${f.late ? " (longer than usual)" : ""}`);
+      lines.push(
+        `- ${f.blockedSince ? "Blocked" : f.inReview ? "In review" : "In progress"}: ${issue(f)}${f.late ? " (longer than usual)" : ""}`,
+      );
     if (!r.finished.length && !r.opened.length && !r.now.length) lines.push("- No tracked work");
   }
   if (st.away.length) lines.push("", `Away: ${st.away.map((a) => a.member.name).join(", ")}`);
@@ -502,8 +494,9 @@ export function talkingPoints(
       from: source,
     });
   }
-  if (mine && mine.inProgress.length >= 4)
-    out.push({ text: `${mine.inProgress.length} tickets in progress at once. Can some wait?`, from: "jira" });
+  const doing = mine ? mine.inProgress.filter((f) => f.blockedSince === null) : [];
+  if (doing.length >= 4)
+    out.push({ text: `${doing.length} tickets in progress at once. Can some wait?`, from: "jira" });
   const marks = s.presence.filter((p) => p.memberId === memberId).sort((a, b) => a.day.localeCompare(b.day));
   const cutoff = addDays(day, -90);
   if (marks[0] && marks[0].day <= cutoff && !marks.some((p) => p.status === "vacation" && p.day > cutoff))

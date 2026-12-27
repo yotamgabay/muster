@@ -7,11 +7,13 @@ import {
   standupText,
   talkingPoints,
   teamGroups,
+  teamRows,
   thinDays,
   todayText,
   workItems,
 } from "@/lib/brief";
 import { formatDay } from "@/lib/dates";
+import { memberStats } from "@/lib/metrics";
 import type { Issue, Member, PullRequest, Snapshot, SprintPlan, Transition } from "@/lib/types";
 
 /** January 2026: the 5th is a Monday. */
@@ -71,6 +73,7 @@ const base = (over: Partial<Snapshot> = {}): Snapshot => ({
     devStatuses: ["In Progress"],
     reviewStatuses: [],
     doneStatuses: ["Done"],
+    blockedStatuses: ["Blocked"],
     historyDays: 90,
     jiraSite: "",
     jiraEmail: "",
@@ -152,6 +155,68 @@ it("lists blocked work in the running sprint first, by task, however it is assig
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing", "A-5 Thing", "PR 1"]);
   expect(items[0]!.detail).toBe("Blocked for 2 days.");
   expect(items[1]!.detail).toBe("Blocked for 1 day.");
+});
+
+it("keeps a ticket in a waiting status on every screen, aged from the move into the first blocked status", () => {
+  const s = base({
+    settings: { ...base().settings, blockedStatuses: ["Blocked", "On hold"] },
+    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
+    issues: [
+      ...usual(),
+      issue("A-0", { assigneeId: "j1" }),
+      issue("A-1", { status: "On hold", assigneeId: "j1", sprintId: 1 }),
+    ],
+    transitions: [
+      ...usualMoves,
+      { issueKey: "A-0", at: at(1), from: "To Do", to: "In Progress" },
+      { issueKey: "A-1", at: at(2), from: "To Do", to: "In Progress" },
+      { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
+      { issueKey: "A-1", at: at(6), from: "Blocked", to: "On hold" },
+    ],
+  });
+  const items = needsYou(s, null, now);
+  expect(items).toContainEqual(
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
+  );
+  expect(items).toContainEqual(expect.objectContaining({ kind: "slow", title: "A-0 Thing" }));
+
+  const row = teamRows(s, now).find((r) => r.member.id === 1)!;
+  expect(row.task?.issue.key).toBe("A-1");
+  expect(row.task?.blockedSince).not.toBeNull();
+  expect(row.over).toBe(false);
+
+  const st = standup(s, now);
+  expect(st.rows[0]!.now.map((f) => f.issue.key)).toContain("A-1");
+  const text = standupText(st, day(7));
+  expect(text).toContain("- Blocked: A-1 Thing");
+  expect(text).not.toMatch(/Ana Lee\n- No tracked work/);
+
+  const ana = memberStats(s, day(1), day(7), now).find((x) => x.memberId === 1)!;
+  expect(ana.inProgress.map((f) => f.issue.key)).toContain("A-1");
+});
+
+it("ages a blocked ticket from its latest move when that status was renamed since", () => {
+  const s = base({
+    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
+    issues: [issue("A-1", { status: "Blocked", sprintId: 1, createdAt: at(1) })],
+    transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "Impediment" }],
+  });
+  const items = needsYou(s, null, now);
+  expect(items).toEqual([
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
+  ]);
+});
+
+it("lists a sprint ticket moved straight to Blocked, never in development, the same way", () => {
+  const s = base({
+    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
+    issues: [issue("A-1", { status: "Blocked", assigneeId: "j2", sprintId: 1 })],
+    transitions: [{ issueKey: "A-1", at: at(5), from: "To Do", to: "Blocked" }],
+  });
+  expect(needsYou(s, null, now)).toEqual([
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
+  ]);
+  expect(standupText(standup(s, now), day(7))).toContain("Bo Ek\n- Blocked: A-1 Thing");
 });
 
 /** Three quick finished tasks set the usual time, so a task under way for days is slow. */

@@ -212,13 +212,21 @@ export async function syncConnected(): Promise<Result> {
 }
 
 export async function saveStages(form: FormData): Promise<Result> {
-  const stages = ["devStatuses", "reviewStatuses", "doneStatuses"].map((k) => list(text(form, k), /,/));
-  if (stages.some((s) => !s.length)) return fail("Each stage needs at least one status name.");
+  const stages = ["devStatuses", "reviewStatuses", "doneStatuses", "blockedStatuses"].map((k) =>
+    list(text(form, k), /,/),
+  );
+  // Blocked may be empty: not every team has such a status.
+  if (stages.slice(0, 3).some((s) => !s.length)) return fail("Each stage needs at least one status name.");
   if (stages.some((s) => s.length > 30 || s.some((x) => x.length > 80)))
     return fail("That is too many or too long status names.");
   const all = stages.flat().map((s) => s.toLowerCase());
   if (new Set(all).size !== all.length) return fail("A status can belong to one stage only.");
-  saveSettings({ devStatuses: stages[0], reviewStatuses: stages[1], doneStatuses: stages[2] });
+  saveSettings({
+    devStatuses: stages[0],
+    reviewStatuses: stages[1],
+    doneStatuses: stages[2],
+    blockedStatuses: stages[3],
+  });
   return done("Workflow stages saved.");
 }
 

@@ -120,6 +120,8 @@ export interface Settings {
   devStatuses: string[];
   reviewStatuses: string[];
   doneStatuses: string[];
+  /** Status names for work that is stuck or waiting, such as Blocked or On hold. May be empty. */
+  blockedStatuses: string[];
   /** How far back statistics and sync look. */
   historyDays: number;
   jiraSite: string; // "acme.atlassian.net"
@@ -245,6 +247,8 @@ export interface IssueFlow {
   reviewDays: number | null;
   /** dev status -> done */
   cycleDays: number | null;
+  /** When the move into the current run of blocked statuses happened. null when not blocked. */
+  blockedSince: string | null;
   /** Working days so far for issues started but not done. */
   ageDays: number | null;
 }
