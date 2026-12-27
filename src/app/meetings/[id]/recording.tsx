@@ -194,7 +194,7 @@ function Working({ rec, onStop, busy }: { rec: Recording; onStop: () => void; bu
   );
 }
 
-export function Again({ rec, label }: { rec: Recording; label: string }) {
+export function Again({ rec, label, warn }: { rec: Recording; label: string; warn?: string }) {
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const go = (e: FormEvent<HTMLFormElement>) => {
@@ -210,6 +210,7 @@ export function Again({ rec, label }: { rec: Recording; label: string }) {
   };
   return (
     <form onSubmit={go}>
+      {warn && <p className="mb-3 max-w-[70ch] rounded-md bg-warn-soft px-3 py-2">{warn}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" kind={rec.state === "done" ? "plain" : "primary"} disabled={busy}>
           {label}
@@ -231,7 +232,17 @@ export function Again({ rec, label }: { rec: Recording; label: string }) {
 }
 
 /** `children` show below a recording that is going on in this tab. */
-export function RecordingPanel({ rec, seconds, children }: { rec: Recording; seconds: number; children?: ReactNode }) {
+export function RecordingPanel({
+  rec,
+  seconds,
+  children,
+  warn,
+}: {
+  rec: Recording;
+  seconds: number;
+  children?: ReactNode;
+  warn?: string;
+}) {
   const recorder = useRecorder();
   const [busy, start] = useTransition();
   const live = recorder.id === rec.meetingId;
@@ -269,7 +280,9 @@ export function RecordingPanel({ rec, seconds, children }: { rec: Recording; sec
         {early && seconds > 0 && "The recording ended early, but you can still use this part."}
         {!seconds && "Delete this meeting and start a new one."}
       </p>
-      {seconds > 0 && <Again rec={rec} label={rec.state === "failed" ? "Try again" : "Write the transcript"} />}
+      {seconds > 0 && (
+        <Again rec={rec} warn={warn} label={rec.state === "failed" ? "Try again" : "Write the transcript"} />
+      )}
     </Panel>
   );
 }

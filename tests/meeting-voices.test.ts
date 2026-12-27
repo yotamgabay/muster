@@ -16,3 +16,12 @@ describe("meeting voices layout", () => {
     expect(read("../src/app/meetings/[id]/voices.tsx")).not.toContain("md:grid-cols-");
   });
 });
+
+describe("the owner warning reaches both buttons that transcribe again", () => {
+  it("passes the warning to the Change menu button and to the recording panel", () => {
+    const page = read("../src/app/meetings/[id]/page.tsx");
+    expect(page).toMatch(/<Again[^>]*warn=\{warn\}/);
+    expect(page).toMatch(/<RecordingPanel[^>]*warn=\{warn\}/);
+    expect(read("../src/app/meetings/[id]/recording.tsx")).toContain("<Again rec={rec} warn={warn}");
+  });
+});

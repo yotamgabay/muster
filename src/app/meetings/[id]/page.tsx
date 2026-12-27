@@ -8,7 +8,16 @@ import { formatDay } from "@/lib/dates";
 import { getSettings, listMembers } from "@/lib/db";
 import { listModels } from "@/lib/meetings/models";
 import { RATE, soundBytes } from "@/lib/meetings/recording";
-import { getMeeting, getRecording, jobView, listLines, listPoints, listVoices, voiceName } from "@/lib/meetings/store";
+import {
+  getMeeting,
+  getRecording,
+  jobView,
+  listLines,
+  listPoints,
+  listVoices,
+  ownerWarning,
+  voiceName,
+} from "@/lib/meetings/store";
 import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { Check } from "../bar";
 import { FollowUp } from "../follow-up";
@@ -224,6 +233,7 @@ export default async function MeetingPage({ params }: Props) {
   const running = job?.state === "running";
   const people = [...new Set(names.values())];
   const rec = getRecording(m.id);
+  const warn = ownerWarning(m.id);
   const bytes = soundBytes(m.id);
   const sound = rec?.state === "done" && bytes > 0;
   const dir = dirOf([m.summary, ...points.map((p) => p.text)].join(" ") || m.title);
@@ -401,7 +411,7 @@ export default async function MeetingPage({ params }: Props) {
           <p className="mb-3 max-w-[70ch] text-dim">
             Use this when voices are mixed up. It replaces the transcript, its names and what was written from it.
           </p>
-          <Again rec={rec} label="Transcribe again" />
+          <Again rec={rec} warn={warn} label="Transcribe again" />
         </Part>
       )}
       <Deleting meetingId={m.id} sound={sound} />
@@ -429,7 +439,7 @@ export default async function MeetingPage({ params }: Props) {
       />
       <div className="grid gap-4">
         {rec && rec.state !== "done" && (
-          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE}>
+          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn}>
             <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}

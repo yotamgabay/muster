@@ -299,6 +299,111 @@ describe("following up", () => {
   });
 });
 
+describe("warning before a task's owner is lost", () => {
+  const transcript = {
+    voices: ["S1", "S2"],
+    lines: [
+      { voice: 0, at: 0, text: "first" },
+      { voice: 1, at: 5, text: "second" },
+    ],
+    seconds: 10,
+  };
+  const meeting = () => store.addMeeting({ ...about, kind: "retro" as const }, transcript);
+  const voice = (id: number, label: string) => store.listVoices(id).find((v) => v.label === label)!;
+  const member = (name: string) => {
+    const id = db.saveMember({
+      name,
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    return db.listMembers().find((m) => m.id === id)!;
+  };
+
+  it("warns about a task added by hand to an unnamed voice, and stops once the voice has a name", () => {
+    const id = meeting();
+    store.addPoint(id, "todo", "Write docs", voice(id, "S2").id);
+    const warn = store.ownerWarning(id);
+    expect(warn).toContain("1 task");
+    expect(warn).toContain("(S2)");
+    expect(warn).toContain("Who is who?");
+    store.nameVoice(voice(id, "S2").id, { name: "Noor" });
+    expect(store.ownerWarning(id)).toBe("");
+    store.deleteMeeting(id);
+  });
+  it("stops warning once a team member is given the voice", () => {
+    const id = meeting();
+    const noor = member("Noor");
+    store.addPoint(id, "todo", "Write docs", voice(id, "S2").id);
+    store.nameVoice(voice(id, "S2").id, { member: noor });
+    expect(store.ownerWarning(id)).toBe("");
+    store.deleteMeeting(id);
+    db.deleteMember(noor.id);
+  });
+  it("does not warn for a meeting with no tasks, a task with no voice, a task for a team member without a voice, an automatic task or a decision", () => {
+    const id = meeting();
+    const noor = member("Noor");
+    expect(store.ownerWarning(id)).toBe("");
+    store.addPoint(id, "todo", "Nobody");
+    store.addPoint(id, "todo", "For Noor", null, noor);
+    store.addPoint(id, "decision", "Decided", voice(id, "S2").id);
+    expect(store.ownerWarning(id)).toBe("");
+    store.finishJob("live", id, {
+      summary: "Done.",
+      missed: 0,
+      points: [{ kind: "todo", text: "Automatic", voiceId: voice(id, "S2").id, line: 2 }],
+    });
+    expect(store.ownerWarning(id)).toBe("");
+    store.deleteMeeting(id);
+    db.deleteMember(noor.id);
+  });
+  it("counts two tasks on one unnamed voice once by label, and names both voices when there are two", () => {
+    const id = meeting();
+    store.addPoint(id, "todo", "One", voice(id, "S2").id);
+    store.addPoint(id, "todo", "Two", voice(id, "S2").id);
+    const one = store.ownerWarning(id);
+    expect(one).toContain("2 tasks");
+    expect(one.split("(S2)")).toHaveLength(2);
+    expect(one).toContain("that voice");
+    expect(one).toContain("owners");
+    store.addPoint(id, "todo", "Three", voice(id, "S1").id);
+    const two = store.ownerWarning(id);
+    expect(two).toContain("3 tasks");
+    expect(two).toContain("(S1, S2)");
+    expect(two).toContain("those voices");
+    store.deleteMeeting(id);
+  });
+  it("still warns about a task that is done", () => {
+    const id = meeting();
+    store.addPoint(id, "todo", "Done already", voice(id, "S2").id);
+    store.setPointDone(store.listPoints(id)[0]!.id, true);
+    expect(store.ownerWarning(id)).toContain("1 task");
+    store.deleteMeeting(id);
+  });
+  it("ignores tasks of other meetings", () => {
+    const id = meeting();
+    const other = meeting();
+    store.addPoint(other, "todo", "Elsewhere", voice(other, "S2").id);
+    expect(store.ownerWarning(id)).toBe("");
+    expect(store.ownerWarning(other)).toContain("1 task");
+    store.deleteMeeting(id);
+    store.deleteMeeting(other);
+  });
+  it("matches what transcribing again keeps: the task loses its owner, and the warning is then empty", () => {
+    const id = meeting();
+    store.addPoint(id, "todo", "Write docs", voice(id, "S2").id);
+    expect(store.ownerWarning(id)).not.toBe("");
+    store.saveTranscript("live", id, transcript);
+    const [task] = store.listPoints(id);
+    expect(task).toMatchObject({ text: "Write docs", voiceId: null, owner: "" });
+    expect(store.ownerWarning(id)).toBe("");
+    store.deleteMeeting(id);
+  });
+});
+
 describe("the summary", () => {
   it("reads each part, keeps only sources the model could see, and frees the memory at the end", async () => {
     const id = await add(40);
