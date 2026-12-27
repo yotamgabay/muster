@@ -13,7 +13,6 @@ import { TalkButton } from "@/components/talk-button";
 import { Info, inputClass } from "@/components/ui";
 import type { View } from "@/lib/ask";
 import type { Free } from "@/lib/ask-free";
-import { rowCount } from "@/lib/ask-rows";
 import {
   ASK_EVENT,
   type Chips,
@@ -26,6 +25,7 @@ import {
   TOUR_EVENT,
   viewChoices,
 } from "@/lib/ask-panel";
+import { rowCount } from "@/lib/ask-rows";
 import { asText, followUps, summary } from "@/lib/ask-summary";
 import { panelMood } from "@/lib/monkey";
 import { type Item, paletteItems } from "@/lib/palette";

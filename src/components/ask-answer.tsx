@@ -225,7 +225,8 @@ interface Entry {
   body?: ReactNode;
 }
 
-const dateRight = (day: string | null): Entry["right"] => (day ? { text: formatDay(day), title: formatDay(day) } : null);
+const dateRight = (day: string | null): Entry["right"] =>
+  day ? { text: formatDay(day), title: formatDay(day) } : null;
 
 /** Working days in the state, whole: "3d", "<1d", and nothing when the start is unknown. */
 function daysRight(days: number | null, state: State): Entry["right"] {
@@ -339,7 +340,12 @@ function Line({ e, showInitials, byDate }: { e: Entry; showInitials: boolean; by
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       {e.state && (
-        <span role="img" aria-label={word} title={word} className={`inline-block size-2 shrink-0 rounded-full ${DOT[e.state]}`} />
+        <span
+          role="img"
+          aria-label={word}
+          title={word}
+          className={`inline-block size-2 shrink-0 rounded-full ${DOT[e.state]}`}
+        />
       )}
       {showInitials && e.memberId !== null && <Initials name={e.name} small />}
       <bdi className="min-w-0 flex-1 truncate" title={e.title}>
@@ -378,12 +384,7 @@ function EntryRow({
   }
   return (
     <li>
-      <details
-        data-row={e.key}
-        open={e.key === openId}
-        className="ask-row min-w-0"
-        style={rowStyle(place)}
-      >
+      <details data-row={e.key} open={e.key === openId} className="ask-row min-w-0" style={rowStyle(place)}>
         <summary className="flex h-8 min-w-0 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
           <Line e={e} showInitials={showInitials} byDate={byDate} />
         </summary>
@@ -516,10 +517,7 @@ function ChartBody({ bars }: { bars: Bars }) {
   return (
     <ul className="mt-3 grid gap-2">
       {bars.map((b, i) => (
-        <li
-          key={`${b.name}-${i}`}
-          className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm"
-        >
+        <li key={`${b.name}-${i}`} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
           <span className="truncate">{b.name}</span>
           {b.counts === null ? (
             <p className="text-dim">no figures</p>
@@ -640,12 +638,5 @@ export function AskAnswer({
   }
   const timeline = view === "timeline";
   const list = timeline ? byDay(entries) : entries;
-  return (
-    <EntryList
-      entries={list}
-      openId={openId}
-      showInitials={peopleIn(list) >= 2}
-      byDate={timeline}
-    />
-  );
+  return <EntryList entries={list} openId={openId} showInitials={peopleIn(list) >= 2} byDate={timeline} />;
 }

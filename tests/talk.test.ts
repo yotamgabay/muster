@@ -258,7 +258,9 @@ describe("the Hold to talk button", () => {
     );
     expect(html).toContain('aria-label="Ask Shlomi"');
     expect(html).toMatch(/<input[^>]*>.*<button[^>]*aria-label="Hold to talk"/);
-    expect(html).toMatch(/<button[^>]*aria-label="Hold to talk"[^>]*title="Hold to talk"|<button[^>]*title="Hold to talk"/);
+    expect(html).toMatch(
+      /<button[^>]*aria-label="Hold to talk"[^>]*title="Hold to talk"|<button[^>]*title="Hold to talk"/,
+    );
     expect(html.indexOf("monkey idle")).toBeLessThan(html.indexOf('aria-label="Ask Shlomi"'));
   });
 });

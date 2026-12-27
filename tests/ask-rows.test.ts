@@ -81,7 +81,12 @@ describe("work rows", () => {
         ticketItem("ORB-4", "blocked", { memberId: 2, days: 0 }),
       ]),
     );
-    expect(workRows(r, names).map((x) => x.id)).toEqual(["ticket-ORB-4", "ticket-ORB-3", "ticket-ORB-10", "ticket-ORB-2"]);
+    expect(workRows(r, names).map((x) => x.id)).toEqual([
+      "ticket-ORB-4",
+      "ticket-ORB-3",
+      "ticket-ORB-10",
+      "ticket-ORB-2",
+    ]);
   });
 });
 
@@ -161,7 +166,14 @@ describe("days in the state", () => {
     };
     const data: AnswerData = { snapshot, activity: [], meetings: [], voices: [], points: [] };
     const result = answer(
-      { who: "team", what: "tickets", period: { start: "2026-01-01", end: "2026-01-14" }, states: [], quietDays: null, view: "list" },
+      {
+        who: "team",
+        what: "tickets",
+        period: { start: "2026-01-01", end: "2026-01-14" },
+        states: [],
+        quietDays: null,
+        view: "list",
+      },
       data,
       NOW,
     );

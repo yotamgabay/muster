@@ -458,16 +458,19 @@ describe("AskAnswer without headings", () => {
   });
 
   it("shows ten rows, then 15 more; a row a follow-up names is open even past the tenth", () => {
-    const many: AskItem[] = Array.from({ length: 25 }, (_, i): AskItem => ({
-      kind: "ticket",
-      memberId: 1,
-      day: "2026-01-12",
-      key: `ORB-${i}`,
-      title: `Ticket ${i}`,
-      url: `https://jira.example/ORB-${i}`,
-      status: "In Progress",
-      state: "inProgress",
-    }));
+    const many: AskItem[] = Array.from(
+      { length: 25 },
+      (_, i): AskItem => ({
+        kind: "ticket",
+        memberId: 1,
+        day: "2026-01-12",
+        key: `ORB-${i}`,
+        title: `Ticket ${i}`,
+        url: `https://jira.example/ORB-${i}`,
+        status: "In Progress",
+        state: "inProgress",
+      }),
+    );
     const html = render(responseOf("Jira", answerOf("tickets", "list", many)), "list");
     expect((html.match(/<details/g) ?? []).length).toBe(10);
     expect(html).toContain("15 more");
@@ -485,7 +488,12 @@ describe("AskAnswer without headings", () => {
         { source: "GitHub", answer: { ...answerOf("pulls", "list", []), notes } },
       ],
     };
-    expect(notesOf(two, members.map((m) => ({ id: m.id, name: m.name })))).toHaveLength(1);
+    expect(
+      notesOf(
+        two,
+        members.map((m) => ({ id: m.id, name: m.name })),
+      ),
+    ).toHaveLength(1);
   });
 
   it("offers side by side for two people, never for the team or one person, and the chart only for team or two", () => {
