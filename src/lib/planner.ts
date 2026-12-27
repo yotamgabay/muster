@@ -289,7 +289,7 @@ function estimateAdvice(open: Issue[], sz: Sizing): Advice[] {
   ];
 }
 
-/** Estimated days to the smallest size that tends not to fit in a sprint. */
+/** Names the smallest estimate that tends not to fit in a sprint. */
 function sizeAdvice(team: Team): Advice[] {
   const sprintDays = team.teamDays.length;
   if (!sprintDays || team.sz.unit === "tickets") return [];
