@@ -181,7 +181,7 @@ export function Note({ label, children }: { label: string; children: ReactNode }
   );
 }
 /** One big figure with its name under it. */
-export function Figure({ value, label }: { value: ReactNode; label: string }) {
+export function Figure({ value, label }: { value: ReactNode; label: ReactNode }) {
   return (
     <div className="grid content-start gap-1 rounded-lg bg-sunk p-3">
       <p className="text-3xl font-medium tabular-nums">{value}</p>

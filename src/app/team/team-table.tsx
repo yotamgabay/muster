@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Bar } from "@/components/charts";
 import { Dialog } from "@/components/dialog";
 import { SourceMark } from "@/components/source";
-import { Chip, Initials, PresenceTag } from "@/components/ui";
+import { Chip, Figure, Initials, PresenceTag } from "@/components/ui";
 import { plural } from "@/lib/brief";
+import { formatDays } from "@/lib/dates";
 import type { PresenceStatus } from "@/lib/types";
 
 export type TeamRowView = {
@@ -17,6 +18,8 @@ export type TeamRowView = {
   usual: string;
   /** The usual ticket time in days: null when there are no finished tickets to show. */
   days?: number | null;
+  /** Finished tickets behind `days`, set only when under 5. */
+  few?: number | null;
   notes: number;
 };
 
@@ -171,15 +174,28 @@ export function PersonSummary({
         </section>
       )}
       {hasWork && (
-        <section>
-          <h3 className="mb-2 text-xs font-semibold text-dim">
-            Usual ticket time
-            <SourceMark from="jira" />
-          </h3>
-          <p>{row.usual}</p>
-        </section>
+        <div className="grid gap-2" title={typeof row.days === "number" ? undefined : row.usual || undefined}>
+          <Figure
+            value={typeof row.days === "number" ? formatDays(row.days) : "–"}
+            label={
+              <>
+                Usual ticket time
+                <SourceMark from="jira" />
+              </>
+            }
+          />
+          {row.few ? (
+            <p>
+              <Chip title={`Only ${row.few}, too few to judge`}>Too few</Chip>
+            </p>
+          ) : null}
+        </div>
       )}
-      <p className="text-sm text-dim">{row.notes ? `${plural(row.notes, "note")} for 1:1` : "No notes for 1:1"}</p>
+      {row.notes > 0 && (
+        <p className="text-sm">
+          <Chip>{plural(row.notes, "note")} for 1:1</Chip>
+        </p>
+      )}
       <Link href={`/people/${row.id}`} className="font-medium underline underline-offset-2">
         Open their page
       </Link>
