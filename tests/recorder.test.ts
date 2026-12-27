@@ -89,7 +89,9 @@ describe("recorder", () => {
     worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
     await pause(true);
 
-    await stop();
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
 
     const sent = fetchMock.mock.calls.reduce((total, [, init]) => total + (init?.body as Blob).size, 0);
     expect(sent).toBe(8256);
@@ -99,9 +101,12 @@ describe("recorder", () => {
     lastBlock = new Int16Array(0);
     await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
     worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
+    await vi.advanceTimersByTimeAsync(1000); // the full block is sent, so an empty one would go by itself
     await pause(true);
 
-    await stop();
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(actions.startTranscript).toHaveBeenCalledWith(1, 3);
