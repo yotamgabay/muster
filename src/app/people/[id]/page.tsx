@@ -340,10 +340,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
             </Panel>
             <Panel
               title={
-                <>
+                <span className="whitespace-nowrap">
                   In progress now
                   <SourceMark from="jira" />
-                </>
+                </span>
               }
             >
               {me.inProgress.length ? (

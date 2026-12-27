@@ -11,24 +11,28 @@ const GITHUB =
 function Mark({ name, d, evenodd = false }: { name: "Jira" | "GitHub"; d: string; evenodd?: boolean }) {
   const label = `From ${name}`;
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox="0 0 16 16"
-      className="ms-1 inline-block size-3 shrink-0 fill-current align-[-1px] text-dim"
-    >
-      <title>{label}</title>
-      <path fillRule={evenodd ? "evenodd" : undefined} d={d} />
-    </svg>
+    <>
+      {"\u2060"}
+      <svg
+        role="img"
+        aria-label={label}
+        viewBox="0 0 16 16"
+        className="ms-1 inline-block size-3 shrink-0 fill-current align-[-1px] text-dim"
+      >
+        <title>{label}</title>
+        <path fillRule={evenodd ? "evenodd" : undefined} d={d} />
+      </svg>
+    </>
   );
 }
 
 /** A small mark that says which system a figure or item comes from. */
 export function SourceMark({ from }: { from: From }) {
+  // A browser may break before any icon even after a word joiner, so the marks are kept in one no-wrap span.
   return (
-    <>
+    <span className="whitespace-nowrap">
       {(from === "jira" || from === "both") && <Mark name="Jira" d={JIRA} evenodd />}
       {(from === "github" || from === "both") && <Mark name="GitHub" d={GITHUB} />}
-    </>
+    </span>
   );
 }

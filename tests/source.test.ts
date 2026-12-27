@@ -110,6 +110,13 @@ it("draws one mark per source, with a matching label and title", () => {
   expect(githubMarks(both)).toBe(1);
 });
 
+it("joins every mark to the word before it with a word joiner, so a line break cannot strand it", () => {
+  for (const from of ["jira", "github", "both"] as const) {
+    const html = renderToStaticMarkup(createElement(SourceMark, { from }));
+    expect(count(html, "\u2060<svg")).toBe(count(html, "<svg"));
+  }
+});
+
 it("takes review figures from GitHub only when there are pull requests", () => {
   const pull = { number: 1 } as unknown as PullRequest;
   expect(reviewFrom([])).toBe("jira");
@@ -180,7 +187,7 @@ it("says the review note comes from Jira statuses when there are no pull request
 
 it("puts no space between a panel title and its source mark", () => {
   const both = renderToStaticMarkup(createElement(Trends, { points: [], name: "Team", review: "both" }));
-  expect(both).not.toMatch(/\s<svg role="img" aria-label="From /);
+  expect(both).not.toMatch(/\s(<span class="whitespace-nowrap">)?\u2060?<svg role="img" aria-label="From /);
 });
 
 it("carries a source on each conversation starter, and none on the vacation prompt", () => {
