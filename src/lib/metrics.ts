@@ -162,6 +162,12 @@ export function sizing(s: Pick<Snapshot, "issues" | "settings">): Sizing {
   return out;
 }
 
+/** The same data with story points removed, so sizing counts estimated days or tickets. */
+export const withoutPoints = (s: Snapshot): Snapshot => ({
+  ...s,
+  issues: s.issues.map((i) => ({ ...i, points: null })),
+});
+
 const rounded = (n: number) => Math.round(n * 10) / 10;
 /** A size in words that match its unit: "1 point", "2.5 estimated days", "3 tickets". */
 export function amount(n: number, unit: Unit): string {

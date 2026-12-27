@@ -6,7 +6,7 @@ import { TimeSpent } from "@/app/planner/time-spent";
 import { Burndown, LoadBar, WeeklyTrend } from "@/components/charts";
 import { burndown, sprintWords } from "@/lib/brief";
 import { readEstimate } from "@/lib/estimate";
-import { amount, sizing, statusDays } from "@/lib/metrics";
+import { amount, sizing, statusDays, withoutPoints } from "@/lib/metrics";
 import { loadFacts, loadWords, planSprint } from "@/lib/planner";
 import type { Issue, MemberPlan, Snapshot, SprintPlan, Transition } from "@/lib/types";
 import type { JiraConfig } from "../src/lib/sync/jira";
@@ -404,5 +404,85 @@ describe("wording without points", () => {
     };
     expect(sprintWords("S1", sprint, 0, "days").left).toBe("3 estimated days left and no working days to go.");
     expect(sprintWords("S1", sprint, 0).left).toBe("3 points left and no working days to go.");
+  });
+});
+
+describe("Today's sprint card with stray story points", () => {
+  const now = new Date(at(19, 12));
+  const sprint = {
+    id: 7,
+    name: "S7",
+    state: "active" as const,
+    startAt: at(19, 9),
+    endAt: at(23, 18),
+    completedAt: null,
+    clean: null,
+  };
+  const finished = Array.from({ length: 6 }, (_, i) =>
+    issue(`D-${i}`, { status: "Done", statusCategory: "done", resolvedAt: at(6 + i, 12), points: 8 }),
+  );
+  const done = issue("T-1", { sprintId: 7, status: "Done", statusCategory: "done", resolvedAt: at(19, 10), points: 8 });
+  const open = [issue("T-2", { sprintId: 7, points: 8 }), issue("T-3", { sprintId: 7, points: 8 })];
+  const moves = [
+    ...finished.flatMap((i, n) => [
+      move(i.key, at(5, 10), "To Do", "In Progress"),
+      move(i.key, at(6 + n, 12), "In Progress", "Done"),
+    ]),
+    move("T-1", at(18, 10), "To Do", "In Progress"),
+    move("T-1", at(19, 10), "In Progress", "Done"),
+  ];
+  const s = snap({ issues: [...finished, done, ...open], transitions: moves, sprints: [sprint] });
+
+  it("counts tickets, not points, when no estimate field is picked", () => {
+    expect(sizing(withoutPoints(s)).unit).toBe("tickets");
+  });
+
+  it("burns down tickets: the total is the ticket count and drops by 1 per finished ticket", () => {
+    const burn = burndown(withoutPoints(s), sprint, now);
+    expect(burn?.total).toBe(3);
+    expect(burn?.actual[0]).toBe(3);
+    expect(burn?.actual[1]).toBe(2);
+    expect(burndown(s, sprint, now)?.total).toBe(24);
+  });
+
+  it("plans the open tickets as the load", () => {
+    const plan = planSprint(withoutPoints(s), { start: d(19), end: d(23), sprintId: 7 }, now);
+    expect(plan.assigned + plan.unassigned).toBe(2);
+  });
+
+  it("words and draws the card with no points", () => {
+    const counted = withoutPoints(s);
+    const unit = sizing(counted).unit;
+    const plan = planSprint(counted, { start: d(19), end: d(23), sprintId: 7 }, now);
+    const load = plan.assigned + plan.unassigned;
+    const burn = burndown(counted, sprint, now);
+    const text = [
+      sprintWords("S7", plan, 3, unit).left,
+      renderToStaticMarkup(createElement(LoadBar, { load, likely: plan.likely, high: plan.high, over: false, unit })),
+      renderToStaticMarkup(
+        createElement(Burndown, {
+          total: burn?.total ?? 0,
+          ideal: burn?.ideal ?? [],
+          actual: burn?.actual ?? [],
+          carry: null,
+          unit,
+        }),
+      ).replace(/ points="[^"]*"/g, ""),
+    ].join("\n");
+    expect(sprintWords("S7", plan, 3, unit).left).toContain("2 tickets left");
+    expect(text).not.toMatch(/\bpoints?\b/i);
+  });
+
+  it("keeps estimated days when a field is picked and estimates exist", () => {
+    const est = snap({
+      issues: [issue("E-1", { estimate: 2, points: 8 })],
+      settings: { ...snap().settings, estimateField: { id: "customfield_9", name: "Estimate" } },
+    });
+    expect(sizing(withoutPoints(est)).unit).toBe("days");
+  });
+
+  it("does not change the snapshot it is given", () => {
+    withoutPoints(s);
+    expect(s.issues[0]?.points).toBe(8);
   });
 });
