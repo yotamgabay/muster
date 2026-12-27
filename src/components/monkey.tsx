@@ -145,7 +145,7 @@ export function MonkeyProvider({
     let live = true;
     const load = () => {
       if (document.hidden) return;
-      fetch("/api/headsup", { cache: "no-store" })
+      fetch(`/api/headsup?page=${encodeURIComponent(path)}`, { cache: "no-store" })
         .then((r) => (r.ok ? (r.json() as Promise<{ recording?: unknown; items?: unknown }>) : null))
         .then((data) => {
           if (!live || !data || !Array.isArray(data.items)) return;

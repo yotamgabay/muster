@@ -122,7 +122,6 @@ const item = (id: string, over: Partial<HeadsUp> = {}): HeadsUp => ({
   ...over,
 });
 const D1 = day(5);
-const D2 = day(6);
 
 describe("thresholds of the rules", () => {
   const reviews = (now: string) =>
