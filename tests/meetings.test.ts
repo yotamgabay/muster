@@ -629,6 +629,26 @@ describe("the summary", () => {
       ["Invented", null, null],
     ]);
   });
+  it("keeps every part's problem in the final request of a long local meeting", async () => {
+    const id = await add(80);
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return FINAL;
+      const n = a.text.match(/^\[(\d+)\]/)?.[1];
+      return JSON.stringify({
+        notes: "n".repeat(2000),
+        decisions: [],
+        todos: [],
+        problems: [{ text: `Problem ${n} `.padEnd(300, "x"), line: Number(n) }],
+      });
+    };
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    const starts = asked.filter((a) => !a.text.startsWith("Notes:")).map((a) => a.text.match(/^\[(\d+)\]/)?.[1]);
+    expect(starts).toHaveLength(5);
+    const final = asked.find((a) => a.text.startsWith("Notes:"))?.text ?? "";
+    for (const n of starts) expect(final).toContain(`Problem ${n} `);
+    expect(final.length).toBeLessThanOrEqual(7000);
+  });
   it("replaces its own points only: ticked and added ones stay", async () => {
     const id = await add();
     await actions.createPoint(id, "todo", "Mine", null, null, "live");
