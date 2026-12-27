@@ -134,7 +134,7 @@ async function liteJson<T>(res: Response, url: string, net: Net): Promise<T> {
 /**
  * Fetches JSON with a timeout, retrying 429, 5xx, rate-limit 403 and network failures a few times.
  * A secondary-limit 403 (named only in its body, with no retry-after) is not retried: GitHub asks for a minute or more.
- * A LiteLLM request that timed out is not retried either: a server that stops answering would hold the caller for every try.
+ * A request that timed out is not retried either: a server that stops answering would hold the caller for every try.
  * `what` names the thing being read, for error messages. `tries` caps the attempts (default 4).
  * LiteLLM errors say the address, the status, the server's text and what to try; redirects are reported, never followed.
  */
@@ -168,7 +168,7 @@ export async function request<T>(
         throw lite
           ? liteError("Could not reach LiteLLM.", { address: url, status: NO_STATUS, tip: net.hints.certificate })
           : new SyncError(net.hints.certificate);
-      const timedOut = lite && (e as { name?: unknown } | null)?.name === "TimeoutError";
+      const timedOut = (e as { name?: unknown } | null)?.name === "TimeoutError";
       if (timedOut || attempt >= tries) {
         if (timedOut && url.endsWith("/chat/completions"))
           throw liteError("The model took too long to answer.", {

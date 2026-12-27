@@ -35,9 +35,9 @@ export function ghFetch(host: string): Net["fetch"] {
         child.stderr.destroy();
         reject(error);
       };
-      // Plain errors are retried by request(); SyncErrors are final.
-      const timer = setTimeout(() => stop(new Error("timeout")), 30_000);
-      init.signal?.addEventListener("abort", () => stop(new Error("timeout")), { once: true });
+      // Plain errors are retried by request(); a timeout and SyncErrors are final.
+      const timer = setTimeout(() => stop(new DOMException("timeout", "TimeoutError")), 30_000);
+      init.signal?.addEventListener("abort", () => stop(new DOMException("timeout", "TimeoutError")), { once: true });
       child.on("error", (e: NodeJS.ErrnoException) =>
         stop(
           e.code === "ENOENT"
