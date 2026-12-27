@@ -170,6 +170,27 @@ describe("planSprint", () => {
     const away = p.advice.find((x) => x.title === "Several people are away for much of the sprint");
     expect(away!.detail).toBe("Ana and Bo are each out for much of it. Plan handovers early.");
   });
+  it("names every ticket without an estimate, with no cap", () => {
+    const extra = [1, 2, 3, 4, 5, 6, 7].map((n) => todo(`S-${n}`, "j1", null));
+    const s = snap(
+      [member(1, "Ana"), member(2, "Bo")],
+      [
+        ...extra,
+        todo("S-8", "j1", 3),
+        issue("S-9", { sprintId: 7, points: null }),
+        issue("S-10", { sprintId: 8, points: null, status: "To Do", statusCategory: "todo" }),
+      ],
+    );
+    const p = planSprint(s, range, now);
+    const est = p.advice.find((x) => x.title === "7 sprint tickets have no estimate");
+    expect(est!.detail).toBe("S-1, S-2, S-3, S-4, S-5, S-6 and S-7 are not counted in the load above.");
+  });
+  it("names a single ticket without an estimate", () => {
+    const s = snap([member(1, "Ana"), member(2, "Bo")], [todo("S-1", "j1", null)]);
+    const p = planSprint(s, range, now);
+    const est = p.advice.find((x) => x.title === "1 sprint ticket has no estimate");
+    expect(est!.detail).toBe("S-1 is not counted in the load above.");
+  });
 });
 
 describe("overdue advice", () => {

@@ -239,7 +239,7 @@ function estimateAdvice(open: Issue[]): Advice[] {
   const missing = open.filter((i) => i.points === null);
   if (!missing.length) return [];
   const one = missing.length === 1;
-  const keys = `${list(missing.slice(0, 4).map((i) => i.key))}${missing.length > 4 ? " and others" : ""}`;
+  const keys = list(missing.map((i) => i.key));
   return [
     {
       tone: "warn",
