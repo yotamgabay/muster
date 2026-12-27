@@ -245,7 +245,11 @@ export default async function MeetingPage({ params }: Props) {
   const sound = rec?.state === "done" && bytes > 0;
   const dir = dirOf([m.summary, ...points.map((p) => p.text)].join(" ") || m.title);
 
-  const naming = (
+  const writing = rec?.state === "working";
+  // While the transcript is written again its voices are replaced, so a name typed now would be lost.
+  const naming = writing ? (
+    <p className="text-dim">The transcript is being written. Name the voices when it is done.</p>
+  ) : (
     <Voices
       voices={voices.map((v) => ({
         id: v.id,
@@ -259,7 +263,6 @@ export default async function MeetingPage({ params }: Props) {
       from={from}
     />
   );
-  const writing = rec?.state === "working";
   const writer =
     writing && !running ? (
       <p className="text-dim">The transcript is being written. You can get the summary when it is done.</p>

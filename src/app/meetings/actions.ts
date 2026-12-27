@@ -145,6 +145,7 @@ export async function removeMeeting(id: unknown, from: unknown): Promise<Result>
 export async function setVoice(voiceId: unknown, memberId: unknown, name: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
   if (!isId(voiceId)) return fail("That voice no longer exists.");
+  if (store.writingVoice(voiceId)) return fail("The transcript is being written. Name the voices when it is done.");
   if (memberId === null) {
     if (typeof name !== "string" || name.trim().length > 80) return fail("Use a name of up to 80 characters.");
     return store.nameVoice(voiceId, { name: name.trim() }) ? done() : fail("That voice no longer exists.");
