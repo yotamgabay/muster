@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { CopyButton } from "@/app/standup/copy";
 import { AskAnswer, notesOf } from "@/components/ask-answer";
@@ -172,11 +172,30 @@ function ViewIcon({ view }: { view: View }) {
 }
 
 /**
+ * The window-level Escape for an open chip menu: it closes the menu and takes the key, so the dialog does not
+ * see it. Wherever focus is.
+ */
+export function menuEscape(menu: { open: boolean } | null, close: () => void) {
+  return (e: Event) => {
+    if ((e as globalThis.KeyboardEvent).key !== "Escape" || !menu?.open) return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  };
+}
+
+/**
  * A chip: its value as a small pill that opens its choices in a menu. A press outside, or Escape, closes only the
  * menu: the press does not reach the dialog, and Escape does not close the dialog.
  */
 function ChipMenu({ value, children }: { value: string; children: (close: () => void) => ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
+  // Closing hides the menu's button that had focus, so focus goes back to the chip itself.
+  const close = useCallback(() => {
+    if (!ref.current) return;
+    ref.current.open = false;
+    ref.current.querySelector("summary")?.focus();
+  }, []);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const d = ref.current;
@@ -187,20 +206,13 @@ function ChipMenu({ value, children }: { value: string; children: (close: () => 
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, []);
-  // Closing hides the menu's button that had focus, so focus goes back to the chip itself.
-  const close = () => {
-    if (!ref.current) return;
-    ref.current.open = false;
-    ref.current.querySelector("summary")?.focus();
-  };
-  const onKey = (e: KeyboardEvent<HTMLDetailsElement>) => {
-    if (e.key !== "Escape" || !ref.current?.open) return;
-    e.preventDefault();
-    e.stopPropagation();
-    close();
-  };
+  useEffect(() => {
+    const onKey = menuEscape(ref.current, close);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [close]);
   return (
-    <details ref={ref} onKeyDown={onKey} className="relative">
+    <details ref={ref} className="relative">
       <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full border border-line bg-panel px-3 text-sm hover:border-ink [&::-webkit-details-marker]:hidden">
         {value}
       </summary>
