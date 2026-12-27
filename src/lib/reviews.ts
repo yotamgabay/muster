@@ -200,7 +200,9 @@ function addHours(s: Snapshot, item: Item, hours: ReviewFigures["hours"], member
 
   const events: Event[] = [
     ...a.requests.map((r) => ({ at: ms(r.at), type: "request" as const })),
-    ...a.reviews.filter((r) => loginKey(r.author) !== key).map((r) => ({ at: ms(r.at), type: r.state })),
+    ...a.reviews
+      .filter((r) => loginKey(r.author) !== key && ms(r.at) >= from)
+      .map((r) => ({ at: ms(r.at), type: r.state })),
     ...a.commits.map((c) => ({ at: ms(c.at), type: "commit" as const })),
     ...a.comments.filter((c) => loginKey(c.author) === key).map((c) => ({ at: ms(c.at), type: "comment" as const })),
   ].sort((x, y) => x.at - y.at);
