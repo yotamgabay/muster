@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { type ComponentProps, type FormEvent, type ReactNode, useState, useTransition } from "react";
+import { type ComponentProps, type FormEvent, type ReactNode, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui";
 import type { Result } from "./actions";
 
@@ -17,9 +17,13 @@ export function useAction() {
   const [waiting, setWaiting] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [which, setWhich] = useState("");
+  // Each action takes a number. Only the newest may show its answer, so an old check that answers late changes nothing.
+  const latest = useRef(0);
   const run = (name: string, action: () => Promise<Result>, after?: (r: Result) => void) => {
+    const mine = ++latest.current;
     setWhich(name);
     setResult(null);
+    setWaiting("");
     start(async () => {
       let r: Result;
       try {
@@ -27,11 +31,12 @@ export function useAction() {
       } catch {
         r = { ok: false, message: FAILED };
       }
-      setResult(r);
+      if (mine === latest.current) setResult(r);
       after?.(r);
     });
   };
   const runSync = async (name: string, action: () => Promise<Result>) => {
+    const mine = ++latest.current;
     setWhich(name);
     setResult(null);
     setWaiting(name);
@@ -41,8 +46,10 @@ export function useAction() {
     } catch {
       r = { ok: false, message: FAILED };
     }
-    setResult(r);
-    setWaiting("");
+    if (mine === latest.current) {
+      setResult(r);
+      setWaiting("");
+    }
     // The times on Today and the data behind them changed.
     router.refresh();
     return r;
@@ -130,10 +137,10 @@ export function SaveForm({
   return (
     <form onSubmit={submit} className={className} noValidate>
       {children}
-      <Button type="submit" kind="primary" disabled={busy("save") || busy("check")} className="mt-4">
-        {busy("save") ? "Saving…" : busy("check") ? "Checking…" : label}
+      <Button type="submit" kind="primary" disabled={busy("save")} className="mt-4">
+        {busy("save") ? "Saving…" : label}
       </Button>
-      <Status result={result} />
+      <Status result={busy("check") ? { ok: true, message: "Saved. Checking the server…" } : result} />
     </form>
   );
 }
