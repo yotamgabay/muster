@@ -27,7 +27,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { VoicePrint, WordsModel } from "../lib/types.ts";
-import { cluster, type Local, type Turn, tell, windows } from "./voices.ts";
+import { cluster, type Local, smooth, type Turn, tell, windows } from "./voices.ts";
 
 const RATE = 16_000;
 const HOST = "https://huggingface.co";
@@ -564,7 +564,7 @@ export function whoAt(turns: Turn[], at: number, near = 1.5): number {
 const PARAGRAPH = 500;
 /** Runs of words by one voice. A run also ends at a pause or when it gets long, so every piece of text has a useful time. */
 export function weave(words: Word[], turns: Turn[], pause = 1.5): Spoken[] {
-  const sorted = turns.toSorted((a, b) => a.start - b.start);
+  const sorted = smooth(turns);
   const out: Spoken[] = [];
   for (const w of words) {
     const last = out.at(-1);

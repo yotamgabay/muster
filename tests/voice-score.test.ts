@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseRttm, score, smooth } from "../scripts/voice-score.ts";
+import { parseRttm, score } from "../scripts/voice-score.ts";
+import { smooth } from "../src/worker/voices.ts";
 
 const A = { start: 0, end: 10, speaker: "A" };
 const B = { start: 10, end: 20, speaker: "B" };
@@ -76,11 +77,11 @@ describe("smoothing", () => {
       ]),
     ).toEqual([{ start: 0, end: 10, speaker: 0 }]);
   });
-  it("keeps a change from A to B to C", () => {
+  it("keeps a short turn between two different speakers", () => {
     const abc = [
       { start: 0, end: 5, speaker: 0 },
-      { start: 5, end: 10, speaker: 1 },
-      { start: 10, end: 15, speaker: 2 },
+      { start: 5, end: 5.4, speaker: 1 },
+      { start: 5.4, end: 10, speaker: 2 },
     ];
     expect(smooth(abc)).toEqual(abc);
   });
