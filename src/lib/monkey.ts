@@ -71,8 +71,7 @@ export const monkeyCookie = (muted: boolean): string =>
 export function readSeen(cookieHeader: string): TipKey[] {
   return (readCookie(cookieHeader, SEEN_COOKIE) ?? "").split(".").filter(isTipKey);
 }
-export const seenCookie = (keys: TipKey[]): string =>
-  `${SEEN_COOKIE}=${[...new Set(keys)].join(".")}; ${COOKIE_ATTRS}`;
+export const seenCookie = (keys: TipKey[]): string => `${SEEN_COOKIE}=${[...new Set(keys)].join(".")}; ${COOKIE_ATTRS}`;
 
 /** The id of the sprint already cheered for. Missing or junk reads as none. */
 export function readCheered(cookieHeader: string): number | null {

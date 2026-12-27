@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Monkey, MonkeyArt, MonkeyBubble, MonkeyProvider, MonkeySwitch } from "@/components/monkey";
 import { PageHead } from "@/components/ui";
 import {
-  cheerFor,
   cheeredCookie,
+  cheerFor,
   isMuted,
   MONKEY_SVG,
   MOVE_MS,
@@ -282,9 +282,10 @@ describe("cheerFor", () => {
   });
 
   it("cheers the latest closed sprint when it was clean", () => {
-    expect(
-      cheerFor([sprint(1, "2026-01-10T00:00:00Z", true), sprint(2, "2026-01-20T00:00:00Z", true)], NOW),
-    ).toEqual({ id: 2, name: "Sprint 2" });
+    expect(cheerFor([sprint(1, "2026-01-10T00:00:00Z", true), sprint(2, "2026-01-20T00:00:00Z", true)], NOW)).toEqual({
+      id: 2,
+      name: "Sprint 2",
+    });
   });
 
   it("does not fall back to an older clean sprint when the latest is not clean", () => {
@@ -314,7 +315,9 @@ describe("the bubble and the tips", () => {
     .join("\n");
 
   it("has the text and the button, and never takes focus", () => {
-    const html = renderToStaticMarkup(createElement(MonkeyBubble, { text: "Hello there", button: "Got it", onClose: () => {} }));
+    const html = renderToStaticMarkup(
+      createElement(MonkeyBubble, { text: "Hello there", button: "Got it", onClose: () => {} }),
+    );
     expect(html).toContain("Hello there");
     expect(html).toContain("<button");
     expect(html).toContain("Got it");

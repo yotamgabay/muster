@@ -84,7 +84,9 @@ export function MonkeyProvider({
   };
 
   return (
-    <MonkeyContext.Provider value={{ muted, setMuted, mood, setMood, moving, cheer }}>{children}</MonkeyContext.Provider>
+    <MonkeyContext.Provider value={{ muted, setMuted, mood, setMood, moving, cheer }}>
+      {children}
+    </MonkeyContext.Provider>
   );
 }
 
@@ -131,9 +133,7 @@ export function Monkey() {
     if (!shown) return;
     const { bubble, target } = shown;
     writeCookie(
-      bubble.kind === "cheer"
-        ? cheeredCookie(bubble.id)
-        : seenCookie([...readSeen(document.cookie), bubble.key]),
+      bubble.kind === "cheer" ? cheeredCookie(bubble.id) : seenCookie([...readSeen(document.cookie), bubble.key]),
     );
     setMood(bubble.kind === "cheer" ? "party" : "point");
     target?.setAttribute("data-tip-on", "");
@@ -227,11 +227,7 @@ export function MonkeyBubble({ text, button, onClose }: { text: ReactNode; butto
       className="absolute right-0 top-full z-20 w-64 max-w-[calc(100vw-2rem)] rounded-[10px] bg-ink text-panel p-3 text-sm"
     >
       <p>{text}</p>
-      <button
-        type="button"
-        onClick={onClose}
-        className="mt-2 rounded-md bg-panel px-3 py-1 font-medium text-ink"
-      >
+      <button type="button" onClick={onClose} className="mt-2 rounded-md bg-panel px-3 py-1 font-medium text-ink">
         {button}
       </button>
     </div>

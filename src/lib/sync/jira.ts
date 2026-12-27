@@ -53,7 +53,14 @@ export interface RawIssue {
 }
 export interface RawHistory {
   created?: string | number;
-  items?: { field?: string; fieldId?: string; fromString?: unknown; toString?: unknown; from?: unknown; to?: unknown }[];
+  items?: {
+    field?: string;
+    fieldId?: string;
+    fromString?: unknown;
+    toString?: unknown;
+    from?: unknown;
+    to?: unknown;
+  }[];
 }
 export interface Fields {
   points: string[];
