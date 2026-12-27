@@ -239,6 +239,11 @@ describe("stage E source", () => {
     expect(read("../src/app/flow/page.tsx")).not.toContain("<Fold");
   });
 
+  it("says Jira times a ticket with no linked pull request on the delivery page", () => {
+    const page = read("../src/app/flow/page.tsx").replace(/\s+/g, " ");
+    expect(page).toContain("For a ticket with no linked pull request, Jira times both");
+  });
+
   it("shows initials beside each person in standup, planner and delivery times", () => {
     for (const path of ["../src/app/standup/page.tsx", "../src/app/planner/page.tsx", "../src/app/flow/page.tsx"]) {
       expect(read(path)).toContain("<Initials");
