@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Issue } from "@/lib/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
@@ -71,6 +72,50 @@ describe("person page: Today line", () => {
     const html = await render();
     expect(html).toContain("Today:");
     expect(html).toContain("Office");
+    vi.useRealTimers();
+  });
+});
+
+describe("person page: blocked time", () => {
+  const at = (d: number, h = 9) => new Date(2026, 0, d, h).toISOString();
+  const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
+    key,
+    summary: "Thing",
+    type: "Story",
+    status: "In Progress",
+    statusCategory: "doing",
+    assigneeId: "j1",
+    points: 1,
+    createdAt: at(1),
+    resolvedAt: null,
+    sprintId: null,
+    url: "",
+    ...over,
+  });
+
+  it("shows blocked working days, and no days so far, on a blocked ticket", async () => {
+    db.saveMember({
+      id: ana,
+      name: "Ana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: "j1",
+      githubLogin: null,
+      active: true,
+    });
+    db.saveJira({
+      issues: [issue("A-1", { status: "Blocked" }), issue("A-2")],
+      transitions: [{ issueKey: "A-1", at: at(6), from: "In Progress", to: "Blocked" }],
+      sprints: [],
+      users: [],
+    });
+    db.setPresence([{ memberId: ana, day: "2026-01-07" }], "vacation");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 0, 8, 10));
+    const html = await render();
+    expect(html).toContain("Blocked for 2 days");
+    expect(html.split("so far").length - 1).toBe(1);
     vi.useRealTimers();
   });
 });
