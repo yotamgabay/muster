@@ -36,6 +36,7 @@ export function MonkeyProvider({ muted: initial, children }: PropsWithChildren<{
 
   // Renews the cookie of a muted monkey, and picks up a mute or wake made in another tab.
   useEffect(() => {
+    // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing from some current browsers
     if (initial) document.cookie = monkeyCookie(true);
     const onVisible = () => {
       if (!document.hidden) setMutedState(readMuted(document.cookie));

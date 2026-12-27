@@ -60,7 +60,10 @@ describe("the monkey CSS", () => {
   const keyframesAt = section.indexOf("@keyframes monkey-breathe");
   const still = section.slice(0, mediaAt);
   const gated = section.slice(mediaAt, keyframesAt);
-  const rules = [...gated.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim(), body: m[2] }));
+  const rules = [...gated.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+    selector: (m[1] ?? "").trim(),
+    body: m[2] ?? "",
+  }));
   const animated = rules.filter((r) => /animation/.test(r.body));
 
   it("has the reduced-motion gate and keeps every animation inside it", () => {
@@ -152,9 +155,9 @@ describe("startMoving", () => {
 
 describe("the mute cookie", () => {
   it("round-trips muted and awake", () => {
-    expect(readMuted(monkeyCookie(true).split(";")[0])).toBe(true);
-    expect(readMuted(monkeyCookie(false).split(";")[0])).toBe(false);
-    expect(readMuted(`muster_theme=dark; ${monkeyCookie(true).split(";")[0]}`)).toBe(true);
+    expect(readMuted(monkeyCookie(true))).toBe(true);
+    expect(readMuted(monkeyCookie(false))).toBe(false);
+    expect(readMuted(`muster_theme=dark; ${monkeyCookie(true)}`)).toBe(true);
   });
 
   it("counts a missing or unknown value as awake", () => {
