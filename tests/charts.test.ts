@@ -126,6 +126,12 @@ it("keeps the cycle chart text as it was", () => {
     expect(t.cycleSr).toEqual([`${prefix}2.0 days median cycle, 9 finished`]);
   }
   const empty = texts({ issues: 0, points: 0, medianCycle: null }, "tickets");
-  expect(empty.cycleTitle).toEqual([`${prefix}no finished work, 0 finished`]);
-  expect(empty.cycleSr).toEqual([`${prefix}no finished work, 0 finished`]);
+  expect(empty.cycleTitle).toEqual([`${prefix}no finished work`]);
+  expect(empty.cycleSr).toEqual([`${prefix}no finished work`]);
+});
+
+it("says finished tickets have no cycle time when none of them has one", () => {
+  const t = texts({ issues: 3, points: 3, medianCycle: null }, "tickets");
+  expect(t.cycleTitle).toEqual([`${prefix}no cycle time for the 3 finished`]);
+  expect(t.cycleSr).toEqual([`${prefix}no cycle time for the 3 finished`]);
 });
