@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Troop</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f5fa;
+        --fg: #1d1a26;
+        --dim: #6b6578;
+        --accent: #6f4fd0;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #15131b;
+          --fg: #ece9f4;
+          --dim: #9b96aa;
+          --accent: #9c84f0;
+        }
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 500 15px system-ui, sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: 0.02em;
+      }
+      .spinner {
+        width: 28px;
+        height: 28px;
+        border: 3px solid color-mix(in srgb, var(--fg) 15%, transparent);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      #problem {
+        max-width: 80%;
+        min-height: 1.4em;
+        margin: 0;
+        color: var(--dim);
+        text-align: center;
+      }
+      body:has(#problem:not(:empty)) .spinner {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Troop</h1>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="problem"></p>
+  </body>
+</html>

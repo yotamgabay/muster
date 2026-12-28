@@ -1,0 +1,80 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { treeTotal } from "../desktop/measure.mjs";
+
+const root = join(__dirname, "..");
+const read = (path: string) => readFileSync(join(root, path), "utf8");
+
+describe("desktop measure", () => {
+  it("sums the root and its descendants, and ignores unrelated processes", () => {
+    const rows = [
+      { pid: 1, ppid: 0, bytes: 10 },
+      { pid: 2, ppid: 1, bytes: 20 },
+      { pid: 3, ppid: 2, bytes: 30 },
+      { pid: 4, ppid: 9, bytes: 1000 },
+    ];
+    expect(treeTotal(rows, 1)).toBe(60);
+  });
+
+  it("returns 0 for no rows or a pid that is not listed", () => {
+    expect(treeTotal([], 1)).toBe(0);
+    expect(treeTotal([{ pid: 1, ppid: 0, bytes: 10 }], 42)).toBe(0);
+  });
+
+  it("ends on a cycle and counts each process once", () => {
+    const rows = [
+      { pid: 1, ppid: 2, bytes: 5 },
+      { pid: 2, ppid: 1, bytes: 7 },
+    ];
+    expect(treeTotal(rows, 1)).toBe(12);
+  });
+});
+
+describe("desktop shell", () => {
+  it("has a valid Tauri config that names Troop and a splash that exists", () => {
+    const config = JSON.parse(read("desktop/src-tauri/tauri.conf.json"));
+    expect(config.productName).toBe("Troop");
+    expect(config.app.windows).toEqual([]);
+    expect(existsSync(join(root, "desktop/src-tauri", config.build.frontendDist, "index.html"))).toBe(true);
+  });
+
+  it("has no capabilities folder: the webview gets no IPC", () => {
+    expect(existsSync(join(root, "desktop/src-tauri/capabilities"))).toBe(false);
+  });
+
+  it("starts the existing launcher, hides instead of quitting, and kills the tree on quit", () => {
+    const main = read("desktop/src-tauri/src/main.rs");
+    for (const text of ["launcher.mjs", "prevent_close", "set_enable_media_stream", "--hidden", "taskkill"]) {
+      expect(main).toContain(text);
+    }
+    expect(main).not.toContain("0.0.0.0");
+  });
+});
+
+describe("desktop release job", () => {
+  const workflow = read(".github/workflows/release.yml");
+
+  it("leaves publish after build, and runs the desktop job after publish without blocking the release", () => {
+    const publish = workflow.split("\n  publish:")[1]?.split("\n  desktop:")[0] ?? "";
+    expect(publish).toContain("needs: build");
+    const desktop = workflow.split("\n  desktop:")[1] ?? "";
+    expect(desktop).toContain("needs: publish");
+    expect(desktop).toContain("continue-on-error: true");
+  });
+
+  it("uploads a .sha256 beside each desktop program", () => {
+    const desktop = workflow.split("\n  desktop:")[1] ?? "";
+    expect(desktop).toContain("program: troop-linux-x64");
+    expect(desktop).toContain("program: troop-win-x64.exe");
+    expect(desktop).toContain('sha256sum "$PROGRAM" > "$PROGRAM.sha256"');
+    expect(desktop).toContain('gh release upload "$BUILD" "$PROGRAM" "$PROGRAM.sha256" --clobber');
+  });
+
+  it("keeps the generated icons and build output out of git", () => {
+    const ignore = read(".gitignore");
+    for (const folder of ["desktop/src-tauri/target", "desktop/src-tauri/icons", "desktop/src-tauri/gen"]) {
+      expect(ignore).toContain(folder);
+    }
+  });
+});

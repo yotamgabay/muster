@@ -76,3 +76,52 @@ jobs:
             out/muster-linux-x64.tar.gz out/muster-linux-x64.tar.gz.sha256 \
             out/muster-win-x64.tar.gz out/muster-win-x64.tar.gz.sha256 \
             --target "$GITHUB_SHA" --title "Troop version ${{ github.run_number }}" --latest
+
+  # The desktop app is a trial: it never blocks the release above.
+  desktop:
+    needs: publish
+    continue-on-error: true
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            built: desktop/src-tauri/target/release/troop-desktop
+            program: troop-linux-x64
+          - os: windows-latest
+            built: desktop/src-tauri/target/release/troop-desktop.exe
+            program: troop-win-x64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+
+      - name: Icons
+        working-directory: desktop/src-tauri
+        run: npx --yes @tauri-apps/cli@2 icon ../../src/app/icon.svg -o icons
+
+      - name: Build
+        working-directory: desktop/src-tauri
+        run: cargo build --release
+
+      - name: Checksum and upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD: build-${{ github.run_number }}
+          BUILT: ${{ matrix.built }}
+          PROGRAM: ${{ matrix.program }}
+        run: |
+          cp "$BUILT" "$PROGRAM"
+          sha256sum "$PROGRAM" > "$PROGRAM.sha256"
+          gh release upload "$BUILD" "$PROGRAM" "$PROGRAM.sha256" --clobber
