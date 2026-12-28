@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { UpdateError } from "@/lib/update";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
@@ -13,7 +14,11 @@ const env = vi.hoisted(() => ({
   offline: false,
   calls: 0,
   /** What the fake download does, so a test can change things while the archive "comes down". */
-  onInstall: (_root: string, _build: number) => {},
+  onInstall: (
+    _root: string,
+    _build: number,
+    _opts?: { onProgress?: (p: { step: string; received?: number; total?: number }) => void },
+  ): void | Promise<void> => {},
 }));
 vi.mock("@/lib/update", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/update")>();
@@ -25,7 +30,16 @@ vi.mock("@/lib/update", async (importOriginal) => {
       if (env.offline) throw new Error("GitHub cannot be reached");
       return env.latest;
     },
-    install: async (root: string, _state: unknown, build: number) => env.onInstall(root, build),
+    install: async (
+      root: string,
+      _state: unknown,
+      build: number,
+      _source: unknown,
+      _platform: unknown,
+      opts?: { onProgress?: (p: { step: string; received?: number; total?: number }) => void },
+    ) => {
+      await env.onInstall(root, build, opts);
+    },
   };
 });
 
@@ -39,6 +53,7 @@ const flags = globalThis as {
   musterUpdating?: boolean;
   musterRestarting?: boolean;
   musterLatest?: unknown;
+  musterUpdate?: unknown;
   musterJobs?: Map<string, unknown>;
 };
 
@@ -64,6 +79,7 @@ beforeEach(() => {
   flags.musterUpdating = false;
   flags.musterRestarting = false;
   flags.musterLatest = undefined;
+  flags.musterUpdate = undefined;
 });
 
 const meeting = (title: string) => store.addRecording({ title, day: "2026-03-01", kind: "retro" }, 3);
@@ -81,6 +97,55 @@ async function update(opts: { host?: string; origin?: string | null } = {}) {
   const res = await route.POST(new Request("http://localhost:4747/api/update", { method: "POST", headers }));
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
+
+/** Calls GET /api/update from `host`. */
+async function status(host = env.host): Promise<{ status: number; body: Record<string, unknown> }> {
+  const res = await route.GET(new Request("http://localhost:4747/api/update", { headers: { host } }));
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+describe("GET /api/update", () => {
+  it("refuses a Host that is not this computer", async () => {
+    expect((await status("evil.example:4747")).status).toBe(403);
+  });
+
+  it("shows the step while an install is held, then the failure after it throws", async () => {
+    let release: () => void = () => {};
+    env.onInstall = async (_root, _build, opts) => {
+      opts?.onProgress?.({ step: "download", received: 50, total: 200 });
+      await new Promise<void>((ok) => {
+        release = ok;
+      });
+      throw new UpdateError("", { kind: "checksum" });
+    };
+    const pending = update();
+    await vi.waitFor(() =>
+      expect(flags.musterUpdate).toMatchObject({ running: true, progress: { step: "download", received: 50 } }),
+    );
+    expect((await status()).body).toMatchObject({
+      running: true,
+      build: 38,
+      progress: { step: "download", received: 50, total: 200 },
+    });
+    release();
+    expect((await pending).body).toMatchObject({
+      ok: false,
+      message: "The download does not match its checksum.",
+      failure: { step: "download", reason: "The download does not match its checksum." },
+    });
+    expect((await status()).body).toMatchObject({
+      running: false,
+      failure: { step: "download", reason: "The download does not match its checksum." },
+    });
+    expect(flags.musterUpdating).toBe(false);
+  });
+
+  it("says why when GitHub has no newer build to read", async () => {
+    env.latest = 37;
+    expect((await update()).body).toEqual({ ok: false, message: "Troop is already up to date." });
+    expect((await status()).body).toEqual({ running: false, message: "Troop is already up to date." });
+  });
+});
 
 describe("checkUpdate", () => {
   it("sends nothing and says nothing when Muster is not installed", async () => {

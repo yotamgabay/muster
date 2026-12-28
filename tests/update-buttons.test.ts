@@ -1,5 +1,6 @@
 import { isValidElement, type ReactElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Bar } from "@/app/meetings/bar";
 import { Button } from "@/components/ui";
 import { UpdateNotice, UpdatePanel } from "@/components/update";
 
@@ -63,7 +64,7 @@ function elements(node: unknown): ReactElement<Record<string, unknown>>[] {
 }
 
 function text(node: unknown): string {
-  if (typeof node === "string") return node;
+  if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map((n) => text(n)).join("");
   if (isValidElement<{ children?: unknown }>(node)) return text(node.props.children);
   return "";
@@ -137,9 +138,10 @@ it("the update button uses a plain request and is usable again when it fails", a
   fetched.mockClear();
   await (update().props.onClick as () => Promise<void>)().catch(() => {});
 
-  // A download in a server action would hold up every other save in the tab until it ends.
-  expect(fetched).toHaveBeenCalledTimes(1);
-  expect(fetched).toHaveBeenCalledWith("/api/update", { method: "POST" });
+  // A download in a server action would hold up every other save in the tab until it ends. The start is followed by
+  // one look at Troop's status, which also fails here.
+  expect(fetched.mock.calls.map((call) => call[0])).toEqual(["/api/update", "/api/update"]);
+  expect(fetched).toHaveBeenNthCalledWith(1, "/api/update", { method: "POST" });
   expect(installAction).not.toHaveBeenCalled();
 
   const after = install();
@@ -152,4 +154,138 @@ it("the panel says so when the check on page load fails", async () => {
   fetched.mockRejectedValueOnce(new Error("Muster is not running"));
   const panel = await openPanel([]);
   expect(text(panel)).toContain("did not work");
+});
+
+/** Answers Troop's update address: the check, a start that stays pending by default, or the status it holds. */
+function serveUpdate(status: unknown, start: () => Promise<Response> = () => new Promise<Response>(() => {})) {
+  fetched.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === "/api/check") return Response.json(info);
+    if (url === "/api/update" && init?.method === "POST") return start();
+    if (url === "/api/update") return Response.json(status);
+    throw new Error("Muster is not running");
+  });
+}
+
+/** Lets the answers of the fake Troop reach the components. */
+const settle = () => new Promise((done) => setTimeout(done, 10));
+
+/** Stops the timers a rendered update started, as unmounting does. */
+function stopTimers(slots: unknown[]) {
+  for (const slot of slots) {
+    const current = (slot as { current?: { stop?: () => void } } | undefined)?.current;
+    current?.stop?.();
+  }
+}
+
+/** The update notice in the panel, as a render function with its own slots. */
+async function openInstall(slots: unknown[], installSlots: unknown[]) {
+  const panel = await openPanel(slots);
+  const offered = elements(panel).find((el) => typeof el.type === "function" && "tone" in el.props)!;
+  const install = () =>
+    render(offered.type as (props: Record<string, unknown>) => unknown, offered.props, installSlots);
+  return install;
+}
+
+it("shows the step with its bar while an update runs, and follows one that is already running on mount", async () => {
+  serveUpdate({ running: true, build: 38, progress: { step: "download", received: 42_000_000, total: 203_000_000 } });
+  const slots: unknown[] = [];
+  const installSlots: unknown[] = [];
+  const install = await openInstall(slots, installSlots);
+  install();
+  const mounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  vi.useFakeTimers();
+  try {
+    await vi.advanceTimersByTimeAsync(1000);
+    const shown = install();
+    const bar = elements(shown).find((el) => el.type === Bar)!;
+    expect(bar.props).toMatchObject({ label: "Downloading 21% · 42 of 203 MB" });
+    expect(text(shown)).toContain("Downloading 21% · 42 of 203 MB");
+    expect(text(shown)).not.toContain("Failed");
+  } finally {
+    for (const stop of mounted) stop?.();
+    stopTimers(installSlots);
+    vi.useRealTimers();
+  }
+});
+
+it("a failed update says the step, why and what to do, with Copy details and Try again", async () => {
+  const failure = {
+    step: "unpack",
+    reason: "The disk is full.",
+    advice: "Free some disk space, then try again.",
+    details: "step unpack\nbuild 38",
+  };
+  serveUpdate({ running: false, failure });
+  const installSlots: unknown[] = [];
+  const install = await openInstall([], installSlots);
+  install();
+  const mounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  await settle();
+  try {
+    const shown = install();
+    expect(text(shown)).toContain("Failed while unpacking");
+    expect(text(shown)).toContain("The disk is full.");
+    expect(text(shown)).toContain("Free some disk space, then try again.");
+    const find = (label: string) =>
+      elements(shown).find((el) => el.type === Button && text(el.props.children) === label)!;
+    expect(find("Try again").props.disabled).toBe(false);
+    // No clipboard in this test: the details are then shown as text the lead can select.
+    await (find("Copy details").props.onClick as () => Promise<void>)();
+    await settle();
+    expect(text(install())).toContain("step unpack");
+  } finally {
+    for (const stop of mounted) stop?.();
+    stopTimers(installSlots);
+  }
+});
+
+it("the panel gives the launcher's reason when the new version did not start", async () => {
+  fetched.mockImplementationOnce(async () =>
+    Response.json({ ...info, failed: 38, why: "It stopped right away (code 3)." }),
+  );
+  const panel = await openPanel([]);
+  expect(text(panel)).toContain("Version 38 did not start");
+  expect(text(panel)).toContain("It stopped right away (code 3).");
+});
+
+it("the top bar does not keep an old failure on load, and its failure note has a Close button", async () => {
+  const failure = {
+    step: "download",
+    reason: "The download was cut short.",
+    advice: "",
+    details: "step download\nbuild 38",
+  };
+  serveUpdate({ running: false, failure }, async () =>
+    Response.json({ ok: false, message: "The download was cut short.", failure }),
+  );
+  const noticeSlots: unknown[] = [];
+  render(UpdateNotice, {}, noticeSlots);
+  const noticeStops = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  await settle();
+  const offered = elements(render(UpdateNotice, {}, noticeSlots)).find(
+    (el) => typeof el.type === "function" && "tone" in el.props,
+  )!;
+  const installSlots: unknown[] = [];
+  const install = () =>
+    render(offered.type as (props: Record<string, unknown>) => unknown, offered.props, installSlots);
+  install();
+  // The top bar's own effect follows the update: it is the one queued by the render above.
+  const mounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  try {
+    await settle();
+    // The failure stored by the last try is not shown on every page.
+    expect(text(install())).not.toContain("Failed while");
+
+    // A try that fails shows its note, which can be closed.
+    const update = () => elements(install()).find((el) => el.type === Button)!;
+    (update().props.onClick as () => void)();
+    await settle();
+    expect(text(install())).toContain("Failed while downloading");
+    const close = elements(install()).find((el) => "onClose" in el.props)!;
+    (close.props.onClose as () => void)();
+    expect(text(install())).not.toContain("Failed while");
+  } finally {
+    for (const stop of [...noticeStops, ...mounted]) stop?.();
+    stopTimers(installSlots);
+  }
 });

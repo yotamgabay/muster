@@ -1,19 +1,38 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server, type ServerResponse } from "node:http";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { install, latestBuild, readState, type Source, writeState } from "@/lib/update";
+import {
+  explain,
+  failedReason,
+  install,
+  latestBuild,
+  readState,
+  type Source,
+  UpdateError,
+  writeState,
+} from "@/lib/update";
 
 const ARCHIVE = "muster-linux-x64.tar.gz";
 const scratch = mkdtempSync(join(tmpdir(), "muster-update-"));
 let server: Server;
 let source: Source;
 /** Answers for the fake GitHub, by path. */
-const routes = new Map<string, (res: ServerResponse) => void>();
+const routes = new Map<string, (res: ServerResponse, req: IncomingMessage) => void>();
 const send = (path: string, body: string | Buffer, status = 200) =>
   routes.set(path, (res) => {
     res.writeHead(status, { "content-length": Buffer.byteLength(body) });
@@ -46,7 +65,7 @@ function publish(build: number, archive = archiveOf(build)) {
 beforeAll(async () => {
   server = createServer((req, res) => {
     const route = routes.get(req.url ?? "");
-    if (route) route(res);
+    if (route) route(res, req);
     else {
       res.writeHead(404);
       res.end("not here");
@@ -132,7 +151,7 @@ describe("install", () => {
       arrange();
       const root = freshRoot();
       const before = readState(root);
-      await expect(install(root, before, 38, source, "linux")).rejects.toThrow();
+      await expect(install(root, before, 38, source, "linux", { waits: [0, 0] })).rejects.toThrow();
       expect(readState(root)).toEqual(before);
       expect(listing(root)).toEqual(["000037"]);
       expect(existsSync(join(root, "tmp"))).toBe(false);
@@ -148,6 +167,252 @@ describe("install", () => {
     expect(existsSync(join(root, "versions", "000038", "stale.txt"))).toBe(false);
     await expect(install(root, { version: 38 }, 38, source, "linux")).rejects.toThrow(/in use/);
     expect(existsSync(join(root, "versions", "000038", "version.json"))).toBe(true);
+  });
+});
+
+describe("install steps and failures", () => {
+  const tiny = { waits: [0, 0], stallMs: 50 };
+  const archive38 = archiveOf(38);
+  /** Counts the requests for one path, then answers with `answer`. */
+  function counted(path: string, answer: (res: ServerResponse, req: IncomingMessage, n: number) => void) {
+    let hits = 0;
+    routes.set(path, (res, req) => answer(res, req, ++hits));
+    return () => hits;
+  }
+  const archivePath = `/downloads/build-38/${ARCHIVE}`;
+  const whole = (res: ServerResponse) => {
+    res.writeHead(200, { "content-length": archive38.length });
+    res.end(archive38);
+  };
+  const caught = async (p: Promise<unknown>): Promise<unknown> =>
+    p.then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+
+  it("reports the download, then the check, then unpacking, with the bytes so far", async () => {
+    publish(38, archive38);
+    const root = freshRoot();
+    const seen: Array<{ step: string; received?: number; total?: number }> = [];
+    await install(root, readState(root), 38, source, "linux", { ...tiny, onProgress: (p) => seen.push(p) });
+    const steps = seen.map((p) => p.step);
+    expect(steps).toContain("download");
+    expect(steps).toContain("verify");
+    expect(steps.indexOf("verify")).toBeGreaterThan(steps.indexOf("download"));
+    expect(steps.indexOf("unpack")).toBeGreaterThan(steps.indexOf("verify"));
+    const bytes = seen.filter((p) => p.step === "download" && p.received !== undefined);
+    const received = bytes.map((p) => p.received ?? 0);
+    expect(received).toEqual([...received].sort((a, b) => a - b));
+    expect(bytes.at(-1)).toMatchObject({ received: archive38.length, total: archive38.length });
+  });
+
+  it("retries a 503 and installs when the next try works", async () => {
+    publish(38, archive38);
+    const hits = counted(archivePath, (res, _req, n) => {
+      if (n <= 2) {
+        res.writeHead(503);
+        res.end();
+      } else whole(res);
+    });
+    const root = freshRoot();
+    await install(root, readState(root), 38, source, "linux", tiny);
+    expect(readState(root)).toEqual({ version: 38, previous: 37, pending: true });
+    expect(hits()).toBe(3);
+  });
+
+  it("resumes a cut download with Range, and starts over when the server ignores Range", async () => {
+    const half = Math.floor(archive38.length / 2);
+    const ranges: string[] = [];
+    publish(38, archive38);
+    counted(archivePath, (res, req, n) => {
+      ranges.push(req.headers.range ?? "");
+      if (n === 1) {
+        res.writeHead(200, { "content-length": archive38.length });
+        res.write(archive38.subarray(0, half));
+        setTimeout(() => res.destroy(), 20);
+        return;
+      }
+      const from = Number(/bytes=(\d+)-/.exec(req.headers.range ?? "")?.[1]);
+      res.writeHead(206, {
+        "content-range": `bytes ${from}-${archive38.length - 1}/${archive38.length}`,
+        "content-length": archive38.length - from,
+      });
+      res.end(archive38.subarray(from));
+    });
+    const root = freshRoot();
+    await install(root, readState(root), 38, source, "linux", tiny);
+    expect(ranges[1]).toBe(`bytes=${half}-`);
+    expect(readState(root)).toEqual({ version: 38, previous: 37, pending: true });
+
+    // Same cut, but the server ignores Range and sends everything again.
+    routes.clear();
+    publish(38, archive38);
+    counted(archivePath, (res, _req, n) => {
+      if (n === 1) {
+        res.writeHead(200, { "content-length": archive38.length });
+        res.write(archive38.subarray(0, half));
+        setTimeout(() => res.destroy(), 20);
+      } else whole(res);
+    });
+    const again = freshRoot();
+    await install(again, readState(again), 38, source, "linux", tiny);
+    expect(readState(again)).toEqual({ version: 38, previous: 37, pending: true });
+  });
+
+  it("fails a stalled body as a timeout after its retries", async () => {
+    publish(38, archive38);
+    const stall = counted(archivePath, (res) => {
+      res.writeHead(200, { "content-length": archive38.length });
+      setTimeout(() => res.destroy(), 500);
+    });
+    const root = freshRoot();
+    const error = await caught(install(root, readState(root), 38, source, "linux", tiny));
+    expect(explain(error, "download").reason).toMatch(/stopped responding/);
+    expect(stall()).toBe(3);
+    expect(readState(root)).toEqual({ version: 37 });
+  });
+
+  it("says the download was cut short when the connection drops after some bytes, every try", async () => {
+    publish(38, archive38);
+    const hits = counted(archivePath, (res) => {
+      res.writeHead(200, { "content-length": archive38.length });
+      res.write(archive38.subarray(0, Math.floor(archive38.length / 2)));
+      setTimeout(() => res.destroy(), 20);
+    });
+    const root = freshRoot();
+    const error = await caught(install(root, readState(root), 38, source, "linux", tiny));
+    expect(explain(error, "download").reason).toBe("The download was cut short.");
+    expect(hits()).toBe(3);
+    expect(readState(root)).toEqual({ version: 37 });
+  });
+
+  it("fetches a wrong checksum twice, then fails and leaves current.json alone", async () => {
+    publish(38, archive38);
+    send(`/downloads/build-38/${ARCHIVE}.sha256`, `${"0".repeat(64)}  ${ARCHIVE}\n`);
+    const hits = counted(archivePath, (res) => whole(res));
+    const root = freshRoot();
+    const error = await caught(install(root, readState(root), 38, source, "linux", tiny));
+    expect(explain(error, "verify").reason).toMatch(/checksum/);
+    expect(hits()).toBe(2);
+    expect(readState(root)).toEqual({ version: 37 });
+  });
+
+  it("reads the newest release from its web page when the API is rate limited, and says when it resets", async () => {
+    const reset = Math.floor(Date.now() / 1000) + 3600;
+    routes.set("/release-page", (res) => {
+      res.writeHead(302, { location: "/yotamgabay/muster/releases/tag/build-38" });
+      res.end();
+    });
+    routes.set("/repos/yotamgabay/muster/releases/latest", (res) => {
+      res.writeHead(403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) });
+      res.end();
+    });
+    expect(await latestBuild({ ...source, latest: `${source.api}/release-page` }, tiny.waits)).toBe(38);
+
+    const error = await caught(latestBuild(source, tiny.waits));
+    expect(explain(error, "check").reason).toMatch(/limiting requests until \d\d:\d\d/);
+  });
+
+  it("names the HTTP status and makes one request for a 404", async () => {
+    const hits = counted("/repos/yotamgabay/muster/releases/latest", (res) => {
+      res.writeHead(404);
+      res.end();
+    });
+    const error = await caught(latestBuild(source, tiny.waits));
+    expect(explain(error, "check").reason).toContain("404");
+    expect(hits()).toBe(1);
+  });
+
+  it("says the disk is full, and does not retry, when the download cannot be written", async () => {
+    publish(38, archive38);
+    const hits = counted(archivePath, (res) => whole(res));
+    const full = () =>
+      new Writable({
+        write(_chunk, _encoding, done) {
+          done(Object.assign(new Error("no space left"), { code: "ENOSPC" }));
+        },
+      });
+    const root = freshRoot();
+    const error = await caught(install(root, readState(root), 38, source, "linux", { ...tiny, sink: full }));
+    expect(explain(error, "download").advice).toMatch(/disk space/);
+    expect(hits()).toBe(1);
+  });
+
+  it("retries a rename that Windows refuses while a file is locked, and explains it when it never works", async () => {
+    publish(38, archive38);
+    let refused = 0;
+    const locked = (from: string, to: string) => {
+      if (refused < 2) {
+        refused += 1;
+        throw Object.assign(new Error("resource busy"), { code: "EPERM" });
+      }
+      renameSync(from, to);
+    };
+    const root = freshRoot();
+    await install(root, readState(root), 38, source, "linux", { ...tiny, waits: [0, 0, 0], rename: locked });
+    expect(readState(root)).toEqual({ version: 38, previous: 37, pending: true });
+
+    const stuck = freshRoot();
+    const error = await caught(
+      install(stuck, readState(stuck), 38, source, "linux", {
+        ...tiny,
+        rename: () => {
+          throw Object.assign(new Error("resource busy"), { code: "EPERM" });
+        },
+      }),
+    );
+    expect(readState(stuck)).toEqual({ version: 37 });
+    // Windows is faked only for the wording: the install itself ran on this computer.
+    const platform = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { value: "win32" });
+    try {
+      expect(explain(error, "unpack").reason).toMatch(/locked/);
+    } finally {
+      if (platform) Object.defineProperty(process, "platform", platform);
+    }
+  });
+
+  it("explains certificate, proxy and DNS failures without any URL, path or message in the details", () => {
+    const certificate = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("unable to get local issuer certificate"), {
+        code: "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+      }),
+    });
+    const proxy = new UpdateError("The download answered 407.", { status: 407 });
+    const blocked = new TypeError("fetch failed", { cause: new Error("Proxy response (403)") });
+    const dns = new TypeError("fetch failed", {
+      cause: Object.assign(new Error(`getaddrinfo ENOTFOUND ${new URL(source.api).host}`), { code: "ENOTFOUND" }),
+    });
+    const offline = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("connect EHOSTUNREACH"), { code: "EHOSTUNREACH" }),
+    });
+    const cases = [
+      { error: certificate, reason: /certificate/, advice: /certificate store/ },
+      { error: proxy, reason: /proxy/, advice: /IT/ },
+      { error: blocked, reason: /^A proxy refused the connection \(403\)\.$/, advice: /IT/ },
+      { error: dns, reason: /Could not reach GitHub/, advice: /internet/ },
+      { error: offline, reason: /Could not reach GitHub/, advice: /internet/ },
+    ];
+    for (const { error, reason, advice } of cases) {
+      const found = explain(error, "check", 38);
+      expect(found.reason).toMatch(reason);
+      expect(found.advice).toMatch(advice);
+      expect(found.details).toContain("build 38");
+      // The cause code (UNABLE_TO_GET_ISSUER_CERT_LOCALLY) belongs in the details; the error's message does not.
+      expect(found.details).not.toMatch(/https?:|\/|github|127\.0\.0\.1|getaddrinfo|certificate|fetch failed/i);
+    }
+    expect(explain(certificate, "check").details).toContain("code UNABLE_TO_GET_ISSUER_CERT_LOCALLY");
+    expect(explain(dns, "check").details).toContain("code ENOTFOUND");
+  });
+
+  it("reads the launcher's reason for a version it gave up on, and ignores a log about another build or junk", () => {
+    const root = freshRoot();
+    expect(failedReason(root, 38)).toBeUndefined();
+    writeFileSync(join(root, "update-failed.json"), JSON.stringify({ build: 38, why: "exited", code: 3 }));
+    expect(failedReason(root, 38)).toMatch(/code 3/);
+    expect(failedReason(root, 39)).toBeUndefined();
+    writeFileSync(join(root, "update-failed.json"), "not json {");
+    expect(failedReason(root, 38)).toBeUndefined();
   });
 });
 
