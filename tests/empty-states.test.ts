@@ -247,5 +247,33 @@ describe("empty states on Today, Standup, Delivery times and person pages", () =
       expect(html).toContain("Link their GitHub login</a>");
       expect(html).not.toContain("to see their reviews");
     });
+
+    it("person page: a ticket finished without any start still counts as finished", async () => {
+      db.saveJira({
+        issues: [
+          {
+            key: "WEB-2",
+            summary: "Closed without starting",
+            type: "Story",
+            status: "Done",
+            statusCategory: "done",
+            assigneeId: "j2",
+            points: null,
+            estimate: 1,
+            createdAt: "2026-01-02T10:00:00.000Z",
+            resolvedAt: "2026-01-06T10:00:00.000Z",
+            sprintId: null,
+            url: "",
+          },
+        ],
+        transitions: [],
+        sprints: [],
+        users: [],
+        historyDays: 90,
+      });
+      const html = await person(ben);
+      expect(html).not.toContain("No finished work yet");
+      expect(html).toContain("Last 30 days · 1 finished");
+    });
   });
 });

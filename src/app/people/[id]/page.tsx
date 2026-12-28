@@ -398,11 +398,16 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <Panel
               title={
                 <>
-                  {me.cycle.median === null ? "No finished work yet" : "Ticket time"}
+                  {mine.length ? "Ticket time" : "No finished work yet"}
                   <SourceMark from={mineReview} />
                 </>
               }
             >
+              {me.cycle.median === null && mine.length > 0 && (
+                <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
+                  Last {days} days · {mine.length} finished
+                </p>
+              )}
               {me.cycle.median !== null && (
                 <>
                   <div className="grid gap-3 sm:grid-cols-3">
