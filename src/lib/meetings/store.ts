@@ -633,11 +633,14 @@ function saveWord(d: DatabaseSync, id: number | null, heard: string, word: strin
   if (id !== null && !rows.some((r) => r.id === id)) return null;
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   // Saving a heard word that is already listed updates that entry instead of adding a second one.
-  const target = id ?? rows.find((r) => heard && same(r.heard, heard))?.id ?? null;
+  const listed = id === null ? rows.find((r) => heard && same(r.heard, heard)) : undefined;
+  const target = id ?? listed?.id ?? null;
   for (const r of rows)
     if (r.id !== target && heard && same(r.heard, heard)) d.prepare("DELETE FROM team_word WHERE id=?").run(r.id);
   let saved = target;
-  if (saved !== null) d.prepare("UPDATE team_word SET heard=?, word=? WHERE id=?").run(heard, word, saved);
+  // An entry matched by its heard word keeps that spelling; only an edit of the entry itself changes it.
+  if (saved !== null)
+    d.prepare("UPDATE team_word SET heard=?, word=? WHERE id=?").run(listed?.heard ?? heard, word, saved);
   else saved = Number(d.prepare("INSERT INTO team_word (heard, word) VALUES (?,?)").run(heard, word).lastInsertRowid);
   // The right spelling now replaces the mistake wherever it was the right spelling before.
   if (heard)
