@@ -3,6 +3,7 @@
  * and the clock only comes in as `now`. Numbers are never invented, and people are never ranked or scored.
  */
 import { addDays, dayRange, fromDay, isDay, toDay } from "./dates";
+import { memberName } from "./member-name";
 import {
   countStatuses,
   issueFlows,
@@ -321,7 +322,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
   const teamWide = query.who === "team";
   const picked = new Set<number>(query.who === "team" ? [] : query.who);
   const activeIds = new Set(members.filter((m) => m.active).map((m) => m.id));
-  const nameOf = new Map(members.map((m) => [m.id, m.name] as const));
+  const nameOf = new Map(members.map((m) => [m.id, memberName(m, members)] as const));
   const wanted = (id: number | null): boolean =>
     teamWide ? id === null || activeIds.has(id) : id !== null && picked.has(id);
   const chosen = members
@@ -612,7 +613,11 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     if (!tallied || empty || needsLink(m)) return null;
     return tally.get(m.id) ?? zero();
   };
-  const groups: Group[] = chosen.map((m) => ({ memberId: m.id, name: m.name, counts: countsFor(m) }));
+  const groups: Group[] = chosen.map((m) => ({
+    memberId: m.id,
+    name: memberName(m, members),
+    counts: countsFor(m),
+  }));
   if (tallied && items.some((i) => i.memberId === null)) {
     groups.push({ memberId: null, name: "", counts: tally.get(null) ?? zero() });
   }

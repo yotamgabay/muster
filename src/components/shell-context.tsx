@@ -34,13 +34,15 @@ export function DemoNotice() {
 
 /** Initials on a colour that belongs to this name: the first six team members each have their own tone. */
 export function Initials({ name, small = false }: { name: string; small?: boolean }) {
+  // A namesake's role or number, as in "Dana (QA)", is not part of the person's name.
+  const base = name.replace(/\s*\([^)]*\)$/, "");
   return (
     <span
       aria-hidden
       className={`grid shrink-0 place-items-center rounded-full font-medium ${small ? "size-6 text-xs" : "size-9 text-sm"}`}
-      style={{ backgroundColor: toneFor(name, useTeam()), color: "#ffffff" }}
+      style={{ backgroundColor: toneFor(base, useTeam()), color: "#ffffff" }}
     >
-      {name
+      {base
         .split(/\s+/)
         .map((w) => w[0])
         .slice(0, 2)
