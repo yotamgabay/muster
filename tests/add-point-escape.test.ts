@@ -21,11 +21,22 @@ vi.mock("@/app/meetings/actions", () => ({ createPoint: vi.fn(), removePoint: vi
 
 type Input = { props: { onKeyDown: (e: unknown) => void } };
 
-/** The box is open, with nothing typed yet. The first slot is `open`. */
-function render() {
-  hooks.slots = [true, "", "", null];
+/** Sets the slots to a fresh state. The first slot is `open`. */
+function reset(open: boolean) {
+  hooks.slots = [open, "", "", null];
   hooks.cursor = 0;
-  const tree = AddPoint({ meetingId: 1, kind: "todo", label: "Add a task", dir: "ltr", from: "live" }) as ReactElement;
+}
+
+/** Calls AddPoint with the slots as they are now. */
+function call() {
+  hooks.cursor = 0;
+  return AddPoint({ meetingId: 1, kind: "todo", label: "Add a task", dir: "ltr", from: "live" }) as ReactElement;
+}
+
+/** The box is open, with nothing typed yet. */
+function render() {
+  reset(true);
+  const tree = call();
   const find = (node: unknown): Input | undefined => {
     if (Array.isArray(node)) return node.map(find).find(Boolean);
     if (typeof node !== "object" || node === null || !("props" in node)) return undefined;
@@ -49,4 +60,19 @@ it("Escape in the add-a-point box closes it and marks the key as used, and anoth
   input.props.onKeyDown({ key: "Escape", preventDefault });
   expect(preventDefault).toHaveBeenCalledTimes(1);
   expect(hooks.slots[0]).toBe(false);
+});
+
+it("the opening button does not take focus when the page first draws", () => {
+  reset(false);
+  const button = call() as ReactElement<{ autoFocus?: boolean }>;
+  expect(button.props.autoFocus).toBeFalsy();
+});
+
+it("after Escape, the opening button takes the focus back from the removed input", () => {
+  const input = render();
+  input.props.onKeyDown({ key: "Escape", preventDefault: vi.fn() });
+
+  // Same slots, so the closed box is drawn again as it would be after Escape.
+  const button = call() as ReactElement<{ autoFocus?: boolean }>;
+  expect(button.props.autoFocus).toBe(true);
 });
