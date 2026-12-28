@@ -59,7 +59,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const workingDays = dayRange(sel.start, sel.end).filter(
     (d) => s.settings.workWeek.includes(weekday(d)) && !s.holidays.some((h) => h.day === d),
   ).length;
-  const max = Math.max(1, ...plan.members.map((m) => Math.max(m.high, m.assigned)));
+  const max = Math.max(1, ...plan.members.map((m) => Math.max(m.high, m.assigned ?? 0)));
   const rows = [...plan.members].sort((a, b) =>
     (names.get(a.memberId) ?? "").localeCompare(names.get(b.memberId) ?? ""),
   );

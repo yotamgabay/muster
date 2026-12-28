@@ -99,12 +99,14 @@ function planMember(team: Team, m: Member): Planned {
       low: Math.round(exact.low),
       likely: Math.round(exact.likely),
       high: Math.round(exact.high),
-      assigned: round1(
-        sumPoints(
-          team.open.filter((i) => m.jiraAccountId && i.assigneeId === m.jiraAccountId),
-          team.sz,
-        ),
-      ),
+      assigned: m.jiraAccountId
+        ? round1(
+            sumPoints(
+              team.open.filter((i) => i.assigneeId === m.jiraAccountId),
+              team.sz,
+            ),
+          )
+        : null,
       basis,
     },
     exact,
@@ -140,7 +142,7 @@ export function planSprint(
   const planned = active.map((m) => planMember(team, m));
   const members = planned.map((p) => p.member);
   const accounts = new Set(active.map((m) => m.jiraAccountId).filter(Boolean));
-  const total = (k: "assigned") => members.reduce((n, m) => n + m[k], 0);
+  const total = (k: "assigned") => members.reduce((n, m) => n + (m[k] ?? 0), 0);
   // Summed unrounded, then rounded once: rounding each person first drifts by up to half a unit per person.
   const teamTotal = (k: "low" | "likely" | "high") => Math.round(planned.reduce((n, p) => n + p.exact[k], 0));
   const plan: Plan = {
@@ -164,12 +166,19 @@ export function planSprint(
 
 /** What the Sprint page states about one person: plain figures, the same wording for everyone. */
 export function loadFacts(m: MemberPlan, hasSprint: boolean, unit: Unit = "tickets"): string {
+  const assigned = m.assigned ?? 0;
+  const unknown = hasSprint && m.assigned === null;
   if (m.basis === "none") {
-    return hasSprint && m.assigned > 0 ? `${amount(m.assigned, unit)} assigned, no history yet` : "No history yet";
+    if (unknown) return "Assigned unknown, no history yet";
+    return hasSprint && assigned > 0 ? `${amount(assigned, unit)} assigned, no history yet` : "No history yet";
   }
-  if (m.availableDays === 0) return m.assigned > 0 ? `Away, ${amount(m.assigned, unit)} assigned` : "Away";
+  if (m.availableDays === 0) {
+    if (unknown) return "Away, assigned unknown";
+    return assigned > 0 ? `Away, ${amount(assigned, unit)} assigned` : "Away";
+  }
   const usual = m.basis === "own" ? `usually ${m.likely}` : `team average ${m.likely}`;
-  if (hasSprint) return `${amount(m.assigned, unit)} assigned, ${usual}`;
+  if (unknown) return `Assigned unknown, ${usual}`;
+  if (hasSprint) return `${amount(assigned, unit)} assigned, ${usual}`;
   return usual.charAt(0).toUpperCase() + usual.slice(1);
 }
 

@@ -206,6 +206,13 @@ describe("planSprint", () => {
     const est = p.advice.find((x) => x.title === "1 sprint ticket has no estimate");
     expect(est!.detail).toBe("S-1 is not counted in the load above.");
   });
+  it("does not know the assigned work of a person with no Jira account", () => {
+    const s = snap([member(1, "Ana"), { ...member(2, "Bo"), jiraAccountId: null }], [todo("S-1", "j1", 5)]);
+    const p = planSprint(s, range, now);
+    expect(p.members.map((m) => m.assigned)).toEqual([5, null]);
+    expect(p.assigned).toBe(5);
+    expect(loadFacts(p.members[1]!, true, "days")).toBe("Assigned unknown, team average 10");
+  });
 });
 
 describe("overdue advice", () => {

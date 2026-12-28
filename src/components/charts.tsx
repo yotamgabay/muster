@@ -378,23 +378,25 @@ export function LoadBar({
   scale,
   unit,
 }: {
-  load: number;
+  load: number | null;
   likely: number;
   high: number;
   over: boolean;
   scale?: number;
   unit: Unit;
 }) {
-  const max = (scale ?? Math.max(load, high, 1)) * 1.05;
-  const work = amount(load, unit);
-  const text = `${work} of work, about ${likely} usually finished, ${high} at best`;
+  const max = (scale ?? Math.max(load ?? 0, high, 1)) * 1.05;
+  const work = load === null ? "Assigned unknown" : `${amount(load, unit)} of work`;
+  const text = `${work}, about ${likely} usually finished, ${high} at best`;
   return (
     <div role="img" aria-label={text} title={text} className="relative h-6">
       <span className="absolute inset-x-0 top-1 h-4 rounded-sm bg-sunk" />
-      <span
-        className={`absolute left-0 top-1 h-4 rounded-sm ${over ? "bg-accent" : "bg-brand"}`}
-        style={{ width: `${(load / max) * 100}%` }}
-      />
+      {load !== null && (
+        <span
+          className={`absolute left-0 top-1 h-4 rounded-sm ${over ? "bg-accent" : "bg-brand"}`}
+          style={{ width: `${(load / max) * 100}%` }}
+        />
+      )}
       {likely > 0 && (
         <span
           className="absolute top-0 h-6 w-1.5 -translate-x-1/2 rounded-sm border border-panel bg-dim"
