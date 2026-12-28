@@ -116,14 +116,15 @@ describe("TeamTable", () => {
   it("drops the 1:1 notes column when nobody shown has open notes", () => {
     const out = renderToStaticMarkup(createElement(TeamTable, { rows: [omer], hasWork: true }));
     expect(out).not.toContain("1:1 notes");
-    expect(count(out, "<th")).toBe(count(out, "<td"));
+    // "<th " with the space, so that <thead> is not counted as a header cell.
+    expect(count(out, "<th ")).toBe(count(out, "<td"));
   });
 
   it("keeps the 1:1 notes column with a cell per row when someone has notes", () => {
     const out = renderToStaticMarkup(createElement(TeamTable, { rows: [dana, omer], hasWork: true }));
     expect(out).toContain("1:1 notes");
     expect(out).toContain("2 notes");
-    const headers = count(out, "<th");
+    const headers = count(out, "<th ");
     expect(count(out, "<tr")).toBe(3);
     for (const cells of out.split("<tbody")[1].split("<tr").slice(1)) {
       expect(count(cells, "<td")).toBe(headers);
