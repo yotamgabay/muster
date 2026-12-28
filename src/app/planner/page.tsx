@@ -219,17 +219,17 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                           {names.get(m.memberId)}
                         </Link>
                         <p className="whitespace-nowrap text-sm text-dim">
-                          {m.availableDays} / {m.workingDays} days
+                          {m.availableDays} / {plural(m.workingDays, "day")}
                         </p>
                         <Bar
                           className="mt-1 h-1.5 w-24"
                           max={m.workingDays}
-                          label={`${m.availableDays} of ${m.workingDays} days`}
+                          label={`${m.availableDays} of ${plural(m.workingDays, "day")}`}
                           segments={[
                             {
                               value: m.availableDays,
                               color: "bg-ink",
-                              title: `${m.availableDays} of ${m.workingDays} days`,
+                              title: `${m.availableDays} of ${plural(m.workingDays, "day")}`,
                             },
                           ]}
                         />

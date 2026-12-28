@@ -83,4 +83,13 @@ describe("Sprint planner date range wording", () => {
     const html = await range("2026-12-28", "2026-12-29");
     expect(html).toContain("28 Dec to 29 Dec, 2 working days.");
   });
+
+  it("says day in the availability row and bar for a one-day range", async () => {
+    const html = (await range("2026-12-28", "2026-12-28")).replaceAll("<!-- -->", "");
+    expect(html).toContain(">1 / 1 day<");
+    expect(html).toContain('aria-label="1 of 1 day"');
+    expect(html).toContain('title="1 of 1 day"');
+    expect(html).not.toContain("1 of 1 days");
+    expect(html).not.toContain("1 / 1 days");
+  });
 });
