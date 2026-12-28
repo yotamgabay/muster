@@ -339,7 +339,7 @@ export default async function ReviewsPage({
             sample={firstGone ? "No review data" : <Sample n={page.speed.firstReview.n} unit="PRs" />}
             chart={
               // With the period unread, its weekly columns would read as "no pull requests".
-              firstGone ? null : (
+              teamGone ? null : (
                 <WeekColumns
                   weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.firstReview }))}
                   what="to first review"
