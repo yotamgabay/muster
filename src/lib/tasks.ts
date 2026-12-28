@@ -16,8 +16,8 @@ export type Draft = {
 export type DraftCard = Draft & {
   /** Key of an open ticket that looks like the same work, or "". */
   duplicate: string;
-  /** The title of an earlier send that got no answer, or "". */
-  pending: string;
+  /** True when an earlier send got no answer from Jira. */
+  pending: boolean;
 };
 export type DraftAnswer = {
   ok: boolean;

@@ -116,7 +116,7 @@ function cards(m: Meeting, s: Settings, mode: Mode) {
       assignee: owner.assignee,
       due: day ?? "",
       duplicate: "",
-      pending: "",
+      pending: false,
     };
   };
 }
@@ -152,7 +152,7 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
   if (mode === "demo") return sampleDrafts(m, s, points);
 
   const access = jiraAccess(mode);
-  if (!access) return fail("Connect Jira first: site, email, API token and a project.", "jira");
+  if (!access) return fail("Connect Jira first.", "jira");
   const marks = new Map(taskMarks(meetingId, mode).map((t) => [t.pointId, t]));
   const items = points.filter((p) => !p.done && !marks.has(p.id) && KINDS.includes(p.kind)).slice(0, MAX_ITEMS);
   const unanswered = points.flatMap((p) => {
@@ -187,7 +187,7 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
   const drafts: DraftCard[] = unanswered.map(({ p, mark }) => {
     const project = projects.find((x) => x.key === mark.project) ?? fallback;
     const d = card(p, { title: p.text, details: p.text, project: project.key, type: typeIn(project, "") });
-    return { ...d, title: mark.summary, pending: mark.summary };
+    return { ...d, title: mark.summary, pending: true };
   });
 
   if (items.length) {

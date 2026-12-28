@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/dialog";
-import { Button, Field, inputClass } from "@/components/ui";
+import { Explain } from "@/components/explain";
+import { Button, Chip, Field, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { CreateAnswer, CreateResult, DraftAnswer, DraftCard } from "@/lib/tasks";
 import { dirOf, shown } from "../shared";
@@ -30,9 +31,14 @@ export function JiraTasks({ meetingId, from }: { meetingId: number; from: Mode }
     setError("");
     try {
       const r = await ask<DraftAnswer>({ action: "draft", meetingId, from });
-      setAnswer(r);
-      setCards((r.drafts ?? []).map((d) => ({ ...d, ticked: !d.duplicate })));
-      setResults({});
+      if (!r.ok && cards.length) {
+        // A failed draft must not throw away what the lead has already edited.
+        setError(r.message);
+      } else {
+        setAnswer(r);
+        setCards((r.drafts ?? []).map((d) => ({ ...d, ticked: !d.duplicate })));
+        setResults({});
+      }
     } catch {
       setError(LOST);
     }
@@ -78,14 +84,14 @@ export function JiraTasks({ meetingId, from }: { meetingId: number; from: Mode }
         ) : (
           <div className="grid gap-4">
             {answer && !answer.ok && (
-              <p role="alert" className="font-medium break-words whitespace-pre-line">
-                {answer.message}{" "}
+              <div role="alert" className="font-medium break-words">
+                <Explain text={answer.message} />{" "}
                 {answer.needs && (
                   <Link href="/settings" className="underline underline-offset-2">
                     Open Settings
                   </Link>
                 )}
-              </p>
+              </div>
             )}
             {answer?.problem && <p className="rounded-md bg-warn-soft px-3 py-2 break-words">{answer.problem}</p>}
             {answer?.ok && !cards.length && <p>Nothing here needs a ticket</p>}
@@ -101,14 +107,16 @@ export function JiraTasks({ meetingId, from }: { meetingId: number; from: Mode }
                 />
               ))}
             {error && (
-              <p role="alert" className="font-medium">
-                {error}
-              </p>
+              <div role="alert" className="font-medium break-words">
+                <Explain text={error} />
+              </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button disabled={!!busy} onClick={() => void draft()}>
-                Draft again
-              </Button>
+              {answer?.needs !== "jira" && (
+                <Button disabled={!!busy} onClick={() => void draft()}>
+                  Draft again
+                </Button>
+              )}
               {cards.length > 0 && (
                 <Button kind="primary" disabled={!!busy || !chosen.length} onClick={() => void create()}>
                   {busy === "create" ? "Creating…" : `Create ${chosen.length} in Jira`}
@@ -142,11 +150,7 @@ function TaskCard({
   return (
     <fieldset className="min-w-0 rounded-[10px] border border-line p-3">
       <legend className="sr-only">{card.title}</legend>
-      {card.pending && (
-        <p className="mb-2 text-sm font-medium">
-          Checking: <bdi>{shown(card.pending)}</bdi>
-        </p>
-      )}
+      {card.pending && <Chip>Sent, no answer</Chip>}
       <div className="flex items-start gap-3">
         <input
           type="checkbox"
