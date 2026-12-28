@@ -96,6 +96,13 @@ describe("MeetingTable", () => {
     expect(out).toContain("Ready for a summary");
   });
 
+  it("leaves out the what-is-next column when no listed meeting is waiting", () => {
+    const rows = [meeting({ id: 7 })];
+    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
+    expect(out).not.toContain("What is next");
+    expect(count(out, "<td")).toBe(4);
+  });
+
   it("lists only the chosen kind, and every kind for an unknown one", () => {
     const rows = [meeting({ id: 1 }), meeting({ id: 2, kind: "planning" }), meeting({ id: 3 })];
     env.params = new URLSearchParams("kind=retro");
