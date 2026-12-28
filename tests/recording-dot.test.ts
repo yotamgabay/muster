@@ -20,6 +20,7 @@ vi.mock("@/app/meetings/recorder", () => ({
   stop: vi.fn(),
 }));
 vi.mock("@/app/meetings/actions", () => ({ startTranscript: vi.fn(), stopTranscript: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 /** The class names of the dot beside the heading, one entry per name so that `dark:animate-pulse` is not `animate-pulse`. */
 function dot(status: string): string[] {
@@ -47,4 +48,34 @@ it.each(["paused", "saving"])("draws a hollow dot while %s", (status) => {
   expect(cls).toContain("border-dim");
   expect(cls).not.toContain("bg-accent");
   expect(cls).not.toContain("animate-pulse");
+});
+
+/** The class names of the current step's dot in the Working view, and the markup of the whole list. */
+function stepDots(): { current: string[]; html: string } {
+  recorder.status = "on";
+  const html = renderToStaticMarkup(
+    createElement(RecordingPanel, {
+      rec: { meetingId: 2, state: "working", stage: "words", share: 0, people: 2 } as Recording,
+      seconds: 5,
+      from: "live",
+    }),
+  );
+  const current = /aria-current="step"[^>]*>\s*<span aria-hidden="true" class="[^"]*">\s*<span class="([^"]*)"/;
+  const cls = html.match(current)?.[1];
+  expect(cls).toBeDefined();
+  return { current: (cls ?? "").split(" "), html };
+}
+
+it("draws a solid step dot in light mode, pulsing only in dark mode", () => {
+  const { current } = stepDots();
+  expect(current).toContain("bg-brand");
+  expect(current).toContain("dark:animate-pulse");
+  expect(current).toContain("dark:motion-reduce:animate-none");
+  expect(current).not.toContain("animate-pulse");
+  expect(current).not.toContain("motion-reduce:animate-none");
+});
+
+it("draws the step still to come as a plain grey dot", () => {
+  const { html } = stepDots();
+  expect(html).toContain('class="size-2 rounded-full bg-line"');
 });

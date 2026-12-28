@@ -170,7 +170,7 @@ function Working({ rec, onStop, busy }: { rec: Recording; onStop: () => void; bu
                 <Check />
               ) : (
                 <span
-                  className={`size-2 rounded-full ${i === at ? "animate-pulse bg-brand motion-reduce:animate-none" : "bg-line"}`}
+                  className={`size-2 rounded-full ${i === at ? "bg-brand dark:animate-pulse dark:motion-reduce:animate-none" : "bg-line"}`}
                 />
               )}
             </span>
