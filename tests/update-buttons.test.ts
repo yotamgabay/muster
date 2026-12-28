@@ -255,9 +255,8 @@ it("the top bar does not keep an old failure on load, and its failure note has a
     advice: "",
     details: "step download\nbuild 38",
   };
-  serveUpdate(
-    { running: false, failure },
-    async () => Response.json({ ok: false, message: "The download was cut short.", failure }),
+  serveUpdate({ running: false, failure }, async () =>
+    Response.json({ ok: false, message: "The download was cut short.", failure }),
   );
   const noticeSlots: unknown[] = [];
   render(UpdateNotice, {}, noticeSlots);
