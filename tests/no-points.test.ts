@@ -230,6 +230,21 @@ describe("where the time went", () => {
     expect(html).toContain("Done");
     expect(html).toContain("In progress");
   });
+
+  it("writes one day in the singular", () => {
+    const one = snap({
+      issues: [done],
+      transitions: [
+        move("T-1", at(5, 12), "To Do", "In Progress"),
+        move("T-1", at(6, 12), "In Progress", "In Review"),
+        move("T-1", at(7, 12), "In Review", "Done"),
+      ],
+    });
+    const html = renderToStaticMarkup(createElement(TimeSpent, { s: one, sprintId, name: "S7", unit: "days" }));
+    expect(html).toContain('aria-label="T-1: 1 day in progress, 1 day in review"');
+    expect(html).toContain('title="1 day in progress"');
+    expect(html).toContain('title="1 day in review"');
+  });
 });
 
 describe("statusDays", () => {

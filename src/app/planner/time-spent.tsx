@@ -2,6 +2,7 @@
 import { Bar, Legend } from "@/components/charts";
 import { SourceMark } from "@/components/source";
 import { Panel } from "@/components/ui";
+import { plural } from "@/lib/brief";
 import { statusDays, type Unit } from "@/lib/metrics";
 import type { Snapshot } from "@/lib/types";
 
@@ -22,6 +23,8 @@ export function TimeSpent({ s, sprintId, name, unit }: { s: Snapshot; sprintId: 
   const list = (part: typeof times) => (
     <ul className="divide-y divide-line">
       {part.map(({ issue, progress, review }) => {
+        const inProgress = `${plural(progress, "day")} in progress`;
+        const inReview = `${plural(review, "day")} in review`;
         const text =
           progress || review
             ? `${progress}d + ${review}d`
@@ -41,10 +44,10 @@ export function TimeSpent({ s, sprintId, name, unit }: { s: Snapshot; sprintId: 
             </p>
             <Bar
               max={max}
-              label={`${issue.key}: ${progress} days in progress, ${review} days in review`}
+              label={`${issue.key}: ${inProgress}, ${inReview}`}
               segments={[
-                { value: progress, color: "bg-brand", title: `${progress} days in progress` },
-                { value: review, color: "bg-review", title: `${review} days in review` },
+                { value: progress, color: "bg-brand", title: inProgress },
+                { value: review, color: "bg-review", title: inReview },
               ]}
             />
             <p className="text-sm tabular-nums sm:text-right">
