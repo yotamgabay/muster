@@ -162,6 +162,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
     { label: "Not marked", n: presence.unmarked, color: "border border-dim" },
   ].filter((x) => x.n > 0);
   const hasWork = s.issues.length > 0;
+  // Without a Jira account the person's Jira figures are unknown, not zero.
+  const linked = !!member.jiraAccountId;
   // The in-progress age bars share one scale: the longest time under way fills its bar. Blocked work has no bar.
   const oldest = Math.max(0, ...me.inProgress.flatMap((f) => (f.blockedSince ? [] : [f.ageDays ?? 0])));
   const points = talkingPoints(s, member.id);
@@ -348,7 +350,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                   </ul>
                 </Panel>
 
-                {hasWork && (
+                {hasWork && linked && (
                   <>
                     <Panel
                       title={
@@ -411,6 +413,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
         {!hasWork ? (
           <Empty title="No Jira data synced yet">
             <TextLink href="/settings">Connect Jira in Settings</TextLink>
+          </Empty>
+        ) : !linked ? (
+          <Empty title="Jira not linked">
+            <TextLink href="/team/manage">Link their Jira account</TextLink>
           </Empty>
         ) : (
           <div className="grid content-start gap-4">
@@ -567,7 +573,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
           />
         )}
       </div>
-      {hasWork && (
+      {hasWork && linked && (
         <section aria-label="Trends" className="mt-4">
           <Trends
             unit={sz.unit}
