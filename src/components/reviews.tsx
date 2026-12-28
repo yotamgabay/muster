@@ -57,7 +57,8 @@ const prs = (n: number) => `${n} PR${n === 1 ? "" : "s"}`;
 
 function earlierLabel(p: ReviewPeriods): string {
   if (p.before.sprint) return "Sprint before";
-  return `${dayRange(p.before.start, p.before.end).length} days before`;
+  const n = dayRange(p.before.start, p.before.end).length;
+  return `${n} day${n === 1 ? "" : "s"} before`;
 }
 
 function periodNote(p: ReviewPeriods): string {
