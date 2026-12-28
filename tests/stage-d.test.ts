@@ -132,6 +132,20 @@ describe("MeetingTable", () => {
     expect(count(out, 'href="/meetings/')).toBe(10);
     expect(out).toContain("2 earlier");
   });
+
+  it("leaves out the length column when no listed meeting has a length", () => {
+    const rows = [meeting({ id: 7, seconds: 0 })];
+    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
+    expect(out).not.toContain(">Length</th>");
+    expect(count(out, "<td")).toBe(3);
+  });
+
+  it("keeps the length column when some listed meeting has one", () => {
+    const rows = [meeting({ id: 7, seconds: 0 }), meeting({ id: 8 })];
+    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
+    expect(out).toContain(">Length</th>");
+    expect(count(out, "<td")).toBe(8);
+  });
 });
 
 describe("MeetingTable by people", () => {
