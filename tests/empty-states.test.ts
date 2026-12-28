@@ -227,6 +227,7 @@ describe("empty states on Today, Standup, Delivery times and person pages", () =
     });
 
     it("person page: no GitHub login linked, with a link to link one and no sentence", async () => {
+      db.saveSettings({ githubRepos: ["acme/app"], githubAuth: "cli" });
       db.saveGithub({
         pulls: [pull(1, "ana")],
         users: [],

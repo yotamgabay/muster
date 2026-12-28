@@ -76,7 +76,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const s = { ...loaded, members: loaded.members.map((m) => (m === member ? { ...m, active: true } : m)) };
   const { start, end } = lastDays(days);
   const partial = partialNote(days, s.settings);
-  const activity = listPullActivity();
+  // The same connection test as Settings and Reviews. Sample data always shows;
+  // otherwise stored GitHub data counts only while GitHub is connected.
+  const mode = getMode();
+  const githubConnected = connectedSources().includes("github");
+  const showGithub = mode === "demo" || githubConnected;
+  const activity = showGithub ? listPullActivity() : [];
   const all = memberStats(s, start, end, new Date(), activity);
   const me = all.find((x) => x.memberId === member.id);
   const teamIds = new Set(all.map((x) => x.memberId));
@@ -95,10 +100,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
     directory.find((u) => u.source === "jira" && u.id === member.jiraAccountId)?.name ?? member.jiraAccountId;
   const site = s.settings.jiraSite;
   // Sample logins can be real people's accounts, so on the sample team they are shown as plain text.
-  const mode = getMode();
   const sample = mode === "demo";
-  // The same connection test as Settings and Reviews, so the words here agree with them.
-  const githubConnected = connectedSources().includes("github");
   const githubLink = githubConnected ? "Sync GitHub in Settings" : "Connect GitHub and sync in Settings";
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
@@ -139,10 +141,16 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const counts = [
     ["Finished tickets", num(me.doneIssues), num(median(all.map((x) => x.doneIssues)), 1), "", "jira"],
     ...sizeRows,
-    ["Merged pull requests", num(me.mergedPulls), num(median(all.map((x) => x.mergedPulls)), 1), "", "github"],
+    [
+      "Merged pull requests",
+      num(showGithub ? me.mergedPulls : null),
+      num(median(all.map((x) => x.mergedPulls)), 1),
+      "",
+      "github",
+    ],
     [
       "Median pull request size",
-      num(me.medianPullSize),
+      num(showGithub ? me.medianPullSize : null),
       num(median(all.map((x) => x.medianPullSize))),
       "lines changed",
       "github",

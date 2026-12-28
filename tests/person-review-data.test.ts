@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PullActivity, PullRequest } from "@/lib/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -28,6 +28,8 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   Page = (await import("@/app/people/[id]/page")).default;
   db.setMode("live");
+  // GitHub is connected (a repository set), so stored GitHub data shows. Tests that need it unconnected change this.
+  db.saveSettings({ githubRepos: ["acme/app"], githubAuth: "cli" });
   ana = db.saveMember({
     name: "Ana",
     role: "",
@@ -190,17 +192,30 @@ describe("person page: first review when pull requests are unread", () => {
     expect(row(panel, "Never answered")).toContain("No review data");
     expect(row(panel, "Time to close")).not.toContain("No review data");
   });
+
+  it("says GitHub is not connected and shows no GitHub figures when no repository is set, even with stored data", async () => {
+    db.saveSettings({ githubRepos: [] });
+    try {
+      db.saveGithub({ pulls: [pull(1, "ana"), pull(2, "ben")], users: [], activity: [read(1), read(2)] });
+      const html = await render(ana);
+      expect(html).toContain("GitHub is not connected");
+      expect(html).not.toContain("Sync GitHub in Settings");
+      const first = firstTimeRow(html);
+      expect(first).toContain("Connect GitHub and sync in Settings");
+      expect(first).not.toContain("85% within");
+      const size = html.split("Median pull request size")[1]?.split("</div>")[0] ?? "";
+      expect(size).toContain("–");
+      expect(size).not.toContain("Team median");
+      const merged = html.split("Merged pull requests")[1]?.split("</div>")[0] ?? "";
+      expect(merged).toContain("–");
+      expect(merged).not.toContain("Team median");
+    } finally {
+      db.saveSettings({ githubRepos: ["acme/app"] });
+    }
+  });
 });
 
 describe("person page: sync link under dashes in All statistics", () => {
-  // "Sync" is the wording for a connected GitHub (a repository set), so these tests connect it first.
-  beforeEach(() => {
-    db.saveSettings({ githubRepos: ["acme/app"], githubAuth: "cli" });
-  });
-  afterEach(() => {
-    db.saveSettings({ githubRepos: [] });
-  });
-
   it("shows a Sync GitHub in Settings link under the dashes when there is no GitHub data, and no link on Jira rows", async () => {
     const fay = db.saveMember({
       name: "Fay",

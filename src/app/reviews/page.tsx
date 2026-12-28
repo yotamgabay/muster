@@ -15,7 +15,7 @@ import {
 import { type From, SourceMark } from "@/components/source";
 import { Empty, figureClass, Info, Initials, labelClass, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, formatDays, today } from "@/lib/dates";
-import { connectedSources, listPullActivity, loadSnapshot } from "@/lib/db";
+import { connectedSources, getMode, listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, jiraDays } from "@/lib/metrics";
 import {
   allUnread,
@@ -176,7 +176,10 @@ export default async function ReviewsPage({
 }) {
   const requested = parsePeriod((await searchParams).period);
   const s: Snapshot = loadSnapshot();
-  const activity = listPullActivity();
+  // The same connection test as Settings and the person page. Sample data always shows;
+  // otherwise stored GitHub data counts only while GitHub is connected.
+  const connected = connectedSources().includes("github");
+  const activity = getMode() === "demo" || connected ? listPullActivity() : [];
   const now = new Date();
   const period = pickPeriod(s, now, requested);
   const available = (k: PeriodKey) => pickPeriod(s, now, k).key === k;
@@ -220,7 +223,6 @@ export default async function ReviewsPage({
   );
 
   if (!activity.length) {
-    const connected = connectedSources().includes("github");
     return (
       <>
         {head}

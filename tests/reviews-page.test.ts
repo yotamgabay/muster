@@ -681,34 +681,22 @@ describe("Reviews page", () => {
     expect(html).toContain("No review data for 1 of 1 PRs");
   });
 
-  it("says GitHub is not connected on a person's page when no repository is set, and offers no sync", async () => {
+  it("says GitHub is not connected on Reviews when no repository is set, even with stored pull requests", async () => {
     db.saveSettings({ githubRepos: [], githubAuth: "cli" });
-    db.saveGithub({ pulls: [], users: [], activity: [], historyDays: 90 });
-    db.saveJira({
-      issues: [
-        {
-          key: "ORB-9",
-          summary: "Export",
-          type: "Story",
-          status: "In Progress",
-          statusCategory: "doing",
-          assigneeId: null,
-          points: 2,
-          createdAt: ago(20),
-          resolvedAt: null,
-          sprintId: null,
-          url: "",
-        },
-      ],
-      transitions: [],
-      sprints: [],
+    db.saveGithub({
+      pulls: [pull("acme/web#1", { createdAt: ago(10), mergedAt: ago(8), closedAt: ago(8) })],
       users: [],
+      activity: [activity("acme/web#1", { readyAt: ago(10) })],
+      historyDays: 90,
     });
-    const person = renderToStaticMarkup(
-      await PersonPage({ params: Promise.resolve({ id: String(benId) }), searchParams: Promise.resolve({}) }),
-    );
-    expect(person).toContain("GitHub is not connected");
-    expect(person).not.toContain("Sync GitHub in Settings");
+    try {
+      const html = renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({}) }));
+      expect(html).toContain("GitHub is not connected");
+      expect(html).not.toContain("Sync GitHub in Settings");
+      for (const heading of HEADINGS) expect(html).not.toContain(heading);
+    } finally {
+      db.saveGithub({ pulls: [], users: [], activity: [], historyDays: 90 });
+    }
   });
 });
 
