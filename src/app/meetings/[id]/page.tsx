@@ -255,11 +255,13 @@ export default async function MeetingPage({ params }: Props) {
     return (owner && memberName(owner, members)) || p.owner;
   };
   // The calendar button shows once a Google client ID is saved, and always on sample data (where it is never sent).
+  // A mark stays after disconnecting, so it is shown whether or not the button is.
   const calendarOn = from === "demo" || !!getSettings().googleClientId;
   const calendarMarks = new Map(pointEvents(m.id).map((e) => [e.pointId, e]));
   const calendarFor = (p: MeetingPoint): Row["calendar"] => {
-    if (!calendarOn || !["todo", "question", "change"].includes(p.kind)) return undefined;
+    if (!["todo", "question", "change"].includes(p.kind)) return undefined;
     const mark = calendarMarks.get(p.id);
+    if (!calendarOn && !mark?.url) return undefined;
     const [day = "", time = ""] = (mark?.at ?? "").split(" ");
     return { url: mark?.url ?? "", when: day && time ? `${formatDay(day)} ${time}` : "", day: m.day };
   };

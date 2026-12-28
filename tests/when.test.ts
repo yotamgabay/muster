@@ -22,6 +22,8 @@ describe("findWhen: days", () => {
     ["ביום חמישי", "2026-03-05", "ביום חמישי"],
     ["יום חמישי", "2026-03-05", "יום חמישי"],
     ["5 בינואר", "2027-01-05", "5 בינואר"],
+    ["5 בינואר 2028", "2028-01-05", "5 בינואר 2028"],
+    ["by 3.12.2026", "2026-12-03", "3.12.2026"],
     ["מחר", "2026-03-03", "מחר"],
     ["מחרתיים", "2026-03-04", "מחרתיים"],
     ["היום", "2026-03-02", "היום"],
@@ -37,6 +39,8 @@ describe("findWhen: days", () => {
     "5 January and 6 January",
     "the 3rd of May on 2 June",
     "v1.2.3 ships",
+    "3.12.1 release", // a day, a month and a stray digit: not 3 January
+    "1.10.2 release",
     "24/7 support",
     "שלישי הבא", // a bare ordinal is not a day in Hebrew
   ])("settles no day in %j", (text) => {
@@ -55,11 +59,14 @@ describe("findWhen: times", () => {
     ["09:30 sync", "09:30", "09:30"],
     ["בשעה 15", "15:00", "בשעה 15"],
     ["ב-15:00", "15:00", "ב-15:00"],
+    ["at 10:00", "10:00", "at 10:00"],
+    ["ב-10:00", "10:00", "ב-10:00"],
+    ["בשעה 9:30", "09:30", "בשעה 9:30"],
   ])("reads %j as %s", (text, time, from) => {
     expect(findWhen(text, MON)).toEqual({ ...none, time, timeFrom: from });
   });
 
-  it.each(["at 9", "בשעה 9", "1:30 sync", "25:00", "10:00 or 15:00", "9 am or 3 pm"])(
+  it.each(["at 9", "בשעה 9", "ב-15", "1:30 sync", "25:00", "10:00 or 15:00", "9 am or 3 pm"])(
     "settles no time in %j",
     (text) => {
       expect(findWhen(text, MON).time).toBeNull();

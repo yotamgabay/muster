@@ -1,7 +1,7 @@
 "use client";
 import { type FormEvent, useEffect, useRef, useState, useTransition } from "react";
 import { Dialog } from "@/components/dialog";
-import { Button, Field, Info, inputClass } from "@/components/ui";
+import { Button, Field, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { DayEvent } from "@/lib/google";
 import { findWhen } from "@/lib/when";
@@ -57,7 +57,7 @@ export function AddEvent({
     };
     calendarDay(pointId, day, from)
       .then((r) => answer(() => (r.ok ? setEvents(r.events ?? []) : setLoadError(r.message))))
-      .catch(() => answer(() => setLoadError("Could not read the calendar. Nothing was added.")));
+      .catch(() => answer(() => setLoadError("Could not read the calendar.")));
   }, [day, pointId, from]);
 
   const demo = from === "demo";
@@ -89,17 +89,7 @@ export function AddEvent({
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field
-            label="Date"
-            htmlFor="event-day"
-            info={
-              found.dayFrom ? (
-                <Info label="Where the date came from">
-                  from: <bdi>{found.dayFrom}</bdi>
-                </Info>
-              ) : undefined
-            }
-          >
+          <Field label="Date" htmlFor="event-day">
             <input
               id="event-day"
               type="date"
@@ -108,18 +98,14 @@ export function AddEvent({
               onChange={(e) => setDay(e.target.value)}
               className={inputClass}
             />
+            {/* The words the date came from, until the lead changes it. */}
+            {found.dayFrom && day === found.day && (
+              <p className="text-xs text-dim">
+                from: <bdi>{found.dayFrom}</bdi>
+              </p>
+            )}
           </Field>
-          <Field
-            label="Time"
-            htmlFor="event-time"
-            info={
-              found.timeFrom ? (
-                <Info label="Where the time came from">
-                  from: <bdi>{found.timeFrom}</bdi>
-                </Info>
-              ) : undefined
-            }
-          >
+          <Field label="Time" htmlFor="event-time">
             <input
               id="event-time"
               type="time"
@@ -128,6 +114,11 @@ export function AddEvent({
               onChange={(e) => setTime(e.target.value)}
               className={inputClass}
             />
+            {found.timeFrom && time === found.time && (
+              <p className="text-xs text-dim">
+                from: <bdi>{found.timeFrom}</bdi>
+              </p>
+            )}
           </Field>
           <Field label="Length" htmlFor="event-length">
             <select
@@ -145,9 +136,7 @@ export function AddEvent({
           </Field>
         </div>
         <section aria-label="That day's events" className="min-w-0">
-          {!day ? (
-            <p className="text-sm text-dim">Choose a date to see that day.</p>
-          ) : loadError ? (
+          {!day ? null : loadError ? (
             <p role="alert" className="text-sm">
               {loadError}
             </p>

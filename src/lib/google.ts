@@ -20,6 +20,8 @@ const PATHS = {
   revoke: "/revoke",
   events: "/calendar/v3/calendars/primary/events",
 } as const;
+/** Google's words for "your company does not allow this app". */
+const BLOCKED = ["admin_policy_enforced", "org_internal"];
 const TIMEOUT_MS = 15_000;
 const SIGN_IN_MS = 10 * 60_000;
 
@@ -36,8 +38,8 @@ const SENTENCE = {
   expired: "Google sign-in expired. Connect again in Settings.",
   blocked: "Your company blocks this app. Ask your Google Workspace admin.",
   notEnabled: "Turn on the Google Calendar API in your Google project.",
-  offline: "Could not reach Google. Nothing was added.",
-  failed: "Google did not accept the request. Nothing was added.",
+  offline: "Could not reach Google.",
+  failed: "Google did not accept the request.",
 } as const;
 
 /** Where a call goes. MUSTER_GOOGLE_URL replaces every Google address, but only for a fake server on this computer. */
@@ -89,16 +91,22 @@ export function beginSignIn(clientId: string, redirectUri: string, host: string)
 export type SignInStatus = "connected" | "cancelled" | "expired" | "blocked" | "failed";
 /**
  * Finishes a sign-in. Returns the word the callback page redirects with. A wrong, reused or old state stores nothing
- * and calls no token endpoint. `code` null means the lead refused on Google's page.
+ * and calls no token endpoint. `code` null means Google sent `error` instead of a code: the lead refused on its page
+ * (access_denied), or the company blocks the app; any other word is a failure.
  */
 export async function finishSignIn(
   state: string,
   code: string | null,
+  error = "",
 ): Promise<{ status: SignInStatus; host: string }> {
   const p = pending().get(state);
   pending().delete(state); // single use, whatever happens next
   if (!p || p.expires < Date.now()) return { status: "expired", host: "" };
-  if (code === null) return { status: "cancelled", host: p.host };
+  if (code === null) {
+    const status: SignInStatus =
+      error === "access_denied" ? "cancelled" : BLOCKED.includes(error) ? "blocked" : "failed";
+    return { status, host: p.host };
+  }
   try {
     const t = await tokenCall({
       grant_type: "authorization_code",
@@ -200,8 +208,7 @@ function reasons(body: Record<string, unknown>): string[] {
 function failure(r: Reply): GoogleError {
   const why = reasons(r.body);
   if (why.includes("invalid_grant")) return new GoogleError("expired", SENTENCE.expired);
-  if (why.some((w) => w === "admin_policy_enforced" || w === "org_internal"))
-    return new GoogleError("blocked", SENTENCE.blocked);
+  if (why.some((w) => BLOCKED.includes(w))) return new GoogleError("blocked", SENTENCE.blocked);
   if (why.includes("accessNotConfigured")) return new GoogleError("notEnabled", SENTENCE.notEnabled);
   return new GoogleError("failed", SENTENCE.failed);
 }
@@ -256,8 +263,13 @@ export async function dayEvents(day: string): Promise<DayEvent[]> {
   return out.sort((a, b) => Number(b.allDay) - Number(a.allDay));
 }
 
-/** Adds one event under the id reserved for it. A repeat with the same id (a lost reply) gives back that event. */
-export async function insertEvent(eventId: string, title: string, start: Date, minutes: number): Promise<string> {
+/** Adds one event under the id reserved for it. A repeat with the same id (a lost reply) gives back that event, as Google kept it. */
+export async function insertEvent(
+  eventId: string,
+  title: string,
+  start: Date,
+  minutes: number,
+): Promise<{ url: string; at: string }> {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const end = new Date(start.getTime() + minutes * 60_000);
   const event = {
@@ -267,11 +279,20 @@ export async function insertEvent(eventId: string, title: string, start: Date, m
     end: { dateTime: end.toISOString(), timeZone: zone },
   };
   let r = await api("POST", endpoint("events"), event, [409]);
-  if (r.status === 409) r = await api("GET", `${endpoint("events")}/${eventId}`);
+  let when = start;
+  if (r.status === 409) {
+    // The time the event has now, which may differ from the one asked for: the mark must show that one.
+    r = await api("GET", `${endpoint("events")}/${eventId}`);
+    const kept = (r.body.start ?? {}) as { dateTime?: unknown };
+    when = new Date(String(kept.dateTime ?? ""));
+    if (Number.isNaN(when.getTime())) throw new GoogleError("failed", SENTENCE.failed);
+  }
   const link = String(r.body.htmlLink ?? "");
   // Only the https address Google gives, or the fake server's on this computer.
   if (!/^(https:\/\/|http:\/\/127\.0\.0\.1[:/])/.test(link)) throw new GoogleError("failed", SENTENCE.failed);
-  return link;
+  const p = (n: number) => String(n).padStart(2, "0");
+  const at = `${when.getFullYear()}-${p(when.getMonth() + 1)}-${p(when.getDate())} ${p(when.getHours())}:${p(when.getMinutes())}`;
+  return { url: link, at };
 }
 
 /** Best effort: a Google that cannot be reached does not keep the lead from disconnecting. */

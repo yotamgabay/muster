@@ -162,7 +162,7 @@ export async function disconnectGoogle(): Promise<Result> {
   setSecret("googleAccess", null, "live");
   setSecret("googleSecret", null, "live");
   saveSettings({ googleClientId: "", googleExpired: false }, "live");
-  return done("Google Calendar disconnected. Events already added stay in Google.");
+  return done("Google Calendar disconnected.");
 }
 
 export async function removeToken(source: unknown): Promise<Result> {

@@ -546,10 +546,13 @@ export function recentRecordings(
 export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
   const d = db(mode);
   tx(d, () => {
-    // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first.
+    // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first. Marked tasks too,
+    // since they stay.
+    const kept = `id NOT IN (SELECT pointId FROM point_event WHERE url <> '')`;
+    const marked = `(meeting_point.auto = 0 OR meeting_point.id IN (SELECT pointId FROM point_event WHERE url <> ''))`;
     d.prepare(
       `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
-       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND meeting_point.auto = 0 AND v.name <> '' AND v.suggested = 0`,
+       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND ${marked} AND v.name <> '' AND v.suggested = 0`,
     ).run(meetingId);
     // Read before the voices are replaced, so that writing again can still match this meeting's own names.
     const matches = match(t.prints ?? [], remembered(learnt(d)));
@@ -569,7 +572,8 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
       const voice = ids[i];
       if (m !== null && voice !== undefined) suggest.run(m, m, voice);
     });
-    const kept = `id NOT IN (SELECT pointId FROM point_event WHERE url <> '')`;
+    // A marked task keeps its link, but the line it was read from is an old one now: it points nowhere.
+    d.prepare(`UPDATE meeting_point SET line=NULL WHERE meetingId=? AND auto=1 AND ${kept}`).run(meetingId);
     d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND ${kept}`).run(meetingId);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);

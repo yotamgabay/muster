@@ -25,7 +25,7 @@ export async function calendarDay(pointId: unknown, day: unknown, from: unknown)
   try {
     return { ok: true, message: "", events: await dayEvents(day) };
   } catch (e) {
-    return fail(e instanceof GoogleError ? e.message : "Could not read the calendar. Nothing was added.");
+    return fail(e instanceof GoogleError ? e.message : "Could not read the calendar.");
   }
 }
 
@@ -53,11 +53,11 @@ export async function addToCalendar(
   try {
     // The id is kept with the point, so a repeat after a lost reply finds the same event.
     const eventId = store.reserveEvent(pointId);
-    const url = await insertEvent(eventId, title, start, e.minutes as number);
-    store.saveEventUrl(pointId, url, `${e.day} ${e.time}`);
+    const { url, at } = await insertEvent(eventId, title, start, e.minutes as number);
+    store.saveEventUrl(pointId, url, at);
     revalidatePath("/", "layout");
     return { ok: true, message: "", url };
   } catch (err) {
-    return fail(err instanceof GoogleError ? err.message : "Could not add it. Nothing was added.");
+    return fail(err instanceof GoogleError ? err.message : "Could not add it.");
   }
 }

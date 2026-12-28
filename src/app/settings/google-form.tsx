@@ -8,27 +8,34 @@ import { ActionButton } from "./form";
 /** What the callback page says back, by the word it sends. */
 const OUTCOME: Record<string, string> = {
   connected: "Google Calendar connected.",
-  cancelled: "Sign-in was cancelled. Press Connect to try again.",
+  cancelled: "Sign-in cancelled.",
   blocked: "Your company blocks this app. Ask your Google Workspace admin.",
-  expired: "Sign-in expired. Press Connect again.",
-  failed: "Google sign-in failed. Press Connect again.",
+  expired: "Sign-in expired.",
+  failed: "Google sign-in failed.",
 };
 
 export function GoogleForm({ clientId, saved, connected }: { clientId: string; saved: boolean; connected: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const outcome = useSearchParams().get("google");
-  const shown = message || (outcome ? (OUTCOME[outcome] ?? "") : "");
+  // The word from the callback counts only when it fits the state: "connected" while connected, the others while not.
+  const fits = (outcome === "connected") === connected;
+  const fromPage = outcome && fits ? (OUTCOME[outcome] ?? "") : "";
+  const shown = message || fromPage;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
-    const r = await connectGoogle(new FormData(e.currentTarget));
-    if (r.ok && r.url) {
-      window.location.assign(r.url);
-      return;
+    try {
+      const r = await connectGoogle(new FormData(e.currentTarget));
+      if (r.ok && r.url) {
+        window.location.assign(r.url);
+        return;
+      }
+      setMessage(r.message);
+    } catch {
+      setMessage("Not saved. Is Troop still running?");
     }
-    setMessage(r.message);
     setBusy(false);
   }
 
@@ -83,7 +90,7 @@ export function GoogleForm({ clientId, saved, connected }: { clientId: string; s
           </p>
         )}
       </form>
-      {connected && (
+      {(clientId || saved) && (
         <div>
           <ActionButton action={disconnectGoogle} pendingLabel="Disconnecting…">
             Disconnect

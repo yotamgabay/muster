@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "127.0.0.1:3000" }) }));
 
 // A fake Google on 127.0.0.1: nothing here reaches the internet.
 const dir = mkdtempSync(join(tmpdir(), "troop-google-"));
@@ -21,6 +22,7 @@ let base = "";
 const hits: string[] = [];
 const posts: Record<string, unknown>[] = [];
 const events = new Map<string, string>();
+const starts = new Map<string, string>();
 
 const readBody = (req: IncomingMessage) =>
   new Promise<string>((resolve) => {
@@ -69,12 +71,14 @@ beforeAll(async () => {
       const id = String(ev.id);
       if (events.has(id)) return json(409, { error: { code: 409, errors: [{ reason: "alreadyExists" }] } });
       events.set(id, `${base}/event?eid=${id}`);
+      starts.set(id, String((ev.start as { dateTime: string }).dateTime));
       return json(200, { htmlLink: events.get(id) });
     }
     const one = u.pathname.match(/^\/calendar\/v3\/calendars\/primary\/events\/(.+)$/);
     if (one && req.method === "GET") {
-      const link = events.get(one[1] ?? "");
-      return link ? json(200, { htmlLink: link }) : json(404, {});
+      const id = one[1] ?? "";
+      const link = events.get(id);
+      return link ? json(200, { htmlLink: link, start: { dateTime: starts.get(id) } }) : json(404, {});
     }
     json(404, {});
   });
@@ -183,7 +187,7 @@ describe("Google calls", () => {
     const err = await google.dayEvents("2026-03-02").catch((e: unknown) => e);
     process.env.MUSTER_GOOGLE_URL = saved;
     expect((err as InstanceType<typeof google.GoogleError>).kind).toBe("offline");
-    expect((err as Error).message).toBe("Could not reach Google. Nothing was added.");
+    expect((err as Error).message).toBe("Could not reach Google.");
   });
 
   it("adds one event with no guests, and a repeat with the same id adds none", async () => {
@@ -191,7 +195,8 @@ describe("Google calls", () => {
     const at = new Date(2026, 2, 5, 10, 0);
     const first = await google.insertEvent("evt-one", "Send the deck", at, 30);
     const again = await google.insertEvent("evt-one", "Send the deck", at, 30);
-    expect(again).toBe(first);
+    expect(again).toEqual(first);
+    expect(first.at).toBe("2026-03-05 10:00");
     expect(events.size).toBe(1);
     const sent = posts[0] ?? {};
     expect(sent).not.toHaveProperty("attendees");
@@ -225,7 +230,123 @@ describe("calendar marks", () => {
   });
 });
 
+describe("a lost reply that comes back with a changed time", () => {
+  it("keeps the time the first event has, and the mark shows that one", async () => {
+    db.setSecret("googleAccess", JSON.stringify({ token: "AT2", expiresAt: Date.now() + 3_600_000 }), "live");
+    const first = await google.insertEvent("evt-moved", "Call Dana", new Date(2026, 2, 5, 10, 0), 30);
+    const second = await google.insertEvent("evt-moved", "Call Dana", new Date(2026, 2, 5, 14, 0), 30);
+    expect(second.url).toBe(first.url);
+    expect(second.at).toBe("2026-03-05 10:00");
+    expect(events.size).toBe(2);
+  });
+});
+
+describe("Settings and sign-in callback", () => {
+  const form = (o: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(o)) f.set(k, v);
+    return f;
+  };
+  it("refuses a bad client ID and a changed one without its secret, and the reply never holds a secret or token", async () => {
+    const act = await import("@/app/settings/actions");
+    const bad = await act.connectGoogle(form({ clientId: "nope", secret: SECRET }));
+    expect(bad.ok).toBe(false);
+    const changed = await act.connectGoogle(form({ clientId: "other-1.apps.googleusercontent.com" }));
+    expect(changed.ok).toBe(false);
+    expect(changed.message).toBe("A different client ID needs its client secret again.");
+    const good = await act.connectGoogle(form({ clientId: CLIENT, secret: SECRET }));
+    expect(good.ok).toBe(true);
+    expect(good.url).toContain("/o/oauth2/v2/auth");
+    const shown = JSON.stringify(good);
+    for (const s of [SECRET, "RT1", "AT1"]) expect(shown).not.toContain(s);
+  });
+
+  it("the callback says cancelled, blocked or connected, and nothing else", async () => {
+    const { GET } = await import("@/app/api/google/callback/route");
+    const back = async (query: string) =>
+      (await GET(new Request(`http://127.0.0.1:3000/api/google/callback?${query}`))).headers.get("location");
+    const fresh = () => stateOf(google.beginSignIn(CLIENT, `${base}/api/google/callback`, "127.0.0.1:3000"));
+    const to = (word: string) => `http://127.0.0.1:3000/settings?google=${word}#google`;
+    expect(await back(`state=${fresh()}&error=access_denied`)).toBe(to("cancelled"));
+    expect(await back(`state=${fresh()}&error=admin_policy_enforced`)).toBe(to("blocked"));
+    expect(await back(`state=${fresh()}&error=org_internal`)).toBe(to("blocked"));
+    expect(await back(`state=${fresh()}&error=server_error`)).toBe(to("failed"));
+    expect(await back(`state=${fresh()}&code=good`)).toBe(to("connected"));
+  });
+});
+
+describe("add to calendar on live data", () => {
+  it("opens with no post, saves one event, and refuses a second save", async () => {
+    db.setMode("live");
+    const d = db.db("live");
+    d.prepare("INSERT INTO meeting (id, title, day, kind) VALUES (2, 'Plan', '2026-03-02', 'retro')").run();
+    d.prepare(
+      "INSERT INTO meeting_point (id, meetingId, kind, text, auto) VALUES (9, 2, 'todo', 'Book the room', 1)",
+    ).run();
+    db.setSecret("googleAccess", JSON.stringify({ token: "AT2", expiresAt: Date.now() + 3_600_000 }), "live");
+    const cal = await import("@/app/meetings/calendar-actions");
+    const before = posts.length;
+    await expect(cal.calendarDay(9, "2026-03-02", "live")).resolves.toMatchObject({ ok: true });
+    expect(posts.length).toBe(before);
+
+    const input = { title: "Book the room", day: "2026-03-05", time: "10:00", minutes: 30 };
+    const saved = await cal.addToCalendar(9, input, "live");
+    expect(saved.ok).toBe(true);
+    expect(posts.length).toBe(before + 1);
+    expect(meetings.pointEvent(9)?.url).toBe(saved.url);
+
+    const again = await cal.addToCalendar(9, input, "live");
+    expect(again.ok).toBe(false);
+    expect(again.message).toBe("This is already in your calendar.");
+    expect(posts.length).toBe(before + 1);
+  });
+
+  it("transcribing again keeps a marked item's owner and drops its old line", async () => {
+    const d = db.db("live");
+    const t = { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Book the room" }], seconds: 10 };
+    meetings.saveTranscript("live", 2, t);
+    d.prepare("UPDATE voice SET name='Dana', suggested=0 WHERE meetingId=2").run();
+    const voiceId = Number(d.prepare("SELECT id FROM voice WHERE meetingId=2").get()?.id);
+    d.prepare(
+      "INSERT INTO meeting_point (id, meetingId, kind, text, auto, line, voiceId, owner) VALUES (10, 2, 'todo', 'Send the minutes', 1, 1, ?, 'Dana')",
+    ).run(voiceId);
+    meetings.reserveEvent(10);
+    meetings.saveEventUrl(10, `${base}/event?eid=owner`, "2026-03-05 10:00");
+
+    meetings.saveTranscript("live", 2, { ...t, lines: [{ voice: 0, at: 5, text: "Something else" }], seconds: 20 });
+    const kept = meetings.listPoints(2).filter((p) => p.text === "Send the minutes");
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.owner).toBe("Dana");
+    expect(kept[0]?.line).toBeNull();
+    expect(meetings.pointEvent(10)?.url).toBe(`${base}/event?eid=owner`);
+  });
+
+  it("disconnecting forgets the ID, the secret and both tokens, and keeps the marks", async () => {
+    const act = await import("@/app/settings/actions");
+    const r = await act.disconnectGoogle();
+    expect(r.ok).toBe(true);
+    expect(db.getSecret("googleSecret", "live")).toBeNull();
+    expect(db.getSecret("googleRefresh", "live")).toBeNull();
+    expect(db.getSecret("googleAccess", "live")).toBeNull();
+    expect(db.getSettings("live").googleClientId).toBe("");
+    expect(meetings.pointEvent(9)?.url).toBeTruthy();
+  });
+});
+
 describe("sample data", () => {
+  it("sends nothing to Google from Settings either", async () => {
+    db.setMode("demo");
+    try {
+      const act = await import("@/app/settings/actions");
+      const before = hits.length;
+      expect((await act.connectGoogle(new FormData())).ok).toBe(false);
+      expect((await act.disconnectGoogle()).ok).toBe(false);
+      expect(hits.length).toBe(before);
+    } finally {
+      db.setMode("live");
+    }
+  });
+
   it("sends nothing to Google from the calendar actions", async () => {
     db.setMode("demo");
     try {

@@ -103,7 +103,7 @@ export function findWhen(text: string, meetingDay: string): When {
     addDay(isDay(c) ? c : null, m[0]);
   });
   // "1.2.3" and "v1.2" are version numbers, not dates.
-  s = take(s, /(?<![\p{L}\d./])(\d{1,2})([./])(\d{1,2})(?:\2(\d{4}|\d{2})(?!\d)|(?![./]\d))/gu, (m) => {
+  s = take(s, /(?<![\p{L}\d./])(\d{1,2})([./])(\d{1,2})(?!\d)(?:\2(\d{4}|\d{2})(?!\d)|(?![./]\d))/gu, (m) => {
     addDay(dateOf(meetingDay, Number(m[1]), Number(m[3]), m[4]), m[0]);
   });
   // "5 January", "5th of January 2026"
@@ -122,9 +122,13 @@ export function findWhen(text: string, meetingDay: string): When {
   s = take(s, monthFirst, (m) => {
     addDay(dateOf(meetingDay, Number(m[2]), enMonth(m[1]), m[3]), m[0]);
   });
-  s = take(s, new RegExp(`(?<![\\p{L}\\d])(\\d{1,2})\\s+ב?(${HE_MONTHS.join("|")})(?!\\p{L})`, "gu"), (m) => {
-    addDay(dateOf(meetingDay, Number(m[1]), HE_MONTHS.indexOf(m[2] ?? "") + 1, undefined), m[0]);
-  });
+  s = take(
+    s,
+    new RegExp(`(?<![\\p{L}\\d])(\\d{1,2})\\s+ב?(${HE_MONTHS.join("|")})(?!\\p{L})(?:,?\\s+(\\d{4})(?!\\d))?`, "gu"),
+    (m) => {
+      addDay(dateOf(meetingDay, Number(m[1]), HE_MONTHS.indexOf(m[2] ?? "") + 1, m[3]), m[0]);
+    },
+  );
   // Weekdays. In Hebrew the word יום is needed, so a bare ordinal is not a day.
   s = take(s, new RegExp(`(?<!\\p{L})ב?יום\\s+(${HE_DAYS.join("|")})(?!\\p{L})`, "gu"), (m) => {
     addDay(firstAfter(meetingDay, HE_DAYS.indexOf(m[1] ?? "")), m[0]);
@@ -150,12 +154,14 @@ export function findWhen(text: string, meetingDay: string): When {
     const hour = (h % 12) + (/^p/i.test(m[3] ?? "") ? 12 : 0);
     addTime(h >= 1 && h <= 12 ? clock(hour, min, 0, 23) : null, m[0]);
   });
-  // "בשעה 15", "ב-15:00" and "at 15" are 24-hour times. Twelve or less, as in "at 9", is not settled.
-  s = take(s, /(?<!\p{L})(?:בשעה\s*|ב-)(\d{1,2})(?::(\d{2}))?(?!\d)/gu, (m) =>
-    addTime(clock(Number(m[1]), Number(m[2] ?? 0), 13, 23), m[0]),
+  // "בשעה 15", "בשעה 9:30", "at 15" and "at 10:00" are 24-hour times. Twelve or less without minutes, as in "at 9", is
+  // not settled. "ב-" needs the minutes: "ב-15" usually means the 15th of the month.
+  s = take(s, /(?<!\p{L})בשעה\s*(\d{1,2})(?::(\d{2}))?(?!\d)/gu, (m) =>
+    addTime(clock(Number(m[1]), Number(m[2] ?? 0), m[2] ? 7 : 13, 23), m[0]),
   );
+  s = take(s, /(?<!\p{L})ב-(\d{1,2}):(\d{2})(?!\d)/gu, (m) => addTime(clock(Number(m[1]), Number(m[2]), 7, 23), m[0]));
   s = take(s, /(?<![A-Za-z\d])at\s+(\d{1,2})(?::(\d{2}))?(?![\d:])/gi, (m) =>
-    addTime(clock(Number(m[1]), Number(m[2] ?? 0), 13, 23), m[0]),
+    addTime(clock(Number(m[1]), Number(m[2] ?? 0), m[2] ? 7 : 13, 23), m[0]),
   );
   // HH:MM from 07 to 23 is read as it is. Any other HH:MM is not settled.
   s = take(s, /(?<![\p{L}\d:./])(\d{1,2}):(\d{2})(?!\d)/gu, (m) =>
