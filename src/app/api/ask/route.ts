@@ -1,6 +1,6 @@
 import { freeQuery } from "@/lib/ask-free";
 import { parseChips, respond } from "@/lib/ask-panel";
-import { listPullActivity, loadSnapshot } from "@/lib/db";
+import { connectedSources, getMode, listPullActivity, loadSnapshot } from "@/lib/db";
 import { listAllPoints, listAllVoices, listMeetings } from "@/lib/meetings/store";
 
 export const dynamic = "force-dynamic";
@@ -36,11 +36,13 @@ export function GET(request: Request) {
   const parsed = parseChips(input);
   if ("error" in parsed) return Response.json({ error: parsed.error }, { status: 400 });
 
+  // Sample data always shows; otherwise stored GitHub activity counts only while GitHub is connected.
+  const showGithub = getMode() === "demo" || connectedSources().includes("github");
   const result = respond(
     parsed.chips,
     {
       snapshot: loadSnapshot(),
-      activity: listPullActivity(),
+      activity: showGithub ? listPullActivity() : [],
       meetings: listMeetings(),
       voices: listAllVoices(),
       points: listAllPoints(),
