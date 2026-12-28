@@ -138,6 +138,8 @@ export interface SyncRun {
 
 /** "fast" = Parakeet (about 10 times faster, less accurate); "accurate" = Whisper. */
 export type WordsModel = "fast" | "accurate";
+/** Language of drafted Jira tasks: the meeting's own, Hebrew or English. */
+export type TaskLang = "meeting" | "he" | "en";
 
 export interface Settings {
   /** 0 = Sunday ... 6 = Saturday */
@@ -181,6 +183,18 @@ export interface Settings {
   estimateReadId?: string | null;
   /** OAuth client ID of the Google Desktop app. "" when none is saved. */
   googleClientId: string;
+  /** Free text for the model that drafts Jira tasks. "" = none. */
+  taskHow: string;
+  /** Jira summary template with {title}, {details}, {meeting}, {date}, {owner} placeholders. */
+  taskTitle: string;
+  /** Jira description template, same placeholders. Blank lines separate paragraphs. */
+  taskBody: string;
+  /** Default Jira project key for new drafts. "" = the first configured project. */
+  taskProject: string;
+  /** Default Jira issue type name for new drafts. */
+  taskType: string;
+  /** Language of drafted tasks: the meeting's own, Hebrew or English. */
+  taskLang: TaskLang;
   /** True once Google ended a sign-in that had worked. Shown as "Sign-in expired" until the next sign-in. */
   googleExpired?: boolean;
 }
