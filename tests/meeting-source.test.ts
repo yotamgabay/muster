@@ -308,6 +308,15 @@ describe("a list the summary could not write", () => {
     store.deleteMeeting(id);
   });
 
+  it("drops the instruction while a new summary is running or the transcript is written again", async () => {
+    const id = store.addMeeting(about, transcript);
+    store.finishJob("live", id, { summary: "Notes.", missed: 0, unwritten: "change", points: [] });
+    store.startJob("live", id, 1, true);
+
+    expect(await panelTexts(id, "What to change")).toEqual(["Could not be written"]);
+    store.deleteMeeting(id);
+  });
+
   it("says nothing and shows 'Nothing here yet.' when the list was written", async () => {
     const id = store.addMeeting(about, transcript);
     store.finishJob("live", id, { summary: "Notes.", missed: 0, points: [] });

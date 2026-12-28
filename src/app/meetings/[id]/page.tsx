@@ -345,7 +345,7 @@ export default async function MeetingPage({ params }: Props) {
         <Panel title={g.title}>
           {m.unwritten === kind && (
             <p className="mb-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
-              Could not be written. Write the summary again from ⋯.
+              {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}
             </p>
           )}
           {rows.length > 0 ? (
