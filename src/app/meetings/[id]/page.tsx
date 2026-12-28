@@ -552,14 +552,7 @@ export default async function MeetingPage({ params }: Props) {
       />
       <div className="grid gap-4">
         {rec && rec.state !== "done" && !(kept && !bytes) && (
-          <RecordingPanel
-            rec={rec}
-            seconds={bytes / 2 / RATE}
-            warn={warn}
-            kept={kept}
-            from={from}
-            draft={draft}
-          >
+          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} kept={kept} from={from} draft={draft}>
             <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}
