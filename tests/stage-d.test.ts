@@ -248,6 +248,30 @@ describe("Board", () => {
     expect(out).toContain("Book time off");
     expect(out).not.toContain("<details");
   });
+
+  it("shows today and days off in the grid itself, with no text key", () => {
+    const week = [day("2026-12-10", { today: true }), day("2026-12-11", { working: false, today: false })];
+    const out = renderToStaticMarkup(
+      createElement(Board, {
+        mode: "live",
+        title: "December 2026",
+        nav: createElement("nav", null, "Month navigation"),
+        days: week,
+        members,
+        entries: [],
+        year: [],
+        today: "2026-12-10",
+      }),
+    );
+    expect(out).not.toContain("Shaded columns");
+    expect(out).not.toContain("outlined column");
+    // Today: the header carries data-today and its day number is a brand chip.
+    expect(out).toMatch(/<th[^>]*data-today[^>]*>(?:(?!<\/th>)[\s\S])*?bg-brand/);
+    expect(out).toMatch(/<td class="[^"]*border-brand[^"]*"/);
+    // A day off: its header and cells are shaded.
+    expect(out).toMatch(/<th[^>]*bg-sunk/);
+    expect(out).toMatch(/<td class="[^"]*bg-sunk/);
+  });
 });
 
 describe("RangeForm and Totals", () => {
