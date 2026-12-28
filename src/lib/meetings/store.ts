@@ -478,6 +478,10 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(Number(from.meetingId), FIX_FROM);
     // Last: the lines of this voice would go with it.
     d.prepare("DELETE FROM voice WHERE id=?").run(fromId);
+    // A guest left with no voice and no task goes, as in nameVoice: a merged-away typo leaves nothing behind.
+    for (const g of [from.guestId, takes ? into.guestId : null]) {
+      if (g !== null && g !== undefined) dropGuestIfUnused(d, Number(g));
+    }
     return true;
   });
 }
