@@ -38,6 +38,7 @@ export function TeamTable({
 }) {
   const [openId, setOpenId] = useState<number | null>(null);
   const shown = rows.find((r) => r.id === openId);
+  const noted = rows.some((r) => r.notes > 0);
   // The usual-time bars share one scale: the longest usual time fills its bar.
   const most = Math.max(0, ...rows.flatMap((r) => (typeof r.days === "number" ? [r.days] : [])));
   return (
@@ -61,7 +62,7 @@ export function TeamTable({
                   <SourceMark from="jira" />
                 </th>
               )}
-              <th className="px-4 py-3">1:1 notes</th>
+              {noted && <th className="px-4 py-3">1:1 notes</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -116,7 +117,9 @@ export function TeamTable({
                     )}
                   </td>
                 )}
-                <td className="px-4 py-3 text-sm">{r.notes ? <Chip>{plural(r.notes, "note")}</Chip> : ""}</td>
+                {noted && (
+                  <td className="px-4 py-3 text-sm">{r.notes ? <Chip>{plural(r.notes, "note")}</Chip> : ""}</td>
+                )}
               </tr>
             ))}
           </tbody>
