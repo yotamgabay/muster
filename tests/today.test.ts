@@ -151,6 +151,17 @@ it("lists each active person once in name order, and says No ticket for one with
   expect(html.indexOf("Ana Lee")).toBeLessThan(html.indexOf("Cy Fox"));
 });
 
+it("says Jira not linked, not No ticket, for a person with no Jira account and nothing waiting", () => {
+  const s = base({
+    members: [{ ...member(1, "Ana Lee"), jiraAccountId: null }, member(2, "Bo Ek")],
+    presence: [],
+  });
+  const people = todayPeople(s, now);
+  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
+  expect(html).toContain("Jira not linked");
+  expect(html.split("No ticket").length - 1).toBe(1);
+});
+
 it("gives every under-way ticket its own row, blocked then in review, in progress and done, and only the done work since the last working day", () => {
   const s = base({
     settings: { ...base().settings, reviewStatuses: ["In Review"] },
