@@ -238,8 +238,8 @@ export function nameVoice(id: number, who: { member: Member } | { name: string }
       guest?.id ?? null,
       id,
     );
-    // A typed name that is no guest is someone outside the team, so nothing is learnt of their voice. A guest's voice
-    // is learnt for that guest. Clearing a name keeps the print.
+    // A team member's name typed by hand links to no one, so its print goes. A guest's print stays, and so does the print
+    // when a name is cleared.
     if (memberId === null && name && !guest) d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(id);
     if (previous !== null && previous !== guest?.id) dropGuestIfUnused(d, previous);
     // Notes from a summary that broke off still name the old voice. A running summary keeps its notes: it still adds to

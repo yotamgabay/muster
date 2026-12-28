@@ -280,11 +280,10 @@ const NO_GUEST = "That guest is no longer in the list. Reload the page.";
 export async function renameGuest(page: unknown, id: unknown, name: unknown): Promise<Result> {
   if (page !== getMode()) return fail(STALE);
   if (!isGuestId(id)) return fail(NO_GUEST);
+  if (!store.listGuests().some((g) => g.id === id)) return fail(NO_GUEST);
   const typed = typeof name === "string" ? name.trim() : "";
   if (!typed || typed.length > 80) return fail("Use a name of up to 80 characters.");
-  return store.renameGuest(id, typed)
-    ? done("Saved.")
-    : fail("Not renamed. A team member or another guest has that name, or this guest is gone.");
+  return store.renameGuest(id, typed) ? done("Saved.") : fail("That name is taken.");
 }
 
 export async function mergeGuests(page: unknown, fromId: unknown, intoId: unknown): Promise<Result> {

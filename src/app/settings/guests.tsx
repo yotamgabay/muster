@@ -30,9 +30,11 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
             onChange={(e) => setName(e.target.value)}
             className={inputClass}
           />
-          <Button type="submit" disabled={pending || !name.trim() || name === guest.name}>
-            Save
-          </Button>
+          {name !== guest.name && (
+            <Button type="submit" disabled={pending || !name.trim()}>
+              Save
+            </Button>
+          )}
         </form>
         <span className="text-sm text-dim">
           {guest.meetings} {guest.meetings === 1 ? "meeting" : "meetings"}

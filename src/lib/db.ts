@@ -202,7 +202,7 @@ function addVoiceSuggestedColumn(d: DatabaseSync) {
 export const tidyName = (name: string) => name.trim().replace(/\s+/g, " ");
 /** Names are the same when they differ only in case or spacing. Lower-cased in JS, so Hebrew and other scripts work too. */
 export const foldName = (name: string) => tidyName(name).toLocaleLowerCase();
-/** Folded names of the team, inactive people and namesakes' long names included. */
+/** Folded names of the active team, namesakes' long names included. */
 export function teamNames(d: DatabaseSync): Set<string> {
   const rows = d.prepare("SELECT id, name, role, active FROM member").all();
   const members = rows.map((r) => ({ id: Number(r.id), name: String(r.name), role: String(r.role) }));
