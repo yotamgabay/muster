@@ -731,11 +731,12 @@ describe("two members with one name", () => {
     store.addPoint(id, "todo", "Book the room", null, second);
     store.addPoint(id, "todo", "Check the build", voice(id, "S3").id);
     expect(store.searchLines("zqnamesake").map((h) => h.who)).toEqual(["Dana (1)", "Dana (2)"]);
-    expect(store.openTodos().filter((p) => p.meetingId === id).map((p) => p.who)).toEqual([
-      "Dana (1)",
-      "Dana (2)",
-      "Dana (1), not checked",
-    ]);
+    expect(
+      store
+        .openTodos()
+        .filter((p) => p.meetingId === id)
+        .map((p) => p.who),
+    ).toEqual(["Dana (1)", "Dana (2)", "Dana (1), not checked"]);
     const { default: Page } = await import("@/app/meetings/page");
     const { Filters } = await import("@/app/meetings/filters");
     const find = (node: unknown): { members: { name: string }[] } | undefined => {
