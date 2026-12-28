@@ -104,7 +104,16 @@ describe("team list without a linked Jira account", () => {
   it("the person drawer says Jira is not linked, never nothing in progress, when Jira is not linked", () => {
     const html = renderToStaticMarkup(
       createElement(PersonSummary, {
-        row: { id: 1, name: "Ben", role: "", status: null, doing: null, usual: "Jira not linked", days: null, notes: 0 },
+        row: {
+          id: 1,
+          name: "Ben",
+          role: "",
+          status: null,
+          doing: null,
+          usual: "Jira not linked",
+          days: null,
+          notes: 0,
+        },
         hasWork: true,
       }),
     );
