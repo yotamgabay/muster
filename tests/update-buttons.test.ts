@@ -64,7 +64,7 @@ function elements(node: unknown): ReactElement<Record<string, unknown>>[] {
 }
 
 function text(node: unknown): string {
-  if (typeof node === "string") return node;
+  if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map((n) => text(n)).join("");
   if (isValidElement<{ children?: unknown }>(node)) return text(node.props.children);
   return "";

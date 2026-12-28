@@ -378,8 +378,10 @@ describe("install steps and failures", () => {
       expect(found.reason).toMatch(reason);
       expect(found.advice).toMatch(advice);
       expect(found.details).toContain("build 38");
-      expect(found.details).not.toMatch(/https?:|\/|github|127\.0\.0\.1|getaddrinfo|cert|fetch failed/i);
+      // The cause code (UNABLE_TO_GET_ISSUER_CERT_LOCALLY) belongs in the details; the error's message does not.
+      expect(found.details).not.toMatch(/https?:|\/|github|127\.0\.0\.1|getaddrinfo|certificate|fetch failed/i);
     }
+    expect(explain(certificate, "check").details).toContain("code UNABLE_TO_GET_ISSUER_CERT_LOCALLY");
     expect(explain(dns, "check").details).toContain("code ENOTFOUND");
   });
 
