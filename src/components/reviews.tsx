@@ -17,6 +17,8 @@ export const NO_COMPARISON_RESYNC =
   "Not enough history to compare with the earlier period: the last GitHub sync did not reach that far back. Sync GitHub again.";
 /** History is there, but its pull requests have no activity stored: nothing to compare with. */
 export const NO_EARLIER_DATA = "No review data for the earlier period.";
+/** Outsiders' pull requests were read in the earlier period, but every team pull request was not. */
+export const NO_EARLIER_TEAM_DATA = "No review data for earlier team pull requests.";
 
 /** Hours as words: "under 1 hour", "3 hours", "1 hour", or days from 24 hours up. */
 export function formatHours(h: number | null): string {
