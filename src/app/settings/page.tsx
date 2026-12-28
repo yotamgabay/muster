@@ -132,15 +132,15 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
         />
       </ConnectionCard>
       <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} />
-      <GoogleCard clientId={s.googleClientId} />
+      <GoogleCard clientId={s.googleClientId} ended={!!s.googleExpired} />
     </div>
   );
 }
 
-/** Connected once a sign-in has tokens; "Sign-in expired" when the ID and secret are saved but the tokens are gone. */
-function GoogleCard({ clientId }: { clientId: string }) {
+/** Connected once a sign-in has tokens; "Sign-in expired" only when a working sign-in was ended by Google. */
+function GoogleCard({ clientId, ended }: { clientId: string; ended: boolean }) {
   const connected = !!clientId && hasSecret("googleRefresh", "live");
-  const expired = !!clientId && !connected && hasSecret("googleSecret", "live");
+  const expired = !!clientId && !connected && ended;
   return (
     <ConnectionCard
       id="google"

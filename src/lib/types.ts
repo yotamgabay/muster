@@ -181,6 +181,8 @@ export interface Settings {
   estimateReadId?: string | null;
   /** OAuth client ID of the Google Desktop app. "" when none is saved. */
   googleClientId: string;
+  /** True once Google ended a sign-in that had worked. Shown as "Sign-in expired" until the next sign-in. */
+  googleExpired?: boolean;
 }
 export type SecretName = "jiraToken" | "githubToken" | "llmKey" | "googleSecret" | "googleRefresh" | "googleAccess";
 

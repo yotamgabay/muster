@@ -149,7 +149,7 @@ export async function connectGoogle(form: FormData): Promise<Result & { url?: st
     setSecret("googleAccess", null, "live");
   }
   if (secret) setSecret("googleSecret", secret, "live");
-  saveSettings({ googleClientId: clientId }, "live");
+  saveSettings({ googleClientId: clientId, googleExpired: false }, "live");
   const url = beginSignIn(clientId, `http://127.0.0.1:${port[1]}/api/google/callback`, host);
   return { ok: true, message: "Opening Google…", url };
 }
@@ -161,7 +161,7 @@ export async function disconnectGoogle(): Promise<Result> {
   setSecret("googleRefresh", null, "live");
   setSecret("googleAccess", null, "live");
   setSecret("googleSecret", null, "live");
-  saveSettings({ googleClientId: "" }, "live");
+  saveSettings({ googleClientId: "", googleExpired: false }, "live");
   return done("Google Calendar disconnected. Events already added stay in Google.");
 }
 

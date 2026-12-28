@@ -8,7 +8,7 @@ import { ActionButton } from "./form";
 /** What the callback page says back, by the word it sends. */
 const OUTCOME: Record<string, string> = {
   connected: "Google Calendar connected.",
-  cancelled: "Sign-in was cancelled. Nothing was saved.",
+  cancelled: "Sign-in was cancelled. Press Connect to try again.",
   blocked: "Your company blocks this app. Ask your Google Workspace admin.",
   expired: "Sign-in expired. Press Connect again.",
   failed: "Google sign-in failed. Press Connect again.",

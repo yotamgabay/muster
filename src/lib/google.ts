@@ -4,7 +4,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { addDays, fromDay } from "./dates";
-import { getSecret, getSettings, setSecret } from "./db";
+import { getSecret, getSettings, saveSettings, setSecret } from "./db";
 import type { SecretName } from "./types";
 
 export const SCOPE = "https://www.googleapis.com/auth/calendar.events";
@@ -112,6 +112,7 @@ export async function finishSignIn(
     if (typeof t.refresh_token !== "string" || !scopes.includes(SCOPE)) return { status: "failed", host: p.host };
     save("googleRefresh", t.refresh_token);
     storeAccess(t);
+    saveSettings({ googleExpired: false }, "live");
     return { status: "connected", host: p.host };
   } catch (e) {
     const kind = e instanceof GoogleError ? e.kind : "failed";
@@ -143,7 +144,13 @@ export async function accessToken(force = false): Promise<string> {
     if (a.expiresAt - Date.now() > 60_000) return a.token;
   }
   const refresh = getSecret("googleRefresh", "live");
-  if (!refresh) throw new GoogleError("expired", SENTENCE.expired);
+  if (!refresh) {
+    // Never signed in, or a sign-in that Google ended: the page says which.
+    const ended = !!getSettings("live").googleExpired;
+    throw ended
+      ? new GoogleError("expired", SENTENCE.expired)
+      : new GoogleError("failed", "Connect Google Calendar in Settings first.");
+  }
   try {
     const t = await tokenCall({
       grant_type: "refresh_token",
@@ -152,10 +159,11 @@ export async function accessToken(force = false): Promise<string> {
     });
     return storeAccess(t);
   } catch (e) {
-    // Sign-in is over: the two tokens go, so the page says so.
+    // Sign-in is over: the two tokens go, and the page says so.
     if (e instanceof GoogleError && e.kind === "expired") {
       setSecret("googleRefresh", null, "live");
       setSecret("googleAccess", null, "live");
+      saveSettings({ googleExpired: true }, "live");
     }
     throw e;
   }
