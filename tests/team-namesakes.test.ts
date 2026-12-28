@@ -12,8 +12,10 @@ vi.mock("react", async (original) => {
   return {
     ...react,
     useState: (init: unknown) => {
+      // Always call the real hook, so the hook order is the same on every render.
+      const state = react.useState(init);
       if (pick.deleting !== null && init === null && ++pick.nulls === 2) return [pick.deleting, () => {}];
-      return react.useState(init);
+      return state;
     },
   };
 });
