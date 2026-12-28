@@ -21,9 +21,7 @@ export function replaceWords(text: string, pairs: Pair[]): string {
     if (heard && !map.has(norm(heard))) map.set(norm(heard), p.word);
   }
   if (!map.size) return text;
-  const alts = [...map.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map((h) => h.split(" ").map(escape).join("\\s+"));
+  const alts = [...map.keys()].sort((a, b) => b.length - a.length).map((h) => h.split(" ").map(escape).join("\\s+"));
   const re = new RegExp(`${BEFORE}(?:${alts.join("|")})${AFTER}`, "giu");
   return text.replace(re, (m) => map.get(norm(m)) ?? m);
 }

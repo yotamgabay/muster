@@ -77,7 +77,12 @@ describe("replaceWords", () => {
     expect(fix("ג'ירה ג", [{ heard: "ג", word: "G" }])).toBe("ג'ירה G");
   });
   it("does not chain, keeps $ literal, and matches spaces loosely", () => {
-    expect(fix("a", [{ heard: "a", word: "b" }, { heard: "b", word: "c" }])).toBe("b");
+    expect(
+      fix("a", [
+        { heard: "a", word: "b" },
+        { heard: "b", word: "c" },
+      ]),
+    ).toBe("b");
     expect(fix("cost", [{ heard: "cost", word: "$&x$1" }])).toBe("$&x$1");
     expect(fix("the big  ci", [{ heard: "big ci", word: "CI" }])).toBe("the CI");
   });
@@ -216,7 +221,9 @@ describe("the summary model", () => {
       true,
     );
     expect(asked.length).toBeGreaterThan(0);
-    expect(asked.every((s) => s.includes("Correct spellings of the team's words: Jira. Use these spellings."))).toBe(true);
+    expect(asked.every((s) => s.includes("Correct spellings of the team's words: Jira. Use these spellings."))).toBe(
+      true,
+    );
   });
   it("caps the list at 1500 characters, whole entries only", () => {
     const long = Array.from({ length: 300 }, (_, i) => `Term${i}xxxxxxxx`);

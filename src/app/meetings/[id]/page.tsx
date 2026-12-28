@@ -24,12 +24,12 @@ import { findWhen } from "@/lib/when";
 import { Check } from "../bar";
 import { type Doc, fileName, LABELS, type Lang, localeOf, longDay, toHtml, toMarkdown } from "../document";
 import { FollowUp } from "../follow-up";
+import { Marked } from "../marked";
 import { AddPoint, Points, type Row } from "../points";
 import { dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
-import { Marked } from "../marked";
 import { FixLines } from "./fix";
 import { lanes, markers } from "./lanes";
 import { Again, RecordingPanel } from "./recording";
@@ -38,8 +38,8 @@ import { Replay } from "./replay";
 import { Share } from "./share";
 import { Sound } from "./sound";
 import { SummaryOffer } from "./summarise";
-import { FixWords } from "./words";
 import { Voices } from "./voices";
+import { FixWords } from "./words";
 
 type Props = { params: Promise<{ id: string }> };
 const find = async (params: Props["params"]) => {
