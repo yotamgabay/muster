@@ -40,7 +40,11 @@ export default function TeamPage() {
       name: m.name,
       role: m.role,
       status: status.get(m.id) ?? null,
-      doing: x ? x.inProgress.map((f) => ({ key: f.issue.key, summary: f.issue.summary })) : [],
+      doing: !x
+        ? []
+        : x.doneIssues === null
+          ? null
+          : x.inProgress.map((f) => ({ key: f.issue.key, summary: f.issue.summary })),
       usual: !x
         ? ""
         : x.cycle.median === null
