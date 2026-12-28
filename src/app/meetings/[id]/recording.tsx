@@ -162,7 +162,10 @@ function Drafting({
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold">Transcript</h2>
         <p role="status" className="flex items-center gap-2 rounded-full bg-sunk px-3 py-1 text-sm">
-          <span aria-hidden className="size-2 rounded-full bg-brand dark:animate-pulse dark:motion-reduce:animate-none" />
+          <span
+            aria-hidden
+            className="size-2 rounded-full bg-brand dark:animate-pulse dark:motion-reduce:animate-none"
+          />
           Names are still being worked out
         </p>
       </div>
