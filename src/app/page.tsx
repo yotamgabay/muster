@@ -33,7 +33,7 @@ export const metadata: Metadata = { title: "Today" };
 /** The sprint's health as a short chip. Unknown health shows none. */
 const HEALTH_CHIP: Record<Health, { word: string; tone: string } | null> = {
   good: { word: "On track", tone: "" },
-  tight: { word: "Tight", tone: "text-review" },
+  tight: { word: "Tight", tone: "text-accent" },
   over: { word: "Too much", tone: "text-accent" },
   unknown: null,
 };

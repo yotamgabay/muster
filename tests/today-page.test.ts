@@ -4,6 +4,16 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
+/** When set, `sprintHealth` returns this instead of working it out. */
+let forceHealth: string | null = null;
+vi.mock("@/lib/brief", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/brief")>();
+  return {
+    ...actual,
+    sprintHealth: (plan: import("@/lib/types").SprintPlan) =>
+      (forceHealth ?? actual.sprintHealth(plan)) as ReturnType<typeof actual.sprintHealth>,
+  };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},
@@ -32,7 +42,10 @@ beforeAll(async () => {
     active: true,
   });
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  forceHealth = null;
+});
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
@@ -90,4 +103,13 @@ it("says 1 day left on the sprint's last day", () => {
   sprintEnding(new Date(2026, 0, 7, 17));
   const html = renderToStaticMarkup(TodayPage());
   expect(html).toMatch(/>1<\/span><span[^>]*>day left</);
+});
+
+it("shows a tight sprint in the warning colour, not the review colour", () => {
+  forceHealth = "tight";
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  sprintEnding(new Date(2026, 0, 9, 17));
+  const html = renderToStaticMarkup(TodayPage());
+  expect(html).toMatch(/<span class="[^"]*text-accent[^"]*">Tight<\/span>/);
 });
