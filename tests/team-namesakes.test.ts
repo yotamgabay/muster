@@ -76,7 +76,7 @@ beforeAll(async () => {
     summary: `Work ${key}`,
     type: "Story",
     status: "Done",
-    statusCategory: "done",
+    statusCategory: "done" as const,
     assigneeId,
     points: null,
     estimate: 1,
