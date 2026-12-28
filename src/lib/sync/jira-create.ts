@@ -87,9 +87,7 @@ export async function readFields(a: JiraAccess, key: string, typeId: string, net
 }
 
 type Sent =
-  | { kind: "created"; key: string }
-  | { kind: "rejected"; status: number; message: string }
-  | { kind: "unknown" };
+  { kind: "created"; key: string } | { kind: "rejected"; status: number; message: string } | { kind: "unknown" };
 
 function refusal(status: number, body: string, project: string, token: string): string {
   if (status === 401) return "Jira rejected the token.";

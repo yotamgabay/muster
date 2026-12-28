@@ -353,7 +353,14 @@ describe("Jira tasks from a meeting", () => {
 
   it("saves the settings", async () => {
     const form = new FormData();
-    const saved = { how: "Short", title: "[מטינג] {title}", body: "{details}", project: "APP", type: "Bug", lang: "he" };
+    const saved = {
+      how: "Short",
+      title: "[מטינג] {title}",
+      body: "{details}",
+      project: "APP",
+      type: "Bug",
+      lang: "he",
+    };
     for (const [k, v] of Object.entries(saved)) form.set(k, v);
     expect((await settings.saveTaskSettings("live", form)).ok).toBe(true);
     expect(db.getSettings("live")).toMatchObject({ taskTitle: "[מטינג] {title}", taskType: "Bug", taskLang: "he" });
