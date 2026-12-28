@@ -153,7 +153,7 @@ it("gives no earlier figure to a group whose earlier pull requests are all unrea
   const html = renderToStaticMarkup(
     createElement(ReviewPanel, {
       now: totals({ reviewsGiven: 2, commentsReceived: 4 }),
-      before: totals({ reviewsGiven: 1, commentsReceived: 1 }),
+      before: totals({ reviewsGiven: 1, commentsReceived: 0 }),
       period,
       mine: read,
       mineClosed: read,
@@ -172,7 +172,7 @@ it("says there is no review data for the earlier period when every group's earli
   const html = renderToStaticMarkup(
     createElement(ReviewPanel, {
       now: totals({ reviewsGiven: 2, commentsReceived: 4 }),
-      before: totals({ reviewsGiven: 1, commentsReceived: 1 }),
+      before: totals({ reviewsGiven: 0, commentsReceived: 0 }),
       period,
       mine: read,
       mineClosed: read,

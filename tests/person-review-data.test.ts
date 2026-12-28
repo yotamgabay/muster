@@ -324,6 +324,7 @@ describe("person page: Time taken says timed for tickets with a time", () => {
 
 describe("person page: figures counted on pull requests closed before the period", () => {
   const dec = (d: number, h = 9) => new Date(2025, 11, d, h).toISOString();
+  const nov = (d: number, h = 9) => new Date(2025, 10, d, h).toISOString();
   // Closed before the period (22 Dec to 20 Jan), so only its activity dated in the period is counted.
   const mergedBeforePeriod = (number: number, author: string) => ({
     ...pull(number, author),
@@ -372,5 +373,25 @@ describe("person page: figures counted on pull requests closed before the period
     const panel = reviewsPanel(await render(ana));
     expect(row(panel, "Comments received")).toContain(">1<");
     expect(row(panel, "Comments received")).not.toContain("No review data");
+  });
+
+  it("compares Ana's reviews given with the earlier period when Ben's only unread pull request is there, and the read one closed before it", async () => {
+    // Ben's #1 closed in November, before the earlier period, and Ana reviewed it in December: that review still counts.
+    const reviewed: PullActivity = {
+      ...read(1),
+      readyAt: dec(1),
+      reviews: [{ author: "ana", state: "commented", at: dec(1) }],
+    };
+    db.saveGithub({
+      pulls: [
+        { ...pull(1, "ben"), createdAt: nov(5), mergedAt: nov(10), closedAt: nov(10) },
+        { ...pull(2, "ben"), createdAt: dec(5), mergedAt: dec(15), closedAt: dec(15) },
+      ],
+      users: [],
+      activity: [reviewed],
+    });
+    const panel = reviewsPanel(await render(ana));
+    expect(row(panel, "Reviews given")).toContain("days before: 1");
+    expect(panel).not.toContain("No review data for the earlier period.");
   });
 });

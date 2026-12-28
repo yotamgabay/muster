@@ -175,12 +175,25 @@ export function ReviewPanel({
   earlierOthers?: Coverage;
 }) {
   const label = earlierLabel(period);
-  // An earlier group with all its pull requests unread would compare against false zeros, so its rows get no comparison.
+  // An earlier group with all its pull requests unread would compare against false zeros, so its rows get no comparison,
+  // unless the earlier period still counted that figure (a review on a pull request closed before the period).
   const usable = (c?: Coverage) => c === undefined || !allUnread(c);
-  const beforeMine = usable(earlierMine) ? before : null;
+  const compared = (c: Coverage | undefined, count: (r: ReviewTotals) => number) =>
+    before && (usable(c) || count(before) > 0) ? before : null;
+  const beforeReviews = compared(earlierOthers, (r) => r.reviewsGiven);
+  const beforeResponse = compared(earlierOthers, (r) => r.response.n);
+  const beforeComments = compared(earlierOthers, (r) => r.commentsGiven);
+  const beforeUnanswered = compared(earlierOthers, (r) => r.unanswered);
+  const beforeReceived = compared(earlierMine, (r) => r.commentsReceived);
   const beforeMineClosed = usable(earlierMineClosed) ? before : null;
-  const beforeOthers = usable(earlierOthers) ? before : null;
-  const earlierUsable = beforeMine !== null || beforeMineClosed !== null || beforeOthers !== null;
+  const earlierUsable = [
+    beforeReviews,
+    beforeResponse,
+    beforeComments,
+    beforeUnanswered,
+    beforeReceived,
+    beforeMineClosed,
+  ].some((b) => b !== null);
   const e = (base: ReviewTotals | null, text: (r: ReviewTotals) => string): string | null =>
     base ? `${label}: ${text(base)}` : null;
   /** This period's and the earlier period's raw figure, for the arrow; null without an earlier period. */
@@ -210,7 +223,7 @@ export function ReviewPanel({
     ["Failing checks", checksPerPull(now), beforeMineClosed && checksPerPull(beforeMineClosed)],
   ] as const;
   // Hours to the earlier period's median: a figure that rounds the same to words reads as "＝".
-  const responseMedian = pair(beforeOthers, (r) => r.response.median);
+  const responseMedian = pair(beforeResponse, (r) => r.response.median);
   const sameHours =
     responseMedian !== null &&
     responseMedian[0] !== null &&
@@ -250,8 +263,8 @@ export function ReviewPanel({
           what={
             team ? "Pull requests reviewed, counted once for each reviewer" : "Other people’s pull requests reviewed"
           }
-          trend={pair(beforeOthers, (r) => r.reviewsGiven)}
-          earlier={e(beforeOthers, (r) => String(r.reviewsGiven))}
+          trend={pair(beforeReviews, (r) => r.reviewsGiven)}
+          earlier={e(beforeReviews, (r) => String(r.reviewsGiven))}
           coverage={others}
           counted={now.reviewsGiven}
         />
@@ -264,7 +277,7 @@ export function ReviewPanel({
             answered === 0 ? "No requests answered" : `From a review request to the first review, ${answered} answered`
           }
           trend={sameHours ? [0, 0] : responseMedian}
-          earlier={e(beforeOthers, (r) =>
+          earlier={e(beforeResponse, (r) =>
             r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
           )}
           coverage={others}
@@ -275,8 +288,8 @@ export function ReviewPanel({
             label="Comments"
             value={String(now.commentsGiven)}
             what="On other people’s pull requests"
-            trend={pair(beforeOthers, (r) => r.commentsGiven)}
-            earlier={e(beforeOthers, (r) => String(r.commentsGiven))}
+            trend={pair(beforeComments, (r) => r.commentsGiven)}
+            earlier={e(beforeComments, (r) => String(r.commentsGiven))}
             coverage={others}
             counted={now.commentsGiven}
           />
@@ -286,8 +299,8 @@ export function ReviewPanel({
               label="Comments given"
               value={String(now.commentsGiven)}
               what="On other people’s pull requests"
-              trend={pair(beforeOthers, (r) => r.commentsGiven)}
-              earlier={e(beforeOthers, (r) => String(r.commentsGiven))}
+              trend={pair(beforeComments, (r) => r.commentsGiven)}
+              earlier={e(beforeComments, (r) => String(r.commentsGiven))}
               coverage={others}
               counted={now.commentsGiven}
             />
@@ -295,8 +308,8 @@ export function ReviewPanel({
               label="Comments received"
               value={String(now.commentsReceived)}
               what="From others, on their own pull requests"
-              trend={pair(beforeMine, (r) => r.commentsReceived)}
-              earlier={e(beforeMine, (r) => String(r.commentsReceived))}
+              trend={pair(beforeReceived, (r) => r.commentsReceived)}
+              earlier={e(beforeReceived, (r) => String(r.commentsReceived))}
               coverage={mine}
               counted={now.commentsReceived}
             />
@@ -306,8 +319,8 @@ export function ReviewPanel({
           label="Never answered"
           value={String(now.unanswered)}
           what="Requests in this period with no review, on pull requests now merged or closed"
-          trend={pair(beforeOthers, (r) => r.unanswered)}
-          earlier={e(beforeOthers, (r) => String(r.unanswered))}
+          trend={pair(beforeUnanswered, (r) => r.unanswered)}
+          earlier={e(beforeUnanswered, (r) => String(r.unanswered))}
           coverage={others}
           counted={now.unanswered}
         />
