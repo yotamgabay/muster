@@ -167,7 +167,7 @@ describe("Settings page source", () => {
     expect(page).not.toContain("Voice prints from your meetings are kept");
     expect(page).not.toContain("No team member's voice is remembered yet");
     expect(page).toMatch(
-      /voices with no\s+name\.\s+A voice with no\s+name keeps its print until you use Delete all or delete its\s+meeting\.\s*<\/Info>/,
+      /voices with no\s+name,\s+which\s+otherwise\s+stay\s+until\s+their\s+meeting\s+is\s+deleted\.\s*<\/Info>/,
     );
   });
 
