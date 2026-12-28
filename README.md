@@ -2,7 +2,7 @@
 
 A local control plane for software team leads. Open it, glance at it, and know who is in, whether the sprint is on track and what needs you.
 
-Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHub Enterprise), keeps everything in local files, and never writes to either service.
+Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHub Enterprise), and keeps everything in local files. The one thing it writes is a Jira ticket, and only when you press **Create**.
 
 ## What it does
 
@@ -58,6 +58,8 @@ Open **Settings** and choose **My own data**. Your data and the sample team are 
 2. In **Settings**, enter your Jira address, the email you sign in with, and the token.
 3. List the project keys you want to follow, then choose **Save**.
 
+Syncing only reads. To create tickets from a meeting, the token also needs write access (the Create issues permission; `write:jira-work` for a scoped token).
+
 ### GitHub and GitHub Enterprise
 
 Troop can use the [GitHub CLI](https://cli.github.com) you are already signed in to, so it doesn't need a token of its own.
@@ -95,6 +97,8 @@ Choose **With other teams** as the kind for a meeting with product or another le
 
 Before the next meeting, the **Open items** tab of **Meetings** lists under **For your next meeting** the open tasks and what the last meeting wanted to change. Tick off what has happened.
 
+**Create Jira tasks** on a meeting drafts tickets from its open items. You review and edit every draft, and nothing is created until you press **Create**. An item that has a ticket is not created again. How titles and descriptions are written is under **Settings > Meetings > Jira tasks**.
+
 **Choose a file** takes a recording from your phone, or a finished transcript as JSON, SRT, VTT or TXT.
 
 **Team words**: click a word the summary or a point gets wrong and type the right one. It is fixed in that meeting, and later meetings use the same spelling. The list is under **Settings > Meetings**.
@@ -104,6 +108,8 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 | The recording | Stays on your computer. Delete it from the meeting when you no longer need it. |
 | The transcript | Stays on your computer until you ask for a summary. Then its text goes to the LiteLLM server you connected. |
 | Team words | Stay on your computer until you ask for a summary. Then the correct spellings go to the LiteLLM server you connected. |
+| Drafting Jira tasks | When you ask, the meeting's title and summary, its open items, your instructions, project names and the titles of open tickets go to your language model. |
+| Creating Jira tasks | Only the drafts you press Create on go to Jira. |
 | A sentence Ask Shlomi's plain rules miss | Only that sentence, today's date and your team's names go to the LiteLLM server you connected, and only when you ask. Recordings are not sent. |
 | Talking to Shlomi (hold the microphone button) | Transcribed on your computer with the meeting transcript's model, made for Hebrew with English terms. The sound is never saved, and the words only go into the box. |
 

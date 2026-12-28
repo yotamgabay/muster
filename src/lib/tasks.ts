@@ -1,5 +1,39 @@
 /** Jira task drafts: pure helpers, safe on the client. No I/O. */
 
+export type Draft = {
+  pointId: number;
+  title: string;
+  /** The Jira description, as plain text. */
+  body: string;
+  project: string;
+  /** Issue type name. */
+  type: string;
+  /** Jira account id, or "". */
+  assignee: string;
+  /** "YYYY-MM-DD" or "". */
+  due: string;
+};
+export type DraftCard = Draft & {
+  /** Key of an open ticket that looks like the same work, or "". */
+  duplicate: string;
+  /** The title of an earlier send that got no answer, or "". */
+  pending: string;
+};
+export type DraftAnswer = {
+  ok: boolean;
+  message: string;
+  /** What has to be connected in Settings first. */
+  needs?: "jira" | "model";
+  drafts: DraftCard[];
+  projects: { key: string; name: string; types: string[] }[];
+  people: { id: string; name: string }[];
+  /** Permission or read problems, shown once above the drafts. */
+  problem: string;
+  tickets: Record<string, { url: string; summary: string }>;
+};
+export type CreateResult = { pointId: number; ok: boolean; message: string; key?: string; url?: string };
+export type CreateAnswer = { ok: boolean; message: string; results: CreateResult[] };
+
 export type TaskFields = { title: string; details: string; meeting: string; date: string; owner: string };
 
 /** Template placeholders are filled from `values`. Unknown placeholders stay as written. Blank values drop out with their separators. */

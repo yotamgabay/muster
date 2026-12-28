@@ -236,6 +236,29 @@ export async function saveWordsModel(page: unknown, value: unknown): Promise<Res
   return done("Saved.");
 }
 
+/** How Jira tasks are drafted. */
+export async function saveTaskSettings(page: unknown, form: FormData): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  if (getMode() === "demo") return fail(DEMO);
+  const lines = (name: string) => text(form, name).replace(/\r\n?/g, "\n");
+  const taskHow = lines("how");
+  const taskTitle = text(form, "title");
+  const taskBody = lines("body");
+  const taskProject = text(form, "project").toUpperCase();
+  const taskType = text(form, "type");
+  const taskLang = text(form, "lang");
+  if (taskHow.length > 2000) return fail("Keep the instructions under 2000 characters.");
+  if (!taskTitle || taskTitle.length > 255 || /[\r\n]/.test(taskTitle))
+    return fail("Give a title of up to 255 characters, such as {title}.");
+  if (taskBody.length > 5000) return fail("Keep the description under 5000 characters.");
+  if (taskProject && !getSettings().jiraProjects.some((p) => p.toUpperCase() === taskProject))
+    return fail("Choose a project from the list.");
+  if (!taskType || taskType.length > 80) return fail("Give an issue type, such as Task.");
+  if (taskLang !== "meeting" && taskLang !== "he" && taskLang !== "en") return fail("Choose a language.");
+  saveSettings({ taskHow, taskTitle, taskBody, taskProject, taskType, taskLang });
+  return done("Jira task settings saved.");
+}
+
 /** Forgets what was learnt of one person's voice. Their names in meetings stay. */
 export async function forgetVoice(page: unknown, memberId: unknown): Promise<Result> {
   if (page !== getMode()) return fail(STALE);
