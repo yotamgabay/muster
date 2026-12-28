@@ -195,6 +195,8 @@ export interface Meeting {
   summary: string;
   /** Parts of the transcript the model could not summarise. */
   missed: number;
+  /** The list the last summary could not write, or "". */
+  unwritten: "" | "change" | "question";
 }
 /** One voice the transcription tool told apart. Two voices may be the same person. */
 export interface Voice {

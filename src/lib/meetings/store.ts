@@ -429,11 +429,21 @@ export function savePart(mode: Mode, meetingId: number, n: number, value: string
 export function finishJob(
   mode: Mode,
   meetingId: number,
-  result: { summary: string; missed: number; points: Pick<MeetingPoint, "kind" | "text" | "voiceId" | "line">[] },
+  result: {
+    summary: string;
+    missed: number;
+    unwritten?: Meeting["unwritten"];
+    points: Pick<MeetingPoint, "kind" | "text" | "voiceId" | "line">[];
+  },
 ) {
   const d = db(mode);
   tx(d, () => {
-    d.prepare("UPDATE meeting SET summary=?, missed=? WHERE id=?").run(result.summary, result.missed, meetingId);
+    d.prepare("UPDATE meeting SET summary=?, missed=?, unwritten=? WHERE id=?").run(
+      result.summary,
+      result.missed,
+      result.unwritten ?? "",
+      meetingId,
+    );
     d.prepare("DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0").run(meetingId);
     const add = d.prepare(
       "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, auto) VALUES (?,?,?,?,?,1)",
@@ -525,7 +535,7 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     d.prepare("DELETE FROM meeting_point WHERE meetingId=? AND auto=1").run(meetingId);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
-    d.prepare("UPDATE meeting SET summary='', missed=0 WHERE id=?").run(meetingId);
+    d.prepare("UPDATE meeting SET summary='', missed=0, unwritten='' WHERE id=?").run(meetingId);
     d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
   });
 }

@@ -129,6 +129,8 @@ INSERT INTO meeting_point (id, meetingId, kind, text, auto, done, owner) VALUES 
     [3, "Add an alert", "", false],
     [7, "Ask Dana", "Dana", true],
   ]);
+  // Meetings from before the unwritten mark: none of them is marked.
+  expect(store.getMeeting(1)?.unwritten).toBe("");
   store.deletePoint(7);
   store.addPoint(1, "todo", "Name a reviewer");
   const next = store.listPoints(1).find((p) => p.text === "Name a reviewer")!;

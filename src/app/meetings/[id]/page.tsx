@@ -343,10 +343,15 @@ export default async function MeetingPage({ params }: Props) {
     return (
       g && (
         <Panel title={g.title}>
+          {m.unwritten === kind && (
+            <p className="mb-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
+              {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}
+            </p>
+          )}
           {rows.length > 0 ? (
             <Points tick={kind !== "decision"} remove rows={rows} dir={dir} from={from} />
           ) : (
-            <p className="text-dim">Nothing here yet.</p>
+            m.unwritten !== kind && <p className="text-dim">Nothing here yet.</p>
           )}
           <AddPoint
             meetingId={m.id}
