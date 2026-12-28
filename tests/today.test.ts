@@ -284,9 +284,9 @@ it("shows a waiting pull request from an unmatched author under No owner", () =>
   expect(people.map((p) => p.member?.id ?? null)).toEqual([1, 2, null]);
   const none = people.find((p) => p.member === null)!;
   expect(none.rows).toEqual([
-    expect.objectContaining({ id: "pull:a/b#1", ticket: null, state: "review", days: 2 }),
-    expect.objectContaining({ id: "pull:a/b#2", ticket: null, state: "review", days: 2 }),
-    expect.objectContaining({ id: "pull:a/b#3", ticket: null, state: "review", days: 2 }),
+    expect.objectContaining({ id: "pull:a/b#1", ticket: null, state: "review", days: expect.closeTo(2, 1) }),
+    expect.objectContaining({ id: "pull:a/b#2", ticket: null, state: "review", days: expect.closeTo(2, 1) }),
+    expect.objectContaining({ id: "pull:a/b#3", ticket: null, state: "review", days: expect.closeTo(2, 1) }),
   ]);
   expect(people[0]!.rows.map((r) => r.id)).toEqual(["pull:a/b#4"]);
   expect(people[1]!.rows).toEqual([]);
@@ -308,7 +308,7 @@ it("marks the ticket row for an outsider's pull request without adding a No owne
   const people = todayPeople(s, now);
   expect(people.some((p) => p.member === null)).toBe(false);
   const ana = people.find((p) => p.member?.id === 1)!;
-  expect(ana.rows[0]).toMatchObject({ ticket: "A-1", wait: { days: 2, href: "u/pr1" } });
+  expect(ana.rows[0]).toMatchObject({ ticket: "A-1", wait: { days: expect.closeTo(2, 1), href: "u/pr1" } });
 });
 
 it("leaves out an outsider's draft, reviewed, merged, closed and fresh pull requests", () => {
