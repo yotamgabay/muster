@@ -271,7 +271,7 @@ function Mark({ s }: { s: Listen }) {
 
 /** The overlay: the state, Pause or Resume, Forget the last part, and what listening costs. */
 function Overlay({ s }: { s: Listen }) {
-  const button = "h-8 flex-1 rounded-md border border-line bg-panel text-sm hover:border-ink";
+  const button = "min-h-8 flex-1 rounded-md border border-line bg-panel text-sm hover:border-ink";
   return (
     <div className="flex h-full flex-col justify-between gap-2 bg-panel p-3 text-ink">
       <Mark s={s} />
