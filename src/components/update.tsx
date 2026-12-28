@@ -209,7 +209,8 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [selectable, setSelectable] = useState(false);
   const ctl = useRef<Ctl | null>(null);
-  const c = (ctl.current ??= controller(setStatus, setPhase));
+  if (ctl.current === null) ctl.current = controller(setStatus, setPhase);
+  const c = ctl.current;
 
   useEffect(() => {
     void c.resume();
