@@ -67,6 +67,8 @@ interface Job {
   live: boolean;
   /** The last words it has made out. Kept in memory only. */
   words: string[];
+  /** The words before the names, while the names are worked out. Kept in memory only, never saved. */
+  draft: { at: number; text: string }[];
   stop(): void;
   /** Takes up the result of a job that has followed the recording. */
   finish(people: number): Promise<void>;
@@ -112,9 +114,12 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
       const r = JSON.parse(line) as Report;
       if ("words" in r) job.words = r.words;
       if (stopped || !finishing || "words" in r || "said" in r) return;
-      if ("error" in r) problem = r.error;
+      if ("draft" in r) job.draft = r.draft;
+      else if ("error" in r) problem = r.error;
       else if ("stage" in r) setRecording(mode, id, { stage: r.stage, share: r.share });
       else {
+        // The names are in: the draft gives way to the transcript, which is saved as before.
+        job.draft = [];
         saveTranscript(mode, id, toTranscript(r.segments, r.seconds, r.prints));
         ready = true;
       }
@@ -138,6 +143,7 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
   const job = {
     live,
     words: [] as string[],
+    draft: [] as { at: number; text: string }[],
     ended,
     stop() {
       stopped = true;
@@ -173,6 +179,12 @@ export function follow(id: number, people: number): void {
 export function lastWords(id: number, mode: Mode = getMode()): string[] | undefined {
   const job = running.get(`${mode}-${id}`);
   return job?.live ? job.words : undefined;
+}
+
+/** The words before the names of a meeting being written, while the names are worked out. Nothing is saved for them. */
+export function draftOf(id: number, mode: Mode = getMode()): { at: number; text: string }[] | undefined {
+  const job = running.get(`${mode}-${id}`);
+  return job?.draft.length ? job.draft : undefined;
 }
 
 /** Runs beside other work: half of the processor, and behind everything the lead is doing. */

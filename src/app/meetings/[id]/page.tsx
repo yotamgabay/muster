@@ -6,7 +6,7 @@ import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers } from "@/lib/db";
-import { RATE, soundBytes } from "@/lib/meetings/recording";
+import { draftOf, RATE, soundBytes } from "@/lib/meetings/recording";
 import {
   getMeeting,
   getRecording,
@@ -282,6 +282,8 @@ export default async function MeetingPage({ params }: Props) {
   const people = [...new Set(names.values())];
   const rec = getRecording(m.id);
   const writing = rec?.state === "working";
+  // Before the first transcript is there, its words are shown while the names are worked out.
+  const draft = writing && !lines.length ? draftOf(m.id) : undefined;
   // A suggested name is offered marked, under a key of its own, so it neither hides a confirmed voice of its member
   // nor is hidden by one.
   const offers = [
@@ -550,7 +552,14 @@ export default async function MeetingPage({ params }: Props) {
       />
       <div className="grid gap-4">
         {rec && rec.state !== "done" && !(kept && !bytes) && (
-          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} kept={kept} from={from}>
+          <RecordingPanel
+            rec={rec}
+            seconds={bytes / 2 / RATE}
+            warn={warn}
+            kept={kept}
+            from={from}
+            draft={draft}
+          >
             <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}

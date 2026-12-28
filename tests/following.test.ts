@@ -223,6 +223,25 @@ describe("following a recording", () => {
     expect((await actions.startTranscript(open, 3, "live")).ok).toBe(false);
     expect(store.getRecording(open)).toMatchObject({ state: "saved", people: 3 });
   });
+
+  it("keeps the words before the names in memory only, and drops them once the transcript is saved", async () => {
+    const id = (await actions.startRecording(about, 2)).id as number;
+    writeSound(id);
+    recording.transcribe(id, 2);
+    const child = children.at(-1) as Fake;
+
+    child.stdout.write(`${JSON.stringify({ draft: [{ at: 0, text: "Ship the build on Friday." }] })}\n`);
+    await settle();
+    expect(recording.draftOf(id)).toEqual([{ at: 0, text: "Ship the build on Friday." }]);
+    expect(store.listLines(id)).toEqual([]);
+
+    child.stdout.write(
+      `${JSON.stringify({ segments: [{ speaker: 0, start: 0, end: 1, text: "Ship the build on Friday." }], seconds: 1 })}\n`,
+    );
+    await settle();
+    expect(recording.draftOf(id)).toBeUndefined();
+    expect(store.getRecording(id)?.state).toBe("done");
+  });
 });
 
 /** Writes sound for a meeting, as the recorder would have sent it. */

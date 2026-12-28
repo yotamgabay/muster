@@ -14,6 +14,8 @@ import {
   during,
   FILES,
   getModels,
+  hearPrints,
+  hearVoices,
   joinPieces,
   level,
   quietest,
@@ -225,6 +227,154 @@ describe("words while the meeting goes on", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+describe("voices while the meeting goes on", () => {
+  const RATE = 16_000;
+  type Sent = { block: number; found: Local[] };
+  /** A tone as 16 kHz, 16 bit sound, silent during each of the `pauses` given in seconds. */
+  const tone = (seconds: number, pauses: [number, number][] = []) => {
+    const pcm = new Int16Array(seconds * RATE);
+    for (let i = 0; i < pcm.length; i++) {
+      const t = i / RATE;
+      pcm[i] = pauses.some(([a, b]) => t >= a && t < b) ? 0 : Math.round(Math.sin(i / 7) * 6_000);
+    }
+    return Buffer.from(pcm.buffer);
+  };
+  /** Speech as the finder gives it: a run of sound ends at the first silent 512-sample chunk after it. */
+  const speechLike = () => {
+    let pos = 0;
+    let run: number | null = null;
+    return {
+      reset() {
+        pos = 0;
+        run = null;
+      },
+      feed(samples: Float32Array) {
+        const found: { start: number; end: number }[] = [];
+        for (let i = 0; i + 512 <= samples.length; i += 512) {
+          let loud = false;
+          for (let k = i; k < i + 512 && !loud; k++) loud = samples[k] !== 0;
+          if (loud && run === null) run = pos;
+          if (!loud && run !== null) {
+            found.push({ start: run / RATE, end: pos / RATE });
+            run = null;
+          }
+          pos += 512;
+        }
+        return found;
+      },
+      flush() {
+        return run === null ? [] : [{ start: run / RATE, end: pos / RATE }];
+      },
+    };
+  };
+  const speechIn = (samples: Float32Array) => {
+    const speech = speechLike();
+    speech.reset();
+    return [...speech.feed(samples), ...speech.flush()];
+  };
+  /** A print from the sound itself. Too short a window gives none, as a real extractor may. */
+  const extractor = (onCompute = () => {}) =>
+    ({
+      createStream: () => ({
+        heard: new Float32Array(0),
+        acceptWaveform(o: { samples: Float32Array }) {
+          this.heard = o.samples;
+        },
+        inputFinished() {},
+      }),
+      isReady: (s: { heard: Float32Array }) => s.heard.length >= RATE / 4,
+      compute: (s: { heard: Float32Array }) => {
+        onCompute();
+        let sum = 0;
+        let squares = 0;
+        for (const x of s.heard) {
+          sum += x;
+          squares += x * x;
+        }
+        return [sum, squares];
+      },
+    }) as never;
+
+  it("takes the voices while the meeting goes on, and sends them once it is stopped", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "muster-voices-live-"));
+    const file = join(dir, "meeting.pcm");
+    writeFileSync(file, tone(100, [[25, 26]]));
+    // If the voices wait for Stop, this ends the wait, so the test fails instead of hanging.
+    const stop = setTimeout(() => writeFileSync(doneFile(file), "1"), 3_000);
+    try {
+      let taken = 0;
+      const sent: { block: number; stopped: boolean }[] = [];
+      await hearVoices(
+        file,
+        0,
+        1,
+        true,
+        extractor(() => {
+          if (!existsSync(doneFile(file))) taken++;
+        }),
+        speechLike(),
+        async (n) => {
+          if ("found" in n) sent.push({ block: n.block, stopped: existsSync(doneFile(file)) });
+        },
+      );
+      expect(taken).toBeGreaterThan(0);
+      expect(sent).toEqual([{ block: 0, stopped: true }]);
+    } finally {
+      clearTimeout(stop);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  it("gives each block the voices that blocks() gives, finished or as the sound comes in", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "muster-voices-"));
+    try {
+      for (const seconds of [100, 300, 601]) {
+        const whole = tone(seconds, [
+          [25, 26],
+          [295, 296],
+          [595, 596],
+        ]);
+        const full = join(dir, `${seconds}.pcm`);
+        writeFileSync(full, whole);
+        const after: Sent[] = [];
+        for await (const b of blocks(full, 0, 1, false))
+          after.push({ block: b.index, found: cluster(hearPrints(extractor(), speechIn, b.samples, b.at)) });
+
+        const finished: Sent[] = [];
+        await hearVoices(full, 0, 1, false, extractor(), speechLike(), async (n) => {
+          if ("found" in n) finished.push(n);
+        });
+        expect(finished).toEqual(after);
+
+        // The same sound, as the meeting fills it in pieces of 20 s, and the done file last.
+        const live = join(dir, `${seconds}-live.pcm`);
+        writeFileSync(live, whole.subarray(0, 10 * 32_000));
+        let at = 10 * 32_000;
+        const filling = setInterval(() => {
+          const next = Math.min(whole.length, at + 20 * 32_000);
+          appendFileSync(live, whole.subarray(at, next));
+          at = next;
+          if (at >= whole.length) {
+            clearInterval(filling);
+            writeFileSync(doneFile(live), "0");
+          }
+        }, 5);
+        const heard: Sent[] = [];
+        try {
+          await hearVoices(live, 0, 1, true, extractor(), speechLike(), async (n) => {
+            if ("found" in n) heard.push(n);
+          });
+        } finally {
+          clearInterval(filling);
+        }
+        expect(heard).toEqual(after);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
 });
 
 describe("reporting", () => {
