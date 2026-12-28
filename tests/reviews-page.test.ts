@@ -909,6 +909,8 @@ describe("Reviews page: namesakes", () => {
     const base = { groupName: "", focus: 100, jiraAccountId: null, active: true };
     db.saveMember({ ...base, name: "Dana", role: "Dev", githubLogin: "dana-dev" });
     db.saveMember({ ...base, name: "Dana", role: "QA", githubLogin: "dana-qa" });
+    // The block above ends with no repository set, which would show only "GitHub is not connected".
+    db.saveSettings({ githubRepos: ["acme/web"], githubAuth: "cli" });
     db.saveGithub({
       pulls: [
         pull("acme/web#21", { author: "dana-dev", createdAt: ago(10), mergedAt: ago(8), closedAt: ago(8) }),
