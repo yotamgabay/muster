@@ -182,7 +182,13 @@ function RememberedVoices({ mode }: { mode: Mode }) {
   return (
     <Panel
       title="Remembered voices"
-      note="Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and remembers the person when you name it as a team member. Delete all also deletes the prints of voices with no name."
+      actions={
+        <Info label="About remembered voices">
+          Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and
+          remembers the person when you name it as a team member. Delete all also deletes the prints of voices with no
+          name.
+        </Info>
+      }
     >
       {people.length > 0 ? (
         <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">
