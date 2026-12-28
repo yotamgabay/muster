@@ -28,7 +28,7 @@ import {
   PRESENCE_META,
   PresenceTag,
 } from "@/components/ui";
-import { inDays, talkingPoints } from "@/lib/brief";
+import { inDays, plural, talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
 import {
   connectedSources,
@@ -334,7 +334,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     {segments.map((x) => (
                       <span
                         key={x.label}
-                        title={`${x.label}: ${x.n} days`}
+                        title={`${x.label}: ${plural(x.n, "day")}`}
                         className={x.color}
                         style={{ flexGrow: x.n, flexBasis: 0 }}
                       />
