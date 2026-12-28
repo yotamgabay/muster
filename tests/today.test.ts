@@ -139,10 +139,10 @@ it("marks each attention item with its kind, and counts a blocked-and-slow task 
       { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
     ],
   });
-  const items = needsYou(s, null, now);
+  const items = needsYou(s, now);
   expect(items.map((i) => [i.kind, i.title])).toEqual([["blocked", "A-1 Thing"]]);
   const lone = base({ members: [member(1, "Ana Lee"), member(2, "Bo Ek"), member(3, "Cy Fox")], presence: [] });
-  expect(needsYou(lone, null, now).map((i) => i.kind)).toEqual(["unmarked"]);
+  expect(needsYou(lone, now).map((i) => i.kind)).toEqual(["unmarked"]);
 });
 
 it("lists each active person once in name order, and says No ticket for one with nothing under way", () => {
@@ -426,14 +426,14 @@ it("shows only the Person column without Jira and without waiting pull requests"
 
 it("keeps the Today page's actions, sprint panel and Away card in its source, with no folded burndown", () => {
   const source = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
-  for (const text of ["Record meeting", "/meetings?new=1", "Start standup", "CopyButton", "Plan next", "Burndown"]) {
+  for (const text of ["Record meeting", "/meetings?new=1", "Start standup", "CopyButton", "Burndown"]) {
     expect(source).toContain(text);
   }
   expect(source).not.toContain("<details");
   expect(source).not.toContain("Needs attention");
   expect(source).not.toContain("Away soon");
   expect(source).not.toContain("Typical ticket");
-  expect(source).toContain("needsYou(s, null");
+  expect(source).toContain("needsYou(s)");
   expect(source).toContain("<AwayCard");
 });
 

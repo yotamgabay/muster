@@ -21,7 +21,7 @@ import { RecorderBadge } from "./meetings/recorder-badge";
 
 export const metadata: Metadata = {
   title: { default: "Troop", template: "%s · Troop" },
-  description: "Presence, flow and sprint capacity for your team",
+  description: "Presence, flow and sprint progress for your team",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export const dynamic = "force-dynamic";

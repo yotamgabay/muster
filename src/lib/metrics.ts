@@ -528,47 +528,6 @@ export function memberStats(
 }
 
 /**
- * Working days each ticket spent in progress and in review, from its status changes only. Every stretch counts, so a
- * ticket that went back and forth adds up. Before the first move it sits in the status it was moved from, from
- * creation. Blocked time is not counted. A stretch still open ends now unless the ticket is done.
- */
-export function statusDays(
-  s: Snapshot,
-  issues: Issue[],
-  now: Date = new Date(),
-): Map<string, { progress: number; review: number }> {
-  const dev = statusSet(s.settings.devStatuses);
-  const review = statusSet(s.settings.reviewStatuses);
-  const blocked = statusSet(s.settings.blockedStatuses);
-  const members = new Map(s.members.flatMap((m) => (m.jiraAccountId ? [[m.jiraAccountId, m.id] as const] : [])));
-  const history = groupBy(s.transitions, (t) => t.issueKey);
-  const nowIso = now.toISOString();
-  const out = new Map<string, { progress: number; review: number }>();
-  for (const issue of issues) {
-    const moves = [...(history.get(issue.key) ?? [])].sort((a, b) => byTime(a.at, b.at));
-    const memberId = (issue.assigneeId ? members.get(issue.assigneeId) : null) ?? null;
-    const total = { progress: 0, review: 0 };
-    const count = (status: string, from: string, to: string) => {
-      const key = norm(status);
-      if (blocked.has(key)) return;
-      if (dev.has(key)) total.progress += workingDaysBetween(s, memberId, from, to);
-      else if (review.has(key)) total.review += workingDaysBetween(s, memberId, from, to);
-    };
-    const first = moves[0];
-    let status = first ? first.from : issue.status;
-    let since = issue.createdAt;
-    for (const t of moves) {
-      count(status, since, t.at);
-      status = t.to;
-      since = t.at;
-    }
-    if (!isDoneIssue(s, issue)) count(status, since, nowIso);
-    out.set(issue.key, total);
-  }
-  return out;
-}
-
-/**
  * Days per status over the given team working days. A day without a mark counts as unmarked once
  * it has arrived.
  */

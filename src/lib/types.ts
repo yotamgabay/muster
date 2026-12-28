@@ -1,6 +1,4 @@
 /** Shared contracts. Timestamps are ISO-8601 UTC strings; days are local "YYYY-MM-DD" strings. */
-import type { From } from "@/components/source";
-
 export const PRESENCE = ["office", "remote", "vacation", "sick", "other"] as const;
 export type PresenceStatus = (typeof PRESENCE)[number];
 /** Statuses on which a person is available to work. An unmarked working day also counts as available. */
@@ -405,14 +403,6 @@ export interface MemberPlan {
   /** "own" history, or "team" average when the person has too little history, "none" when nobody has. */
   basis: "own" | "team" | "none";
 }
-export interface Advice {
-  tone: "warn" | "info" | "good";
-  title: string;
-  detail: string;
-  memberId?: number;
-  /** Where the figures behind the advice come from. */
-  from?: From;
-}
 export interface SprintPlan {
   start: string;
   end: string;
@@ -426,5 +416,4 @@ export interface SprintPlan {
   unassigned: number;
   /** The part of `assigned` held by people not linked to an active member. */
   others: number;
-  advice: Advice[];
 }

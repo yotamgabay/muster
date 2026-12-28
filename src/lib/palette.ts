@@ -76,7 +76,6 @@ export function voiceColors(names: readonly string[], team: readonly string[]): 
 const PAGES: [string, string][] = [
   ["/", "Today"],
   ["/presence", "Presence"],
-  ["/planner", "Sprint"],
   ["/reviews", "Reviews"],
   ["/meetings", "Meetings"],
   ["/team", "Team"],

@@ -25,10 +25,10 @@ describe("phone layout", () => {
     const today = read("../src/app/today.tsx");
     expect(today).toContain("overflow-x-auto");
     const table = page.indexOf("<TodayTable");
-    const plan = page.indexOf("Plan next");
+    const sprint = page.indexOf("No sprint is running");
     const away = page.indexOf("<AwayCard");
     expect(table).toBeGreaterThan(-1);
-    expect(table).toBeLessThan(plan);
-    expect(plan).toBeLessThan(away);
+    expect(table).toBeLessThan(sprint);
+    expect(sprint).toBeLessThan(away);
   });
 });

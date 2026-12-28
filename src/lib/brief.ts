@@ -29,7 +29,7 @@ export const inDays = (n: number) => (n < 0.75 ? "less than a day" : plural(Math
 const firstName = (m: Member) => m.name.split(" ", 1).join("");
 
 export interface Attention {
-  kind: "blocked" | "review" | "slow" | "load" | "thin" | "unmarked";
+  kind: "blocked" | "review" | "slow" | "thin" | "unmarked";
   title: string;
   detail: string;
   href: string;
@@ -51,8 +51,6 @@ export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; d
     })
     .sort((a, b) => b.days - a.days);
 }
-
-type NextSprint = { name: string; plan: SprintPlan } | null;
 
 const taskKey = (key: string) => key.toUpperCase();
 
@@ -124,23 +122,6 @@ function slowItems(slow: ReturnType<typeof overdue>, names: Map<number, string>)
   }));
 }
 
-/** One line, however many people: the next sprint's work is unevenly spread. */
-function overloadItems(members: Map<number, Member>, next: NextSprint): Attention[] {
-  if (!next) return [];
-  const n = next.plan.members.filter(
-    (m) => members.has(m.memberId) && m.basis !== "none" && (m.assigned ?? 0) > m.high,
-  ).length;
-  if (n < 1) return [];
-  return [
-    {
-      kind: "load",
-      title: `${next.name} work is unevenly spread`,
-      detail: `More is assigned than usually fits for ${plural(n, "person", "people")}.`,
-      href: "/planner",
-    },
-  ];
-}
-
 function thinDayItems(s: Snapshot, teamSize: number, day: string): Attention[] {
   const thin = thinDays(s, day, addDays(day, 14));
   const [soonest] = thin;
@@ -189,14 +170,12 @@ export function workItems(s: Snapshot, now: Date = new Date()): Attention[] {
   return [...blockedItems(blocked, names), ...reviewItems(review, logins), ...slowItems(slow, names)];
 }
 
-/** Most urgent first. `next` is the plan for the coming sprint, if there is one. */
-export function needsYou(s: Snapshot, next: NextSprint, now: Date = new Date()): Attention[] {
+/** Most urgent first. */
+export function needsYou(s: Snapshot, now: Date = new Date()): Attention[] {
   const day = toDay(now);
   const members = s.members.filter((m) => m.active);
-  const byId = new Map(members.map((m) => [m.id, m]));
   return [
     ...workItems(s, now),
-    ...overloadItems(byId, next),
     ...thinDayItems(s, members.length, day),
     ...unmarkedItems(s, members, day),
   ];

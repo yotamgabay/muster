@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 const LINKS: readonly [string, string][] = [
   ["/", "Today"],
   ["/presence", "Presence"],
-  ["/planner", "Sprint"],
   ["/reviews", "Reviews"],
   ["/meetings", "Meetings"],
   ["/team", "Team"],
