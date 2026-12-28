@@ -302,15 +302,19 @@ describe("PageHead", () => {
     expect(html).toContain("ACTION-HERE");
   });
 
-  it("shows the sample-team notice below the header on the sample team only", () => {
+  it("shows only a switch link below the header on the sample team", () => {
     const head = createElement(PageHead, { title: "T" });
     const demo = renderToStaticMarkup(createElement(ShellProvider, { demo: true, team: [] }, head));
-    expect(demo).toContain("You’re looking at a sample team.");
-    expect(demo.indexOf("</header>")).toBeLessThan(demo.indexOf("sample team"));
+    expect(demo.match(/<a[^>]*href="\/settings"/g)).toHaveLength(1);
+    expect(demo).toContain("Switch to your own data");
+    expect(demo).not.toContain("sample team");
+    expect(demo).not.toContain("You’re looking");
+    expect(demo).not.toContain("<p");
+    expect(demo.indexOf("</header>")).toBeLessThan(demo.indexOf("Switch to your own data"));
 
     const live = renderToStaticMarkup(createElement(ShellProvider, { demo: false, team: [] }, head));
-    expect(live).not.toContain("sample team");
-    expect(renderToStaticMarkup(head)).not.toContain("sample team");
+    expect(live).not.toContain("Switch to your own data");
+    expect(renderToStaticMarkup(head)).not.toContain("Switch to your own data");
   });
 });
 
