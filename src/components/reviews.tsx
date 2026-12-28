@@ -233,7 +233,7 @@ export function ReviewPanel({
               </Note>
             )
           )}
-          {unreadPulls > 0 && <Chip>{`No review data for ${unreadPulls} of ${allPulls} PRs`}</Chip>}
+          {unreadPulls > 0 && <Chip>{`No review data for ${unreadPulls} of ${prs(allPulls)}`}</Chip>}
           <Info>Working time: weekends, holidays and days off are left out.</Info>
           {actions}
         </div>

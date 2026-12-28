@@ -317,7 +317,7 @@ export default async function ReviewsPage({
       )}
       {teamUnread.unread > 0 && (!teamGone || !peopleGone || page.grid.authors.length > 0) && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          <Chip>{`No review data for ${teamUnread.unread} of ${teamUnread.total} PRs`}</Chip>
+          <Chip>{`No review data for ${teamUnread.unread} of ${prs(teamUnread.total)}`}</Chip>
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-2">
