@@ -126,7 +126,9 @@ describe("TeamTable", () => {
     expect(out).toContain("2 notes");
     const headers = count(out, "<th ");
     expect(count(out, "<tr")).toBe(3);
-    for (const cells of out.split("<tbody")[1].split("<tr").slice(1)) {
+    const body = out.split("<tbody")[1] ?? "";
+    expect(body).not.toBe("");
+    for (const cells of body.split("<tr").slice(1)) {
       expect(count(cells, "<td")).toBe(headers);
     }
   });
