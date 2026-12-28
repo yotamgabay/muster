@@ -1,14 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { sprintGap } from "@/app/planner/gap";
-import { TimeSpent } from "@/app/planner/time-spent";
-import { Burndown, FinishedTable, LoadBar, WeeklyTrend } from "@/components/charts";
+import { Burndown, FinishedTable, WeeklyTrend } from "@/components/charts";
 import { Trends } from "@/components/trends";
 import { burndown, sprintHealth, sprintWords } from "@/lib/brief";
 import { readEstimate } from "@/lib/estimate";
-import { amount, memberStats, sizeTable, sizing, statusDays } from "@/lib/metrics";
-import { loadFacts, loadWords, planSprint } from "@/lib/planner";
+import { amount, memberStats, sizeTable, sizing } from "@/lib/metrics";
+import { planSprint } from "@/lib/planner";
 import type { Issue, IssueFlow, MemberPlan, Snapshot, SprintPlan, Transition } from "@/lib/types";
 import type { JiraConfig } from "../src/lib/sync/jira";
 import { fetchJira } from "../src/lib/sync/jira";
@@ -221,83 +219,6 @@ describe("sizing", () => {
   });
 });
 
-describe("where the time went", () => {
-  const sprintId = 7;
-  const done = issue("T-1", { sprintId, status: "Done", statusCategory: "done", resolvedAt: at(6, 12) });
-  const started = issue("T-2", { sprintId, status: "In Progress", statusCategory: "doing", createdAt: at(12, 12) });
-  const waiting = issue("T-3", { sprintId, status: "To Do", statusCategory: "todo" });
-  const s = snap({
-    issues: [done, started, waiting],
-    transitions: [move("T-1", at(5, 12), "To Do", "Done")],
-  });
-
-  it("says Not started only for a ticket still to do", () => {
-    const html = renderToStaticMarkup(createElement(TimeSpent, { s, sprintId, name: "S7", unit: "days" }));
-    expect(html.match(/Not started/g)).toHaveLength(1);
-    expect(html).toContain("Done");
-    expect(html).toContain("In progress");
-  });
-
-  it("writes one day in the singular", () => {
-    const one = snap({
-      issues: [done],
-      transitions: [
-        move("T-1", at(5, 12), "To Do", "In Progress"),
-        move("T-1", at(6, 12), "In Progress", "In Review"),
-        move("T-1", at(7, 12), "In Review", "Done"),
-      ],
-    });
-    const html = renderToStaticMarkup(createElement(TimeSpent, { s: one, sprintId, name: "S7", unit: "days" }));
-    expect(html).toContain('aria-label="T-1: 1 day in progress, 1 day in review"');
-    expect(html).toContain('title="1 day in progress"');
-    expect(html).toContain('title="1 day in review"');
-  });
-});
-
-describe("statusDays", () => {
-  // Ana works Monday to Friday. A-1 goes In Progress (Mon 12:00) -> In Review (Tue 12:00) -> In Progress (Wed 12:00)
-  // -> Blocked (Thu 12:00) -> Done (Fri 12:00). A-2 is in progress since Fri 12:00, across a weekend.
-  const issues = [
-    issue("A-1", {
-      status: "Done",
-      statusCategory: "done",
-      createdAt: at(5, 9),
-      resolvedAt: at(9, 12),
-    }),
-    issue("A-2", { createdAt: at(5, 9) }),
-  ];
-  const moves = [
-    move("A-1", at(5, 12), "To Do", "In Progress"),
-    move("A-1", at(6, 12), "In Progress", "In Review"),
-    move("A-1", at(7, 12), "In Review", "In Progress"),
-    move("A-1", at(8, 12), "In Progress", "Blocked"),
-    move("A-1", at(9, 12), "Blocked", "Done"),
-    move("A-2", at(9, 12), "To Do", "In Progress"),
-  ];
-
-  it("adds up every in-progress and review stretch, leaves out blocked time", () => {
-    const got = statusDays(snap({ issues, transitions: moves }), issues, new Date(at(12, 12)));
-    expect(got.get("A-1")?.progress).toBeCloseTo(2, 5);
-    expect(got.get("A-1")?.review).toBeCloseTo(1, 5);
-  });
-
-  it("does not count weekends", () => {
-    const got = statusDays(snap({ issues, transitions: moves }), issues, new Date(at(12, 12)));
-    // Friday noon to Monday noon is one working day: the weekend is excluded.
-    expect(got.get("A-2")?.progress).toBeCloseTo(1, 5);
-  });
-
-  it("does not count the assignee's day off", () => {
-    const off = snap({
-      issues,
-      transitions: moves,
-      presence: [{ memberId: 1, day: d(6), status: "vacation" }],
-    });
-    const got = statusDays(off, issues, new Date(at(12, 12)));
-    expect(got.get("A-1")?.progress).toBeCloseTo(1.5, 5);
-  });
-});
-
 describe("a sprint without points", () => {
   const now = new Date(at(19, 12));
   const finished = Array.from({ length: 6 }, (_, i) =>
@@ -337,14 +258,8 @@ describe("a sprint without points", () => {
     expect(person.basis).toBe("own");
     const burn = burndown(s, sprint, now);
     expect(burn?.total).toBe(total);
-    const load = plan.assigned + plan.unassigned;
     const text = [
-      ...plan.advice.map((a) => `${a.title} ${a.detail}`),
-      loadFacts(person, true, unit),
-      loadWords("S7", load, plan, unit).verdict,
-      loadWords("S7", load, plan, unit).title,
       sprintWords("S7", plan, 3, unit).left,
-      renderToStaticMarkup(createElement(LoadBar, { load, likely: 4, high: 5, over: false, unit })),
       renderToStaticMarkup(
         createElement(Burndown, { total, ideal: [total, 0], actual: [total], carry: 1, unit }),
       ).replace(/ points="[^"]*"/g, ""),
@@ -363,7 +278,6 @@ describe("a sprint without points", () => {
     });
     expect(sizing(pointsOnly).unit).toBe("tickets");
     const plan = planSprint(pointsOnly, { start: d(19), end: d(23), sprintId: 7 }, now);
-    const person = plan.members[0] as MemberPlan;
     const load = plan.assigned + plan.unassigned;
     expect(load).toBe(open.length);
     expect(burndown(pointsOnly, sprint, now)?.total).toBe(open.length);
@@ -386,12 +300,7 @@ describe("a sprint without points", () => {
       doneDay: d(6),
     };
     const text = [
-      ...plan.advice.map((a) => `${a.title} ${a.detail}`),
-      loadFacts(person, true, "tickets"),
-      loadWords("S7", load, plan, "tickets").verdict,
-      loadWords("S7", load, plan, "tickets").title,
       sprintWords("S7", plan, 3, "tickets").left,
-      bare(renderToStaticMarkup(createElement(LoadBar, { load, likely: 4, high: 5, over: false, unit: "tickets" }))),
       bare(
         renderToStaticMarkup(
           createElement(Burndown, { total: 2, ideal: [2, 0], actual: [2], carry: 1, unit: "tickets" }),
@@ -420,61 +329,7 @@ describe("a sprint without points", () => {
   });
 });
 
-describe("sprintGap", () => {
-  const good = { source: "jira" as const, ok: true, message: "", finishedAt: at(5), id: 1 };
-  const jira = { demo: false, connected: true, lastSync: good, lastGood: good };
-  const sprint = {
-    id: 7,
-    name: "S7",
-    state: "active" as const,
-    startAt: at(5),
-    endAt: at(16),
-    completedAt: null,
-    clean: null,
-  };
-  const title = (s: Snapshot, over: Partial<typeof jira> = {}) => sprintGap(s, { ...jira, ...over })?.title ?? null;
-
-  it("names the first thing that is missing", () => {
-    const s = snap();
-    expect(title(s, { connected: false })).toBe("Jira is not connected");
-    const never = null as never;
-    const failed = { ...good, ok: false, message: "No" };
-    expect(title(s, { lastGood: never })).toBe("Jira is not synced yet");
-    expect(title(s, { lastGood: never, lastSync: failed })).toBe("Jira sync failed: No");
-    expect(title(s)).toBe("No board set");
-    expect(title(snap({ settings: { ...s.settings, jiraBoardId: 3 } }))).toBe("The board has no sprints");
-    expect(title(snap({ sprints: [{ ...sprint, state: "future" }] }))).toBe("No sprint is running");
-    expect(title(snap({ sprints: [sprint] }))).toBe("This sprint has no tickets");
-    expect(title(snap({ sprints: [sprint], issues: [issue("A-1", { sprintId: 7 })] }))).toBeNull();
-  });
-});
-
 describe("wording without points", () => {
-  const plan = (over: Partial<MemberPlan> = {}): MemberPlan => ({
-    memberId: 1,
-    workingDays: 5,
-    availableDays: 5,
-    low: 2,
-    likely: 4,
-    high: 6,
-    assigned: 3,
-    basis: "own",
-    ...over,
-  });
-
-  it("says estimated days and tickets, and tickets when no unit is given", () => {
-    expect(loadFacts(plan(), true, "days")).toBe("3 estimated days assigned, usually 4");
-    expect(loadFacts(plan(), true, "tickets")).toBe("3 tickets assigned, usually 4");
-    expect(loadFacts(plan(), true)).toBe("3 tickets assigned, usually 4");
-  });
-
-  it("words the load in the unit it is counted in", () => {
-    const words = loadWords("Sprint", 20, { low: 10, likely: 12, high: 15 }, "days");
-    expect(words.verdict).toBe("Sprint has about 8 estimated days too many");
-    expect(`${words.verdict} ${words.title}`).not.toMatch(/\bpoints?\b/i);
-    expect(loadWords("Sprint", 20, { low: 10, likely: 12, high: 15 }, "tickets").title).not.toMatch(/\bpoints?\b/i);
-  });
-
   it("says the sprint's work left in its unit", () => {
     const sprint: SprintPlan = {
       start: d(5),
@@ -486,7 +341,6 @@ describe("wording without points", () => {
       assigned: 3,
       unassigned: 0,
       others: 0,
-      advice: [],
     };
     expect(sprintWords("S1", sprint, 0, "days").left).toBe("3 estimated days left and no working days to go.");
     expect(sprintWords("S1", sprint, 0).left).toBe("3 tickets left and no working days to go.");
@@ -538,11 +392,9 @@ describe("Today's sprint card with stray story points", () => {
   it("words and draws the card with no points", () => {
     const unit = sizing(s).unit;
     const plan = planSprint(s, { start: d(19), end: d(23), sprintId: 7 }, now);
-    const load = plan.assigned + plan.unassigned;
     const burn = burndown(s, sprint, now);
     const text = [
       sprintWords("S7", plan, 3, unit).left,
-      renderToStaticMarkup(createElement(LoadBar, { load, likely: plan.likely, high: plan.high, over: false, unit })),
       renderToStaticMarkup(
         createElement(Burndown, {
           total: burn?.total ?? 0,

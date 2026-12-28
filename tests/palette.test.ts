@@ -21,7 +21,6 @@ describe("paletteItems", () => {
     for (const page of [
       "Today",
       "Presence",
-      "Sprint",
       "Reviews",
       "Meetings",
       "Team",
@@ -43,9 +42,9 @@ describe("paletteItems", () => {
     expect(filterItems(paletteItems([], [], 0), "")[0]?.id).toBe("ask");
   });
 
-  it("lists Reviews right after Sprint, as the top bar does", () => {
+  it("lists Reviews right after Presence, as the top bar does", () => {
     const labels = paletteItems(members, meetings, 0).map((i) => i.label);
-    expect(labels.indexOf("Reviews")).toBe(labels.indexOf("Sprint") + 1);
+    expect(labels.indexOf("Reviews")).toBe(labels.indexOf("Presence") + 1);
     expect(paletteItems([], [], 0).find((i) => i.label === "Reviews")?.href).toBe("/reviews");
   });
 
@@ -100,11 +99,11 @@ describe("filterItems", () => {
   it("matches the hint too, and keeps the order", () => {
     expect(filterItems(items, "backend").map((i) => i.label)).toEqual(["Dana Cohen"]);
     const pages = filterItems(items, "e").map((i) => i.id);
-    expect(pages.indexOf("page:/presence")).toBeLessThan(pages.indexOf("page:/planner"));
+    expect(pages.indexOf("page:/presence")).toBeLessThan(pages.indexOf("page:/reviews"));
   });
 
   it("puts a page's exact name first, not an action that shares its hint", () => {
-    expect(filterItems(items, "sprint")[0]?.id).toBe("page:/planner");
+    expect(filterItems(items, "sprint").some((i) => i.id.startsWith("page:"))).toBe(false);
     expect(filterItems(items, "meetings")[0]?.id).toBe("page:/meetings");
   });
 
@@ -301,7 +300,7 @@ describe("tickets in the palette", () => {
       href: "https://acme.atlassian.net/browse/ORB-7",
       ticket: "ORB-7",
     });
-    expect(items.find((i) => i.id === "page:/planner")?.external).toBeUndefined();
+    expect(items.some((i) => i.id === "page:/planner")).toBe(false);
   });
 
   it("opens a chosen ticket in a new tab and not in the app", () => {

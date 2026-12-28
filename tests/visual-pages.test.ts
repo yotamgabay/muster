@@ -167,14 +167,6 @@ it("team table: a usual-time bar for a number of days, and a dash with its words
   expect(count(html, 'aria-label="–"')).toBe(0);
 });
 
-// Sprint: the sentence that stated the load is gone, and the advice detail sits behind the "i".
-it("sprint page source: no sentence about what the team usually finishes, and advice details in a popover", () => {
-  const src = readFileSync(new URL("../src/app/planner/page.tsx", import.meta.url), "utf8");
-  expect(src).not.toContain("The team usually finishes about");
-  expect(src).toContain('<Info label="Details">');
-  expect(src).toContain("✓ Nothing to change");
-});
-
 // Pages with data: a finished ticket within the last 30 days, with the clock set to 20 Jan 2026.
 const dir = mkdtempSync(join(tmpdir(), "muster-visual-pages-"));
 let db: typeof import("@/lib/db");

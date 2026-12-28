@@ -101,7 +101,7 @@ const base = (over: Partial<Snapshot> = {}): Snapshot => ({
 });
 const now = new Date(2026, 0, 7, 10);
 
-it("asks for nothing when all is well", () => expect(needsYou(base(), null, now)).toEqual([]));
+it("asks for nothing when all is well", () => expect(needsYou(base(), now)).toEqual([]));
 
 it("flags unreviewed pull requests after a working day, not drafts, reviewed or fresh ones", () => {
   const items = needsYou(
@@ -114,14 +114,13 @@ it("flags unreviewed pull requests after a working day, not drafts, reviewed or 
         pull(5, { closedAt: at(6) }),
       ],
     }),
-    null,
     now,
   );
   expect(items.map((i) => i.title)).toEqual(["PR 1"]);
   expect(items[0]!.detail).toBe("Pull request waiting 2 days for a reviewer.");
 });
 
-it("flags unmarked people, thin days and overload", () => {
+it("flags unmarked people and thin days", () => {
   const s = base({
     presence: [
       { memberId: 1, day: day(7), status: "office" },
@@ -130,19 +129,8 @@ it("flags unmarked people, thin days and overload", () => {
     ],
   });
   expect(thinDays(s, day(7), day(14))).toEqual([{ day: day(9), present: 1 }]);
-  const plan = {
-    members: [
-      { memberId: 1, assigned: 9, likely: 4, high: 5, basis: "own" },
-      { memberId: 2, assigned: 9, likely: 4, high: 5, basis: "own" },
-    ],
-  } as unknown as SprintPlan;
-  const items = needsYou(s, { name: "S2", plan }, now);
-  expect(items.map((i) => i.title)).toEqual([
-    "S2 work is unevenly spread",
-    "Only 1 of 3 in on Fri 9 Jan",
-    "2 people not marked today",
-  ]);
-  expect(items[0]!.href).toBe("/planner");
+  const items = needsYou(s, now);
+  expect(items.map((i) => i.title)).toEqual(["Only 1 of 3 in on Fri 9 Jan", "2 people not marked today"]);
 });
 
 it("lists blocked work in the running sprint first, by task, however it is assigned", () => {
@@ -161,7 +149,7 @@ it("lists blocked work in the running sprint first, by task, however it is assig
     transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "BLOCKED" }],
     pulls: [pull(1)],
   });
-  const items = needsYou(s, null, now);
+  const items = needsYou(s, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing", "A-5 Thing", "PR 1"]);
   expect(items[0]!.detail).toBe("Blocked for 2 days.");
   expect(items[1]!.detail).toBe("Blocked for 1 day.");
@@ -184,7 +172,7 @@ it("keeps a ticket in a waiting status on every screen, aged from the move into 
       { issueKey: "A-1", at: at(6), from: "Blocked", to: "On hold" },
     ],
   });
-  const items = needsYou(s, null, now);
+  const items = needsYou(s, now);
   expect(items).toContainEqual(
     expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
   );
@@ -211,7 +199,7 @@ it("ages a blocked ticket from its latest move when that status was renamed sinc
     issues: [issue("A-1", { status: "Blocked", sprintId: 1, createdAt: at(1) })],
     transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "Impediment" }],
   });
-  const items = needsYou(s, null, now);
+  const items = needsYou(s, now);
   expect(items).toEqual([
     expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
   ]);
@@ -223,7 +211,7 @@ it("lists a sprint ticket moved straight to Blocked, never in development, the s
     issues: [issue("A-1", { status: "Blocked", assigneeId: "j2", sprintId: 1 })],
     transitions: [{ issueKey: "A-1", at: at(5), from: "To Do", to: "Blocked" }],
   });
-  expect(needsYou(s, null, now)).toEqual([
+  expect(needsYou(s, now)).toEqual([
     expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
   ]);
   expect(standupText(standup(s, now), day(7))).toContain("Bo Ek\n- Blocked: A-1 Thing");
@@ -253,7 +241,7 @@ it("lists each slow task on its own, longest first", () => {
       { issueKey: "A-2", at: at(2), from: "To Do", to: "In Progress" },
     ],
   });
-  const items = needsYou(s, null, now);
+  const items = needsYou(s, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing", "A-2 Thing"]);
   expect(items[0]!.href).toBe("u/A-1");
 });
@@ -270,7 +258,7 @@ it("shows a task once, as blocked, even when it is also slow and waiting for rev
     ],
     pulls: [pull(1, { issueKey: "A-1" })],
   });
-  const items = needsYou(s, null, now);
+  const items = needsYou(s, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing"]);
   expect(items[0]!.detail).toBe("Blocked for 2 days.");
 });
@@ -279,12 +267,12 @@ it("keeps the longest waiting pull request for each task", () => {
   const s = base({
     pulls: [pull(1, { issueKey: "A-2" }), pull(2, { issueKey: "A-2", createdAt: at(1) }), pull(3)],
   });
-  const items = needsYou(s, null, now);
+  const items = needsYou(s, now);
   expect(items.map((i) => i.title)).toEqual(["PR 2", "PR 3"]);
   expect(items[0]!.detail).toBe("Pull request waiting 4 days for a reviewer.");
 });
 
-it("never names a person in work items or the sprint-load line", () => {
+it("never names a person in work items", () => {
   const s = base({
     sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
     issues: [
@@ -299,14 +287,9 @@ it("never names a person in work items or the sprint-load line", () => {
     ],
     pulls: [pull(1)],
   });
-  const plan = {
-    members: [
-      { memberId: 1, assigned: 9, likely: 4, high: 5, basis: "own" },
-      { memberId: 2, assigned: 9, likely: 4, high: 5, basis: "own" },
-    ],
-  } as unknown as SprintPlan;
-  const items = needsYou(s, { name: "S2", plan }, now);
-  expect(items.length).toBeGreaterThan(3);
+  const items = needsYou(s, now);
+  // The sprint-load line was removed, so the blocked, waiting-for-review and slow items are what remain.
+  expect(items.length).toBe(3);
   for (const i of items) expect(`${i.title} ${i.detail}`).not.toMatch(/\b(Ana|Lee|Bo|Ek|Cy|Fox)\b/);
 });
 
@@ -378,7 +361,7 @@ it("shows on Standup the same blocked time as Today, not the days under way", ()
     presence: [...base().presence, { memberId: 1, day: day(6), status: "vacation" }],
   });
   expect(standupNote(standup(s, now).rows[0]!.now[0]!)).toBe("A-1, blocked for 2 days");
-  expect(needsYou(s, null, now)).toContainEqual(expect.objectContaining({ detail: "Blocked for 2 days." }));
+  expect(needsYou(s, now)).toContainEqual(expect.objectContaining({ detail: "Blocked for 2 days." }));
 });
 
 it("suggests a break only with 90 days of records and no vacation booked", () => {

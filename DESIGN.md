@@ -60,7 +60,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 ## Shell
 
 - Top bar: 56px tall from 1024px, full width, background `side`, sticky on large screens. It is the only navigation.
-- Order from left to right: the `troop.` wordmark (the dot in `spark`), the six tabs (Today, Presence, Sprint, Reviews, Meetings, Team), then at the right: the recording pill (only while recording), the update notice (only when one is out), the Ask Shlomi box, the Settings gear and the theme switch.
+- Order from left to right: the `troop.` wordmark (the dot in `spark`), the five tabs (Today, Presence, Reviews, Meetings, Team), then at the right: the recording pill (only while recording), the update notice (only when one is out), the Ask Shlomi box, the Settings gear and the theme switch.
 - Tabs are text only. The active tab is white with a 3px `spark` line under it.
 - Below 1024px the tabs drop to their own row under the wordmark and share the width; the tab row scrolls sideways if it must.
 - Settings is a gear icon (36px); the theme switch is three icons: sun, moon, and a half-filled circle for Auto.
@@ -82,7 +82,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - The dialog is a search field and a list that moves with the arrow keys, Home and End. Enter or a click opens the chosen item.
 - Items, in order: Ask Shlomi (so Enter on an empty box opens Ask), start a standup, a new recording (or "Go to recording" while one runs), every page, every team member, every meeting.
 - Tickets are items too, only once something is typed. An unfinished ticket matches by key or title; a finished one only by its full key. The hint is owner and status; they open in Jira in a new tab. An exact key is listed first.
-- A Jira key printed on Today, Standup, 1:1 points and Sprint advice is a link to its ticket, in a new tab.
+- A Jira key printed on Today, Standup and 1:1 points is a link to its ticket, in a new tab.
 - Typing filters by every word, ignoring case, in the label and the hint. At most 50 items show.
 - When nothing matches, the one option left is "Ask Shlomi". Choosing it opens Ask Shlomi with the typed text in the box.
 

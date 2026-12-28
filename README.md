@@ -11,7 +11,6 @@ Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHu
 | **Today** | What is each person on, what is blocked or waiting for review, and who is away? Copies as text for an update. |
 | **Standup** | What did each person finish, and what are they on now? Copies as text for chat. |
 | **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
-| **Sprint** | What is assigned, what each person usually finishes, and what should change? |
 | **Reviews** | How fast is code review from GitHub, where does the time wait, who reviews whose work, and what took longest? |
 | **Meetings** | Who said what, what was agreed, and what should change? |
 | **Team** | Is the team getting faster or slower? Trends for work finished (your estimate field, or ticket counts), ticket time and review time. |
@@ -132,7 +131,7 @@ The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/par
 | Development time | From the first move into a development status until the pull request is ready for review, so draft time counts here. Without a linked pull request, until the first move into a review status |
 | Review time | From the pull request opening (for a draft, from when it is first marked ready) until it merges. Without a linked pull request, Jira's review status is used |
 | Ticket time | From the first move into a development status until done |
-| Capacity | Work finished per available day (days from your estimate field, or ticket counts), times the days that person is in during the sprint |
+| Capacity | Work finished per available day (days from your estimate field, or ticket counts), times the days that person is in during the sprint. Drives the sprint health on Today |
 | Trends | One reading a week, each covering the previous four weeks |
 
 Durations are in working days. Weekends, team holidays and the person's own days off don't count.
@@ -153,6 +152,6 @@ Built with Next.js, React, TypeScript, Tailwind CSS and Node's built-in SQLite. 
 | --- | --- |
 | `src/app` | Pages, with their server actions beside them |
 | `src/components` | Shared interface parts and charts |
-| `src/lib` | Metrics, sprint planning, trends and storage |
+| `src/lib` | Metrics, sprint health, trends and storage |
 | `src/lib/sync` | Jira and GitHub clients |
 | `tests` | Unit tests |

@@ -74,7 +74,7 @@ export default function TodayPage() {
   const sprint = plan && active ? sprintWords(active.name, plan, left, unit) : null;
   const over = Math.max(0, load - (plan?.likely ?? 0));
 
-  const items = needsYou(s, null);
+  const items = needsYou(s);
   const people = todayPeople(s, clock);
   const work = hasWork || waitingForReview(s, clock).length > 0;
   const sprintBurn = active && hasWork ? burndown(s, active, clock) : null;
@@ -114,7 +114,6 @@ export default function TodayPage() {
                   <SourceMark from="jira" />
                 </>
               }
-              actions={<TextLink href="/planner">Plan next</TextLink>}
             >
               <p className="flex flex-wrap items-baseline gap-x-2">
                 <span className={`text-3xl ${figureClass}`}>{left}</span>
@@ -152,7 +151,7 @@ export default function TodayPage() {
                 </>
               }
             >
-              <TextLink href="/planner">Plan the next one</TextLink>
+              <p className="text-dim">Start one in Jira, then sync</p>
             </Panel>
           ) : (
             <Panel title="No Jira data synced yet">

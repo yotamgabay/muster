@@ -227,18 +227,17 @@ describe("Nav", () => {
       .filter((l) => l.includes("aria-current="))
       .map((l) => l.match(/href="([^"]+)"/)?.[1]);
 
-  it("renders six plain tabs in order, with no icons and no sub-item", () => {
+  it("renders five plain tabs in order, with no icons and no sub-item", () => {
     nav.path = "/";
     const html = renderToStaticMarkup(createElement(Nav));
-    expect(links(html)).toHaveLength(6);
+    expect(links(html)).toHaveLength(5);
     expect(html).not.toContain("<svg");
     expect(html).not.toContain("Delivery times");
     expect(html).not.toContain("max-lg:hidden");
-    expect(hrefs(html)).toEqual(["/", "/presence", "/planner", "/reviews", "/meetings", "/team"]);
+    expect(hrefs(html)).toEqual(["/", "/presence", "/reviews", "/meetings", "/team"]);
     expect([...html.matchAll(/>([A-Za-z ]+)<\/a>/g)].map((m) => m[1])).toEqual([
       "Today",
       "Presence",
-      "Sprint",
       "Reviews",
       "Meetings",
       "Team",
@@ -401,11 +400,12 @@ describe("settings and shell source", () => {
     expect(src).not.toContain("cursor-pointer align-top");
   });
 
-  it("gives the sprint's name column 11rem and keeps availability on one line", () => {
-    const src = read("../src/app/planner/page.tsx");
-    expect(src).toContain("sm:grid-cols-[11rem_minmax(0,1fr)_12rem]");
-    expect(src).not.toContain("sm:grid-cols-[9rem_");
-    expect(src).toContain('<p className="whitespace-nowrap text-sm text-dim">');
+  it("sends the old Sprint addresses to Today, not permanently", async () => {
+    const { default: config } = await import("../next.config");
+    const rules = await config.redirects?.();
+    for (const source of ["/planner", "/planner/:path*", "/sprint", "/sprint/:path*"]) {
+      expect(rules).toContainEqual({ source, destination: "/", permanent: false });
+    }
   });
 
   it("keeps the purple top bar sticky on large screens, and has no sidebar left", () => {

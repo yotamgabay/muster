@@ -7,7 +7,6 @@ import { reviewFrom, SourceMark } from "@/components/source";
 import { Trends } from "@/components/trends";
 import { type TodayPerson, type TodayRow, talkingPoints } from "@/lib/brief";
 import { type ActiveFlow, issueFlows } from "@/lib/metrics";
-import { planSprint } from "@/lib/planner";
 import { type TrendPoint, trend } from "@/lib/trends";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
 
@@ -314,18 +313,6 @@ it("carries a source on each conversation starter, and none on the vacation prom
     text: "No vacation in the last 90 days, and none booked. Do they need a break?",
     from: null,
   });
-});
-
-it("marks the sprint's estimate advice from Jira", () => {
-  const s = base({
-    sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
-    // A ticket with an estimate makes the team count in days; with no estimates at all there is no estimate advice to mark.
-    issues: [issue("A-1", { sprintId: 1, estimate: null }), issue("B-1", { estimate: 3 })],
-    settings: { ...base().settings, estimateField: { id: "customfield_9", name: "Estimate" } },
-  });
-  const plan = planSprint(s, { start: day(7), end: day(9), sprintId: 1 }, now);
-  const advice = plan.advice.find((a) => a.title === "1 sprint ticket has no estimate");
-  expect(advice?.from).toBe("jira");
 });
 
 it("words the slow-review starter the same with or without pull requests, and marks its source", () => {
