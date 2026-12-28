@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { GithubForm, JiraForm } from "@/app/settings/connections";
@@ -36,8 +36,8 @@ describe("Field with an info mark", () => {
         {
           label: "Thing",
           htmlFor: "thing",
-          info: createElement(Info, { label: "About thing" }, "Some help"),
-        },
+          info: createElement(Info, { label: "About thing" } as ComponentProps<typeof Info>, "Some help"),
+        } as ComponentProps<typeof Field>,
         createElement("input", { id: "thing" }),
       ),
     );
@@ -49,7 +49,11 @@ describe("Field with an info mark", () => {
 
   it("keeps the plain label when there is no mark", () => {
     const html = renderToStaticMarkup(
-      createElement(Field, { label: "Thing", htmlFor: "thing" }, createElement("input", { id: "thing" })),
+      createElement(
+        Field,
+        { label: "Thing", htmlFor: "thing" } as ComponentProps<typeof Field>,
+        createElement("input", { id: "thing" }),
+      ),
     );
     expect(html).toMatch(/^<div class="min-w-0"><label[^>]*>Thing<\/label><input/);
     expect(html).not.toContain("<p");
