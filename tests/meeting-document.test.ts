@@ -42,10 +42,11 @@ describe("the summary as Markdown, in English", () => {
     expect(blocks[3]).toBe("## Summary\nWe shipped.\nTwo left.");
     expect(blocks[4]).toBe("## Decisions\n- Use the new pipeline");
     expect(blocks[5]).toBe("## Action items\n- Ship the build (Dana, 9 Jan)\n- Write the docs (done)");
-    expect(blocks[6]).toBe(
-      "## Follow-ups\n\n### What to change\n- Slow reviews\n\n### Open questions\n- Who owns rollback?",
-    );
-    expect(blocks).toHaveLength(7);
+    // Each heading and each list is its own block, separated by a blank line.
+    expect(blocks[6]).toBe("## Follow-ups");
+    expect(blocks[7]).toBe("### What to change\n- Slow reviews");
+    expect(blocks[8]).toBe("### Open questions\n- Who owns rollback?");
+    expect(blocks).toHaveLength(9);
   });
 
   it("leaves out empty sections and their headings", () => {
