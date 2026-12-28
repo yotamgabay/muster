@@ -12,6 +12,7 @@ import {
   jobView,
   listLines,
   listPoints,
+  listTeamWords,
   listVoices,
   memberName,
   ownerWarning,
@@ -28,6 +29,7 @@ import { dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
+import { Marked } from "../marked";
 import { FixLines } from "./fix";
 import { lanes, markers } from "./lanes";
 import { Again, RecordingPanel } from "./recording";
@@ -36,6 +38,7 @@ import { Replay } from "./replay";
 import { Share } from "./share";
 import { Sound } from "./sound";
 import { SummaryOffer } from "./summarise";
+import { FixWords } from "./words";
 import { Voices } from "./voices";
 
 type Props = { params: Promise<{ id: string }> };
@@ -281,6 +284,8 @@ export default async function MeetingPage({ params }: Props) {
   };
   const job = jobView(m.id);
   const running = job?.state === "running";
+  // The team's correct spellings are not marked as mistakes, and the summary and points can be fixed word by word.
+  const known = listTeamWords().map((w) => w.word);
   const people = [...new Set(names.values())];
   const rec = getRecording(m.id);
   const writing = rec?.state === "working";
@@ -394,7 +399,9 @@ export default async function MeetingPage({ params }: Props) {
             {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}
           </p>
         )}
-        {rows.length > 0 && <Points tick={kind !== "decision"} remove rows={rows} dir={dir} from={from} />}
+        {rows.length > 0 && (
+          <Points tick={kind !== "decision"} remove rows={rows} dir={dir} from={from} known={known} />
+        )}
         <AddPoint
           meetingId={m.id}
           kind={kind}
@@ -490,7 +497,7 @@ export default async function MeetingPage({ params }: Props) {
               dir={dirOf(m.summary)}
               className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
             >
-              {shown(m.summary)}
+              <Marked text={m.summary} known={known} />
             </p>
             <p dir="ltr" className="mt-3 text-sm text-dim">
               Written by a language model. Check anything important.
@@ -596,6 +603,7 @@ export default async function MeetingPage({ params }: Props) {
             <FollowUp title="From earlier meetings" outside={outside} />
           </RecordingPanel>
         )}
+        {!writing && <FixWords meetingId={m.id} from={from} />}
         {lines.length > 0 && (
           <Tabs label="Meeting" initial={!m.summary && hasReplay ? "replay" : "summary"} tabs={tabs} />
         )}

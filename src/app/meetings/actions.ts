@@ -254,6 +254,41 @@ export async function removePoint(id: unknown, from: unknown): Promise<Result> {
   return store.deletePoint(id) ? done() : fail("That point no longer exists.");
 }
 
+/** A word of 1 to 60 characters on one line, with a letter or digit in it. "" when it is not. */
+const teamWord = (v: unknown) => {
+  const w = typeof v === "string" ? v.trim() : "";
+  return w && w.length <= 60 && !/[\r\n]/.test(w) && /[\p{L}\p{N}]/u.test(w) ? w : "";
+};
+/** A word is fixed or undone only while no transcript or summary of the meeting is being written. */
+function wordsBusy(meetingId: number): boolean {
+  return store.getRecording(meetingId)?.state === "working" || store.stillRunning(getMode(), meetingId);
+}
+const WORDS_BUSY = "Fix words when the transcript is finished and no summary is being written.";
+
+/** The lead corrects a word in one meeting: its summary, points and lines. The pair is kept for later meetings too. */
+export async function fixWord(
+  meetingId: unknown,
+  heard: unknown,
+  word: unknown,
+  from: unknown,
+): Promise<Result & { undo?: string }> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
+  const [h, w] = [teamWord(heard), teamWord(word)];
+  if (!h || !w) return fail("Use a word of up to 60 characters, with a letter or digit.");
+  if (h === w) return fail("The correct spelling is the same as the word heard.");
+  if (wordsBusy(meetingId)) return fail(WORDS_BUSY);
+  const undo = store.fixWordInMeeting(meetingId, h, w);
+  return undo ? { ...done(), undo } : fail("That is not in this meeting.");
+}
+export async function undoWord(meetingId: unknown, token: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
+  if (wordsBusy(meetingId)) return fail(WORDS_BUSY);
+  if (typeof token !== "string") return fail("That change is no longer there.");
+  return store.undoWordFix(meetingId, token) ? done() : fail("That change is no longer there.");
+}
+
 /** What is finished so far is kept, so it can go on later. */
 export async function stopSummary(id: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);

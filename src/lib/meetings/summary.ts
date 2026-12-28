@@ -15,6 +15,7 @@ import {
   startJob,
   stillRunning,
 } from "./store";
+import { replaceWords, withTerms } from "./words";
 
 /** Small enough for an 8k context even where Hebrew takes a token for every one or two letters. */
 const PART_CHARS = 7000;
@@ -225,6 +226,10 @@ interface Input {
   lines: Said[];
   /** Troop heard this itself, so English words need correcting first. */
   fix: boolean;
+  /** The team's correct spellings, newest first. They go into every request. */
+  terms?: string[];
+  /** The team's known mistakes and their right spellings, applied to the corrections. */
+  pairs?: { heard: string; word: string }[];
 }
 interface Job {
   mode: Mode;
@@ -322,7 +327,7 @@ async function fixPart(job: Job, lines: Said[]): Promise<boolean> {
   );
   const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
   const rows = await twice(async () => {
-    const o = await ask({ system: fixPrompt(names), text, schema: FIX_SCHEMA, signal });
+    const o = await ask({ system: withTerms(fixPrompt(names), m.terms ?? []), text, schema: FIX_SCHEMA, signal });
     if (!isObj(o) || !Array.isArray(o.lines)) throw new SyntaxError("no lines");
     return o.lines.filter(isObj);
   });
@@ -332,8 +337,10 @@ async function fixPart(job: Job, lines: Said[]): Promise<boolean> {
     const line = lines.find((l) => l.n === r.line);
     const to = words(r.text, 5000);
     if (!line || to === line.text || !isCorrection(line.text, to)) return [];
-    line.text = to; // the summary reads the corrected words
-    return [{ n: line.n, text: to }];
+    // The team's known mistakes are fixed in the correction too, so the summary reads the team's spellings.
+    const next = replaceWords(to, m.pairs ?? []);
+    line.text = next; // the summary reads the corrected words
+    return [{ n: line.n, text: next }];
   });
   for (const n of fixLines(mode, m.meetingId, fixed)) job.saved.delete(n);
   keep(job, FIX_FROM + first(lines), lines, null);
@@ -357,8 +364,9 @@ async function readPartOf(job: Job, lines: Said[]): Promise<Part | null> {
   if (old) return old.value as Part | null;
   const known = new Set(lines.map((l) => l.n));
   const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
+  const system = withTerms(partPrompt(m.kind), m.terms ?? []);
   const part = await twice(async () =>
-    readPart(await ask({ system: partPrompt(m.kind), text, schema: partSchema(raised), signal }), known, raised),
+    readPart(await ask({ system, text, schema: partSchema(raised), signal }), known, raised),
   );
   checkRun(job);
   keep(job, first(lines), lines, part);
@@ -424,7 +432,7 @@ async function condense(job: Job, list: string[], room: number, space: number): 
     );
     const answer = await twice(async () => {
       const o = await ask({
-        system: condensePrompt(m.kind),
+        system: withTerms(condensePrompt(m.kind), m.terms ?? []),
         text: `${heading(m.kind)}:\n${group.join("\n")}`,
         schema: object({ [raised]: item() }),
         signal,
@@ -455,7 +463,7 @@ async function conclude(job: Job, good: Part[]) {
   const text = `Notes:\n${shortNotes.join("\n")}\n\n${heading(m.kind)}:\n${problems.join("\n") || "none"}`;
   const final = await twice(async () => {
     const o = await ask({
-      system: finalPrompt(m.kind),
+      system: withTerms(finalPrompt(m.kind), m.terms ?? []),
       text,
       schema: finalSchema(result),
       last: true,

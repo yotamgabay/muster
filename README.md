@@ -97,6 +97,8 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 
 **Choose a file** takes a recording from your phone, or a finished transcript as JSON, SRT, VTT or TXT.
 
+**Team words**: click a word the summary or a point gets wrong and type the right one. It is fixed in that meeting, and later meetings use the same spelling. The list is under **Settings**, Meetings. It stays on your computer.
+
 | What | Where it goes |
 | --- | --- |
 | The recording | Stays on your computer. Delete it from the meeting when you no longer need it. |

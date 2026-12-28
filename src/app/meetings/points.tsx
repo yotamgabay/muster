@@ -5,6 +5,7 @@ import type { Mode } from "@/lib/db";
 import type { PointKind } from "@/lib/types";
 import { createPoint, type Result, removePoint, tickPoint } from "./actions";
 import { AddEvent } from "./add-event";
+import { Marked } from "./marked";
 import { dirOf, shown } from "./shared";
 
 type Dir = "rtl" | "ltr";
@@ -78,6 +79,7 @@ export function Points({
   remove,
   dir,
   from,
+  known,
 }: {
   rows: Row[];
   tick: boolean;
@@ -85,6 +87,8 @@ export function Points({
   dir: Dir;
   /** The data the page was drawn from. */
   from: Mode;
+  /** The team's correct spellings: when given, every word of a point can be fixed, see marked.tsx. */
+  known?: string[];
 }) {
   const { busy, run, alert } = useRun();
   const [adding, setAdding] = useState<Row | null>(null);
@@ -108,7 +112,7 @@ export function Points({
                 htmlFor={tick ? `point-${r.id}` : undefined}
                 className={`block [overflow-wrap:anywhere] ${r.done ? "text-dim line-through" : ""}`}
               >
-                <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>
+                {known ? <Marked text={r.text} known={known} /> : <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>}
               </label>
               {(r.who || r.due || r.source || r.calendar) && (
                 <p className="flex flex-wrap gap-x-3 text-sm text-dim">
