@@ -31,6 +31,8 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
   const filter = picked(rows, useSearchParams());
   const filtered = rows.filter((r) => matches(r, filter));
   const [more, setMore] = useState(false);
+  const listed = more ? filtered : filtered.slice(0, SHOWN);
+  const waiting = listed.some((m) => m.next !== "");
 
   return (
     <div>
@@ -43,7 +45,7 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
             <table className="w-full min-w-[40rem] border-collapse text-start">
               <thead className={labelClass}>
                 <tr className="border-b border-line">
-                  {["Name", "Kind", "Date", "Length", "What is next"].map((h) => (
+                  {["Name", "Kind", "Date", "Length", ...(waiting ? ["What is next"] : [])].map((h) => (
                     <th key={h} scope="col" className="px-4 py-2 text-start">
                       {h}
                     </th>
@@ -51,7 +53,7 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {(more ? filtered : filtered.slice(0, SHOWN)).map((m) => (
+                {listed.map((m) => (
                   <tr key={m.id} className="relative">
                     <td className="min-w-0 px-4 py-3 font-medium [overflow-wrap:anywhere]">
                       <Link
@@ -64,9 +66,13 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
                     <td className="px-4 py-3 text-dim">{KIND_LABEL[m.kind]}</td>
                     <td className="whitespace-nowrap px-4 py-3">{formatDay(m.day, FULL)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-dim">{m.seconds ? length(m.seconds) : ""}</td>
-                    <td className="px-4 py-3">
-                      {NEXT[m.next] && <span className={`${statusClass} bg-brand/10 text-brand`}>{NEXT[m.next]}</span>}
-                    </td>
+                    {waiting && (
+                      <td className="px-4 py-3">
+                        {NEXT[m.next] && (
+                          <span className={`${statusClass} bg-brand/10 text-brand`}>{NEXT[m.next]}</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
