@@ -225,6 +225,24 @@ describe("answer: tickets", () => {
     expect(now.notes.map((n) => n.code)).not.toContain("currentOnly");
   });
 
+  it("writes a usual time that rounds to one as a day, not days", () => {
+    // Five finished tickets, one working day each, give a p85 of about one day for an open ticket with no estimate.
+    const done = ["F-1", "F-2", "F-3", "F-4", "F-5"].map((key) => issue(key, { resolvedAt: at(6) }));
+    const transitions = done.flatMap((i) => [
+      move(i.key, 5, "In Progress", "To Do"),
+      move(i.key, 6, "Done", "In Progress"),
+    ]);
+    const open = issue("W-9", { status: "In Progress", statusCategory: "doing", points: null, resolvedAt: null });
+    transitions.push(move("W-9", 12, "In Progress", "To Do"));
+    const r = answer(
+      query({ period: CURRENT, states: ["inProgress"] }),
+      data({ snapshot: snap({ issues: [...done, open], transitions }) }),
+      NOW,
+    );
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0]).toMatchObject({ key: "W-9", effort: "usually up to 1 day" });
+  });
+
   it("skips weekends when it counts quiet days, and counts missing updates as unknown", () => {
     // Friday 9th noon to Wednesday 14th noon: Friday half, weekend none, Monday and Tuesday, Wednesday half = 3.
     const issues = [
