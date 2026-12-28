@@ -218,10 +218,12 @@ export function IssueLink({ flow }: { flow: IssueFlow }) {
 export function FinishedTable({
   flows,
   names,
+  jiraNames,
   unit,
 }: {
   flows: (IssueFlow & { doneDay: string })[];
   names?: Map<number, string>;
+  jiraNames?: Map<string, string>;
   unit: Unit;
 }) {
   const size = unit === "days" ? "Estimate" : null;
@@ -259,7 +261,11 @@ export function FinishedTable({
               {names && (
                 <td className="whitespace-nowrap py-2 pr-3">
                   {f.memberId === null ? (
-                    "Unassigned"
+                    f.issue.assigneeId ? (
+                      (jiraNames?.get(f.issue.assigneeId) ?? "Someone else")
+                    ) : (
+                      "Unassigned"
+                    )
                   ) : (
                     <Link className="hover:underline" href={`/people/${f.memberId}`}>
                       {names.get(f.memberId) ?? "Former member"}

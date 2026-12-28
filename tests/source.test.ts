@@ -190,6 +190,36 @@ it("writes Ticket, and marks Dev and Review from GitHub only when a linked pull 
   expect(both).not.toContain(">Issue<");
 });
 
+it("says Unassigned only for a ticket with no assignee, names a Jira user who is not on the team, and says Someone else for the rest", () => {
+  const flow = (key: string, assigneeId: string | null): IssueFlow & { doneDay: string } => ({
+    issue: issue(key, { status: "Done", statusCategory: "done", url: `u/${key}`, assigneeId }),
+    memberId: null,
+    pull: null,
+    devStartedAt: null,
+    blockedSince: null,
+    doneAt: at(6, 17),
+    devDays: 1,
+    reviewDays: 1,
+    cycleDays: 2,
+    ageDays: null,
+    doneDay: day(6),
+  });
+  const names = new Map([[1, "Ana Lee"]]);
+  const jiraNames = new Map([["acc-gh", "Gil Har"]]);
+  const html = renderToStaticMarkup(
+    createElement(FinishedTable, {
+      flows: [flow("A-1", null), flow("A-2", "acc-gh"), flow("A-3", "acc-gone")],
+      names,
+      jiraNames,
+      unit: "tickets",
+    }),
+  );
+  expect(count(html, "Unassigned")).toBe(1);
+  expect(html).toContain("Gil Har");
+  expect(html).toContain("Someone else");
+  expect(html).not.toContain("/people/");
+});
+
 const point = (over: Partial<TrendPoint> = {}): TrendPoint => ({
   day: day(7),
   pace: null,

@@ -6,7 +6,7 @@ import { reviewFrom, SourceMark } from "@/components/source";
 import { TeamTabs } from "@/components/team-tabs";
 import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
-import { loadSnapshot } from "@/lib/db";
+import { listDirectory, loadSnapshot } from "@/lib/db";
 import { issueFlows, memberStats, sizing, weeklyTrend } from "@/lib/metrics";
 import { finishedIn, lastDays, parseDays, partialNote, type Search } from "./shared";
 
@@ -19,6 +19,11 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const partial = partialNote(days, s.settings);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
   const names = new Map(s.members.map((m) => [m.id, m.name]));
+  const jiraNames = new Map(
+    listDirectory()
+      .filter((u) => u.source === "jira")
+      .map((u): [string, string] => [u.id, u.name]),
+  );
   const reviewsLink = <TextLink href="/reviews">Reviews →</TextLink>;
 
   if (!members.length || !s.issues.length) {
@@ -75,7 +80,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               </p>
               {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
               {finished.length ? (
-                <FinishedTable flows={finished.slice(0, 20)} names={names} unit={unit} />
+                <FinishedTable flows={finished.slice(0, 20)} names={names} jiraNames={jiraNames} unit={unit} />
               ) : (
                 <p className="text-dim">Nothing finished in this range.</p>
               )}
