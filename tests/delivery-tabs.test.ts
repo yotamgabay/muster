@@ -20,10 +20,13 @@ vi.mock("@/app/team/actions", () => ({
   submitMember: vi.fn(),
 }));
 
+vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
+
 const dir = mkdtempSync(join(tmpdir(), "muster-delivery-tabs-"));
 let db: typeof import("@/lib/db");
 let TeamPage: typeof import("@/app/team/page").default;
 let FlowPage: typeof import("@/app/flow/page").default;
+let PersonPage: typeof import("@/app/people/[id]/page").default;
 let ana: number;
 
 /** A Jira sync with one ticket for Ana, or with no tickets at all. */
@@ -57,6 +60,7 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   TeamPage = (await import("@/app/team/page")).default;
   FlowPage = (await import("@/app/flow/page")).default;
+  PersonPage = (await import("@/app/people/[id]/page")).default;
   db.setMode("live");
   ana = db.saveMember({
     name: "Ana",
@@ -238,6 +242,12 @@ describe("Team list counts finished tickets that have no time", () => {
     const page = await flow();
     expect(page).toMatch(/85% ≤ [^<]+ · 2 timed/);
     expect(page).not.toMatch(/85% ≤ [^<]+ · 2 finished/);
+    const person = renderToStaticMarkup(
+      await PersonPage({ params: Promise.resolve({ id: String(ana) }), searchParams: Promise.resolve({}) }),
+    );
+    expect(person).toContain("only 2 timed");
+    expect(person).toContain("Last 30 days · 2 timed");
+    expect(person).not.toContain("only 2 finished");
     syncJira();
   });
 });

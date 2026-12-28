@@ -46,6 +46,7 @@ it("shows the legend when some size has a cycle time", () => {
   expect(html).toContain("Median");
   expect(html).toContain("85th percentile");
   expect(html).toContain("No data");
+  expect(html).toContain("(only 2 timed)");
 });
 
 it("shows the legend when every size has a cycle time", () => {
