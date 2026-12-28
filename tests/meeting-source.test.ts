@@ -45,7 +45,9 @@ function found(
   if (Array.isArray(node)) return node.map((n) => found(n, match)).find(Boolean);
   if (isValidElement<Record<string, unknown>>(node)) return match(node) ? node : found(node.props, match);
   if (typeof node !== "object" || node === null) return undefined;
-  return Object.values(node).map((v) => found(v, match)).find(Boolean);
+  return Object.values(node)
+    .map((v) => found(v, match))
+    .find(Boolean);
 }
 
 /** Whether the element, or one anywhere in its props, is of this type. Tabs and the header menu keep their content in props. */
@@ -266,8 +268,8 @@ describe("a task given to a suggested name", () => {
       id: string;
       content: unknown;
     }[];
-    const rows = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === Points)!
-      .props.rows as Row[];
+    const rows = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === Points)!.props
+      .rows as Row[];
     expect(rows.map((r) => r.who)).toEqual(["Dana, not checked"]);
     const copy = found(page, (el) => el.props.label === "Copy notes")!;
     expect(String(copy.props.text)).toContain("Dana, not checked");

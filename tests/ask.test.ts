@@ -478,7 +478,14 @@ describe("answer: meetings and tasks", () => {
   });
 
   it("gives a task on a suggested name to nobody, and marks the name as not checked", () => {
-    const suggestedVoice: Voice = { id: 3, meetingId: 1, label: "Speaker 3", memberId: 2, name: "Ben", suggested: true };
+    const suggestedVoice: Voice = {
+      id: 3,
+      meetingId: 1,
+      label: "Speaker 3",
+      memberId: 2,
+      name: "Ben",
+      suggested: true,
+    };
     const sg = data({
       snapshot: snap(),
       meetings,
