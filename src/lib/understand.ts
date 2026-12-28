@@ -209,7 +209,7 @@ export function understand(
   if (pageOrPerson.length === 1 && pageOrPerson[0]) return { kind: "go", item: pageOrPerson[0] };
   if (pageOrPerson.length > 1) return { kind: "choose", items: pageOrPerson };
   if (target === null) {
-    const whole = pagesAndPeople.filter((i) => i.label.toLowerCase() === t);
+    const whole = pagesAndPeople.filter((i) => (i.name ?? i.label).toLowerCase() === t);
     if (whole.length === 1 && whole[0]) return { kind: "go", item: whole[0] };
     if (whole.length > 1) return { kind: "choose", items: whole };
   }

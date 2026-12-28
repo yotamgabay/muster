@@ -207,6 +207,24 @@ describe("understand", () => {
     });
   });
 
+  it("names two namesakes with the same role apart in the choices, and a full name still asks", () => {
+    const two = [...members, member(4, "Dana Cohen")];
+    const items = paletteItems(
+      two.map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active })),
+      meetings,
+      0,
+      tickets,
+    );
+    const u = (text: string) => understand(text, { members: two.map((m) => ({ id: m.id, name: m.name })), items });
+    const labels = (text: string) => {
+      const r = u(text);
+      if (r.kind !== "choose") throw new Error(`${text}: ${r.kind}`);
+      return r.items.map((i) => i.label);
+    };
+    expect(labels("what is blocked for Dana")).toEqual(["Dana Cohen (1)", "Dana Cohen (2)"]);
+    expect(labels("Dana Cohen")).toEqual(["Dana Cohen (1)", "Dana Cohen (2)"]);
+  });
+
   it("still answers a question in the past tense", () => {
     expect(understood("what was Ana working on")).toEqual({
       kind: "ask",

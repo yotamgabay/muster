@@ -1,5 +1,6 @@
 /** Pure helpers for the Ctrl/Cmd+K palette and for avatar colours. No database imports, so client code can use them. */
 import type { RecorderState } from "@/app/meetings/recorder";
+import { memberName } from "./member-name";
 import type { Ticket } from "./tickets";
 
 export interface Item {
@@ -7,6 +8,8 @@ export interface Item {
   label: string;
   hint: string;
   href: string;
+  /** A person's bare name, when the label adds a role or number to tell namesakes apart. */
+  name?: string;
   /** Text to match instead of label and hint. */
   search?: string;
   /** The Jira key, for a ticket. */
@@ -111,10 +114,13 @@ export function paletteItems(
   }
   for (const [href, label] of PAGES) items.push({ id: `page:${href}`, label, hint: "Page", href });
   for (const m of members) {
+    const label = memberName(m, members);
+    const role = label.endsWith(`(${m.role})`) ? "" : m.role;
     items.push({
       id: `person:${m.id}`,
-      label: m.name,
-      hint: [m.role, m.active ? "" : "inactive"].filter(Boolean).join(" · "),
+      label,
+      name: m.name,
+      hint: [role, m.active ? "" : "inactive"].filter(Boolean).join(" · "),
       href: `/people/${m.id}`,
     });
   }
