@@ -317,8 +317,8 @@ describe("a suggested namesake in Who said this", () => {
     }[];
     const fix = elements(tabs.find((t) => t.id === "transcript")!.content).find((el) => el.type === FixLines)!;
     expect(fix.props.voices).toEqual([
-      { id: voice1!.id, name: "Dana" },
-      { id: voice2!.id, name: "Dana, not checked" },
+      { id: voice1!.id, name: "Dana", suggested: false },
+      { id: voice2!.id, name: "Dana, not checked", suggested: true },
     ]);
 
     store.deleteMeeting(id);
