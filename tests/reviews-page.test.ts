@@ -680,6 +680,7 @@ describe("Reviews page", () => {
     expect(section).toMatch(/>1 PRs?</);
     expect(section).not.toMatch(/text-4xl[^>]*>–</);
     expect(section).not.toContain("No review data");
+    expect(section).toContain("median to first review, 1 pull request");
   });
 
   it("shows the grid, and the No review data chip, when the only review in the period is by someone outside the team", async () => {
