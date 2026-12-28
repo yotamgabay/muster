@@ -18,7 +18,7 @@ export function RecorderBadge() {
     >
       <span
         aria-hidden
-        className={`size-2.5 shrink-0 rounded-full bg-accent ${status === "on" ? "animate-pulse motion-reduce:animate-none" : ""}`}
+        className={`size-2.5 shrink-0 rounded-full bg-spark ${status === "on" ? "animate-pulse motion-reduce:animate-none" : ""}`}
       />
       <span className="font-medium">{words}</span>
       <span className="tabular-nums">{stamp(seconds)}</span>

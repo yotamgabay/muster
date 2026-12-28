@@ -37,4 +37,10 @@ describe("RecorderBadge", () => {
     expect(html).toContain("Switch to your own data to stop");
     expect(html).not.toContain("/meetings/3");
   });
+
+  it("draws the dot in the colour made for the dark top bar", () => {
+    const html = render(false, createElement(RecorderBadge));
+    expect(html).toContain("bg-spark");
+    expect(html).not.toContain("bg-accent");
+  });
 });
