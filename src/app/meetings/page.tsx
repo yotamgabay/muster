@@ -6,7 +6,7 @@ import { Tabs } from "@/components/tabs";
 import { Button, Empty, inputClass, PageHead, Panel } from "@/components/ui";
 import { formatDay, today } from "@/lib/dates";
 import { getMode, listMembers } from "@/lib/db";
-import { type Hit, meetingRows, searchLines } from "@/lib/meetings/store";
+import { type Hit, meetingRows, memberName, searchLines } from "@/lib/meetings/store";
 import { matches, picked } from "./filter";
 import { ClearSearch, Filters, Kept } from "./filters";
 import { FollowUp } from "./follow-up";
@@ -118,9 +118,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const only = chosen ? meetings.filter((m) => matches(m, filter)).map((m) => m.id) : undefined;
   // Only the people named in some meeting are offered, by name.
   const named = new Set(meetings.flatMap((m) => m.people));
-  const members = listMembers()
-    .filter((m) => named.has(m.id))
-    .map(({ id, name }) => ({ id, name }));
+  const all = listMembers();
+  const members = all.filter((m) => named.has(m.id)).map((m) => ({ id: m.id, name: memberName(m, all) }));
   const filterRows = meetings.map(({ kind, people }) => ({ kind, people }));
   return (
     <>

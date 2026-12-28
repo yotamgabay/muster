@@ -1,6 +1,6 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
 import type { DatabaseSync } from "node:sqlite";
-import { all, allIn, db, getMode, type Mode, tx, upsert } from "../db";
+import { all, allIn, db, getMode, listMembers, type Mode, tx, upsert } from "../db";
 import type {
   Meeting,
   MeetingKind,
@@ -80,15 +80,23 @@ export const listAllPoints = () => all<MeetingPoint>("SELECT * FROM meeting_poin
 
 export type OpenPoint = MeetingPoint & { title: string; day: string; meetingKind: MeetingKind; who: string };
 /** What meetings left to do and nobody has ticked off yet, from the newest meeting back. */
-const open = (kind: PointKind) =>
-  all<OpenPoint>(
-    `SELECT p.*, m.title, m.day, m.kind AS meetingKind,
+const open = (kind: PointKind) => {
+  const members = listMembers();
+  return all<OpenPoint & { voiceMember: number | null; suggested: number }>(
+    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, v.memberId AS voiceMember, v.suggested,
        COALESCE(pm.name, NULLIF(p.owner, ''), CASE WHEN v.suggested = 1 THEN COALESCE(mb.name, NULLIF(v.name, '')) || ', not checked' ELSE COALESCE(mb.name, NULLIF(v.name, '')) END, CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      LEFT JOIN member pm ON pm.id = p.memberId
      WHERE p.kind = ? AND p.done = 0 ORDER BY m.day DESC, m.id DESC, p.id`,
     kind,
-  );
+  ).map(({ voiceMember, suggested, ...p }) => {
+    // The point's own member, or else the member of its voice when the point names no one.
+    const fromVoice = p.memberId === null && p.owner === "";
+    const member = members.find((m) => m.id === (fromVoice ? voiceMember : p.memberId));
+    const who = member ? memberName(member, members) + (fromVoice && suggested ? ", not checked" : "") : p.who;
+    return { ...p, who };
+  });
+};
 export const openTodos = () => open("todo");
 export const openQuestions = () => open("question");
 /** What the last meeting that suggested changes wanted to change, without what is ticked off. */
@@ -111,14 +119,18 @@ export type Hit = Pick<MeetingLine, "n" | "at" | "text"> & {
 export function searchLines(words: string, limit = 50, only?: number[]): Hit[] {
   const like = `%${words.replace(/[\\%_]/g, "\\$&")}%`;
   const within = only ? " AND l.meetingId IN (SELECT value FROM json_each(?))" : "";
-  return all<Hit>(
-    `SELECT l.meetingId, l.n, l.at, l.text, m.title, m.day, COALESCE(mb.name, NULLIF(v.name, ''), v.label, '') AS who
+  const members = listMembers();
+  return all<Hit & { memberId: number | null }>(
+    `SELECT l.meetingId, l.n, l.at, l.text, m.title, m.day, v.memberId, COALESCE(mb.name, NULLIF(v.name, ''), v.label, '') AS who
      FROM meeting_line l JOIN meeting m ON m.id = l.meetingId
      LEFT JOIN voice v ON v.id = l.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      WHERE l.text LIKE ? ESCAPE '\\'${within} ORDER BY m.day DESC, m.id DESC, l.n LIMIT ?`,
     ...(only ? [like, JSON.stringify(only)] : [like]),
     limit,
-  );
+  ).map(({ memberId, ...h }) => {
+    const member = members.find((m) => m.id === memberId);
+    return member ? { ...h, who: memberName(member, members) } : h;
+  });
 }
 
 type About = { title: string; day: string; kind: MeetingKind };
