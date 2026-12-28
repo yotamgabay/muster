@@ -237,3 +237,16 @@ it("says 1 pull request for one closed, now and in the earlier period", () => {
   expect(html).not.toContain("1 pull requests");
   expect(html).toContain("of 1 closed pull request.");
 });
+
+it("says 1 day before, not 1 days before, when the earlier period is one day", () => {
+  const oneDayBefore = { ...period, before: { start: "2026-01-06", end: "2026-01-06", sprint: null } };
+  const html = renderToStaticMarkup(createElement(ReviewPanel, { now: totals(), before: totals(), period: oneDayBefore }));
+  expect(html).toContain("1 day before: 0");
+  expect(html).not.toContain("1 days before");
+});
+
+it("says 2 days before for a two-day earlier period", () => {
+  const twoDaysBefore = { ...period, before: { start: "2026-01-05", end: "2026-01-06", sprint: null } };
+  const html = renderToStaticMarkup(createElement(ReviewPanel, { now: totals(), before: totals(), period: twoDaysBefore }));
+  expect(html).toContain("2 days before: 0");
+});
