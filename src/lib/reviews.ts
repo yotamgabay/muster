@@ -1,4 +1,5 @@
 import { addDays, dayRange, toDay, weekStart } from "./dates";
+import { memberName } from "./member-name";
 import { clockStart, dist, isAuthor, loginKey, reviewClock, workingDaysBetween } from "./metrics";
 import type {
   Dist,
@@ -692,8 +693,8 @@ export function reviewPage(
   }
 
   const grid: ReviewGrid = {
-    authors: authors.map((m) => ({ memberId: m.id, name: m.name })),
-    reviewers: reviewers.map((m) => ({ memberId: m.id, name: m.name })),
+    authors: authors.map((m) => ({ memberId: m.id, name: memberName(m, s.members) })),
+    reviewers: reviewers.map((m) => ({ memberId: m.id, name: memberName(m, s.members) })),
     cells: rows.map((r) => r.cells),
     others: rows.map((r) => r.outside),
     totals: rows.map((r) => r.total),
@@ -734,7 +735,7 @@ export function reviewPage(
           merged: !!t.item.p.mergedAt,
           reason,
           reasonHours: buckets[reason],
-          authorName: t.m.name,
+          authorName: memberName(t.m, s.members),
           issue: key ? (s.issues.find((i) => i.key.toUpperCase() === key) ?? null) : null,
         },
       ];

@@ -329,6 +329,17 @@ describe("reviewPage: grid", () => {
     expect(grid.alone).toEqual([null]);
   });
 
+  it("tells namesake authors and reviewers apart by role, in the grid and the slowest list", () => {
+    const dev = { ...member(3, "Dana", "dana-dev"), role: "Dev" };
+    const qa = { ...member(4, "Dana", "dana-qa"), role: "QA" };
+    const acts = [activity("o/r#1", { reviews: [{ author: "dana-qa", state: "approved", at: t(6, 9) }] })];
+    const pulls = [pull("o/r#1", { author: "dana-dev", ...merged(8) })];
+    const page = reviewPage(snap({ members: [dev, qa], pulls }), acts, START, END, NOW);
+    expect(page.grid.authors).toEqual([{ memberId: 3, name: "Dana (Dev)" }]);
+    expect(page.grid.reviewers).toEqual([{ memberId: 4, name: "Dana (QA)" }]);
+    expect(page.slowest[0]?.authorName).toBe("Dana (Dev)");
+  });
+
   it("needs three pull requests before saying one person alone reviews", () => {
     const { grid } = reviewPage(snap({ pulls: [pulls[0] as PullRequest] }), [reviewedBy(1, "Ana")], START, END, NOW);
     expect(grid.alone).toEqual([null]);
@@ -890,5 +901,34 @@ describe("Reviews page with sample data", () => {
     expect(colHeads.length).toBeGreaterThan(1);
     expect(colHeads.slice(1).some((t) => t.includes("whitespace-nowrap"))).toBe(false);
     expect(html).toContain('<th scope="row" class="whitespace-nowrap');
+  });
+});
+
+describe("Reviews page: namesakes", () => {
+  it("tells two Danas apart in the People table and the review grid", async () => {
+    const base = { groupName: "", focus: 100, jiraAccountId: null, active: true };
+    db.saveMember({ ...base, name: "Dana", role: "Dev", githubLogin: "dana-dev" });
+    db.saveMember({ ...base, name: "Dana", role: "QA", githubLogin: "dana-qa" });
+    // The block above ends with no repository set, which would show only "GitHub is not connected".
+    db.saveSettings({ githubRepos: ["acme/web"], githubAuth: "cli" });
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#21", { author: "dana-dev", createdAt: ago(10), mergedAt: ago(8), closedAt: ago(8) }),
+        pull("acme/web#22", { author: "dana-qa", createdAt: ago(10), mergedAt: ago(8), closedAt: ago(8) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#21", { readyAt: ago(10), reviews: [{ author: "dana-qa", state: "approved", at: ago(9) }] }),
+        activity("acme/web#22", { readyAt: ago(10), reviews: [{ author: "dana-dev", state: "approved", at: ago(9) }] }),
+      ],
+      historyDays: 90,
+    });
+    const html = renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({}) }));
+    const people = html.slice(html.indexOf(">People<"), html.indexOf(">Who reviews whom<"));
+    expect(people).toContain("Dana (Dev)");
+    expect(people).toContain("Dana (QA)");
+    const grid = html.split("<section").find((s) => s.includes("Who reviews whom")) ?? "";
+    expect(grid).toContain("Dana (Dev)");
+    expect(grid).toContain("Dana (QA)");
   });
 });

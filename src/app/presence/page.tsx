@@ -5,6 +5,7 @@ import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today } from "@/lib/dates";
 import { getMode, listPresence, loadSnapshot } from "@/lib/db";
 import { hebrewHolidays } from "@/lib/hebrew-holidays";
+import { memberName } from "@/lib/member-name";
 import { isWorkingDay, presenceCounts } from "@/lib/metrics";
 import { Board, type Day } from "./board";
 
@@ -21,7 +22,9 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
 
   const snapshot = loadSnapshot();
   const mode = getMode();
-  const members = snapshot.members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
+  const members = snapshot.members
+    .filter((m) => m.active)
+    .map((m) => ({ id: m.id, name: memberName(m, snapshot.members) }));
   const holidays = new Map(snapshot.holidays.map((h) => [h.day, h.name]));
   // Labels only: the days off are already in the holidays above.
   const labels = new Map<string, string>(
