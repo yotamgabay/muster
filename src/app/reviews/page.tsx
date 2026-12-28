@@ -9,6 +9,7 @@ import {
   NO_COMPARISON,
   NO_COMPARISON_RESYNC,
   NO_EARLIER_DATA,
+  NO_EARLIER_TEAM_DATA,
   PARTIAL,
   PARTIAL_RESYNC,
 } from "@/components/reviews";
@@ -271,7 +272,9 @@ export default async function ReviewsPage({
     : before
       ? null
       : earlierGone && period.comparable
-        ? NO_EARLIER_DATA
+        ? peopleBefore
+          ? NO_EARLIER_TEAM_DATA
+          : NO_EARLIER_DATA
         : period.resync
           ? NO_COMPARISON_RESYNC
           : NO_COMPARISON;

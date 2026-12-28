@@ -79,6 +79,8 @@ describe("Reviews page: People hover in the earlier period", () => {
     });
     const html = await page();
     expect(html).toContain('title="before 1"');
+    expect(html).not.toContain("No review data for the earlier period.");
+    expect(html).toContain("No review data for earlier team pull requests.");
   });
 
   it("shows no earlier count when nothing was counted in the earlier period and the team's were unread", async () => {
