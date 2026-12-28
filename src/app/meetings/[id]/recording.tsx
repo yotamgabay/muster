@@ -85,7 +85,7 @@ function Live() {
       <h2 className="flex items-center gap-2 text-lg font-bold">
         <span
           aria-hidden
-          className={`size-3 rounded-full ${status === "on" ? "animate-pulse bg-accent motion-reduce:animate-none" : "border-2 border-dim"}`}
+          className={`size-3 rounded-full ${status === "on" ? "bg-accent dark:animate-pulse dark:motion-reduce:animate-none" : "border-2 border-dim"}`}
         />
         {status === "paused" ? "Paused" : status === "saving" ? "Saving the last seconds" : "Recording"}
       </h2>
