@@ -563,6 +563,12 @@ export function standupNote(f: StandupRow["now"][number]): string {
   return `${f.issue.key}${review}${age}${f.late ? " so far" : ""}`;
 }
 
+/** The line for what a Standup row cannot show: without a Jira account its tickets are unknown, not none. */
+export function standupGap(r: StandupRow): string | null {
+  if (!r.member.jiraAccountId) return "Jira not linked";
+  return r.finished.length || r.opened.length || r.now.length ? null : "No tracked work";
+}
+
 /** Plain text for pasting into a chat. */
 export function standupText(st: Standup, day: string): string {
   const issue = (f: IssueFlow) => `${f.issue.key} ${f.issue.summary}`;
@@ -575,7 +581,8 @@ export function standupText(st: Standup, day: string): string {
       lines.push(
         `- ${f.blockedSince ? "Blocked" : f.inReview ? "In review" : "In progress"}: ${issue(f)}${f.late ? " (longer than usual)" : ""}`,
       );
-    if (!r.finished.length && !r.opened.length && !r.now.length) lines.push("- No tracked work");
+    const gap = standupGap(r);
+    if (gap) lines.push(`- ${gap}`);
   }
   if (st.away.length) lines.push("", `Away: ${st.away.map((a) => a.member.name).join(", ")}`);
   return lines.join("\n");

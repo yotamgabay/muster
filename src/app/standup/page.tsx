@@ -4,7 +4,7 @@ import { TextLink } from "@/components/charts";
 import { type From, SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
 import { Empty, Initials, Note, PageHead, Panel, PRESENCE_META } from "@/components/ui";
-import { standup, standupNote, standupText } from "@/lib/brief";
+import { standup, standupGap, standupNote, standupText } from "@/lib/brief";
 import { formatDay, today } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
 import { ticketLinks } from "@/lib/tickets";
@@ -108,9 +108,7 @@ export default function StandupPage() {
                         note={standupNote(f)}
                       />
                     ))}
-                    {!r.finished.length && !r.opened.length && !r.now.length && (
-                      <li className="py-1 text-dim">No tracked work</li>
-                    )}
+                    {standupGap(r) && <li className="py-1 text-dim">{standupGap(r)}</li>}
                   </ul>
                 </li>
               ))}
