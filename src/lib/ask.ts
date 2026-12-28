@@ -155,6 +155,8 @@ export interface AnswerData {
   meetings: Meeting[];
   voices: Voice[];
   points: MeetingPoint[];
+  /** Own data and GitHub is not connected. */
+  githubOff?: boolean;
 }
 
 interface Base {
@@ -231,6 +233,7 @@ export interface Group {
 
 export type NoteCode =
   | "noData"
+  | "notConnected"
   | "partialHistory"
   | "currentOnly"
   | "notLinked"
@@ -354,7 +357,10 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     (query.what === "pulls" && s.pulls.length === 0) ||
     ((query.what === "meetings" || query.what === "tasks") && data.meetings.length === 0) ||
     (query.what === "reviews" && data.activity.length === 0);
-  if (empty) notes.push({ code: "noData" });
+  if (empty) {
+    const off = data.githubOff && (query.what === "pulls" || query.what === "reviews");
+    notes.push({ code: off ? "notConnected" : "noData" });
+  }
 
   // Meetings and tasks: indexed once.
   const voiceById = new Map(data.voices.map((v) => [v.id, v] as const));

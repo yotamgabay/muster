@@ -90,8 +90,13 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
   const sentences: string[] = [];
   const counted: Part[] = [];
   const noDataParts: Part[] = [];
+  const offParts: Part[] = [];
   for (const part of response.parts) {
     const { answer } = part;
+    if (answer.notes.some((n) => n.code === "notConnected")) {
+      offParts.push(part);
+      continue;
+    }
     if (answer.notes.some((n) => n.code === "noData")) {
       noDataParts.push(part);
       continue;
@@ -105,11 +110,14 @@ export function summary(response: Response, who: Chips["who"], members: Names): 
     }
     counted.push(part);
   }
-  if (noDataParts.length > 0 && noDataParts.length === response.parts.length) {
+  const gaps: string[] = [];
+  if (noDataParts.length > 0) {
     const sources = noDataParts.map((p) => p.source).join(" and ");
-    return `${sources} ${noDataParts.length > 1 ? "have" : "has"} no data for this question yet.`;
+    gaps.push(`${sources} ${noDataParts.length > 1 ? "have" : "has"} no data for this question yet.`);
   }
-  sentences.unshift(...noDataParts.map((p) => `${p.source} has no data for this question yet.`));
+  if (offParts.length > 0) gaps.push("GitHub is not connected.");
+  if (gaps.length > 0 && noDataParts.length + offParts.length === response.parts.length) return gaps.join(" ");
+  sentences.unshift(...gaps);
 
   const work = counted.filter(isWork);
   if (response.sort && work.length > 0) {
