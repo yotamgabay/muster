@@ -38,8 +38,8 @@ export type TaskFields = { title: string; details: string; meeting: string; date
 
 /** Template placeholders are filled from `values`. Unknown placeholders stay as written. Blank values drop out with their separators. */
 export function fill(template: string, values: TaskFields): string {
-  const known: Record<string, string> = { ...values };
-  const filled = template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in known ? known[name] : whole));
+  const known = new Map(Object.entries(values));
+  const filled = template.replace(/\{(\w+)\}/g, (whole, name: string) => known.get(name) ?? whole);
   return filled
     .split("\n")
     .map((line) => line.replace(/(,\s*){2,}/g, ", ").replace(/^[\s,;|·]+|[\s,;|·]+$/g, ""))
@@ -52,7 +52,7 @@ const PREFIXES = "והבלמשכ";
 
 /** Without one Hebrew prefix letter (ו ה ב ל מ ש כ), if the word has one. */
 function stem(word: string): string {
-  return word.length > 2 && PREFIXES.includes(word[0]) && /[\u0590-\u05ff]/u.test(word[1]) ? word.slice(1) : word;
+  return word.length > 2 && PREFIXES.includes(word.charAt(0)) && /[\u0590-\u05ff]/u.test(word.charAt(1)) ? word.slice(1) : word;
 }
 
 /** Same word, allowing one side to carry a Hebrew prefix letter the other lacks. */
