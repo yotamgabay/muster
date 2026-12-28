@@ -15,7 +15,7 @@ import {
 } from "@/components/reviews";
 import { type From, SourceMark } from "@/components/source";
 import { Empty, figureClass, Info, Initials, labelClass, PageHead, Panel } from "@/components/ui";
-import { addDays, dayRange, formatDay, formatDays, today } from "@/lib/dates";
+import { addDays, dayRange, formatDays, formatSpan, today } from "@/lib/dates";
 import { connectedSources, getMode, listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, jiraDays } from "@/lib/metrics";
 import {
@@ -192,7 +192,7 @@ export default async function ReviewsPage({
       : /sprint/i.test(sprintName)
         ? sprintName
         : `Sprint ${sprintName}`;
-  const dates = `${formatDay(period.start)} to ${formatDay(period.end)}`;
+  const dates = formatSpan(period.start, period.end);
 
   const head = (
     <PageHead

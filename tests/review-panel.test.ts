@@ -51,6 +51,13 @@ it("says when the earlier period is too old, and shows no earlier figure", () =>
   expect(html).toContain("Sprint S2, 7 Jan to 15 Jan");
 });
 
+it("writes a one-day period as one date", () => {
+  const oneDay = { ...period, start: "2026-01-15", end: "2026-01-15" };
+  const html = renderToStaticMarkup(createElement(ReviewPanel, { now: totals(), before: null, period: oneDay }));
+  expect(html).toContain("Sprint S2, 15 Jan");
+  expect(html).not.toContain("15 Jan to 15 Jan");
+});
+
 it("says the figures are partial when the period starts before the history kept", () => {
   const cut = { ...period, comparable: false, partial: true };
   const now = totals({ reviewsGiven: 3 });
