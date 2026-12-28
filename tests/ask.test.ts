@@ -527,9 +527,10 @@ describe("answer: meetings and tasks", () => {
       ),
       NOW,
     );
+    // Ordered by the name shown, so the Developer comes first.
     expect(r.items.map((i) => (i.kind === "task" ? [i.pointId, i.who] : null))).toEqual([
-      [1, "Dana (QA)"],
       [2, "Dana (Developer)"],
+      [1, "Dana (QA)"],
     ]);
   });
 
