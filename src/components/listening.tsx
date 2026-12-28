@@ -314,7 +314,7 @@ export function ListenSwitch() {
   if (!s.supported)
     return (
       <label className="inline-flex items-center gap-2 text-sm text-dim">
-        <input type="checkbox" role="switch" disabled aria-label="Listening" /> Listening
+        <input type="checkbox" role="switch" aria-checked={false} disabled aria-label="Listening" /> Listening
       </label>
     );
   return (
@@ -324,6 +324,7 @@ export function ListenSwitch() {
           type="checkbox"
           role="switch"
           aria-label="Listening"
+          aria-checked={s.on}
           checked={s.on}
           onChange={() => {
             if (s.on) setOn(false);
@@ -408,6 +409,7 @@ export function Listening({ demo }: { demo: boolean }) {
 
   // The microphone follows the gate. `tick` makes it look again after a wait.
   const allowed = mayListen(gateOf({ ...s, recording, demo }));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: s.tick is a signal that the wait is over, not a value read here
   useEffect(() => {
     if (allowed) void startSound();
     else stopSound();
