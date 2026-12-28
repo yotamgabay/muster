@@ -146,7 +146,11 @@ function TranscriptLines({
               ) : (
                 <bdi>{who}</bdi>
               )}
-              {mark && <span className="block text-sm font-normal text-dim">not checked</span>}
+              {mark && (
+                <span className={`text-sm font-normal text-dim ${same ? "hidden group-data-found/lines:block" : "block"}`}>
+                  not checked
+                </span>
+              )}
             </span>
             {timed &&
               (sound && time ? (

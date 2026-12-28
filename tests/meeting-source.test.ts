@@ -342,6 +342,7 @@ describe("a suggested namesake in Who said this", () => {
         lines: [
           { voice: 0, at: 0, text: "Ship the build on Friday." },
           { voice: 1, at: 5, text: "Agreed." },
+          { voice: 1, at: 8, text: "I will test it." },
         ],
         seconds: 10,
       },
@@ -361,7 +362,7 @@ describe("a suggested namesake in Who said this", () => {
     const transcript = elements(tabs.find((t) => t.id === "transcript")!.content).find(
       (el) => typeof el.type === "function" && el.type.name === "TranscriptLines",
     )!;
-    const [, confirmed, suggested] = renderToStaticMarkup(transcript).split("<li");
+    const [, confirmed, suggested, continued] = renderToStaticMarkup(transcript).split("<li");
     expect(confirmed).not.toContain("not checked");
     expect(suggested).toContain("not checked");
     expect(suggested).toContain('data-who="Dana"');
@@ -369,6 +370,10 @@ describe("a suggested namesake in Who said this", () => {
     // Its name follows a confirmed "Dana", so it is shown and not hidden as a continued line.
     expect(suggested).toContain("mt-2");
     expect(suggested).not.toContain("md:opacity-0");
+    // A continued line hides its name, and its mark leaves the layout until Find shows it.
+    expect(continued).toContain("md:opacity-0");
+    expect(continued).toContain("not checked");
+    expect(continued).toContain("hidden group-data-found/lines:block");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
