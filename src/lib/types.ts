@@ -378,8 +378,8 @@ export interface MemberPlan {
   low: number;
   likely: number;
   high: number;
-  /** Points already assigned in the sprint, not done. */
-  assigned: number;
+  /** Points already assigned in the sprint, not done. Null when the person has no Jira account, so it is unknown. */
+  assigned: number | null;
   /** "own" history, or "team" average when the person has too little history, "none" when nobody has. */
   basis: "own" | "team" | "none";
 }

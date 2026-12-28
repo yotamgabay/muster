@@ -129,7 +129,7 @@ function slowItems(slow: ReturnType<typeof overdue>, names: Map<number, string>)
 function overloadItems(members: Map<number, Member>, next: NextSprint): Attention[] {
   if (!next) return [];
   const n = next.plan.members.filter(
-    (m) => members.has(m.memberId) && m.basis !== "none" && m.assigned > m.high,
+    (m) => members.has(m.memberId) && m.basis !== "none" && (m.assigned ?? 0) > m.high,
   ).length;
   if (n < 1) return [];
   return [
