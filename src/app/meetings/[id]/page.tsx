@@ -241,7 +241,10 @@ export default async function MeetingPage({ params }: Props) {
   const at = new Map(lines.map((l) => [l.n, l.at]));
   const who = (p: MeetingPoint) => {
     if (p.kind !== "todo") return "";
-    if (p.voiceId !== null) return names.get(p.voiceId) || "";
+    if (p.voiceId !== null) {
+      const name = names.get(p.voiceId) || "";
+      return name && voices.some((v) => v.id === p.voiceId && v.suggested) ? `${name}, not checked` : name;
+    }
     const owner = members.find((x) => x.id === p.memberId);
     return (owner && memberName(owner, members)) || p.owner;
   };
@@ -261,15 +264,31 @@ export default async function MeetingPage({ params }: Props) {
   const people = [...new Set(names.values())];
   const rec = getRecording(m.id);
   const writing = rec?.state === "working";
-  // Who can be given a task: the voices' names, then active team members that no voice stands for.
+  // A suggested name is offered marked, under a key of its own, so it neither hides a confirmed voice of its member
+  // nor is hidden by one.
+  const offers = [
+    ...new Map(
+      voices.map((v) => {
+        const name = voiceName(v, members);
+        return [
+          v.suggested ? `s${v.id}` : (v.memberId ?? name),
+          { id: v.id, name: v.suggested && name ? `${name}, not checked` : name },
+        ] as const;
+      }),
+    ).values(),
+  ];
+  // Who can be given a task: the voices' names, then active team members that no confirmed voice stands for.
   // While the transcript is written again the voices are about to be replaced, so none of them is offered.
   const choices = [
-    ...(writing ? [] : owners.map((o) => ({ value: `v${o.id}`, name: o.name }))),
+    ...(writing ? [] : offers.map((o) => ({ value: `v${o.id}`, name: o.name }))),
     ...members
       .filter(
         (m) =>
           m.active &&
-          (writing || !voices.some((v) => v.memberId === m.id || (!v.memberId && v.name === memberName(m, members)))),
+          (writing ||
+            !voices.some(
+              (v) => !v.suggested && (v.memberId === m.id || (!v.memberId && v.name === memberName(m, members))),
+            )),
       )
       .map((m) => ({ value: `m${m.id}`, name: memberName(m, members) })),
   ];

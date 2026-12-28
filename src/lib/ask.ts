@@ -363,11 +363,17 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     if (list) list.push(pt);
     else todosOf.set(pt.meetingId, [pt]);
   }
-  const ownerOf = (pt: MeetingPoint): number | null =>
-    pt.memberId ?? (pt.voiceId === null ? null : (voiceById.get(pt.voiceId)?.memberId ?? null));
+  // A suggested voice's member is not confirmed yet, so it owns nothing.
+  const ownerOf = (pt: MeetingPoint): number | null => {
+    const voice = pt.voiceId === null ? undefined : voiceById.get(pt.voiceId);
+    return pt.memberId ?? (voice && !voice.suggested ? voice.memberId : null);
+  };
   const taskOf = (pt: MeetingPoint, meeting: Meeting, owner: number | null): TaskItem => {
     const voice = pt.voiceId === null ? undefined : voiceById.get(pt.voiceId);
     const member = owner === null ? undefined : nameOf.get(owner);
+    const suggested = voice?.suggested
+      ? (voice.memberId === null ? undefined : nameOf.get(voice.memberId)) || voice.name
+      : "";
     return {
       kind: "task",
       memberId: owner,
@@ -377,7 +383,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
       title: meeting.title,
       text: pt.text,
       done: pt.done,
-      who: member || pt.owner || voice?.name || voice?.label || "",
+      who: member || pt.owner || (suggested ? `${suggested}, not checked` : voice?.name || voice?.label || ""),
     };
   };
 
@@ -537,7 +543,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
   if (query.what === "meetings") {
     const voicesOf = new Map<number, number[]>();
     for (const v of data.voices) {
-      if (v.memberId === null) continue;
+      if (v.memberId === null || v.suggested) continue;
       const list = voicesOf.get(v.meetingId);
       if (list) list.push(v.memberId);
       else voicesOf.set(v.meetingId, [v.memberId]);

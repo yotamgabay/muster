@@ -83,7 +83,7 @@ export type OpenPoint = MeetingPoint & { title: string; day: string; meetingKind
 const open = (kind: PointKind) =>
   all<OpenPoint>(
     `SELECT p.*, m.title, m.day, m.kind AS meetingKind,
-       COALESCE(pm.name, NULLIF(p.owner, ''), mb.name, NULLIF(v.name, ''), CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
+       COALESCE(pm.name, NULLIF(p.owner, ''), CASE WHEN v.suggested = 1 THEN COALESCE(mb.name, NULLIF(v.name, '')) || ', not checked' ELSE COALESCE(mb.name, NULLIF(v.name, '')) END, CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      LEFT JOIN member pm ON pm.id = p.memberId
      WHERE p.kind = ? AND p.done = 0 ORDER BY m.day DESC, m.id DESC, p.id`,

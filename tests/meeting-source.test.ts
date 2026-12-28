@@ -37,6 +37,17 @@ function elements(node: unknown): ReactElement<Record<string, unknown>>[] {
   return [node, ...elements(node.props.children)];
 }
 
+/** The first element, anywhere in the tree or its props, that matches. Actions such as Copy notes keep theirs in props. */
+function found(
+  node: unknown,
+  match: (el: ReactElement<Record<string, unknown>>) => boolean,
+): ReactElement<Record<string, unknown>> | undefined {
+  if (Array.isArray(node)) return node.map((n) => found(n, match)).find(Boolean);
+  if (isValidElement<Record<string, unknown>>(node)) return match(node) ? node : found(node.props, match);
+  if (typeof node !== "object" || node === null) return undefined;
+  return Object.values(node).map((v) => found(v, match)).find(Boolean);
+}
+
 /** Whether the element, or one anywhere in its props, is of this type. Tabs and the header menu keep their content in props. */
 function holds(node: unknown, type: unknown): boolean {
   if (Array.isArray(node)) return node.some((n) => holds(n, type));
@@ -158,7 +169,7 @@ describe("namesakes offered as task owners", () => {
       ],
       seconds: 10,
     });
-  const offered = async (id: number) => {
+  const choicesOf = async (id: number) => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
     const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
@@ -166,8 +177,9 @@ describe("namesakes offered as task owners", () => {
       content: unknown;
     }[];
     const add = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === AddPoint)!;
-    return (add.props.choices as { value: string }[]).map((c) => c.value);
+    return add.props.choices as { value: string; name: string }[];
   };
+  const offered = async (id: number) => (await choicesOf(id)).map((c) => c.value);
 
   it("offers a namesake that no voice stands for, next to the voice linked to the other", async () => {
     const dana1 = member("Dana");
@@ -211,6 +223,57 @@ describe("namesakes offered as task owners", () => {
     store.deleteMeeting(id);
     db.deleteMember(dana1);
     db.deleteMember(dana2);
+  });
+
+  it("offers a suggested name marked as not checked, and still offers its member", async () => {
+    const dana = member("Dana");
+    const id = meeting();
+    const [voice1, voice2] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === dana)! });
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice1!.id);
+
+    expect(await offered(id)).toEqual([`v${voice1!.id}`, `v${voice2!.id}`, `m${dana}`]);
+    expect((await choicesOf(id))[0]).toEqual({ value: `v${voice1!.id}`, name: "Dana, not checked" });
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+  });
+});
+
+describe("a task given to a suggested name", () => {
+  it("shows the name as not checked in the task row and in Copy notes", async () => {
+    const dana = db.saveMember({
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Write the docs." }], seconds: 10 },
+    );
+    const [voice1] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === dana)! });
+    store.addPoint(id, "todo", "Write docs", voice1!.id);
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice1!.id);
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    const rows = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === Points)!
+      .props.rows as Row[];
+    expect(rows.map((r) => r.who)).toEqual(["Dana, not checked"]);
+    const copy = found(page, (el) => el.props.label === "Copy notes")!;
+    expect(String(copy.props.text)).toContain("Dana, not checked");
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
   });
 });
 
