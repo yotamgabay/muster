@@ -313,9 +313,10 @@ describe("remembering voices in the meetings", () => {
   it("keeps the print of a voice that takes a guest's name in a merge", () => {
     const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
     const [a, b] = voicesOf(id);
-    store.nameVoice(a!.id, { name: "Dana" });
+    // A guest's name, not a team member's: an earlier test here saves a member "Dana", and a member's name makes no guest.
+    store.nameVoice(a!.id, { name: "Dana from design" });
     expect(store.mergeVoices(a!.id, b!.id)).toBe(true);
-    expect(voicesOf(id)).toMatchObject([{ id: b!.id, memberId: null, name: "Dana" }]);
+    expect(voicesOf(id)).toMatchObject([{ id: b!.id, memberId: null, name: "Dana from design" }]);
     // The print of `a` went with its voice; `b` now names a guest, so its own print stays.
     expect(printRows()).toBe(1);
   });
