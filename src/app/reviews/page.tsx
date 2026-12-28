@@ -265,6 +265,8 @@ export default async function ReviewsPage({
   const beforeTotals = before ? teamFigures(before) : null;
   const page: ReviewPage = reviewPage(s, activity, period.start, period.end, now);
   const prevPage = before ? reviewPage(s, activity, period.before.start, period.before.end, now) : null;
+  // The first review can be on a pull request closed before the period, which the coverage leaves out.
+  const firstGone = teamGone && page.speed.firstReview.n === 0;
   const note = period.partial
     ? period.resync
       ? PARTIAL_RESYNC
@@ -323,9 +325,9 @@ export default async function ReviewsPage({
             label="First review"
             from="github"
             info="Median working time from a pull request being ready to its first review by someone else. Self-reviews and reviews made while still a draft are not counted."
-            value={teamGone ? "–" : formatHours(page.speed.firstReview.median)}
+            value={firstGone ? "–" : formatHours(page.speed.firstReview.median)}
             change={
-              teamGone ? null : (
+              firstGone ? null : (
                 <Change
                   now={page.speed.firstReview.median}
                   prev={prevPage?.speed.firstReview.median ?? null}
@@ -334,10 +336,10 @@ export default async function ReviewsPage({
                 />
               )
             }
-            sample={teamGone ? "No review data" : <Sample n={page.speed.firstReview.n} unit="PRs" />}
+            sample={firstGone ? "No review data" : <Sample n={page.speed.firstReview.n} unit="PRs" />}
             chart={
-              // With the period unread, its weekly columns would read as "no pull requests".
-              teamGone ? null : (
+              // With no review read, its weekly columns would read as "no pull requests".
+              firstGone ? null : (
                 <WeekColumns
                   weeks={page.weekly.map((w) => ({ weekStart: w.weekStart, d: w.firstReview }))}
                   what="to first review"

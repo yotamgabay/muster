@@ -576,6 +576,9 @@ describe("Reviews page", () => {
     expect(html).toContain("No review data");
     expect(html).not.toContain("None reviewed");
     expect(html).not.toContain("None merged");
+    const first = html.split("<section").find((s) => s.includes("First review")) ?? "";
+    expect(first).toMatch(/text-4xl[^>]*>–</);
+    expect(first).toContain("No review data");
   });
 
   it("shows the People figures of outsiders' pull requests when every team pull request in the period is unread", async () => {
@@ -658,6 +661,26 @@ describe("Reviews page", () => {
     const section = html.split("<section").find((s) => s.includes("Who reviews whom")) ?? "";
     expect(section).toMatch(/<th scope="row"[\s\S]*>Ana<\/a>/);
     expect(section).not.toContain("No review data");
+  });
+
+  it("shows the First review time when the only review in the period is on a pull request closed before it", async () => {
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#41", { author: "ana", createdAt: ago(60), mergedAt: ago(45), closedAt: ago(45) }),
+        pull("acme/web#42", { author: "ana", createdAt: ago(5) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#41", { readyAt: ago(60), reviews: [{ author: "ben", state: "approved", at: ago(4) }] }),
+      ],
+      historyDays: 90,
+    });
+    const html = await page();
+    const section = html.split("<section").find((s) => s.includes("First review")) ?? "";
+    expect(section).toMatch(/>1 PRs?</);
+    expect(section).not.toMatch(/text-4xl[^>]*>–</);
+    expect(section).not.toContain("No review data");
+    expect(section).toContain("median to first review, 1 pull request");
   });
 
   it("shows the grid, and the No review data chip, when the only review in the period is by someone outside the team", async () => {
