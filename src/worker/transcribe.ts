@@ -258,7 +258,7 @@ const IDLE = 30 * 60_000;
 export const doneFile = (file: string) => `${file}.done`;
 
 const samplesIn = (file: string) => (statSync(file, { throwIfNoEntry: false })?.size ?? 0) >> 1;
-const blockCount = (file: string, length = BLOCK) => Math.max(1, Math.ceil(samplesIn(file) / RATE / length));
+const blockCount = (file: string) => Math.max(1, Math.ceil(samplesIn(file) / RATE / BLOCK));
 /** A recording that is still going on is complete once it says so. */
 const complete = (file: string, live: boolean) => !live || existsSync(doneFile(file));
 
@@ -284,11 +284,15 @@ async function arrival(file: string, live: boolean, enough: number, tick?: Tick)
  * are given as the meeting fills them, and end the same way as if the whole recording had been there.
  */
 export async function* blocks(file: string, first: number, step: number, live = false, tick?: Tick, length = BLOCK) {
+  if (length < BLOCK) {
+    yield* shortBlocks(file, first, step, live, tick, length);
+    return;
+  }
   for (let i = first; ; i += step) {
     // More than the block, so that it is known not to be the last one.
-    await arrival(file, live, (i + 1) * length * RATE, tick);
+    await arrival(file, live, (i + 1) * BLOCK * RATE, tick);
     const size = samplesIn(file);
-    const count = blockCount(file, length);
+    const count = blockCount(file);
     if (i >= count || !size) return;
     const fd = openSync(file, "r");
     let samples: Float32Array;
@@ -297,9 +301,8 @@ export async function* blocks(file: string, first: number, step: number, live = 
       const edge = (n: number) => {
         if (n <= 0) return 0;
         if (n >= count) return size;
-        const look = (n * length - LOOK) * RATE;
-        // Short blocks are cut in the middle of the quiet third, so the cut lands well inside a pause.
-        return look + quietest(read(fd, look, n * length * RATE)) + (length < BLOCK ? Math.round(RATE / 6) : 0);
+        const look = (n * BLOCK - LOOK) * RATE;
+        return look + quietest(read(fd, look, n * BLOCK * RATE));
       };
       from = edge(i);
       samples = read(fd, from, edge(i + 1));
@@ -307,6 +310,45 @@ export async function* blocks(file: string, first: number, step: number, live = 
       closeSync(fd);
     }
     yield { index: i, samples, at: from / RATE };
+  }
+}
+
+/**
+ * Short blocks, for the words: each block starts where the one before it ends, and its end is a quiet moment found in
+ * the last `LOOK` seconds before `length` seconds from its start. So no block is longer than `length`, and the cuts
+ * depend only on the sound: a meeting still going on gets the same blocks as the finished recording.
+ */
+async function* shortBlocks(
+  file: string,
+  first: number,
+  step: number,
+  live: boolean,
+  tick: Tick | undefined,
+  length: number,
+) {
+  let from = 0;
+  for (let i = 0; ; i++) {
+    // Waits until the end of this block is known: more than `length` seconds of sound, or the recording is complete.
+    await arrival(file, live, from + length * RATE, tick);
+    const size = samplesIn(file);
+    if (size <= from) return;
+    const mine = i >= first && (i - first) % step === 0;
+    const fd = openSync(file, "r");
+    let end: number;
+    let samples = new Float32Array(0);
+    try {
+      const reached = size > from + length * RATE;
+      if (reached) {
+        const look = from + (length - LOOK) * RATE;
+        // Cut in the middle of the quietest third of a second, so the cut lands well inside a pause.
+        end = look + quietest(read(fd, look, from + length * RATE)) + Math.round(RATE / 6);
+      } else end = size;
+      if (mine) samples = read(fd, from, end);
+    } finally {
+      closeSync(fd);
+    }
+    if (mine) yield { index: i, samples, at: from / RATE };
+    from = end;
   }
 }
 
