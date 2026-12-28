@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Issue } from "@/lib/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
@@ -49,7 +50,7 @@ const withoutPopovers = (html: string) => html.replace(/<span[^>]*popover="auto"
 
 const SLOW_SENTENCE = "Longer than 85% of similar finished work took.";
 
-function issue(key: string, over: Partial<Record<string, unknown>> = {}) {
+function issue(key: string, over: Partial<Issue> = {}): Issue {
   return {
     key,
     summary: "Thing",
