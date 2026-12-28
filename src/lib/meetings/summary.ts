@@ -465,7 +465,10 @@ async function conclude(job: Job, good: Part[]) {
     return { summary: words(o.summary, 4000), results: items(o[result], known) };
   });
   // Without a final answer the notes are still worth reading. Raw problems are not the team's changes, so none are listed.
-  return final ?? { summary: good.map((p) => p.notes).join("\n"), results: [] };
+  // The list is then marked as not written, so the page does not show it as empty.
+  return final
+    ? { ...final, unwritten: false }
+    : { summary: good.map((p) => p.notes).join("\n"), results: [], unwritten: true };
 }
 
 async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][], kept: number) {
@@ -483,12 +486,13 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   const notes = await inLanes(parts, isRemote(m.model) ? LANES : 1, (lines) => readPartOf(job, lines));
   const good = notes.filter((p) => p !== null);
   if (!good.length) throw new ModelError("This model could not summarise the meeting. Try another one.");
-  const { summary, results } = await conclude(job, good);
+  const { summary, results, unwritten } = await conclude(job, good);
   checkRun(job);
   const voices = new Map(m.lines.map((l) => [l.who, l.voiceId]));
   finishJob(mode, m.meetingId, {
     summary,
     missed: notes.length - good.length,
+    unwritten: unwritten ? (focus(m.kind).result === "changes" ? "change" : "question") : "",
     points: [
       ...points(focus(m.kind).kind, results, voices),
       ...points(

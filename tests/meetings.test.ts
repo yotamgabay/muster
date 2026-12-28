@@ -966,6 +966,12 @@ describe("the summary", () => {
     expect(points.filter((p) => p.kind === "change")).toEqual([]);
     expect(points.filter((p) => p.kind === "decision").length).toBeGreaterThan(0);
     expect(points.filter((p) => p.kind === "todo").length).toBeGreaterThan(0);
+    expect(store.getMeeting(id)?.unwritten).toBe("change");
+    // A readable answer writes the list again, and the mark goes.
+    reply = (a) => (a.text.startsWith("Notes:") ? FINAL : PART);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(store.getMeeting(id)?.unwritten).toBe("");
   });
   it("lists no open questions when the final answer cannot be read", async () => {
     const id = (await actions.importMeeting({ ...about, kind: "outside" }, long(2))).id!;
@@ -982,6 +988,7 @@ describe("the summary", () => {
     await settled(id);
     expect(asked.filter((a) => a.text.startsWith("Notes:"))).toHaveLength(2);
     expect(store.listPoints(id).filter((p) => p.kind === "question")).toEqual([]);
+    expect(store.getMeeting(id)?.unwritten).toBe("question");
     await actions.removeMeeting(id, "live");
   });
   it("Go on gives a task to the right voice after a member is renamed", async () => {

@@ -417,8 +417,8 @@ describe("answer: presence", () => {
 
 describe("answer: meetings and tasks", () => {
   const meetings: Meeting[] = [
-    { id: 1, title: "Standup", day: "2026-01-06", kind: "retro", seconds: 0, summary: "", missed: 0 },
-    { id: 2, title: "Empty", day: "2026-01-07", kind: "other", seconds: 0, summary: "", missed: 0 },
+    { id: 1, title: "Standup", day: "2026-01-06", kind: "retro", seconds: 0, summary: "", missed: 0, unwritten: "" },
+    { id: 2, title: "Empty", day: "2026-01-07", kind: "other", seconds: 0, summary: "", missed: 0, unwritten: "" },
   ];
   const voices: Voice[] = [
     { id: 1, meetingId: 1, label: "Speaker 1", memberId: 2, name: "", suggested: false },

@@ -279,6 +279,53 @@ describe("a task given to a suggested name", () => {
   });
 });
 
+describe("a list the summary could not write", () => {
+  const transcript = {
+    voices: ["Speaker 1"],
+    lines: [{ voice: 0, at: 0, text: "Ship the build on Friday." }],
+    seconds: 10,
+  };
+  /** The texts of the paragraphs in a panel of the Summary tab. */
+  const panelTexts = async (id: number, title: string) => {
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    const panel = elements(tabs.find((t) => t.id === "summary")!.content).find((el) => el.props.title === title)!;
+    return elements(panel.props.children)
+      .filter((el) => el.type === "p")
+      .map((el) => String(el.props.children));
+  };
+
+  it("says so in the panel of the list that could not be written, and only there", async () => {
+    const id = store.addMeeting(about, transcript);
+    store.finishJob("live", id, { summary: "Notes.", missed: 0, unwritten: "change", points: [] });
+
+    expect(await panelTexts(id, "What to change")).toEqual(["Could not be written. Write the summary again from ⋯."]);
+    expect(await panelTexts(id, "Decided")).toEqual(["Nothing here yet."]);
+    store.deleteMeeting(id);
+  });
+
+  it("says nothing and shows 'Nothing here yet.' when the list was written", async () => {
+    const id = store.addMeeting(about, transcript);
+    store.finishJob("live", id, { summary: "Notes.", missed: 0, points: [] });
+
+    expect(await panelTexts(id, "What to change")).toEqual(["Nothing here yet."]);
+    store.deleteMeeting(id);
+  });
+
+  it("is cleared when the transcript is written again", async () => {
+    const id = store.addMeeting(about, transcript);
+    store.finishJob("live", id, { summary: "Notes.", missed: 0, unwritten: "change", points: [] });
+    store.saveTranscript("live", id, transcript);
+
+    expect(store.getMeeting(id)?.unwritten).toBe("");
+    store.deleteMeeting(id);
+  });
+});
+
 describe("a point said at 0:00", () => {
   it("says when it was said, and only a line with no time says 'In the transcript'", async () => {
     const id = store.addMeeting(about, {
