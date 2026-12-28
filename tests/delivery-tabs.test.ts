@@ -141,3 +141,43 @@ describe("Delivery times is a visible tab beside the team list", () => {
     });
   });
 });
+
+describe("Team list counts finished tickets that have no time", () => {
+  /** One finished ticket for Ana that never had a development start. */
+  function syncDone() {
+    db.saveJira({
+      issues: [
+        {
+          key: "WEB-2",
+          summary: "Quick fix",
+          type: "Bug",
+          status: "Done",
+          statusCategory: "done",
+          assigneeId: "j1",
+          points: 1,
+          createdAt: "2026-01-02T10:00:00.000Z",
+          resolvedAt: new Date().toISOString(),
+          sprintId: null,
+          url: "",
+        },
+      ],
+      transitions: [],
+      sprints: [],
+      users: [],
+    });
+  }
+
+  it("says 1 finished when a finished ticket has no development time", () => {
+    syncDone();
+    const html = team();
+    expect(html).toContain('title="1 finished in 30 days"');
+    expect(html).not.toContain("No finished tickets in 30 days");
+    syncJira();
+  });
+
+  it("still says no finished tickets when nothing is finished", () => {
+    syncJira();
+    const html = team();
+    expect(html).toContain("No finished tickets in 30 days");
+  });
+});
