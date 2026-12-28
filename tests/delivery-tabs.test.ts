@@ -207,4 +207,37 @@ describe("Team list counts finished tickets that have no time", () => {
     const html = team();
     expect(html).toContain("No finished tickets in 30 days");
   });
+
+  it("says timed, not finished, for the tickets that have a time", async () => {
+    db.saveJira({
+      issues: Array.from({ length: 5 }, (_, i) => ({
+        key: `WEB-${20 + i}`,
+        summary: "Done ticket",
+        type: "Story",
+        status: "Done",
+        statusCategory: "done",
+        assigneeId: "j1",
+        points: 1,
+        createdAt: "2026-01-02T10:00:00.000Z",
+        resolvedAt: new Date().toISOString(),
+        sprintId: null,
+        url: "",
+      })),
+      transitions: [0, 1].map((i) => ({
+        issueKey: `WEB-${20 + i}`,
+        at: "2026-01-05T10:00:00.000Z",
+        from: "To Do",
+        to: "In Progress",
+      })),
+      sprints: [],
+      users: [],
+    });
+    const html = team();
+    expect(html).toContain("(only 2 timed)");
+    expect(html).not.toContain("only 2 finished");
+    const page = await flow();
+    expect(page).toMatch(/85% ≤ [^<]+ · 2 timed/);
+    expect(page).not.toMatch(/85% ≤ [^<]+ · 2 finished/);
+    syncJira();
+  });
 });

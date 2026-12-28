@@ -311,7 +311,7 @@ function sizeAdvice(team: Team): Advice[] {
         {
           tone: "info",
           title: `Split work estimated at ${size} or more`,
-          detail: `85% of ${of} finished within ${days(cycle.p85)} (${cycle.n} finished), longer than the sprint's ${sprintDays}.`,
+          detail: `85% of ${of} finished within ${days(cycle.p85)} (${cycle.n} timed), longer than the sprint's ${sprintDays}.`,
           from: "jira",
         },
       ];
@@ -330,7 +330,7 @@ function reviewAdvice(team: Team): Advice[] {
     {
       tone: "info",
       title: "Review is a large share of delivery time",
-      detail: `Median review takes ${days(review.median)} of a ${cycle.median.toFixed(1)} day cycle (${review.n} finished). A daily review slot could shorten it.`,
+      detail: `Median review takes ${days(review.median)} of a ${cycle.median.toFixed(1)} day cycle (${review.n} timed). A daily review slot could shorten it.`,
       from: reviewFrom(recent, "reviewDays"),
     },
   ];

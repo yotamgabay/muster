@@ -32,4 +32,4 @@ export function finishedIn(flows: IssueFlow[], start: string, end: string): Done
 }
 
 export const median = (values: (number | null)[]) => dist(values).median;
-export const nText = (n: number) => (n === 0 ? "none finished" : n < 5 ? `only ${n} finished` : `${n} finished`);
+export const nText = (n: number) => (n === 0 ? "none timed" : n < 5 ? `only ${n} timed` : `${n} timed`);
