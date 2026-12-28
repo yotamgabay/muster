@@ -4,6 +4,7 @@ import { MonkeySwitch } from "@/components/monkey";
 import { Tabs } from "@/components/tabs";
 import { Field, Info, inputClass, PageHead, Panel } from "@/components/ui";
 import { UpdatePanel } from "@/components/update";
+import { plural } from "@/lib/brief";
 import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
 import { hasPrints, rememberedVoices } from "@/lib/meetings/store";
@@ -320,7 +321,7 @@ function ReadSummary({ issues }: { issues: Issue[] }) {
   return (
     <div className="mt-4 text-sm text-dim">
       <p>
-        Read {read} of {issues.length} tickets
+        Read {read} of {plural(issues.length, "ticket")}
       </p>
       {top.length > 0 && (
         <p className="break-words">
