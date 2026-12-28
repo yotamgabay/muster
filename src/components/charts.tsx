@@ -152,12 +152,14 @@ export function SizeChart({ rows, unit }: { rows: SizeRow[]; unit: Unit }) {
   const max = Math.max(0, ...rows.map((r) => r.cycle.p85 ?? 0));
   return (
     <>
-      <Legend
-        items={[
-          ["size-3 rounded-sm bg-brand", "Median"],
-          ["size-3 rounded-sm bg-dim", "85th percentile"],
-        ]}
-      />
+      {rows.some((r) => r.cycle.n > 0) && (
+        <Legend
+          items={[
+            ["size-3 rounded-sm bg-brand", "Median"],
+            ["size-3 rounded-sm bg-dim", "85th percentile"],
+          ]}
+        />
+      )}
       <ul className="grid gap-3">
         {rows.map((r) => {
           const text = `${amount(r.points, unit)}: median ${formatDays(r.cycle.median)}, 85% within ${formatDays(r.cycle.p85)}`;
