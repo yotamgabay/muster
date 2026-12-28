@@ -241,7 +241,7 @@ export function buildJql(projects: string[], historyDays: number, hasSprintField
 type Call = <T>(path: string, what: string, body?: unknown) => Promise<T>;
 
 /** Authenticated JSON calls to one site. */
-function client(site: string, email: string, token: string, net: Net): Call {
+export function client(site: string, email: string, token: string, net: Net): Call {
   const auth = `Basic ${Buffer.from(`${email}:${token}`).toString("base64")}`;
   return <T>(path: string, what: string, body?: unknown) =>
     request<T>(

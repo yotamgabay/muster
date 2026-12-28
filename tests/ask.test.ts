@@ -62,6 +62,12 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
       wordsModel: "fast",
       googleClientId: "",
       llmModel: "",
+      taskHow: "",
+      taskTitle: "{title}",
+      taskBody: "",
+      taskProject: "",
+      taskType: "Task",
+      taskLang: "meeting",
     },
     ...over,
   };

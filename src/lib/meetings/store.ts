@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { all, allIn, db, getMode, listMembers, type Mode, tx, upsert } from "../db";
 import { memberName } from "../member-name";
 import type {
+  Issue,
   Meeting,
   MeetingKind,
   MeetingLine,
@@ -400,6 +401,69 @@ export function saveEventUrl(pointId: number, url: string, at: string) {
   db().prepare("UPDATE point_event SET url=?, at=? WHERE pointId=?").run(url, at, pointId);
 }
 
+/*
+ * Jira marks. A row is written before the ticket is sent and gets its key once Jira answers, so nothing is created
+ * twice. An empty key means the send got no answer.
+ */
+export type TaskMark = {
+  pointId: number;
+  /** The Jira label sent with the ticket, or "" when its type takes none. */
+  label: string;
+  project: string;
+  summary: string;
+  attemptedAt: string;
+  key: string;
+  url: string;
+};
+export const taskMarks = (meetingId: number, mode: Mode = getMode()) =>
+  allIn<TaskMark>(
+    mode,
+    "SELECT t.* FROM jira_task t JOIN meeting_point p ON p.id = t.pointId WHERE p.meetingId=?",
+    meetingId,
+  );
+export const taskMark = (pointId: number, mode: Mode = getMode()) =>
+  allIn<TaskMark>(mode, "SELECT * FROM jira_task WHERE pointId=?", pointId)[0] ?? null;
+/** False when the point already has a mark: someone else is sending it. */
+export function reserveTask(mode: Mode, m: Omit<TaskMark, "key" | "url">): boolean {
+  const d = db(mode);
+  return tx(d, () => {
+    if (d.prepare("SELECT 1 FROM jira_task WHERE pointId=?").get(m.pointId)) return false;
+    d.prepare("INSERT INTO jira_task (pointId, label, project, summary, attemptedAt) VALUES (?,?,?,?,?)").run(
+      m.pointId,
+      m.label,
+      m.project,
+      m.summary,
+      m.attemptedAt,
+    );
+    return true;
+  });
+}
+/** Takes over an unanswered mark for one more send. False when another request took it first. */
+export function claimRetry(
+  mode: Mode,
+  pointId: number,
+  oldAttemptedAt: string,
+  m: Omit<TaskMark, "pointId" | "key" | "url">,
+): boolean {
+  const done = db(mode)
+    .prepare(
+      "UPDATE jira_task SET label=?, project=?, summary=?, attemptedAt=? WHERE pointId=? AND attemptedAt=? AND key=''",
+    )
+    .run(m.label, m.project, m.summary, m.attemptedAt, pointId, oldAttemptedAt);
+  return Number(done.changes) > 0;
+}
+export function saveTaskKey(mode: Mode, pointId: number, key: string, url: string) {
+  db(mode).prepare("UPDATE jira_task SET key=?, url=? WHERE pointId=?").run(key, url, pointId);
+}
+/** Only an unanswered mark can be dropped. */
+export function dropTask(mode: Mode, pointId: number) {
+  db(mode).prepare("DELETE FROM jira_task WHERE pointId=? AND key=''").run(pointId);
+}
+/** A ticket just created, so it is seen before the next sync. */
+export function addCreatedIssue(mode: Mode, issue: Issue) {
+  upsert(db(mode), "issue", ["key"], [issue]);
+}
+
 /* The summary runs for a long time, so its progress lives here: a restart picks up where it stopped. */
 
 export interface Job {
@@ -451,6 +515,8 @@ export function savedParts(mode: Mode, meetingId: number): Map<number, string> {
 export function savePart(mode: Mode, meetingId: number, n: number, value: string) {
   upsert(db(mode), "summary_part", ["meetingId", "n"], [{ meetingId, n, value }]);
 }
+/** Points that left for the calendar or for Jira, answered or not. */
+const SENT = "SELECT pointId FROM point_event WHERE url <> '' UNION SELECT pointId FROM jira_task";
 /** Replaces what an earlier summary wrote. Points added by hand or already ticked off stay. */
 export function finishJob(
   mode: Mode,
@@ -470,14 +536,13 @@ export function finishJob(
       result.unwritten ?? "",
       meetingId,
     );
-    // A point sent to the calendar stays with its mark, as a ticked one does.
-    const kept = `id NOT IN (SELECT pointId FROM point_event WHERE url <> '')`;
-    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0 AND ${kept}`).run(meetingId);
+    // A point sent to the calendar or to Jira stays with its mark, as a ticked one does.
+    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0 AND id NOT IN (${SENT})`).run(
+      meetingId,
+    );
     const has = new Set(
       d
-        .prepare(
-          "SELECT kind, text FROM meeting_point WHERE meetingId=? AND id IN (SELECT pointId FROM point_event WHERE url <> '')",
-        )
+        .prepare(`SELECT kind, text FROM meeting_point WHERE meetingId=? AND id IN (${SENT})`)
         .all(meetingId)
         .map((r) => `${r.kind}\n${r.text}`),
     );
@@ -485,7 +550,7 @@ export function finishJob(
       "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, auto) VALUES (?,?,?,?,?,1)",
     );
     for (const p of result.points) {
-      // Same kind and text as a kept point: that one stands, so the calendar mark is not lost to a copy.
+      // Same kind and text as a kept point: that one stands, so its mark is not lost to a copy.
       if (has.has(`${p.kind}\n${p.text}`)) continue;
       add.run(meetingId, p.kind, p.text, p.voiceId, p.line);
     }
@@ -551,8 +616,7 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
   tx(d, () => {
     // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first. Marked tasks too,
     // since they stay.
-    const kept = `id NOT IN (SELECT pointId FROM point_event WHERE url <> '')`;
-    const marked = `(meeting_point.auto = 0 OR meeting_point.id IN (SELECT pointId FROM point_event WHERE url <> ''))`;
+    const marked = `(meeting_point.auto = 0 OR meeting_point.id IN (${SENT}))`;
     d.prepare(
       `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
        FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND ${marked} AND v.name <> '' AND v.suggested = 0`,
@@ -577,7 +641,7 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     });
     // A marked task keeps its link, but the line it was read from is an old one now: it points nowhere.
     d.prepare("UPDATE meeting_point SET line=NULL WHERE meetingId=? AND auto=1").run(meetingId);
-    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND ${kept}`).run(meetingId);
+    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND id NOT IN (${SENT})`).run(meetingId);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM word_undo WHERE meetingId=?").run(meetingId);

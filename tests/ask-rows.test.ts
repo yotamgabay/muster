@@ -236,6 +236,12 @@ describe("days in the state", () => {
         wordsModel: "fast",
         googleClientId: "",
         llmModel: "",
+        taskHow: "",
+        taskTitle: "{title}",
+        taskBody: "",
+        taskProject: "",
+        taskType: "Task",
+        taskLang: "meeting",
       },
     };
     const data: AnswerData = { snapshot, activity: [], meetings: [], voices: [], points: [] };

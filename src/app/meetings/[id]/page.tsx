@@ -17,8 +17,10 @@ import {
   memberName,
   ownerWarning,
   pointEvents,
+  taskMarks,
   voiceName,
 } from "@/lib/meetings/store";
+import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { findWhen } from "@/lib/when";
 import { Check } from "../bar";
@@ -31,6 +33,7 @@ import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
 import { FixLines } from "./fix";
+import { JiraTasks } from "./jira-tasks";
 import { lanes, markers } from "./lanes";
 import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
@@ -266,6 +269,11 @@ export default async function MeetingPage({ params }: Props) {
     const [calendarDay = ""] = (calendarMarks.get(p.id)?.at ?? "").split(" ");
     return calendarDay || findWhen(p.text, m.day).day || "";
   };
+  const tickets = new Map(
+    taskMarks(m.id, from)
+      .filter((t) => t.key)
+      .map((t) => [t.pointId, { key: t.key, url: from === "demo" ? SAMPLE_HREF : t.url }]),
+  );
   // Only a task with no calendar event shows its day in the list; the document has it either way.
   const row = (p: MeetingPoint): Row => {
     const time = p.line === null ? null : at.get(p.line);
@@ -279,6 +287,7 @@ export default async function MeetingPage({ params }: Props) {
       source:
         time === undefined || p.line === null ? null : { href: `#l${p.line}`, time: time === null ? "" : stamp(time) },
       calendar,
+      ticket: tickets.get(p.id),
       due: p.kind === "todo" && !calendar?.url && day ? formatDay(day, undefined, localeOf(lang)) : undefined,
     };
   };
@@ -590,6 +599,7 @@ export default async function MeetingPage({ params }: Props) {
           .join(" · ")}
         actions={
           <>
+            {points.length > 0 && <JiraTasks meetingId={m.id} from={from} />}
             {(m.summary || points.length > 0) && (
               <Share key={markdown} markdown={markdown} html={toHtml(doc)} file={fileName(m.title, m.day)} />
             )}

@@ -22,6 +22,12 @@ const settings: Settings = {
   wordsModel: "fast",
   googleClientId: "",
   llmModel: "",
+  taskHow: "",
+  taskTitle: "{title}",
+  taskBody: "",
+  taskProject: "",
+  taskType: "Task",
+  taskLang: "meeting",
 };
 
 const members: Member[] = [

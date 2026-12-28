@@ -26,6 +26,8 @@ export interface Row {
   calendar?: { url: string; when: string; day: string };
   /** The day of a task with no calendar event, already formatted. It shows in the meta line, and alone makes it appear. */
   due?: string;
+  /** The Jira ticket made from this point. */
+  ticket?: { key: string; url: string };
 }
 
 function useRun() {
@@ -114,13 +116,23 @@ export function Points({
               >
                 {known ? <Marked text={r.text} known={known} /> : <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>}
               </label>
-              {(r.who || r.due || r.source || r.calendar) && (
+              {(r.who || r.due || r.source || r.calendar || r.ticket) && (
                 <p className="flex flex-wrap gap-x-3 text-sm text-dim">
                   {r.who && <bdi className={r.done ? "" : "font-medium text-ink"}>{r.who}</bdi>}
                   {r.due && <span>{r.due}</span>}
                   {r.source && (
                     <a href={r.source.href} className="underline underline-offset-2 hover:text-ink">
                       {r.source.time ? `Said at ${r.source.time}` : "In the transcript"}
+                    </a>
+                  )}
+                  {r.ticket && (
+                    <a
+                      href={r.ticket.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-2 hover:text-ink"
+                    >
+                      {r.ticket.key}
                     </a>
                   )}
                   {r.calendar?.url && (

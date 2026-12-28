@@ -19,6 +19,7 @@ import {
   saveEstimateField,
   saveHebrewHolidays,
   saveHistory,
+  saveTaskSettings,
   saveWordsModel,
   saveWorkWeek,
   switchMode,
@@ -32,6 +33,7 @@ import { GoogleForm } from "./google-form";
 import { LlmForm } from "./llm-form";
 import { OpenOnHash } from "./open-hash";
 import { StagesForm } from "./stages";
+import { TaskSettings } from "./task-settings";
 import { TeamWords } from "./team-words";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -417,6 +419,16 @@ export default function Page() {
               <div className="grid gap-4">
                 <WordsPanel choice={s.wordsModel} mode={mode} />
                 <TeamWords words={listTeamWords(mode)} mode={mode} />
+                <TaskSettings
+                  how={s.taskHow}
+                  title={s.taskTitle}
+                  body={s.taskBody}
+                  project={s.taskProject}
+                  type={s.taskType}
+                  lang={s.taskLang}
+                  projects={s.jiraProjects}
+                  action={saveTaskSettings.bind(null, mode)}
+                />
                 <RememberedVoices mode={mode} />
               </div>
             ),
