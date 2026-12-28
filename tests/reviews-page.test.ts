@@ -649,6 +649,26 @@ describe("Reviews page", () => {
     expect(html).not.toContain("same as before");
   });
 
+  it("compares First review with the earlier period when its one read pull request was closed before it", async () => {
+    db.saveGithub({
+      pulls: [
+        pull("acme/web#51", { author: "ana", createdAt: ago(80), mergedAt: ago(70), closedAt: ago(70) }),
+        pull("acme/web#52", { author: "ana", createdAt: ago(45), mergedAt: ago(40), closedAt: ago(40) }),
+        pull("acme/web#53", { author: "ana", createdAt: ago(5) }),
+      ],
+      users: [],
+      activity: [
+        activity("acme/web#51", { readyAt: ago(80), reviews: [{ author: "ben", state: "approved", at: ago(40) }] }),
+        activity("acme/web#53", { readyAt: ago(5), reviews: [{ author: "ben", state: "approved", at: ago(3) }] }),
+      ],
+      historyDays: 90,
+    });
+    const html = await page();
+    const section = html.split("<section").find((s) => s.includes("First review")) ?? "";
+    expect(section).toMatch(/than before|same as before/);
+    expect(html).not.toContain("No comparison");
+  });
+
   it("shows the grid when a review in the period is on a pull request closed before it", async () => {
     db.saveGithub({
       pulls: [

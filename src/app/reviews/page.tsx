@@ -260,12 +260,20 @@ export default async function ReviewsPage({
   // The People table also counts outsiders' pull requests, so it is hidden only when nothing was counted at all.
   const peopleGone = teamGone && nothingCounted(figures);
   const earlier = period.comparable ? reviewFigures(s, activity, period.before.start, period.before.end) : null;
-  const before = earlierGone ? null : earlier;
+  const earlierPage = earlier ? reviewPage(s, activity, period.before.start, period.before.end, now) : null;
+  // The earlier period can still count team figures on pull requests closed before it, so it is compared with them.
+  const teamIds = new Set(s.pulls.filter(isTeam).map((p) => p.id));
+  const teamActivity = activity.filter((a) => teamIds.has(a.pullId));
+  const teamCounted =
+    earlierPage !== null &&
+    (earlierPage.speed.firstReview.n > 0 ||
+      !nothingCounted(reviewFigures(s, teamActivity, period.before.start, period.before.end)));
+  const before = earlierGone && !teamCounted ? null : earlier;
   const peopleBefore = earlier && earlierGone && nothingCounted(earlier) ? null : earlier;
   const totals = teamFigures(figures);
   const beforeTotals = before ? teamFigures(before) : null;
   const page: ReviewPage = reviewPage(s, activity, period.start, period.end, now);
-  const prevPage = before ? reviewPage(s, activity, period.before.start, period.before.end, now) : null;
+  const prevPage = before ? earlierPage : null;
   // The first review can be on a pull request closed before the period, which the coverage leaves out.
   const firstGone = teamGone && page.speed.firstReview.n === 0;
   const note = period.partial
