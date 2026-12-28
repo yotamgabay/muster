@@ -174,7 +174,7 @@ function PersonRows({
               <RowCells row={row} links={links} />
             ) : (
               <td colSpan={5} className="py-2 pr-4 text-dim">
-                No ticket
+                {person.member && !person.member.jiraAccountId ? "Jira not linked" : "No ticket"}
               </td>
             ))}
         </tr>
