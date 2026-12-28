@@ -213,6 +213,8 @@ export async function getModels(dir: string, names: (keyof Models)[] = ALL): Pro
 /* Audio */
 
 const BLOCK = 300;
+/** Words are written as the meeting goes on, so they come in short blocks: at Stop only seconds are left to do. */
+const WORDS_BLOCK = 30;
 /** How far back from a block's end to look for a quiet moment, so no word is cut in two. */
 const LOOK = 10;
 
@@ -281,7 +283,11 @@ async function arrival(file: string, live: boolean, enough: number, tick?: Tick)
  * Every `step`-th block of the recording, starting with `first`. `at` is its place in seconds. With `live`, blocks
  * are given as the meeting fills them, and end the same way as if the whole recording had been there.
  */
-export async function* blocks(file: string, first: number, step: number, live = false, tick?: Tick) {
+export async function* blocks(file: string, first: number, step: number, live = false, tick?: Tick, length = BLOCK) {
+  if (length < BLOCK) {
+    yield* shortBlocks(file, first, step, live, tick, length);
+    return;
+  }
   for (let i = first; ; i += step) {
     // More than the block, so that it is known not to be the last one.
     await arrival(file, live, (i + 1) * BLOCK * RATE, tick);
@@ -304,6 +310,45 @@ export async function* blocks(file: string, first: number, step: number, live = 
       closeSync(fd);
     }
     yield { index: i, samples, at: from / RATE };
+  }
+}
+
+/**
+ * Short blocks, for the words: each block starts where the one before it ends, and its end is a quiet moment found in
+ * the last `LOOK` seconds before `length` seconds from its start. So no block is longer than `length`, and the cuts
+ * depend only on the sound: a meeting still going on gets the same blocks as the finished recording.
+ */
+async function* shortBlocks(
+  file: string,
+  first: number,
+  step: number,
+  live: boolean,
+  tick: Tick | undefined,
+  length: number,
+) {
+  let from = 0;
+  for (let i = 0; ; i++) {
+    // Waits until the end of this block is known: more than `length` seconds of sound, or the recording is complete.
+    await arrival(file, live, from + length * RATE, tick);
+    const size = samplesIn(file);
+    if (size <= from) return;
+    const mine = i >= first && (i - first) % step === 0;
+    const fd = openSync(file, "r");
+    let end: number;
+    let samples: Float32Array = new Float32Array(0);
+    try {
+      const reached = size > from + length * RATE;
+      if (reached) {
+        const look = from + (length - LOOK) * RATE;
+        // Cut in the middle of the quietest third of a second, so the cut lands well inside a pause.
+        end = look + quietest(read(fd, look, from + length * RATE)) + Math.round(RATE / 6);
+      } else end = size;
+      if (mine) samples = read(fd, from, end);
+    } finally {
+      closeSync(fd);
+    }
+    if (mine) yield { index: i, samples, at: from / RATE };
+    from = end;
   }
 }
 
@@ -524,10 +569,37 @@ async function hear(
   const recognizer = new sherpa.OfflineRecognizer(wordsConfig(m, live, choice));
   // One finder for all blocks, as for the voices.
   const speechIn = speechFinder(sherpa, m, LONGEST);
-  for await (const block of blocks(file, first, step, live, tick)) {
+  await writeDown(file, first, step, live, choice, recognizer, speechIn, tick, send);
+}
+
+/**
+ * Writes down the words of every `step`-th block of `WORDS_BLOCK` seconds, starting at `first`. Works the same live
+ * and afterwards: each block is levelled with the sound before its own end only.
+ */
+export async function writeDown(
+  file: string,
+  first: number,
+  step: number,
+  live: boolean,
+  choice: WordsModel,
+  recognizer: Pick<InstanceType<Sherpa["OfflineRecognizer"]>, "createStream" | "decodeAsync">,
+  speechIn: (samples: Float32Array) => { start: number; end: number }[],
+  tick: Tick | undefined,
+  note: (n: Note<Word>) => Promise<unknown>,
+) {
+  for await (const block of blocks(file, first, step, live, tick, WORDS_BLOCK)) {
     const words: Word[] = [];
     // Only for the words: turned up, the voices of one of the test meetings could no longer be told apart.
-    const loud = level(block.samples);
+    // Judged over up to 5 minutes ending where the block ends, so a quiet half minute is not turned up into noise.
+    const end = Math.round(block.at * RATE) + block.samples.length;
+    const fd = openSync(file, "r");
+    let window: Float32Array;
+    try {
+      window = read(fd, Math.max(0, end - BLOCK * RATE), end);
+    } finally {
+      closeSync(fd);
+    }
+    const loud = level(window).subarray(window.length - block.samples.length);
     let done = 0;
     for (const seg of shorten(loud, speechIn(loud))) {
       const part = loud.subarray(Math.round(seg.start * RATE), Math.round(seg.end * RATE));
@@ -537,13 +609,13 @@ async function hear(
           ? await during(decodeFast(recognizer, part, at), tick)
           : spread(await during(decodeWords(recognizer, part), tick), at, block.at + seg.end)),
       );
-      await send({ heard: seg.end - done });
+      await note({ heard: seg.end - done });
       done = seg.end;
       await tick?.();
     }
     // Silence after the last piece counts as heard too.
-    await send({ heard: loud.length / RATE - done });
-    await send({ block: block.index, found: words });
+    await note({ heard: loud.length / RATE - done });
+    await note({ block: block.index, found: words });
   }
 }
 

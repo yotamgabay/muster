@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,8 +20,10 @@ import {
   report,
   shorten,
   spread,
+  type Word,
   weave,
   wordsConfig,
+  writeDown,
 } from "@/worker/transcribe";
 import { cluster, group, type Local, toTurns, windows } from "@/worker/voices";
 
@@ -111,6 +113,117 @@ describe("following a recording", () => {
       expect(after.reduce((sum, [, n]) => sum + n, 0)).toBe(seconds * 16_000);
     }
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("words while the meeting goes on", () => {
+  const RATE = 16_000;
+  /** A tone as 16 kHz, 16 bit sound, silent from `pause[0]` to `pause[1]` seconds when given. */
+  const sound = (seconds: number, pause?: [number, number]) => {
+    const pcm = new Int16Array(seconds * 16_000);
+    for (let i = 0; i < pcm.length; i++) {
+      const t = i / 16_000;
+      const silent = pause !== undefined && t >= pause[0] && t < pause[1];
+      pcm[i] = silent ? 0 : Math.round(Math.sin(i / 7) * 6_000);
+    }
+    return Buffer.from(pcm.buffer);
+  };
+  // Each piece of speech gives one word, "a", at the time it starts.
+  const recognizer = {
+    createStream: () => ({ acceptWaveform: () => {}, setOption: () => {} }),
+    decodeAsync: async () => ({ text: "", tokens: [" a"], timestamps: [0] }),
+  } as never;
+  const speechIn = (samples: Float32Array) => [{ start: 0, end: samples.length / 16_000 }];
+
+  it("writes words down before the recording is stopped", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "muster-live-"));
+    const file = join(dir, "meeting.pcm");
+    writeFileSync(file, sound(100, [25, 26]));
+    // If the words wait for Stop, this ends the wait, so the test fails instead of hanging.
+    const stop = setTimeout(() => writeFileSync(doneFile(file), "1"), 3_000);
+    try {
+      let before: boolean | undefined;
+      const found: Word[] = [];
+      await writeDown(file, 0, 1, true, "fast", recognizer, speechIn, undefined, async (n) => {
+        if (!("found" in n)) return;
+        if (before === undefined) {
+          before = !existsSync(doneFile(file));
+          writeFileSync(doneFile(file), "1");
+        }
+        found.push(...n.found);
+      });
+      expect(before).toBe(true);
+      expect(found.length).toBeGreaterThan(0);
+    } finally {
+      clearTimeout(stop);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  it("gives the same words and times as afterwards, none lost or doubled at the edges", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "muster-live-"));
+    const whole = sound(75, [25, 26]);
+    const full = join(dir, "full.pcm");
+    writeFileSync(full, whole);
+    const live = join(dir, "live.pcm");
+    const cut = 40 * 32_000;
+    writeFileSync(live, whole.subarray(0, cut));
+    try {
+      const heard: Word[] = [];
+      let joined = false;
+      await writeDown(live, 0, 1, true, "fast", recognizer, speechIn, undefined, async (n) => {
+        if (!("found" in n)) return;
+        if (!joined) {
+          // The rest of the meeting arrives after the first words are written.
+          joined = true;
+          appendFileSync(live, whole.subarray(cut));
+          writeFileSync(doneFile(live), "1");
+        }
+        heard.push(...n.found);
+      });
+      const after: Word[] = [];
+      await writeDown(full, 0, 1, false, "fast", recognizer, speechIn, undefined, async (n) => {
+        if ("found" in n) after.push(...n.found);
+      });
+      expect(heard.length).toBeGreaterThan(0);
+      expect(heard).toEqual(after);
+      expect(heard.every((w, i) => i === 0 || w.at > (heard[i - 1]?.at ?? Number.POSITIVE_INFINITY))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("cuts 30 s blocks that cover the whole recording, with no gap or overlap", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "muster-cut-"));
+    try {
+      for (const seconds of [20, 30, 61, 301]) {
+        const file = join(dir, `${seconds}.pcm`);
+        writeFileSync(file, sound(seconds));
+        let end = 0;
+        for await (const b of blocks(file, 0, 1, false, undefined, 30)) {
+          expect(Math.round(b.at * RATE)).toBe(end);
+          expect(b.samples.length).toBeLessThanOrEqual(30 * RATE);
+          end += b.samples.length;
+        }
+        expect(end).toBe(seconds * RATE);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("cuts a 30 s block inside a pause near second 25, not at its first sample", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "muster-cut-"));
+    const file = join(dir, "pause.pcm");
+    writeFileSync(file, sound(40, [25, 26]));
+    try {
+      const starts: number[] = [];
+      for await (const b of blocks(file, 0, 1, false, undefined, 30)) starts.push(b.at);
+      expect(starts[1]).toBeGreaterThan(25);
+      expect(starts[1]).toBeLessThan(26);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
