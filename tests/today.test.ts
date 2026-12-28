@@ -13,6 +13,7 @@ import {
   reviewStat,
   teamGroups,
   todayPeople,
+  workItems,
 } from "@/lib/brief";
 import { issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
@@ -77,6 +78,23 @@ const base = (over: Partial<Snapshot> = {}): Snapshot => ({
   ...over,
 });
 const now = new Date(2026, 0, 7, 10);
+const pull = (n: number, over: Partial<PullRequest>): PullRequest => ({
+  id: `a/b#${n}`,
+  repo: "a/b",
+  number: n,
+  title: "Add login",
+  author: "g1",
+  createdAt: at(5),
+  firstReviewAt: null,
+  mergedAt: null,
+  closedAt: null,
+  additions: 1,
+  deletions: 1,
+  draft: false,
+  issueKey: null,
+  url: `u/pr${n}`,
+  ...over,
+});
 
 /** Three quick finished one-point tasks, so the usual time for one point is known. */
 const usual = (): Issue[] =>
@@ -198,23 +216,6 @@ it("tints a blocked row and says Blocked with its days, and puts blocked work wi
 });
 
 it("marks a slow row Slow with its usual time, and links a waiting pull request from its ticket row or gives it a row under its author", () => {
-  const pull = (n: number, over: Partial<PullRequest>): PullRequest => ({
-    id: `a/b#${n}`,
-    repo: "a/b",
-    number: n,
-    title: "Add login",
-    author: "g1",
-    createdAt: at(5),
-    firstReviewAt: null,
-    mergedAt: null,
-    closedAt: null,
-    additions: 1,
-    deletions: 1,
-    draft: false,
-    issueKey: null,
-    url: `u/pr${n}`,
-    ...over,
-  });
   const s = base({
     issues: [...usual(), issue("A-1", { url: "u/A-1" })],
     transitions: [...usualMoves, { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" }],
@@ -263,6 +264,78 @@ it("groups people under their team's title in name order, puts No owner last, an
   const flat = renderToStaticMarkup(createElement(TodayTable, { people, groups, work: false }));
   expect(flat.split('colSpan="1"').length - 1).toBe(groups.length);
   expect(flat).not.toContain('colSpan="6"');
+});
+
+it("shows a waiting pull request from an unmatched author under No owner", () => {
+  const s = base({
+    members: [member(1, "Ana Lee"), { ...member(2, "Bo Ek"), githubLogin: null }, { ...member(3, "Cy Fox"), active: false }],
+    pulls: [
+      pull(1, { author: "outsider", title: "Outsider change" }),
+      pull(2, { author: "g2" }),
+      pull(3, { author: "g3" }),
+      pull(4, { author: "G1" }),
+    ],
+  });
+  const people = todayPeople(s, now);
+  expect(people.map((p) => p.member?.id ?? null)).toEqual([1, 2, null]);
+  const none = people.find((p) => p.member === null)!;
+  expect(none.rows).toEqual([
+    expect.objectContaining({ id: "pull:a/b#1", ticket: null, state: "review", days: 2 }),
+    expect.objectContaining({ id: "pull:a/b#2", ticket: null, state: "review", days: 2 }),
+    expect.objectContaining({ id: "pull:a/b#3", ticket: null, state: "review", days: 2 }),
+  ]);
+  expect(people[0]!.rows.map((r) => r.id)).toEqual(["pull:a/b#4"]);
+  expect(people[1]!.rows).toEqual([]);
+  const item = workItems(s, now).find((w) => w.title === "Outsider change");
+  expect(item).toMatchObject({ kind: "review" });
+  expect(item?.who).toBeUndefined();
+  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
+  expect(html).toContain("No owner");
+  expect(html).toContain("Outsider change");
+  expect(html).toContain('href="u/pr1"');
+});
+
+it("marks the ticket row for an outsider's pull request without adding a No owner entry", () => {
+  const s = base({
+    issues: [...usual(), issue("A-1", { url: "u/A-1" })],
+    transitions: [...usualMoves, { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" }],
+    pulls: [pull(1, { author: "outsider", issueKey: "A-1", url: "u/pr1" })],
+  });
+  const people = todayPeople(s, now);
+  expect(people.some((p) => p.member === null)).toBe(false);
+  const ana = people.find((p) => p.member?.id === 1)!;
+  expect(ana.rows[0]).toMatchObject({ ticket: "A-1", wait: { days: 2, href: "u/pr1" } });
+});
+
+it("leaves out an outsider's draft, reviewed, merged, closed and fresh pull requests", () => {
+  const s = base({
+    pulls: [
+      pull(1, { author: "outsider", draft: true }),
+      pull(2, { author: "outsider", firstReviewAt: at(6) }),
+      pull(3, { author: "outsider", mergedAt: at(6) }),
+      pull(4, { author: "outsider", closedAt: at(6) }),
+      pull(5, { author: "outsider", createdAt: at(7, 9) }),
+    ],
+  });
+  expect(todayPeople(s, now).some((p) => p.member === null)).toBe(false);
+  expect(workItems(s, now)).toEqual([]);
+});
+
+it("puts a waiting pull request from an unmatched author under No owner in grouped Today too", () => {
+  const s = base({
+    members: [
+      { ...member(1, "Ana Lee"), groupName: "Core" },
+      { ...member(2, "Bo Ek"), groupName: "Web" },
+      member(3, "Cy Fox"),
+    ],
+    pulls: [pull(1, { author: "outsider", title: "Outsider change" })],
+  });
+  const groups = teamGroups(s, day(7));
+  expect(groups).toHaveLength(3);
+  const people = todayPeople(s, now);
+  const html = renderToStaticMarkup(createElement(TodayTable, { people, groups, work: true }));
+  expect(html).toContain("No owner");
+  expect(html).toContain("Outsider change");
 });
 
 it("shows each person's presence on the avatar and a leave label beside the name, and nothing when where is off", () => {

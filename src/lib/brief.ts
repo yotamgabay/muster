@@ -42,13 +42,12 @@ export interface Attention {
 
 /** Open pull requests nobody has reviewed after a full working day. */
 export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; days: number }[] {
-  const people = new Set(s.members.flatMap((m) => (m.active && m.githubLogin ? [loginKey(m.githubLogin)] : [])));
   return s.pulls
     .filter((p) => !p.closedAt && !p.mergedAt && !p.firstReviewAt && !p.draft)
     .flatMap((pull) => {
       // Reviewers are the rest of the team, so the author's own days off do not stop the clock.
       const days = workingDaysBetween(s, null, pull.readyAt ?? pull.createdAt, now.toISOString());
-      return people.has(loginKey(pull.author)) && days >= 1 ? [{ pull, days }] : [];
+      return days >= 1 ? [{ pull, days }] : [];
     })
     .sort((a, b) => b.days - a.days);
 }
@@ -336,7 +335,7 @@ export interface TodayRow {
 }
 
 export interface TodayPerson {
-  /** null for blocked work with no active owner. */
+  /** null for blocked work and waiting pull requests with no active owner. */
   member: Member | null;
   status: PresenceStatus | null;
   rows: TodayRow[];
@@ -353,7 +352,7 @@ export function previousWorkingDay(s: Snapshot, day: string): string {
 
 /**
  * Every active person once, in name order, even with nothing to show. Rows are work under way and work finished since
- * the previous working day. Blocked work with no active owner comes last, under no member.
+ * the previous working day. Work with no active owner comes last, under no member.
  */
 export function todayPeople(s: Snapshot, now: Date = new Date()): TodayPerson[] {
   const day = toDay(now);
@@ -398,7 +397,7 @@ export function todayPeople(s: Snapshot, now: Date = new Date()): TodayPerson[] 
     byTicket.set(f.issue.key.toUpperCase(), row);
   }
 
-  // The longest wait per ticket shows on its row. A pull request with no row of its own gets one under its author.
+  // The longest wait per ticket shows on its row. A pull request with no row of its own gets one under its author, or under no one.
   const owners = new Map(active.flatMap((m) => (m.githubLogin ? [[loginKey(m.githubLogin), m.id] as const] : [])));
   for (const w of waitingForReview(s, now)) {
     const hit = w.pull.issueKey ? byTicket.get(w.pull.issueKey.toUpperCase()) : undefined;
@@ -406,9 +405,7 @@ export function todayPeople(s: Snapshot, now: Date = new Date()): TodayPerson[] 
       if (!hit.wait) hit.wait = { days: w.days, href: w.pull.url };
       continue;
     }
-    const owner = owners.get(loginKey(w.pull.author));
-    if (owner === undefined) continue;
-    put(owner, {
+    put(owners.get(loginKey(w.pull.author)) ?? null, {
       id: `pull:${w.pull.id}`,
       ticket: null,
       title: w.pull.title,
