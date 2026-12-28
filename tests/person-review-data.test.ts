@@ -290,3 +290,34 @@ describe("person page: first review count wording", () => {
     expect(first).not.toContain("finished");
   });
 });
+
+describe("person page: Time taken says timed for tickets with a time", () => {
+  it("says only 2 timed, not finished, when 5 tickets are finished but 2 have a development start", async () => {
+    db.saveJira({
+      issues: Array.from({ length: 5 }, (_, i) => ({
+        key: `T-${i + 1}`,
+        summary: "Done ticket",
+        type: "Story",
+        status: "Done",
+        statusCategory: "done",
+        assigneeId: "j1",
+        points: 1,
+        createdAt: at(5),
+        resolvedAt: at(14),
+        sprintId: null,
+        url: "",
+      })),
+      transitions: [0, 1].map((i) => ({
+        issueKey: `T-${i + 1}`,
+        at: at(8),
+        from: "To Do",
+        to: "In Progress",
+      })),
+      sprints: [],
+      users: [],
+    });
+    const cycle = row(await render(ana), "Cycle time");
+    expect(cycle).toContain("only 2 timed");
+    expect(cycle).not.toContain("finished");
+  });
+});

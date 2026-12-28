@@ -56,7 +56,7 @@ import { closedCoverageOf, coverageOf, reviewFigures, reviewPeriods } from "@/li
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
 import { type Dist, PRESENCE, type PullRequest } from "@/lib/types";
-import { finishedIn, lastDays, median, nText, parseDays, partialNote, type Search, syncNote } from "../../flow/shared";
+import { finishedIn, lastDays, median, parseDays, partialNote, type Search, syncNote } from "../../flow/shared";
 import { Notes } from "./notes";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Search> };
@@ -445,7 +445,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                   </div>
                   <p className="mt-4 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
                     Last {days} days · {me.cycle.n} timed
-                    {me.cycle.n < 5 && <Chip title={`${nText(me.cycle.n)}, too few to judge`}>Too few</Chip>}
+                    {me.cycle.n < 5 && <Chip title={`Only ${me.cycle.n}, too few to judge`}>Too few</Chip>}
                   </p>
                   <Bar
                     className="mt-4 h-4"

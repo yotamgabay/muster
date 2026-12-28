@@ -245,9 +245,7 @@ describe("Team list counts finished tickets that have no time", () => {
     const person = renderToStaticMarkup(
       await PersonPage({ params: Promise.resolve({ id: String(ana) }), searchParams: Promise.resolve({}) }),
     );
-    expect(person).toContain("only 2 timed");
     expect(person).toContain("Last 30 days · 2 timed");
-    expect(person).not.toContain("only 2 finished");
     syncJira();
   });
 });
