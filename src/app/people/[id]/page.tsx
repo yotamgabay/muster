@@ -242,7 +242,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
             <TextLink href="/team">Whole team</TextLink>
             <DialogButton label="All statistics" title="All statistics" variant="wide">
               <p className="mb-3 text-sm text-dim">Last {days} days</p>
-              {hasWork && partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
+              {hasWork && partial && (
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                  <Note label="Partial data">{partial}</Note>
+                  <TextLink href="/settings">Settings</TextLink>
+                </div>
+              )}
               <div className="mb-4 flex">
                 <RangeSwitch base={`/people/${member.id}`} days={days} />
               </div>
