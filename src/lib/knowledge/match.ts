@@ -4,6 +4,8 @@
  * about a person's pay, health, leave, performance or dismissal is never kept.
  */
 
+import type { TeamWord } from "../meetings/words";
+
 export type Term = { match: string; topic: string };
 export type Judged = { topic: string };
 
@@ -47,7 +49,7 @@ const SENSITIVE_RES = SENSITIVE.map(whole);
 
 /** Terms from the team's words (what is heard -> the right word), Jira project keys and GitHub repo names. */
 export function termsFrom(
-  teamWords: { heard: string; word: string }[],
+  teamWords: TeamWord[],
   jiraProjects: string[],
   githubRepos: string[],
 ): Term[] {
