@@ -159,6 +159,13 @@ describe("Settings page source", () => {
     expect(page).toMatch(/remembers the person when you name it as a team member\.\s*Delete all also deletes/);
     expect(page).not.toMatch(/note="Kept on this computer/);
   });
+
+  it("shows the sample team's connections panel as a title and a button, with no note", () => {
+    const page = read("../src/app/settings/page.tsx");
+    expect(page).not.toContain("Switch to your own data to connect them");
+    expect(page).toContain('<Panel title="Jira, GitHub and LiteLLM">');
+    expect(page).toMatch(/action=\{switchMode\.bind\(null, "live"\)\}[^>]*>\s*Switch to my own data\s*</);
+  });
 });
 
 describe("Estimate field with no fields listed", () => {
