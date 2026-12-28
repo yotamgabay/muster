@@ -217,6 +217,19 @@ it("says how many pull requests are unread once in the panel, over own and other
   expect(count(html, "No review data")).toBe(1);
 });
 
+it("says 1 PR, not PRs, when the one pull request in the panel is unread", () => {
+  const html = renderToStaticMarkup(
+    createElement(ReviewPanel, {
+      now: totals(),
+      before: totals(),
+      period,
+      mine: unread,
+      others: { total: 0, unread: 0 },
+    }),
+  );
+  expect(html).toContain("No review data for 1 of 1 PR<");
+});
+
 it("says 1 pull request for one closed, now and in the earlier period", () => {
   const html = render(totals({ closed: 1 }), totals({ closed: 1 }));
   expect(html).toContain("From ready to merged or closed, 1 pull request");

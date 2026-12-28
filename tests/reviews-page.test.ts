@@ -598,7 +598,7 @@ describe("Reviews page", () => {
     });
     const html = await page();
     expect(html).toContain("1 PR reviewed");
-    expect(html).toContain("No review data for 1 of 1 PRs");
+    expect(html).toContain("No review data for 1 of 1 PR<");
     expect(html).not.toContain("None reviewed");
   });
 
@@ -735,7 +735,7 @@ describe("Reviews page", () => {
     const html = await page();
     const section = html.split("<section").find((s) => s.includes("Who reviews whom")) ?? "";
     expect(section).toMatch(/<th scope="row"[\s\S]*>Ana<\/a>/);
-    expect(html).toContain("No review data for 1 of 1 PRs");
+    expect(html).toContain("No review data for 1 of 1 PR<");
   });
 
   it("says GitHub is not connected on Reviews when no repository is set, even with stored pull requests", async () => {
