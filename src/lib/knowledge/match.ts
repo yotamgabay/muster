@@ -48,11 +48,7 @@ const whole = (s: string) => new RegExp(`(?<![\\p{L}\\p{N}_])[הבלמושכ]{0,
 const SENSITIVE_RES = SENSITIVE.map(whole);
 
 /** Terms from the team's words (what is heard -> the right word), Jira project keys and GitHub repo names. */
-export function termsFrom(
-  teamWords: TeamWord[],
-  jiraProjects: string[],
-  githubRepos: string[],
-): Term[] {
+export function termsFrom(teamWords: TeamWord[], jiraProjects: string[], githubRepos: string[]): Term[] {
   const out: Term[] = [];
   for (const w of teamWords) {
     if (w.heard.trim()) out.push({ match: w.heard.trim(), topic: w.word });
