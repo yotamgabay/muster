@@ -646,9 +646,11 @@ function saveWord(d: DatabaseSync, id: number | null, heard: string, word: strin
   if (heard)
     for (const r of teamRows(d))
       if (r.id !== saved && r.word === heard) d.prepare("UPDATE team_word SET word=? WHERE id=?").run(word, r.id);
-  // A word heard as the right spelling is a correct word now, so its entry goes.
+  // A word heard as the right spelling is a correct word now, so its entry goes. An entry that only changes the case
+  // of the same word (jira -> Jira, when saving gira -> Jira) is kept.
   for (const r of teamRows(d))
-    if (r.id !== saved && r.heard && same(r.heard, word)) d.prepare("DELETE FROM team_word WHERE id=?").run(r.id);
+    if (r.id !== saved && r.heard && same(r.heard, word) && (r.heard === word || r.word !== word))
+      d.prepare("DELETE FROM team_word WHERE id=?").run(r.id);
   return saved;
 }
 export function saveTeamWord(id: number | null, heard: string, word: string): number | null {

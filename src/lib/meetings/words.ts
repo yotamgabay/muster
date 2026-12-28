@@ -1,6 +1,5 @@
 /**
  * Team words: a word the transcript gets wrong, and the right spelling. Pure, so the server and the browser share it.
- * Nothing here is sent anywhere; the words are used on this computer only.
  */
 
 export type TeamWord = { id: number; heard: string; word: string };

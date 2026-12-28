@@ -96,7 +96,7 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
           <button type="button" disabled={busy} onClick={undo} className="font-medium underline underline-offset-2">
             Undo
           </button>
-          {error && (
+          {error && !open && (
             <span role="alert" className="font-medium">
               {error}
             </span>
@@ -111,7 +111,14 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
           </button>
         </div>
       )}
-      <Dialog open={open} onClose={() => setOpen(false)} title="Fix word">
+      <Dialog
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          setError("");
+        }}
+        title="Fix word"
+      >
         <form onSubmit={submit} className="grid gap-4" noValidate>
           <label className="grid gap-1 text-sm">
             Heard as

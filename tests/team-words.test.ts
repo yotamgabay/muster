@@ -119,6 +119,11 @@ describe("team words in the store", () => {
     expect(store.saveTeamWord(null, "GITUB", "Github")).toBe(id);
     expect(store.listTeamWords()).toEqual([{ id, heard: "gitub", word: "Github" }]);
   });
+  it("keeps a case-only fix of the same word when a second mistake for it is saved", () => {
+    store.saveTeamWord(null, "jira", "Jira");
+    store.saveTeamWord(null, "gira", "Jira");
+    expect(store.listTeamWords().map((w) => w.heard).sort()).toEqual(["gira", "jira"]);
+  });
   it("rewrites entries spelt with the old correct word, and removes an entry heard as the new one", () => {
     const pul = store.saveTeamWord(null, "pul", "PR");
     store.saveTeamWord(null, "pull request", "PR");

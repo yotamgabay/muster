@@ -4,24 +4,46 @@ import type { TeamWord } from "@/lib/meetings/words";
 import { removeTeamWord, saveTeamWord } from "./actions";
 import { ActionButton, SaveForm } from "./form";
 
-const fields = (heard: string, word: string) => (
+/** The two inputs. The visible labels show only with `labels`; a list has its own header. */
+const fields = (heard: string, word: string, labels: boolean) => (
   <>
     <label className="grid min-w-0 gap-1 text-sm">
-      Heard as
-      <input name="heard" defaultValue={heard} maxLength={60} autoComplete="off" className={inputClass} />
+      {labels && "Heard as"}
+      <input
+        name="heard"
+        aria-label="Heard as"
+        defaultValue={heard}
+        maxLength={60}
+        autoComplete="off"
+        className={inputClass}
+      />
     </label>
     <label className="grid min-w-0 gap-1 text-sm">
-      Correct
-      <input name="word" defaultValue={word} maxLength={60} autoComplete="off" className={inputClass} />
+      {labels && "Correct"}
+      <input
+        name="word"
+        aria-label="Correct"
+        defaultValue={word}
+        maxLength={60}
+        autoComplete="off"
+        className={inputClass}
+      />
     </label>
   </>
 );
 
-/** The team's words: what the transcript gets wrong, and the right spelling. Kept on this computer; nothing is sent. */
+/** The team's words: what the transcript gets wrong, and the right spelling. */
 export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
+  const listed = words.length > 0;
   return (
     <Panel title="Team words">
-      {words.length > 0 ? (
+      {listed && (
+        <div className="grid min-w-0 gap-2 text-sm text-dim sm:grid-cols-2">
+          <span>Heard as</span>
+          <span>Correct</span>
+        </div>
+      )}
+      {listed && (
         <div className="max-h-80 min-w-0 overflow-y-auto">
           <ul className="divide-y divide-line">
             {words.map((w) => (
@@ -31,9 +53,9 @@ export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
                   action={saveTeamWord.bind(null, mode, w.id)}
                   className="grid min-w-0 flex-1 gap-2 py-2 sm:grid-cols-2"
                 >
-                  {fields(w.heard, w.word)}
+                  {fields(w.heard, w.word, false)}
                 </SaveForm>
-                <div className="pt-[2.25rem]">
+                <div className="py-2">
                   <ActionButton action={removeTeamWord.bind(null, mode, w.id)} pendingLabel="Removing…">
                     Remove
                   </ActionButton>
@@ -42,17 +64,15 @@ export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
             ))}
           </ul>
         </div>
-      ) : (
-        <p className="text-dim">No team words yet.</p>
       )}
-      <div className="mt-4 border-t border-line pt-4">
+      <div className={listed ? "mt-4 border-t border-line pt-4" : undefined}>
         <SaveForm
           action={saveTeamWord.bind(null, mode, null)}
           label="Add"
           reset
           className="grid min-w-0 gap-2 sm:grid-cols-2"
         >
-          {fields("", "")}
+          {fields("", "", !listed)}
         </SaveForm>
       </div>
     </Panel>
