@@ -503,6 +503,13 @@ describe("answer: meetings and tasks", () => {
     expect(keysOf(ben.items)).toEqual([2]);
     expect(ben.groups.find((g) => g.memberId === 2)?.counts?.inProgress).toBe(0);
     expect(all.groups.find((g) => g.memberId === null)?.counts?.inProgress).toBe(3);
+    const onlySuggested = data({
+      snapshot: snap(),
+      meetings,
+      voices: [suggestedVoice],
+      points: [point(6, { voiceId: 3 })],
+    });
+    expect(answer(query({ what: "meetings", who: [2], period }), onlySuggested, NOW).items).toEqual([]);
   });
 });
 
