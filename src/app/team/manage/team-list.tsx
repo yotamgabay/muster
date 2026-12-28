@@ -292,7 +292,7 @@ export function ConfirmDelete({
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button kind="primary" disabled={pending} onClick={onConfirm}>
-          Delete {name}
+          Delete
         </Button>
         {/* Focus starts on the safe choice. */}
         <Button autoFocus onClick={onCancel}>

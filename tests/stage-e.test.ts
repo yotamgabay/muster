@@ -378,7 +378,7 @@ describe("ConfirmDelete", () => {
   });
 
   it("says one day in the singular", () => {
-    expect(confirm({ presence: 1, notes: 0, voice: false })).toContain("Presence: 1 day");
+    expect(confirm({ presence: 1, notes: 0, voice: false })).toContain("Presence: 1 day<");
   });
 
   it("shows no list, but the question and both buttons, when nothing is stored", () => {
