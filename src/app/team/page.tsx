@@ -8,6 +8,7 @@ import { Note, PageHead } from "@/components/ui";
 import { headcount, isCount, plural, reviewStat } from "@/lib/brief";
 import { formatDays, today } from "@/lib/dates";
 import { getMode, listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
+import { memberName } from "@/lib/member-name";
 import { issueFlows, memberStats, sizing } from "@/lib/metrics";
 import { trend } from "@/lib/trends";
 import { lastDays, syncNote } from "../flow/shared";
@@ -37,7 +38,7 @@ export default function TeamPage() {
     const x = stats.get(m.id);
     return {
       id: m.id,
-      name: m.name,
+      name: memberName(m, s.members),
       role: m.role,
       status: status.get(m.id) ?? null,
       doing: !x
