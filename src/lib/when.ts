@@ -41,6 +41,8 @@ interface Hit {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
+/** 1 for January, from a full or short English month name. */
+const enMonth = (word = "") => EN_MONTHS.indexOf(word.slice(0, 3).toLowerCase()) + 1;
 
 /** Masks each match so a later pattern cannot read the same words again. Masking keeps the string's length. */
 function take(s: string, re: RegExp, each: (m: RegExpMatchArray) => void): string {
@@ -110,7 +112,7 @@ export function findWhen(text: string, meetingDay: string): When {
     "giu",
   );
   s = take(s, dayFirst, (m) => {
-    addDay(dateOf(meetingDay, Number(m[1]), EN_MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()) + 1, m[3]), m[0]);
+    addDay(dateOf(meetingDay, Number(m[1]), enMonth(m[2]), m[3]), m[0]);
   });
   // "January 5", "Jan 5th, 2026"
   const monthFirst = new RegExp(
@@ -118,17 +120,17 @@ export function findWhen(text: string, meetingDay: string): When {
     "giu",
   );
   s = take(s, monthFirst, (m) => {
-    addDay(dateOf(meetingDay, Number(m[2]), EN_MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1, m[3]), m[0]);
+    addDay(dateOf(meetingDay, Number(m[2]), enMonth(m[1]), m[3]), m[0]);
   });
   s = take(s, new RegExp(`(?<![\\p{L}\\d])(\\d{1,2})\\s+ב?(${HE_MONTHS.join("|")})(?!\\p{L})`, "gu"), (m) => {
-    addDay(dateOf(meetingDay, Number(m[1]), HE_MONTHS.indexOf(m[2]) + 1, undefined), m[0]);
+    addDay(dateOf(meetingDay, Number(m[1]), HE_MONTHS.indexOf(m[2] ?? "") + 1, undefined), m[0]);
   });
   // Weekdays. In Hebrew the word יום is needed, so a bare ordinal is not a day.
   s = take(s, new RegExp(`(?<!\\p{L})ב?יום\\s+(${HE_DAYS.join("|")})(?!\\p{L})`, "gu"), (m) => {
-    addDay(firstAfter(meetingDay, HE_DAYS.indexOf(m[1])), m[0]);
+    addDay(firstAfter(meetingDay, HE_DAYS.indexOf(m[1] ?? "")), m[0]);
   });
   s = take(s, new RegExp(`\\b(?:next\\s+)?(${EN_DAYS.join("|")})\\b`, "giu"), (m) => {
-    addDay(firstAfter(meetingDay, EN_DAYS.indexOf(m[1].toLowerCase())), m[0]);
+    addDay(firstAfter(meetingDay, EN_DAYS.indexOf(m[1]?.toLowerCase() ?? "")), m[0]);
   });
   // Relative days. The longer phrase goes first, so "tomorrow" cannot take "day after tomorrow".
   s = take(s, /\bday after tomorrow\b|(?<!\p{L})מחרתיים(?!\p{L})/giu, (m) => addDay(addDays(meetingDay, 2), m[0]));
@@ -145,7 +147,7 @@ export function findWhen(text: string, meetingDay: string): When {
     const h = Number(m[1]);
     const min = Number(m[2] ?? 0);
     // 12 am is midnight, 12 pm is noon.
-    const hour = (h % 12) + (/^p/i.test(m[3]) ? 12 : 0);
+    const hour = (h % 12) + (/^p/i.test(m[3] ?? "") ? 12 : 0);
     addTime(h >= 1 && h <= 12 ? clock(hour, min, 0, 23) : null, m[0]);
   });
   // "בשעה 15", "ב-15:00" and "at 15" are 24-hour times. Twelve or less, as in "at 9", is not settled.
