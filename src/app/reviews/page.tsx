@@ -241,7 +241,7 @@ export default async function ReviewsPage({
       <>
         {head}
         <Empty title="No GitHub accounts linked">
-          <TextLink href="/team/manage">Link their GitHub logins</TextLink> to see team reviews.
+          <TextLink href="/team/manage">Link their GitHub logins</TextLink>
         </Empty>
       </>
     );

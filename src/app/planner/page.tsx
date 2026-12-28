@@ -50,7 +50,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         <PageHead title="Sprint planner" />
         {missing && <div className="mb-4">{missing}</div>}
         <Empty title="No one on the team yet">
-          <TextLink href="/team/manage">Add your people</TextLink> to plan a sprint.
+          <TextLink href="/team/manage">Add your people</TextLink>
         </Empty>
       </>
     );

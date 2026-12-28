@@ -20,6 +20,8 @@ let db: typeof import("@/lib/db");
 let TodayPage: typeof import("@/app/page").default;
 let StandupPage: typeof import("@/app/standup/page").default;
 let FlowPage: typeof import("@/app/flow/page").default;
+let PlannerPage: typeof import("@/app/planner/page").default;
+let PresencePage: typeof import("@/app/presence/page").default;
 let PersonPage: typeof import("@/app/people/[id]/page").default;
 let ana: number;
 let ben: number;
@@ -34,6 +36,8 @@ beforeAll(async () => {
   TodayPage = (await import("@/app/page")).default;
   StandupPage = (await import("@/app/standup/page")).default;
   FlowPage = (await import("@/app/flow/page")).default;
+  PlannerPage = (await import("@/app/planner/page")).default;
+  PresencePage = (await import("@/app/presence/page")).default;
   PersonPage = (await import("@/app/people/[id]/page")).default;
   db.setMode("live");
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -47,6 +51,8 @@ afterAll(() => {
 const today = () => renderToStaticMarkup(TodayPage());
 const standup = () => renderToStaticMarkup(StandupPage());
 const flow = async () => renderToStaticMarkup(await FlowPage({ searchParams: Promise.resolve({}) }));
+const presence = async () => renderToStaticMarkup(await PresencePage({ searchParams: Promise.resolve({}) }));
+const planner = async () => renderToStaticMarkup(await PlannerPage({ searchParams: Promise.resolve({}) }));
 const person = async (id: number) => {
   const page = await PersonPage({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve({}) });
   // React puts comment markers between adjacent text pieces.
@@ -114,6 +120,23 @@ describe("empty states on Today, Standup, Delivery times and person pages", () =
     expect(html).toContain('href="/team/manage"');
     expect(html).toContain("Add your people</a>");
     expect(html).not.toContain("</a> first");
+  });
+
+  it("Presence with no members: title and link, no sentence, and the month nav still shows", async () => {
+    const html = await presence();
+    expect(html).toContain("No one to mark yet");
+    expect(html).toContain('href="/team/manage"');
+    expect(html).toContain("Add your people</a></div>");
+    expect(html).not.toContain("come back");
+    expect(html).not.toContain("on the Team page");
+    expect(html).toContain('aria-label="Month"');
+  });
+
+  it("Sprint with no members: title and link, no sentence", async () => {
+    const html = await planner();
+    expect(html).toContain("No one on the team yet");
+    expect(html).toContain("Add your people</a></div>");
+    expect(html).not.toContain("to plan a sprint");
   });
 
   describe("with one member and no Jira data", () => {

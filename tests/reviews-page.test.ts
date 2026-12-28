@@ -506,7 +506,11 @@ describe("Reviews page", () => {
       ],
       historyDays: 90,
     });
-    expect(await page()).toContain("Link their GitHub logins");
+    const html = await page();
+    expect(html).toContain("Link their GitHub logins");
+    expect(html).toContain("No GitHub accounts linked");
+    expect(html).toContain("Link their GitHub logins</a></div>");
+    expect(html).not.toContain("to see team reviews");
   });
 
   it("shows the eight blocks, both marks, and people in name order", async () => {
