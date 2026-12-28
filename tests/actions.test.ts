@@ -340,6 +340,7 @@ describe("a page left open on the other data set", () => {
     const mine = db.listNotes(ana).find((n) => n.text === "mine")?.id ?? 0;
     const people = db.listMembers();
     const ourNotes = db.listNotes(ana);
+    const marksBefore = marked();
     const day = "2026-01-12";
     const renamed = {
       id: ana,
@@ -370,7 +371,7 @@ describe("a page left open on the other data set", () => {
     }
     expect(db.listMembers()).toEqual(people);
     expect(db.listNotes(ana)).toEqual(ourNotes);
-    expect(marked()).toEqual([]);
+    expect(marked()).toEqual(marksBefore);
   });
 
   it("refuses the Settings saves and removals of an old tab in both directions and writes nothing", async () => {
