@@ -52,7 +52,9 @@ const PREFIXES = "והבלמשכ";
 
 /** Without one Hebrew prefix letter (ו ה ב ל מ ש כ), if the word has one. */
 function stem(word: string): string {
-  return word.length > 2 && PREFIXES.includes(word.charAt(0)) && /[\u0590-\u05ff]/u.test(word.charAt(1)) ? word.slice(1) : word;
+  return word.length > 2 && PREFIXES.includes(word.charAt(0)) && /[\u0590-\u05ff]/u.test(word.charAt(1))
+    ? word.slice(1)
+    : word;
 }
 
 /** Same word, allowing one side to carry a Hebrew prefix letter the other lacks. */
