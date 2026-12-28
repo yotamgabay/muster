@@ -537,14 +537,15 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
 }
 /** What transcribing again would take away: tasks added by hand to voices without a confirmed name. "" when nothing. */
 export function ownerWarning(meetingId: number): string {
-  const rows = all<{ label: string }>(
-    `SELECT COALESCE(NULLIF(v.name, ''), NULLIF(v.label, ''), 'Unknown voice') AS label FROM meeting_point p JOIN voice v ON v.id = p.voiceId
+  const rows = all<Voice>(
+    `SELECT v.* FROM meeting_point p JOIN voice v ON v.id = p.voiceId
      WHERE p.meetingId = ? AND p.kind = 'todo' AND p.auto = 0 AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
     meetingId,
   );
   if (!rows.length) return "";
   const n = rows.length;
-  const labels = [...new Set(rows.map((r) => r.label))];
+  const members = listMembers();
+  const labels = [...new Set(rows.map((v) => voiceName(v, members)))];
   const many = labels.length > 1;
   return `${n === 1 ? "1 task loses its owner" : `${n} tasks lose their owner`}. Name or confirm ${many ? "these voices" : "this voice"} on the Summary tab first: ${labels.join(", ")}.`;
 }
