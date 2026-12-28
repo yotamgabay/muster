@@ -188,9 +188,6 @@ export function Board({
               ))}
             </ul>
           )}
-          <p className="mt-2 text-sm text-dim">
-            Shaded columns are weekends and holidays. The outlined column is today.
-          </p>
         </Panel>
       </div>
 
