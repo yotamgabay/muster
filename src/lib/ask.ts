@@ -2,6 +2,7 @@
  * Ask Shlomi: a small question, checked, and answered from the data Troop already has. Pure: no database, no store,
  * and the clock only comes in as `now`. Numbers are never invented, and people are never ranked or scored.
  */
+import { plural } from "./brief";
 import { addDays, dayRange, fromDay, isDay, toDay } from "./dates";
 import { memberName } from "./member-name";
 import {
@@ -405,7 +406,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
       if (size !== null) return `estimate ${Math.round(size * 10) / 10}d`;
       if (state === "finished") return null;
       const limit = usual(issue).usual;
-      return limit === null ? null : `usually up to ${Math.round(limit * 10) / 10} days`;
+      return limit === null ? null : `usually up to ${plural(Math.round(limit * 10) / 10, "day")}`;
     };
     for (const f of flows) {
       const { issue } = f;
