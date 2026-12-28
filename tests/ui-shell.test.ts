@@ -414,4 +414,14 @@ describe("settings and shell source", () => {
     expect(at("<SettingsLink")).toBeLessThan(at("<ThemeSwitch"));
     expect(at("<ThemeSwitch")).toBeLessThan(at("<main"));
   });
+
+  it("gives the Data panel no note, only its title and the two buttons", () => {
+    const src = read("../src/app/settings/page.tsx");
+    expect(src).toContain('<Panel title="Data">');
+    expect(src).not.toContain("kept apart");
+    expect(src).toContain('["demo", "Sample team"]');
+    expect(src).toContain('["live", "My own data"]');
+    expect(src).toContain("aria-pressed={mode === m}");
+    expect(src).toContain('<legend className="sr-only">Data shown</legend>');
+  });
 });
