@@ -184,7 +184,11 @@ describe("install steps and failures", () => {
     res.writeHead(200, { "content-length": archive38.length });
     res.end(archive38);
   };
-  const caught = async (p: Promise<unknown>): Promise<unknown> => p.then(() => undefined, (e: unknown) => e);
+  const caught = async (p: Promise<unknown>): Promise<unknown> =>
+    p.then(
+      () => undefined,
+      (e: unknown) => e,
+    );
 
   it("reports the download, then the check, then unpacking, with the bytes so far", async () => {
     publish(38, archive38);
