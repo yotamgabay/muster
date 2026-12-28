@@ -91,6 +91,8 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addIssueUpdatedColumn(d);
     addIssueEstimateColumns(d);
     addVoiceSuggestedColumn(d);
+    // Merges made by an earlier version left prints on voices with a typed name: nothing is learnt of those people.
+    d.exec("DELETE FROM voice_print WHERE voiceId IN (SELECT id FROM voice WHERE memberId IS NULL AND name <> '')");
     open.set(file, d);
     if (mode === "demo") {
       // A const keeps the narrowed type inside the closure below.

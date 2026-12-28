@@ -149,6 +149,36 @@ describe("moving lines by hand", () => {
   });
 });
 
+describe("prints left by an earlier merge", () => {
+  it("are dropped when the file opens again, and the prints of others stay", async () => {
+    const id = (await actions.importMeeting(about, transcript())).id!;
+    const [guest, unnamed, cy] = store.listVoices(id).map((v) => v.id);
+    db.db()
+      .prepare(
+        "INSERT INTO member (id, name, role, focus, jiraAccountId, githubLogin, active) VALUES (3, 'Cy', 'Web', 70, 'j3', 'cy', 1)",
+      )
+      .run();
+    db.db().prepare("UPDATE voice SET memberId=NULL, name='Guest', suggested=0 WHERE id=?").run(guest!);
+    db.db().prepare("UPDATE voice SET memberId=3, name='Cy', suggested=0 WHERE id=?").run(cy!);
+    const put = db.db().prepare("INSERT INTO voice_print (voiceId, model, print, seconds) VALUES (?,?,?,?)");
+    for (const v of [guest!, unnamed!, cy!]) put.run(v, "test", "[]", 10);
+
+    // The file is opened again, as after a restart.
+    vi.resetModules();
+    db = await import("@/lib/db");
+    store = await import("@/lib/meetings/store");
+    actions = await import("@/app/meetings/actions");
+
+    expect((await actions.setVoice(guest!, 3, "", "live")).ok).toBe(true);
+    const left = db
+      .db()
+      .prepare("SELECT voiceId FROM voice_print WHERE voiceId IN (?,?,?) ORDER BY voiceId")
+      .all(guest!, unnamed!, cy!)
+      .map((r) => Number(r.voiceId));
+    expect(left).toEqual([unnamed!, cy!].sort((a, b) => a - b));
+  });
+});
+
 describe("a stopped summary after a fix", () => {
   it("writes the notes again after lines move or voices merge, and keeps the corrections", async () => {
     const id = (await actions.importMeeting(about, transcript())).id!;
