@@ -231,8 +231,7 @@ export function nameVoice(id: number, who: { member: Member } | { name: string }
     if (!voice || (onlySuggested && !Number(voice.suggested))) return false;
     const previous = voice.guestId === null ? null : Number(voice.guestId);
     const guest = "name" in who && who.name.trim() ? guestFor(d, who.name) : null;
-    const [memberId, name] =
-      "member" in who ? [who.member.id, who.member.name] : [null, guest ? guest.name : who.name];
+    const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, guest ? guest.name : who.name];
     d.prepare("UPDATE voice SET memberId=?, name=?, guestId=?, suggested=0 WHERE id=?").run(
       memberId,
       name,
