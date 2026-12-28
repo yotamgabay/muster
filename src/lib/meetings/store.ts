@@ -224,6 +224,7 @@ function learnt(d: DatabaseSync) {
 }
 /** The people whose voices are remembered, by name. Inactive people are listed too. */
 export function rememberedVoices(): { id: number; name: string; meetings: number }[] {
+  const members = listMembers();
   return all<{ id: number; name: string; meetings: number }>(
     `SELECT m.id, m.name, COUNT(DISTINCT v.meetingId) AS meetings FROM voice_print p
      JOIN voice v ON v.id = p.voiceId JOIN member m ON m.id = v.memberId
@@ -231,7 +232,10 @@ export function rememberedVoices(): { id: number; name: string; meetings: number
      GROUP BY m.id ORDER BY m.name`,
     PRINT_MODEL,
     MIN_SECONDS,
-  );
+  ).map((p) => {
+    const m = members.find((x) => x.id === p.id);
+    return { ...p, name: m ? memberName(m, members) : p.name };
+  });
 }
 export const hasPrints = () => all<{ found: number }>("SELECT 1 AS found FROM voice_print LIMIT 1").length > 0;
 /** Forgets the voice of one person. Their names in meetings stay. */

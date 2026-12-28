@@ -345,6 +345,30 @@ describe("remembering voices in the meetings", () => {
     expect(store.rememberedVoices()).toEqual([{ id: ada, name: "Ada", meetings: 1 }]);
   });
 
+  it("tells namesakes apart in the list, as the meeting page does", () => {
+    const noa = (role: string) =>
+      db.saveMember({
+        name: "Noa",
+        role,
+        focus: 100,
+        jiraAccountId: null,
+        githubLogin: null,
+        active: true,
+        groupName: "",
+      });
+    const dev = noa("Developer");
+    const qa = noa("QA");
+    const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
+    const [a, b] = voicesOf(id);
+    store.nameVoice(a!.id, { member: member(dev) });
+    store.nameVoice(b!.id, { member: member(qa) });
+    expect(remembered(dev)?.name).toBe("Noa (Developer)");
+    expect(remembered(qa)?.name).toBe("Noa (QA)");
+    // The suffix counts every member, so it stays when the other namesake is forgotten.
+    store.forgetVoice(dev);
+    expect(store.rememberedVoices()).toEqual([{ id: qa, name: "Noa (QA)", meetings: 1 }]);
+  });
+
   it("changes nothing for a transcript without prints, and keeps a name when written again", () => {
     const plain = meeting({
       voices: ["Speaker 1", "Speaker 2"],
