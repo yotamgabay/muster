@@ -677,6 +677,7 @@ describe("Reviews page", () => {
     });
     const html = await page();
     const section = html.split("<section").find((s) => s.includes("First review")) ?? "";
+    expect(section).toMatch(/>1 PRs?</);
     expect(section).not.toMatch(/text-4xl[^>]*>–</);
     expect(section).not.toContain("No review data");
   });
