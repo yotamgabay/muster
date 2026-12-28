@@ -26,7 +26,8 @@ const TAIL = Math.round(0.8 * RATE);
 const REPORT_EVERY = 30_000;
 
 export type Piece = { start: number; end: number; text: string };
-export type Out = { passage: string } | { mb: number; cpu: number } | { stage: string; share: number } | { error: string };
+export type Out =
+  { passage: string } | { mb: number; cpu: number } | { stage: string; share: number } | { error: string };
 
 /**
  * Joins pieces of speech into passages. A piece that comes after a gap of GAP seconds, or that would make the passage

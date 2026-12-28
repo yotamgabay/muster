@@ -25,7 +25,11 @@ beforeEach(() => mocks.spawn.mockReset());
 /** Calls POST or DELETE on /api/listen. The Origin is this computer's unless `origin` says otherwise; `null` sends none. */
 async function call(
   method: "POST" | "DELETE",
-  { origin = ORIGIN, query = "", body = new Uint8Array(3_200) }: { origin?: string | null; query?: string; body?: Uint8Array<ArrayBuffer> } = {},
+  {
+    origin = ORIGIN,
+    query = "",
+    body = new Uint8Array(3_200),
+  }: { origin?: string | null; query?: string; body?: Uint8Array<ArrayBuffer> } = {},
 ) {
   const headers = new Headers({ host: "localhost:4747" });
   if (origin !== null) headers.set("origin", origin);

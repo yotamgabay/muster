@@ -8,7 +8,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { MICROPHONE_DENIED, NO_MICROPHONE, useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
-import { type Gate, mayListen, supported as browserSupports } from "@/lib/knowledge/gate";
+import { supported as browserSupports, type Gate, mayListen } from "@/lib/knowledge/gate";
 import { join } from "@/lib/talk";
 
 type Report = { mb: number; cpu: number; share: number; error: string };

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { PageHead } from "@/components/ui";
 import { ListenSwitch } from "@/components/listening";
+import { PageHead } from "@/components/ui";
 import { getMode } from "@/lib/db";
 import { listNotes } from "@/lib/knowledge/store";
 import { Notes } from "./notes";
@@ -25,7 +25,11 @@ function Mark() {
   return (
     <div className="grid place-items-center rounded-[10px] border border-dashed border-line py-10 text-dim">
       <svg aria-hidden viewBox="0 0 24 24" className="size-8 fill-none stroke-current stroke-2">
-        <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4zM5 17a3 3 0 0 1 3-3h11" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4zM5 17a3 3 0 0 1 3-3h11"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     </div>
   );

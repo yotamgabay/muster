@@ -20,7 +20,11 @@ export function Notes({ notes }: { notes: Note[] }) {
     return (
       <div className="grid place-items-center rounded-[10px] border border-dashed border-line py-10 text-dim">
         <svg aria-hidden viewBox="0 0 24 24" className="size-8 fill-none stroke-current stroke-2">
-          <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4zM5 17a3 3 0 0 1 3-3h11" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4zM5 17a3 3 0 0 1 3-3h11"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       </div>
     );
@@ -63,7 +67,11 @@ export function Notes({ notes }: { notes: Note[] }) {
       {!shown.length && <p className="text-sm text-dim">Nothing matches.</p>}
       <Dialog open={!!asking} onClose={() => setAsking(null)} title="Delete this note?" variant="center">
         <div className="flex justify-end gap-2">
-          <button type="button" className="h-9 rounded-md border border-line px-4 text-sm" onClick={() => setAsking(null)}>
+          <button
+            type="button"
+            className="h-9 rounded-md border border-line px-4 text-sm"
+            onClick={() => setAsking(null)}
+          >
             Keep
           </button>
           <button

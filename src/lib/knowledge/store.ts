@@ -1,6 +1,7 @@
 /** Kept passages of listening, in SQLite. Live data only: sample data never listens, so it never has notes. */
-import { allIn, db, tx } from "../db";
+
 import { toDay } from "../dates";
+import { allIn, db, tx } from "../db";
 import { RECORDED } from "../meetings/recording";
 
 export type Note = { id: number; day: string; at: number; topic: string; text: string };

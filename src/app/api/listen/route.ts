@@ -1,7 +1,7 @@
 import { getMode } from "@/lib/db";
+import { feed, forget, stop } from "@/lib/knowledge/listener";
 import { busy } from "@/lib/meetings/recording";
 import { talking } from "@/lib/meetings/talk";
-import { feed, forget, stop } from "@/lib/knowledge/listener";
 
 export const dynamic = "force-dynamic";
 

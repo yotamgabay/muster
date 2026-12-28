@@ -56,9 +56,14 @@ describe("mayListen", () => {
 });
 
 describe("judge", () => {
-  const terms = termsFrom([{ id: 1, heard: "jiro", word: "Jira" }, { id: 2, heard: "", word: "צוות" }], ["OPS"], [
-    "acme/billing",
-  ]);
+  const terms = termsFrom(
+    [
+      { id: 1, heard: "jiro", word: "Jira" },
+      { id: 2, heard: "", word: "צוות" },
+    ],
+    ["OPS"],
+    ["acme/billing"],
+  );
 
   it("keeps a passage that names a term and says why", () => {
     expect(judge("We decided to move billing to Friday because the release is Friday", terms)).toEqual({

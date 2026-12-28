@@ -42,8 +42,7 @@ const TICKET = /(?<![A-Za-z0-9])[A-Z]+-\d+(?![A-Za-z0-9])/g;
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A whole word, not glued to letters or digits; a Hebrew prefix (ה ב ל מ ו ש כ) may come before it. */
-const whole = (s: string) =>
-  new RegExp(`(?<![\\p{L}\\p{N}_])[הבלמושכ]{0,3}${escapeRe(s)}(?![\\p{L}\\p{N}_])`, "iu");
+const whole = (s: string) => new RegExp(`(?<![\\p{L}\\p{N}_])[הבלמושכ]{0,3}${escapeRe(s)}(?![\\p{L}\\p{N}_])`, "iu");
 const SENSITIVE_RES = SENSITIVE.map(whole);
 
 /** Terms from the team's words (what is heard -> the right word), Jira project keys and GitHub repo names. */

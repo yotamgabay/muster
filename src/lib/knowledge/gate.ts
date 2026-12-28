@@ -20,16 +20,7 @@ export type Gate = {
 };
 
 export function mayListen(g: Gate): boolean {
-  return (
-    g.on &&
-    !g.paused &&
-    g.charging &&
-    !g.idle &&
-    g.screen === "unlocked" &&
-    !g.recording &&
-    g.overlay &&
-    !g.demo
-  );
+  return g.on && !g.paused && g.charging && !g.idle && g.screen === "unlocked" && !g.recording && g.overlay && !g.demo;
 }
 
 /** The browser features listening needs. Without all three, the switch is disabled. */
