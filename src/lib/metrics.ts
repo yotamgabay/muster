@@ -483,6 +483,8 @@ export function memberStats(
   const oldest = addDays(todayDay, 1 - jiraDays(s.settings));
   const byPull = new Map(activity.map((a) => [a.pullId, a]));
   const sz = sizing(s);
+  // Sample data and syncs older than githubSyncedDays have pull requests but no synced days.
+  const githubRead = s.settings.githubSyncedDays !== undefined || s.pulls.length > 0;
 
   return activeMembers(s).map((m) => {
     const mine = finished.filter((f) => f.memberId === m.id);
@@ -512,7 +514,7 @@ export function memberStats(
           return firstAt ? workingDaysBetween(s, m.id, from, firstAt) : null;
         }),
       ),
-      mergedPulls: m.githubLogin ? pulls.length : null,
+      mergedPulls: m.githubLogin && githubRead ? pulls.length : null,
       readPulls: pulls.filter((p) => byPull.has(p.id)).length,
       medianPullSize: dist(pulls.map((p) => p.additions + p.deletions)).median,
       availableDays,
