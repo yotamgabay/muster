@@ -5,6 +5,18 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+// A static render cannot click Delete, so TeamList's second empty state, `deleting`, is set from here.
+const pick = vi.hoisted(() => ({ deleting: null as number | null, nulls: 0 }));
+vi.mock("react", async (original) => {
+  const react = await original<typeof import("react")>();
+  return {
+    ...react,
+    useState: (init: unknown) => {
+      if (pick.deleting !== null && init === null && ++pick.nulls === 2) return [pick.deleting, () => {}];
+      return react.useState(init);
+    },
+  };
+});
 vi.mock("next/navigation", () => ({
   notFound: () => {},
   redirect: () => {},
@@ -23,6 +35,7 @@ let db: typeof import("@/lib/db");
 let FlowPage: typeof import("@/app/flow/page").default;
 let TeamPage: typeof import("@/app/team/page").default;
 let MemberForm: typeof import("@/app/team/manage/team-list").MemberForm;
+let TeamList: typeof import("@/app/team/manage/team-list").TeamList;
 
 /** Wednesday 7 January 2026, mid-morning: a working day. */
 const NOW = new Date(2026, 0, 7, 10);
@@ -32,7 +45,7 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   FlowPage = (await import("@/app/flow/page")).default;
   TeamPage = (await import("@/app/team/page")).default;
-  MemberForm = (await import("@/app/team/manage/team-list")).MemberForm;
+  ({ MemberForm, TeamList } = await import("@/app/team/manage/team-list"));
   db.setMode("live");
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
@@ -106,10 +119,18 @@ describe("namesakes on the Team page", () => {
     expect(qa).not.toContain("Dana (Dev)");
   });
 
-  it("gives each row in Manage team its label, while the edit form keeps the stored name", () => {
-    const html = renderToStaticMarkup(TeamPage()).replace(/<!-- -->/g, "");
-    expect(html).toContain("Dana (Dev)");
-    expect(html).toContain("Dana (QA)");
+  it("gives each row in Manage team and its delete question the label, while the edit form keeps the stored name", () => {
+    // Rendered alone: on the whole page the table's rows would already hold both labels.
+    const members = db.listMembers();
+    pick.deleting = members.find((m) => m.role === "QA")?.id ?? null;
+    pick.nulls = 0;
+    const list = renderToStaticMarkup(createElement(TeamList, { members, directory: [], mode: "live" }));
+    pick.deleting = null;
+    expect(list).toContain(">Dana (Dev)</a>");
+    expect(list).toContain(">Dana (QA)</a>");
+    expect(list).not.toContain(">Dana<");
+    expect(list).toContain('aria-label="Delete Dana (QA)"');
+    expect(list).toContain("Delete Dana (QA)?");
     const form = renderToStaticMarkup(
       createElement(MemberForm, {
         member: {
