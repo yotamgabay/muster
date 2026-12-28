@@ -146,7 +146,10 @@ export function planSprint(
   // Summed unrounded, then rounded once: rounding each person first drifts by up to half a unit per person.
   const teamTotal = (k: "low" | "likely" | "high") => Math.round(planned.reduce((n, p) => n + p.exact[k], 0));
   // Held by someone outside the active team: part of the load, named apart from unassigned work.
-  const unlinked = sumPoints(team.open.filter((i) => !!i.assigneeId && !accounts.has(i.assigneeId)), team.sz);
+  const unlinked = sumPoints(
+    team.open.filter((i) => !!i.assigneeId && !accounts.has(i.assigneeId)),
+    team.sz,
+  );
   const plan: Plan = {
     start,
     end,
@@ -155,7 +158,12 @@ export function planSprint(
     likely: teamTotal("likely"),
     high: teamTotal("high"),
     assigned: round1(total("assigned") + unlinked),
-    unassigned: round1(sumPoints(team.open.filter((i) => !i.assigneeId), team.sz)),
+    unassigned: round1(
+      sumPoints(
+        team.open.filter((i) => !i.assigneeId),
+        team.sz,
+      ),
+    ),
     others: round1(unlinked),
   };
 
