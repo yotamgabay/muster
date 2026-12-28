@@ -324,6 +324,60 @@ describe("a suggested namesake in Who said this", () => {
     store.deleteMeeting(id);
     db.deleteMember(dana);
   });
+
+  it("marks each line of a suggested voice, and shows its name again after a confirmed one", async () => {
+    const dana = db.saveMember({
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
+      {
+        voices: ["Speaker 1", "Speaker 2"],
+        lines: [
+          { voice: 0, at: 0, text: "Ship the build on Friday." },
+          { voice: 1, at: 5, text: "Agreed." },
+          { voice: 1, at: 8, text: "I will test it." },
+        ],
+        seconds: 10,
+      },
+    );
+    const [voice1, voice2] = store.listVoices(id);
+    const member = db.listMembers().find((m) => m.id === dana)!;
+    store.nameVoice(voice1!.id, { member });
+    store.nameVoice(voice2!.id, { member });
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice2!.id);
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    const transcript = elements(tabs.find((t) => t.id === "transcript")!.content).find(
+      (el) => typeof el.type === "function" && el.type.name === "TranscriptLines",
+    )!;
+    const [, confirmed, suggested, continued] = renderToStaticMarkup(transcript).split("<li");
+    expect(confirmed).not.toContain("not checked");
+    expect(suggested).toContain("not checked");
+    expect(suggested).toContain('data-who="Dana"');
+    expect(suggested).toContain('aria-label="Dana, not checked: Change who said line 2"');
+    // Its name follows a confirmed "Dana", so it is shown and not hidden as a continued line.
+    expect(suggested).toContain("mt-2");
+    expect(suggested).not.toContain("md:opacity-0");
+    // A continued line hides its name, and its mark leaves the layout until Find shows it.
+    expect(continued).toContain("md:opacity-0");
+    expect(continued).toContain("not checked");
+    expect(continued).toContain("hidden group-data-found/lines:block");
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+  });
 });
 
 describe("a list the summary could not write", () => {
