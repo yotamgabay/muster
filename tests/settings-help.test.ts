@@ -160,6 +160,17 @@ describe("Settings page source", () => {
     expect(page).not.toMatch(/note="Kept on this computer/);
   });
 
+  it("shows a short line when prints exist but no team member is named", () => {
+    const page = read("../src/app/settings/page.tsx");
+    expect(page).toContain('"No team member voices yet"');
+    expect(page).toContain('"No voices are remembered yet."');
+    expect(page).not.toContain("Voice prints from your meetings are kept");
+    expect(page).not.toContain("No team member's voice is remembered yet");
+    expect(page).toMatch(
+      /voices with no\s+name,\s+which\s+otherwise\s+stay\s+until\s+their\s+meeting\s+is\s+deleted\.\s*<\/Info>/,
+    );
+  });
+
   it("shows the sample team's connections panel as a title and a button, with no note", () => {
     const page = read("../src/app/settings/page.tsx");
     expect(page).not.toContain("Switch to your own data to connect them");

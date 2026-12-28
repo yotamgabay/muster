@@ -187,7 +187,7 @@ function RememberedVoices({ mode }: { mode: Mode }) {
         <Info label="About remembered voices">
           Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and
           remembers the person when you name it as a team member. Delete all also deletes the prints of voices with no
-          name.
+          name, which otherwise stay until their meeting is deleted.
         </Info>
       }
     >
@@ -210,11 +210,7 @@ function RememberedVoices({ mode }: { mode: Mode }) {
           ))}
         </ul>
       ) : (
-        <p className="text-dim">
-          {stored
-            ? "No team member's voice is remembered yet. Voice prints from your meetings are kept until you name the voices or delete them."
-            : "No voices are remembered yet."}
-        </p>
+        <p className="text-dim">{stored ? "No team member voices yet" : "No voices are remembered yet."}</p>
       )}
       {stored && (
         <div className="mt-4">
