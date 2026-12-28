@@ -85,9 +85,15 @@ beforeAll(async () => {
     sprintId: null,
     url: "",
   });
+  // Each ticket gets a dev and a review stretch, so both bar segments draw and carry a title.
+  const moves = (issueKey: string) => [
+    { issueKey, at: new Date(2026, 0, 5, 10).toISOString(), from: "To Do", to: "In Progress" },
+    { issueKey, at: new Date(2026, 0, 5, 15).toISOString(), from: "In Progress", to: "In Review" },
+    { issueKey, at: new Date(2026, 0, 6, 10).toISOString(), from: "In Review", to: "Done" },
+  ];
   db.saveJira({
     issues: [done("DEV-1", "j1"), done("QA-1", "j2")],
-    transitions: [],
+    transitions: [...moves("DEV-1"), ...moves("QA-1")],
     sprints: [],
     users: [],
     historyDays: 90,
@@ -104,8 +110,11 @@ describe("namesakes on the Flow page", () => {
     expect(html).toContain("Dana (Dev)");
     expect(html).toContain("Dana (QA)");
     expect(html).not.toContain(">Dana<");
-    expect(html).not.toContain("Dana dev:");
-    expect(html).not.toContain("Dana review:");
+    for (const who of ["Dana (Dev)", "Dana (QA)"]) {
+      expect(html).toContain(`title="${who} dev: `);
+      expect(html).toContain(`title="${who} review: `);
+      expect(html).toContain(`aria-label="${who}: median dev `);
+    }
   });
 });
 
