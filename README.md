@@ -111,6 +111,7 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 | Creating Jira tasks | Only the drafts you press Create on go to Jira. |
 | A sentence Ask Shlomi's plain rules miss | Only that sentence, today's date and your team's names go to the LiteLLM server you connected, and only when you ask. Recordings are not sent. |
 | Talking to Shlomi (hold the microphone button) | Transcribed on your computer with the meeting transcript's model, made for Hebrew with English terms. The sound is never saved, and the words only go into the box. |
+| Listening (Knowledge page, off until you turn it on) | Heard on your computer only while charging, unlocked and not idle, with a floating window showing it. No sound is kept. Only passages naming your team's words, projects, repos or tickets, and saying why or what was decided, are kept as text on the Knowledge page. Nothing is sent anywhere. |
 
 To keep the text on your computer too, install [Ollama](https://ollama.com/download) and run `ollama pull gemma3:4b`. Its models then show up in the same list.
 

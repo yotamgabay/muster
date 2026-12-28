@@ -514,6 +514,26 @@ export async function during<T>(work: Promise<T>, tick?: Tick): Promise<T> {
   return work;
 }
 
+/** The streaming recogniser: follows the words as they come, for the live captions and for listening. */
+export function liveConfig(m: Partial<Models>) {
+  return {
+    featConfig: { sampleRate: RATE, featureDim: 80 },
+    modelConfig: {
+      transducer: { encoder: m.encoder, decoder: m.decoder, joiner: m.joiner },
+      tokens: m.tokens,
+      modelType: "zipformer2",
+      // A second thread adds next to nothing here, while a second process nearly doubles the pace.
+      numThreads: 1,
+      provider: "cpu",
+    },
+    decodingMethod: "greedy_search",
+    enableEndpoint: true,
+    rule1MinTrailingSilence: 2.4,
+    rule2MinTrailingSilence: 1,
+    rule3MinUtteranceLength: 60,
+  };
+}
+
 export function wordsConfig(m: Partial<Models>, live: boolean, model: WordsModel) {
   // While the meeting goes on, the laptop is also recording and doing other work.
   const numThreads = live ? 2 : 4;
@@ -550,27 +570,7 @@ async function hear(
   choice: WordsModel,
 ) {
   // While the meeting goes on, the live words are shown from the start, and the transcript waits for its model.
-  const tick = live
-    ? captions(
-        new sherpa.OnlineRecognizer({
-          featConfig: { sampleRate: RATE, featureDim: 80 },
-          modelConfig: {
-            transducer: { encoder: m.encoder, decoder: m.decoder, joiner: m.joiner },
-            tokens: m.tokens,
-            modelType: "zipformer2",
-            // A second thread adds next to nothing here, while a second process nearly doubles the pace.
-            numThreads: 1,
-            provider: "cpu",
-          },
-          decodingMethod: "greedy_search",
-          enableEndpoint: true,
-          rule1MinTrailingSilence: 2.4,
-          rule2MinTrailingSilence: 1,
-          rule3MinUtteranceLength: 60,
-        }),
-        file,
-      )
-    : undefined;
+  const tick = live ? captions(new sherpa.OnlineRecognizer(liveConfig(m)), file) : undefined;
   while (WORDS[choice].some((n) => !existsSync(m[n]))) {
     await tick?.();
     await setTimeout(700);

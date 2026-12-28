@@ -7,6 +7,7 @@ const LINKS: readonly [string, string][] = [
   ["/presence", "Presence"],
   ["/reviews", "Reviews"],
   ["/meetings", "Meetings"],
+  ["/knowledge", "Knowledge"],
   ["/team", "Team"],
 ];
 // The gear: a 24 x 24 grid with a 2-unit stroke.

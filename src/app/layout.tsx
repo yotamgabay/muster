@@ -8,6 +8,7 @@ import { MonkeyProvider } from "@/components/monkey";
 import { Nav, SettingsLink } from "@/components/nav";
 import { Palette } from "@/components/palette";
 import { SampleLinkDialog } from "@/components/sample-link";
+import { Listening } from "@/components/listening";
 import { ShellProvider } from "@/components/shell-context";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { UpdateNotice } from "@/components/update";
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <Nav />
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 sm:gap-x-3">
                   <RecorderBadge />
+                  <Listening demo={getMode() === "demo"} />
                   <UpdateNotice />
                   <Palette members={members} meetings={palette} tickets={tickets} />
                   <SettingsLink />

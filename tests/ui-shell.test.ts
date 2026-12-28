@@ -227,19 +227,20 @@ describe("Nav", () => {
       .filter((l) => l.includes("aria-current="))
       .map((l) => l.match(/href="([^"]+)"/)?.[1]);
 
-  it("renders five plain tabs in order, with no icons and no sub-item", () => {
+  it("renders six plain tabs in order, with no icons and no sub-item", () => {
     nav.path = "/";
     const html = renderToStaticMarkup(createElement(Nav));
-    expect(links(html)).toHaveLength(5);
+    expect(links(html)).toHaveLength(6);
     expect(html).not.toContain("<svg");
     expect(html).not.toContain("Delivery times");
     expect(html).not.toContain("max-lg:hidden");
-    expect(hrefs(html)).toEqual(["/", "/presence", "/reviews", "/meetings", "/team"]);
+    expect(hrefs(html)).toEqual(["/", "/presence", "/reviews", "/meetings", "/knowledge", "/team"]);
     expect([...html.matchAll(/>([A-Za-z ]+)<\/a>/g)].map((m) => m[1])).toEqual([
       "Today",
       "Presence",
       "Reviews",
       "Meetings",
+      "Knowledge",
       "Team",
     ]);
   });
