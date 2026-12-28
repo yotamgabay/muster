@@ -391,7 +391,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
       <div className="grid gap-4 xl:grid-cols-2">
         {!hasWork ? (
           <Empty title="No Jira data synced yet">
-            <TextLink href="/settings">Connect Jira in Settings</TextLink> to see their work.
+            <TextLink href="/settings">Connect Jira in Settings</TextLink>
           </Empty>
         ) : (
           <div className="grid content-start gap-4">
@@ -527,7 +527,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
           </Empty>
         ) : !reviewMine ? (
           <Empty title="No GitHub account linked">
-            <TextLink href="/team/manage">Link their GitHub login</TextLink> to see their reviews.
+            <TextLink href="/team/manage">Link their GitHub login</TextLink>
           </Empty>
         ) : (
           <ReviewPanel

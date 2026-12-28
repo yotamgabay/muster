@@ -46,8 +46,10 @@ export default function TodayPage() {
       <>
         <PageHead title="Welcome to Troop" />
         <Empty title="Start with the people you lead">
-          <TextLink href="/settings">Connect Jira</TextLink> to pull them in, or{" "}
-          <TextLink href="/team/manage">add them by hand</TextLink>.
+          <div className="flex flex-wrap justify-center gap-4">
+            <TextLink href="/settings">Connect Jira</TextLink>
+            <TextLink href="/team/manage">Add people by hand</TextLink>
+          </div>
         </Empty>
       </>
     );
@@ -153,8 +155,8 @@ export default function TodayPage() {
               <TextLink href="/planner">Plan the next one</TextLink>
             </Panel>
           ) : (
-            <Panel title="Connect Jira to see your sprint" note="Presence works without it.">
-              <TextLink href="/settings">Open Settings</TextLink>
+            <Panel title="No Jira data synced yet">
+              <TextLink href="/settings">Connect Jira in Settings</TextLink>
             </Panel>
           )}
           <AwayCard

@@ -28,12 +28,12 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         <TeamTabs current="delivery" />
         {!members.length ? (
           <Empty title="No one on the team yet">
-            <TextLink href="/team/manage">Add your people</TextLink> first.
+            <TextLink href="/team/manage">Add your people</TextLink>
           </Empty>
         ) : (
           <>
             <Empty title="No Jira data synced yet">
-              <TextLink href="/settings">Connect Jira in Settings</TextLink> and sync to see how long work takes.
+              <TextLink href="/settings">Connect Jira in Settings</TextLink>
             </Empty>
             <p className="mt-4">{reviewsLink}</p>
           </>
