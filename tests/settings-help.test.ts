@@ -160,3 +160,39 @@ describe("Settings page source", () => {
     expect(page).not.toMatch(/note="Kept on this computer/);
   });
 });
+
+describe("Estimate field with no fields listed", () => {
+  it("shows a Sync Jira button, not a sentence, when Jira is connected", () => {
+    const html = renderToStaticMarkup(
+      createElement(EstimateFieldForm, { options: [], value: "", connected: true, action: vi.fn() }),
+    );
+    expect(html).toMatch(/<button[^>]*>Sync Jira<\/button>/);
+    expect(html).not.toContain("<input");
+    expect(html).not.toContain("<p");
+  });
+
+  it("shows the field greyed out, with Save disabled, when Jira is not connected", () => {
+    const html = renderToStaticMarkup(
+      createElement(EstimateFieldForm, { options: [], value: "", connected: false, action: vi.fn() }),
+    );
+    expect(html).toMatch(/<input[^>]*id="estimate-field"[^>]*disabled=""[^>]*>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Save<\/button>/);
+    expect(html).not.toContain("Sync Jira");
+    expect(html).not.toContain("<p");
+  });
+
+  it("keeps the field and Save enabled when fields are listed", () => {
+    for (const connected of [true, false]) {
+      const html = renderToStaticMarkup(
+        createElement(EstimateFieldForm, { options: ["Story"], value: "", connected, action: vi.fn() }),
+      );
+      expect(html).not.toMatch(/<input[^>]*disabled=""/);
+      expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Save<\/button>/);
+      expect(html).not.toContain("Sync Jira");
+    }
+  });
+
+  it("does not show the old sentence in the settings page", () => {
+    expect(read("../src/app/settings/page.tsx")).not.toContain("Sync Jira to list its fields");
+  });
+});

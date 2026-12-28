@@ -342,16 +342,12 @@ function EstimateField({ settings: s, issues, mode }: { settings: Settings; issu
   const picked = s.estimateField ?? null;
   return (
     <Section title="Estimate field" value={picked?.name ?? "none"}>
-      {fields.length ? (
-        <EstimateFieldForm
-          options={fields.map((f) => f.label)}
-          value={fields.find((f) => f.id === picked?.id)?.label ?? ""}
-          connected={connectedSources().includes("jira")}
-          action={saveEstimateField.bind(null, mode)}
-        />
-      ) : (
-        <p className="text-dim">Sync Jira to list its fields</p>
-      )}
+      <EstimateFieldForm
+        options={fields.map((f) => f.label)}
+        value={fields.find((f) => f.id === picked?.id)?.label ?? ""}
+        connected={connectedSources().includes("jira")}
+        action={saveEstimateField.bind(null, mode)}
+      />
       {picked && s.estimateReadId === picked.id && <ReadSummary issues={issues} />}
     </Section>
   );
