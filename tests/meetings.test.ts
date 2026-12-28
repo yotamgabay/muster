@@ -557,6 +557,20 @@ describe("warning before a task's owner is lost", () => {
     store.deleteMeeting(id);
     db.deleteMember(noor.id);
   });
+  it("marks a task's suggested name as not checked in the open list, until the lead confirms", () => {
+    const id = meeting();
+    const noor = member("Noor");
+    store.addPoint(id, "todo", "Check names", voice(id, "S2").id);
+    db.db("live")
+      .prepare("UPDATE voice SET memberId=?, name=?, suggested=1 WHERE id=?")
+      .run(noor.id, "Noor", voice(id, "S2").id);
+    const who = () => store.openTodos().find((p) => p.meetingId === id && p.text === "Check names")?.who;
+    expect(who()).toBe("Noor, not checked");
+    store.confirmVoice(voice(id, "S2").id);
+    expect(who()).toBe("Noor");
+    store.deleteMeeting(id);
+    db.deleteMember(noor.id);
+  });
 });
 
 describe("people of a meeting", () => {

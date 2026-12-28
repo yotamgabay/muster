@@ -476,6 +476,41 @@ describe("answer: meetings and tasks", () => {
     expect(keysOf(r.items)).toEqual([1, 3, 4]);
     expect(r.notes.map((n) => n.code)).not.toContain("currentOnly");
   });
+
+  it("gives a task on a suggested name to nobody, and marks the name as not checked", () => {
+    const suggestedVoice: Voice = {
+      id: 3,
+      meetingId: 1,
+      label: "Speaker 3",
+      memberId: 2,
+      name: "Ben",
+      suggested: true,
+    };
+    const sg = data({
+      snapshot: snap(),
+      meetings,
+      voices: [...voices, suggestedVoice],
+      points: [...points, point(6, { voiceId: 3 })],
+    });
+    const period = { start: "2026-01-05", end: "2026-01-16" };
+    const all = answer(query({ what: "tasks", period }), sg, NOW);
+    expect(all.items.map((i) => (i.kind === "task" ? [i.pointId, i.memberId, i.who] : null))).toContainEqual([
+      6,
+      null,
+      "Ben, not checked",
+    ]);
+    const ben = answer(query({ what: "tasks", who: [2], period }), sg, NOW);
+    expect(keysOf(ben.items)).toEqual([2]);
+    expect(ben.groups.find((g) => g.memberId === 2)?.counts?.inProgress).toBe(0);
+    expect(all.groups.find((g) => g.memberId === null)?.counts?.inProgress).toBe(3);
+    const onlySuggested = data({
+      snapshot: snap(),
+      meetings,
+      voices: [suggestedVoice],
+      points: [point(6, { voiceId: 3 })],
+    });
+    expect(answer(query({ what: "meetings", who: [2], period }), onlySuggested, NOW).items).toEqual([]);
+  });
 });
 
 describe("answer with no data", () => {
