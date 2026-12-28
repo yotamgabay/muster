@@ -7,7 +7,7 @@ export type TeamWord = { id: number; heard: string; word: string };
 export type Pair = { heard: string; word: string };
 export type Token = { text: string; word: boolean; marked: boolean };
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // A whole word: not glued to letters, digits or a Hebrew prefix, and not part of a longer term such as "my-jira" or "jira.io".
 const BEFORE = `(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\p{L}['’׳״"])(?<![A-Za-z0-9][.-])`;
 const AFTER = `(?![\\p{L}\\p{M}\\p{N}_])(?!['’](?!s(?!\\p{L}))\\p{L})(?![׳״"]\\p{L})(?![.-][A-Za-z0-9])`;
@@ -21,7 +21,7 @@ export function replaceWords(text: string, pairs: Pair[]): string {
     if (heard && !map.has(norm(heard))) map.set(norm(heard), p.word);
   }
   if (!map.size) return text;
-  const alts = [...map.keys()].sort((a, b) => b.length - a.length).map((h) => h.split(" ").map(escape).join("\\s+"));
+  const alts = [...map.keys()].sort((a, b) => b.length - a.length).map((h) => h.split(" ").map(escapeRe).join("\\s+"));
   const re = new RegExp(`${BEFORE}(?:${alts.join("|")})${AFTER}`, "giu");
   return text.replace(re, (m) => map.get(norm(m)) ?? m);
 }

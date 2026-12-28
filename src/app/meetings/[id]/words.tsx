@@ -127,7 +127,6 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
           <label className="grid gap-1 text-sm">
             Correct
             <input
-              // biome-ignore lint/a11y/noAutofocus: the dialog opens to type the correct word
               autoFocus
               value={word}
               maxLength={60}
