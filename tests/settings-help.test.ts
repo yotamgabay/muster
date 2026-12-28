@@ -31,12 +31,15 @@ const GITHUB = { host: "github.com", auth: "cli" as const, repos: [], saved: fal
 describe("Field with an info mark", () => {
   it("puts the mark beside the label and no paragraph after the control", () => {
     const html = renderToStaticMarkup(
-      createElement(Field, {
-        label: "Thing",
-        htmlFor: "thing",
-        info: createElement(Info, { label: "About thing" }, "Some help"),
-        children: createElement("input", { id: "thing" }),
-      }),
+      createElement(
+        Field,
+        {
+          label: "Thing",
+          htmlFor: "thing",
+          info: createElement(Info, { label: "About thing" }, "Some help"),
+        },
+        createElement("input", { id: "thing" }),
+      ),
     );
     expect(html).toMatch(/<div class="mb-1 flex items-center gap-2"><label[^>]*>Thing<\/label><button/);
     expect(html).toMatch(/<\/span><\/div><input[^>]*id="thing"/);
@@ -46,7 +49,7 @@ describe("Field with an info mark", () => {
 
   it("keeps the plain label when there is no mark", () => {
     const html = renderToStaticMarkup(
-      createElement(Field, { label: "Thing", htmlFor: "thing", children: createElement("input", { id: "thing" }) }),
+      createElement(Field, { label: "Thing", htmlFor: "thing" }, createElement("input", { id: "thing" })),
     );
     expect(html).toMatch(/^<div class="min-w-0"><label[^>]*>Thing<\/label><input/);
     expect(html).not.toContain("<p");
