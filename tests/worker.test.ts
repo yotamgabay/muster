@@ -360,16 +360,22 @@ describe("voices while the meeting goes on", () => {
             clearInterval(filling);
             writeFileSync(doneFile(live), "0");
           }
-        }, 5);
+        }, 100);
         const heard: Sent[] = [];
+        let block0Done: boolean | undefined;
         try {
           await hearVoices(live, 0, 1, true, extractor(), speechLike(), async (n) => {
-            if ("found" in n) heard.push(n);
+            if ("found" in n) {
+              heard.push(n);
+              if (n.block === 0) block0Done = existsSync(doneFile(live));
+            }
           });
         } finally {
           clearInterval(filling);
         }
         expect(heard).toEqual(after);
+        // Block 0 was worked out while the meeting was still being recorded.
+        if (seconds === 601) expect(block0Done).toBe(false);
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
