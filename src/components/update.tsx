@@ -68,7 +68,7 @@ function progressOf(p: Progress | undefined): { share: number; label: string } {
 }
 
 type Phase = "idle" | "working" | "restarting" | "late";
-type Ctl = { start: () => Promise<void>; resume: () => Promise<void>; stop: () => void };
+type Ctl = { start: () => Promise<void>; resume: (onlyRunning: boolean) => Promise<void>; stop: () => void };
 
 /**
  * The update's steps as plain functions, so the timers live outside the drawing. It polls Troop once a second while
@@ -151,14 +151,17 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
     else setPhase("idle");
   }
 
-  /** On mount: a running update is followed, and a failure or message from the last try is shown. */
-  async function resume() {
+  /**
+   * On mount: a running update is followed, and a failure or message from the last try is shown too, unless
+   * `onlyRunning` (the top bar), which would otherwise cover every page with the old failure.
+   */
+  async function resume(onlyRunning: boolean) {
     const s = await readStatus();
     if (s === null) return;
     if (s.running) {
       show(s);
       watch();
-    } else if (s.failure || s.message) {
+    } else if (!onlyRunning && (s.failure || s.message)) {
       show(s);
     }
   }
@@ -197,6 +200,15 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
   return { start, resume, stop };
 }
 
+/** The × on the top bar's notes: hides the note here until the next try. */
+function Close({ onClose }: { onClose: () => void }) {
+  return (
+    <button type="button" aria-label="Close" onClick={onClose} className="float-right ml-2 leading-none">
+      ×
+    </button>
+  );
+}
+
 /**
  * Starts the update, then shows each step with its bar until the new version answers and the page reloads. `tone` is
  * the text colour of the notes. `bar` is the top bar's version: the recording hint becomes the button's title, and the
@@ -213,9 +225,16 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
   const c = ctl.current;
 
   useEffect(() => {
-    void c.resume();
+    void c.resume(bar);
     return () => c.stop();
-  }, [c]);
+  }, [c, bar]);
+
+  /** Starts an update, from Update or Try again, with the copy state of the last failure cleared. */
+  function begin(): Promise<void> {
+    setCopied(false);
+    setSelectable(false);
+    return c.start();
+  }
 
   async function copy(details: string) {
     try {
@@ -238,7 +257,7 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
       <Button
         kind="primary"
         disabled={recording || phase !== "idle"}
-        onClick={() => c.start()}
+        onClick={begin}
         className="w-full"
         title={bar && recording ? "Finish the recording first." : undefined}
       >
@@ -257,19 +276,25 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
       {phase === "late" && <p className={note}>Troop is taking long to start. Run the start file again.</p>}
       {phase === "idle" && failure && (
         <div className={note}>
+          {bar && <Close onClose={() => setStatus({ running: false })} />}
           <p className="font-medium">Failed while {VERB[failure.step]}</p>
           <p>{failure.reason}</p>
-          <p>{failure.advice}</p>
+          {failure.advice && <p>{failure.advice}</p>}
           {selectable && <code className="mt-2 block select-all break-all text-xs">{failure.details}</code>}
           <div className="mt-2 flex gap-2">
             <Button onClick={() => copy(failure.details)}>{copied ? "Copied" : "Copy details"}</Button>
-            <Button disabled={recording} onClick={() => c.start()}>
+            <Button disabled={recording} onClick={begin}>
               Try again
             </Button>
           </div>
         </div>
       )}
-      {phase === "idle" && !failure && status.message && <p className={note}>{status.message}</p>}
+      {phase === "idle" && !failure && status.message && (
+        <div className={note}>
+          {bar && <Close onClose={() => setStatus({ running: false })} />}
+          <p>{status.message}</p>
+        </div>
+      )}
     </div>
   );
 }

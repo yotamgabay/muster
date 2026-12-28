@@ -272,6 +272,20 @@ describe("install steps and failures", () => {
     expect(readState(root)).toEqual({ version: 37 });
   });
 
+  it("says the download was cut short when the connection drops after some bytes, every try", async () => {
+    publish(38, archive38);
+    const hits = counted(archivePath, (res) => {
+      res.writeHead(200, { "content-length": archive38.length });
+      res.write(archive38.subarray(0, Math.floor(archive38.length / 2)));
+      setTimeout(() => res.destroy(), 20);
+    });
+    const root = freshRoot();
+    const error = await caught(install(root, readState(root), 38, source, "linux", tiny));
+    expect(explain(error, "download").reason).toBe("The download was cut short.");
+    expect(hits()).toBe(3);
+    expect(readState(root)).toEqual({ version: 37 });
+  });
+
   it("fetches a wrong checksum twice, then fails and leaves current.json alone", async () => {
     publish(38, archive38);
     send(`/downloads/build-38/${ARCHIVE}.sha256`, `${"0".repeat(64)}  ${ARCHIVE}\n`);
@@ -365,13 +379,19 @@ describe("install steps and failures", () => {
       }),
     });
     const proxy = new UpdateError("The download answered 407.", { status: 407 });
+    const blocked = new TypeError("fetch failed", { cause: new Error("Proxy response (403)") });
     const dns = new TypeError("fetch failed", {
       cause: Object.assign(new Error(`getaddrinfo ENOTFOUND ${new URL(source.api).host}`), { code: "ENOTFOUND" }),
+    });
+    const offline = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("connect EHOSTUNREACH"), { code: "EHOSTUNREACH" }),
     });
     const cases = [
       { error: certificate, reason: /certificate/, advice: /certificate store/ },
       { error: proxy, reason: /proxy/, advice: /IT/ },
+      { error: blocked, reason: /^A proxy refused the connection \(403\)\.$/, advice: /IT/ },
       { error: dns, reason: /Could not reach GitHub/, advice: /internet/ },
+      { error: offline, reason: /Could not reach GitHub/, advice: /internet/ },
     ];
     for (const { error, reason, advice } of cases) {
       const found = explain(error, "check", 38);

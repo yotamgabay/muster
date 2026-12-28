@@ -241,9 +241,52 @@ it("a failed update says the step, why and what to do, with Copy details and Try
 
 it("the panel gives the launcher's reason when the new version did not start", async () => {
   fetched.mockImplementationOnce(async () =>
-    Response.json({ ...info, failed: 38, why: "Version 38 stopped right after it started with code 3." }),
+    Response.json({ ...info, failed: 38, why: "It stopped right away (code 3)." }),
   );
   const panel = await openPanel([]);
   expect(text(panel)).toContain("Version 38 did not start");
-  expect(text(panel)).toContain("Version 38 stopped right after it started with code 3.");
+  expect(text(panel)).toContain("It stopped right away (code 3).");
+});
+
+it("the top bar does not keep an old failure on load, and its failure note has a Close button", async () => {
+  const failure = {
+    step: "download",
+    reason: "The download was cut short.",
+    advice: "",
+    details: "step download\nbuild 38",
+  };
+  serveUpdate(
+    { running: false, failure },
+    async () => Response.json({ ok: false, message: "The download was cut short.", failure }),
+  );
+  const noticeSlots: unknown[] = [];
+  render(UpdateNotice, {}, noticeSlots);
+  const noticeStops = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  await settle();
+  const offered = elements(render(UpdateNotice, {}, noticeSlots)).find(
+    (el) => typeof el.type === "function" && "tone" in el.props,
+  )!;
+  const installSlots: unknown[] = [];
+  const install = () =>
+    render(offered.type as (props: Record<string, unknown>) => unknown, offered.props, installSlots);
+  install();
+  // The top bar's own effect follows the update: it is the one queued by the render above.
+  const mounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  try {
+    await settle();
+    // The failure stored by the last try is not shown on every page.
+    expect(text(install())).not.toContain("Failed while");
+
+    // A try that fails shows its note, which can be closed.
+    const update = () => elements(install()).find((el) => el.type === Button)!;
+    (update().props.onClick as () => void)();
+    await settle();
+    expect(text(install())).toContain("Failed while downloading");
+    const close = elements(install()).find((el) => "onClose" in el.props)!;
+    (close.props.onClose as () => void)();
+    expect(text(install())).not.toContain("Failed while");
+  } finally {
+    for (const stop of [...noticeStops, ...mounted]) stop?.();
+    stopTimers(installSlots);
+  }
 });

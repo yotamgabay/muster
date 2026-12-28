@@ -130,10 +130,10 @@ export function failedReason(root: string, build: number): string | undefined {
     };
     if (log.build !== build) return undefined;
     if (log.why === "exited") {
-      const code = typeof log.code === "number" ? ` with code ${log.code}` : "";
-      return `Version ${build} stopped right after it started${code}.`;
+      const code = typeof log.code === "number" ? ` (code ${log.code})` : "";
+      return `It stopped right away${code}.`;
     }
-    if (log.why === "timeout") return `Version ${build} did not answer in time.`;
+    if (log.why === "timeout") return "It did not answer in time.";
   } catch {
     // No log, or not a log this version knows.
   }
@@ -175,7 +175,7 @@ const RENAME_WAITS = [500, 1000, 2000, 4000];
 const STALL_MS = 60_000;
 const LOCKED = ["EPERM", "EACCES", "EBUSY"];
 const RETRY_STATUS = [408, 429, 500, 502, 503, 504];
-const CONNECT = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|UND_ERR_[A-Z_]+)$/;
+const CONNECT = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|UND_ERR_[A-Z_]+)$/;
 const CERTIFICATE = /CERT|SELF_SIGNED|UNABLE_TO_(VERIFY|GET)/;
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -268,46 +268,46 @@ export function explain(e: unknown, step: Step, build?: number): Failure {
   if (info.kind === "rate") {
     const at = info.reset === undefined ? undefined : clock(info.reset);
     reason = at ? `GitHub is limiting requests until ${at}.` : "GitHub is limiting requests for now.";
-    advice = at ? `Wait until ${at}, then try again.` : "Wait a while, then try again.";
-  } else if (status === 407) {
-    reason = "A proxy refused the connection (407).";
+    advice = at ? "" : "Wait a while.";
+  } else if (status === 407 || /Proxy response \(\d{3}\)/.test(messages)) {
+    reason = `A proxy refused the connection (${status}).`;
     advice = "Ask IT, or check the HTTPS_PROXY setting.";
   } else if ((code !== undefined && CERTIFICATE.test(code)) || CERTIFICATE.test(messages)) {
     reason = "A security certificate could not be checked.";
     advice = "A company certificate must be in the system's certificate store. Ask IT.";
-  } else if (code !== undefined && CONNECT.test(code)) {
-    reason = "Could not reach GitHub.";
-    advice = "Check the internet, VPN or proxy connection, then try again.";
-  } else if (isTimeout(e) || info.kind === "timeout") {
-    reason = step === "download" ? "The download stopped responding." : "GitHub did not answer in time.";
-    advice = "Check the connection, then try again.";
   } else if (info.kind === "cut") {
     reason = "The download was cut short.";
-    advice = "Try again. It continues where it stopped.";
+    advice = "";
+  } else if (code !== undefined && CONNECT.test(code)) {
+    reason = "Could not reach GitHub.";
+    advice = "Check the internet, VPN or proxy connection.";
+  } else if (isTimeout(e) || info.kind === "timeout") {
+    reason = step === "download" ? "The download stopped responding." : "GitHub did not answer in time.";
+    advice = "Check the connection.";
   } else if (code === "ENOSPC") {
     reason = "The disk is full.";
-    advice = "Free some disk space, then try again.";
+    advice = "Free some disk space.";
   } else if (code !== undefined && LOCKED.includes(code) && process.platform === "win32") {
     reason = "A file in the Troop folder is locked, often by antivirus.";
-    advice = "Allow the Troop folder in your antivirus, or wait and try again.";
+    advice = "Allow the Troop folder in your antivirus, or wait a moment.";
   } else if (code !== undefined && LOCKED.includes(code)) {
     reason = "The Troop folder cannot be written.";
-    advice = "Check the permissions of the Troop folder, then try again.";
+    advice = "Check the permissions of the Troop folder.";
   } else if (info.kind === "checksum") {
     reason = "The download does not match its checksum.";
-    advice = "Try again.";
+    advice = "";
   } else if (info.kind === "release") {
     reason = "The release file is not a usable Troop build.";
     advice = "Try again later.";
   } else if (info.kind === "tar") {
     reason = "The download could not be unpacked.";
-    advice = "Try again.";
+    advice = "";
   } else if (status !== undefined) {
     reason = `GitHub answered ${status}.`;
     advice = status === 404 ? "The release or its file is not on GitHub yet." : "Try again later.";
   } else {
     reason = "Something unexpected went wrong.";
-    advice = "Try again. If it keeps failing, copy the details.";
+    advice = "If it keeps failing, copy the details.";
   }
   const details = [
     `step ${step}`,
@@ -400,6 +400,9 @@ async function fetchInto(
     }, stallMs);
   };
   kick();
+  // The bytes in the file, and where this try's own bytes start: a connection lost after some arrived is a cut.
+  let received = 0;
+  let start = 0;
   try {
     let have = existsSync(file) ? statSync(file).size : 0;
     const ask = (from: number) =>
@@ -437,7 +440,8 @@ async function fetchInto(
     }
     if (!res.body) throw new UpdateError("The download was empty.", { kind: "cut", transient: true });
 
-    let received = have;
+    received = have;
+    start = have;
     const counter = new Transform({
       transform(chunk: Buffer, _encoding, done) {
         received += chunk.length;
@@ -456,6 +460,10 @@ async function fetchInto(
       throw new UpdateError("The download was cut short.", { kind: "cut", transient: true });
   } catch (e) {
     if (stalled) throw new UpdateError("The download stalled.", { kind: "timeout", transient: true });
+    // The connection dropped after bytes of this try arrived: a cut, not an unreachable GitHub.
+    const code = codeOf(e);
+    if (received > start && code !== undefined && CONNECT.test(code))
+      throw new UpdateError("The download was cut short.", { kind: "cut", transient: true, code });
     throw e;
   } finally {
     clearTimeout(timer);
@@ -534,10 +542,10 @@ export async function install(
   const name = `muster-${platform}-x64.tar.gz`;
   const url = `${source.downloads}/build-${build}/${name}`;
   const tmp = join(root, "tmp");
-  rmSync(tmp, { recursive: true, force: true });
+  onProgress?.({ step: "download" });
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
   mkdirSync(tmp, { recursive: true });
   try {
-    onProgress?.({ step: "download" });
     const expected = (await retry(() => text(`${url}.sha256`), waits)).trim().split(/\s+/)[0] ?? "";
     if (!/^[0-9a-f]{64}$/.test(expected))
       throw new UpdateError("The release has no usable checksum.", { kind: "release" });
