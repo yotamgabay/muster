@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Bar } from "@/app/meetings/bar";
 import { useRecorder } from "@/app/meetings/recorder";
 import type { Result } from "@/app/settings/actions";
 import type { UpdateCheck } from "@/app/settings/check";
+import type { Failure, Progress, Step, UpdateStatus } from "@/lib/update";
 import { Button, Panel } from "./ui";
 
 const SIX_HOURS = 6 * 60 * 60_000;
@@ -11,6 +13,14 @@ const POLL_MS = 1000;
 const GIVE_UP_MS = 3 * 60_000;
 /** Shown when the request itself fails, for example because Troop is closed. */
 const REQUEST_FAILED = "That did not work. Is Troop still running? Reload the page and try again.";
+const ALREADY_RUNNING = "An update is already running.";
+const VERB: Record<Step, string> = {
+  check: "checking",
+  download: "downloading",
+  verify: "verifying",
+  unpack: "unpacking",
+  restart: "restarting",
+};
 
 /** Asks Troop for the newest build. A plain request, not a server action, so a save in this tab does not wait for it. Throws unless Troop answered. */
 async function askUpdate(force = false): Promise<UpdateCheck> {
@@ -22,51 +32,79 @@ async function askUpdate(force = false): Promise<UpdateCheck> {
   return (await res.json()) as UpdateCheck;
 }
 
+/** What Troop says about the update now, or null when Troop did not answer. */
+async function readStatus(): Promise<UpdateStatus | null> {
+  try {
+    const res = await fetch("/api/update", { cache: "no-store" });
+    return (await res.json()) as UpdateStatus;
+  } catch {
+    return null;
+  }
+}
+
+const MB = (bytes: number) => Math.round(bytes / 1_000_000);
+
+/** The bar's share and the words under it for a progress step. Unknown sizes show MB only. */
+function progressOf(p: Progress | undefined): { share: number; label: string } {
+  switch (p?.step) {
+    case "download": {
+      if (p.received === undefined) return { share: 0.05, label: "Downloading" };
+      if (!p.total) return { share: 0.05, label: `Downloading · ${MB(p.received)} MB` };
+      const ratio = Math.min(1, p.received / p.total);
+      return {
+        share: 0.05 + 0.8 * ratio,
+        label: `Downloading ${Math.round(ratio * 100)}% · ${MB(p.received)} of ${MB(p.total)} MB`,
+      };
+    }
+    case "verify":
+      return { share: 0.88, label: "Verifying" };
+    case "unpack":
+      return { share: 0.94, label: "Unpacking" };
+    case "restart":
+      return { share: 1, label: "Restarting" };
+    default:
+      return { share: 0.02, label: "Checking" };
+  }
+}
+
+type Phase = "idle" | "working" | "restarting" | "late";
+type Ctl = { start: () => Promise<void>; resume: () => Promise<void>; stop: () => void };
+
 /**
- * Starts the update, then waits for the new version to answer and reloads the page. `tone` is the text colour of the notes.
- * `bar` is the top bar's version: the recording hint becomes the button's title, and the notes float below the button
- * so the bar keeps its height.
+ * The update's steps as plain functions, so the timers live outside the drawing. It polls Troop once a second while
+ * an update runs, waits for the new version to answer, then reloads the page.
  */
-function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
-  const recorder = useRecorder();
-  const [phase, setPhase] = useState<"idle" | "working" | "restarting" | "late">("idle");
-  const [problem, setProblem] = useState("");
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) => void): Ctl {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let last: UpdateStatus = { running: false };
+  let posting = false;
 
-  useEffect(() => () => clearInterval(timer.current ?? undefined), []);
+  const stop = () => {
+    clearInterval(timer);
+    timer = undefined;
+  };
+  const show = (s: UpdateStatus) => {
+    last = s;
+    setStatus(s);
+  };
 
-  async function start() {
-    setPhase("working");
-    setProblem("");
-    let result: Result & { build?: number };
-    try {
-      result = await (await fetch("/api/update", { method: "POST" })).json();
-    } catch {
-      setPhase("idle");
-      setProblem(REQUEST_FAILED);
-      return;
-    }
-    if (!result.ok || result.build === undefined) {
-      setPhase("idle");
-      setProblem(result.message);
-      return;
-    }
-    // The build that was installed, which can be newer than the one that was offered when the page loaded.
-    const target = result.build;
+  /** Waits for `build` to answer, or for the launcher to say it failed, then reloads either way. */
+  function waitFor(build: number) {
+    stop();
     setPhase("restarting");
     const until = Date.now() + GIVE_UP_MS;
-    timer.current = setInterval(async () => {
+    timer = setInterval(async () => {
       if (Date.now() > until) {
-        clearInterval(timer.current ?? undefined);
+        stop();
         setPhase("late");
         return;
       }
       try {
         const res = await fetch("/api/version", { cache: "no-store" });
-        const { build, failed } = (await res.json()) as { build: number | null; failed: number | null };
+        const { build: now, failed } = (await res.json()) as { build: number | null; failed: number | null };
         // Reloading either way: the page then shows the new version, or the old one with a note that the new one did not start.
-        if (build === target || failed === target) {
-          clearInterval(timer.current ?? undefined);
+        if (now === build || failed === build) {
+          stop();
           location.reload();
         }
       } catch {
@@ -75,26 +113,162 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
     }, POLL_MS);
   }
 
-  const busy = phase === "working" || phase === "restarting";
+  /** Follows the update once a second while Troop says it runs, or while the start request is still pending. */
+  function watch() {
+    stop();
+    setPhase("working");
+    timer = setInterval(() => void tick(), POLL_MS);
+  }
+
+  async function tick() {
+    const s = await readStatus();
+    if (s === null) {
+      if (posting) return; // the start request will say how it went
+      const step = last.progress?.step;
+      if (last.build !== undefined && (step === "unpack" || step === "restart")) {
+        waitFor(last.build);
+        return;
+      }
+      stop();
+      setPhase("idle");
+      show({ running: false, message: REQUEST_FAILED });
+      return;
+    }
+    if (s.running) {
+      show(s);
+      if (s.progress?.step === "restart" && s.build !== undefined) waitFor(s.build);
+      return;
+    }
+    if (posting) return;
+    const known = last.build;
+    stop();
+    show(s);
+    if (s.failure || s.message) {
+      setPhase("idle");
+      return;
+    }
+    if (known !== undefined) waitFor(known);
+    else setPhase("idle");
+  }
+
+  /** On mount: a running update is followed, and a failure or message from the last try is shown. */
+  async function resume() {
+    const s = await readStatus();
+    if (s === null) return;
+    if (s.running) {
+      show(s);
+      watch();
+    } else if (s.failure || s.message) {
+      show(s);
+    }
+  }
+
+  async function start() {
+    stop();
+    posting = true;
+    show({ running: true, progress: { step: "check" } });
+    watch();
+    let result: Result & { build?: number; failure?: Failure };
+    try {
+      result = (await (await fetch("/api/update", { method: "POST" })).json()) as typeof result;
+    } catch {
+      posting = false;
+      const s = await readStatus();
+      if (s?.running) {
+        show(s);
+        return;
+      }
+      stop();
+      setPhase("idle");
+      show({ running: false, message: REQUEST_FAILED });
+      return;
+    }
+    posting = false;
+    if (!result.ok && result.message === ALREADY_RUNNING) return; // already followed
+    if (!result.ok || result.build === undefined) {
+      stop();
+      setPhase("idle");
+      show({ running: false, ...(result.failure && { failure: result.failure }), message: result.message });
+      return;
+    }
+    waitFor(result.build);
+  }
+
+  return { start, resume, stop };
+}
+
+/**
+ * Starts the update, then shows each step with its bar until the new version answers and the page reloads. `tone` is
+ * the text colour of the notes. `bar` is the top bar's version: the recording hint becomes the button's title, and the
+ * notes float below the button so the bar keeps its height.
+ */
+function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
+  const recorder = useRecorder();
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [status, setStatus] = useState<UpdateStatus>({ running: false });
+  const [copied, setCopied] = useState(false);
+  const [selectable, setSelectable] = useState(false);
+  const ctl = useRef<Ctl | null>(null);
+  const c = (ctl.current ??= controller(setStatus, setPhase));
+
+  useEffect(() => {
+    void c.resume();
+    return () => c.stop();
+  }, [c]);
+
+  async function copy(details: string) {
+    try {
+      await navigator.clipboard.writeText(details);
+      setCopied(true);
+    } catch {
+      setSelectable(true);
+    }
+  }
+
+  const working = phase === "working" || phase === "restarting";
   const recording = recorder.status !== "idle";
+  const { failure } = status;
+  const progress = progressOf(status.progress);
   const note = bar
-    ? `absolute right-0 top-full z-40 mt-2 w-64 rounded-lg bg-side-raised px-3 py-2 text-sm ${tone}`
-    : `mt-1 text-sm ${tone}`;
+    ? `absolute right-0 top-full z-40 mt-2 w-64 break-words rounded-lg bg-side-raised px-3 py-2 text-sm ${tone}`
+    : `mt-1 break-words text-sm ${tone}`;
   return (
     <div className={bar ? "relative" : undefined}>
       <Button
         kind="primary"
         disabled={recording || phase !== "idle"}
-        onClick={start}
+        onClick={() => c.start()}
         className="w-full"
         title={bar && recording ? "Finish the recording first." : undefined}
       >
-        {phase === "working" ? "Updating…" : "Update"}
+        {working ? "Updating…" : "Update"}
       </Button>
+      {working && (
+        <div className={note}>
+          <Bar
+            share={phase === "restarting" ? 1 : progress.share}
+            label={phase === "restarting" ? "Restarting" : progress.label}
+          />
+          <p>{phase === "restarting" ? "Restarting" : progress.label}</p>
+        </div>
+      )}
       {!bar && recording && <p className={note}>Finish the recording first.</p>}
-      {phase === "restarting" && <p className={note}>Restarting…</p>}
       {phase === "late" && <p className={note}>Troop is taking long to start. Run the start file again.</p>}
-      {!busy && problem && <p className={note}>{problem}</p>}
+      {phase === "idle" && failure && (
+        <div className={note}>
+          <p className="font-medium">Failed while {VERB[failure.step]}</p>
+          <p>{failure.reason}</p>
+          <p>{failure.advice}</p>
+          {selectable && <code className="mt-2 block select-all break-all text-xs">{failure.details}</code>}
+          <div className="mt-2 flex gap-2">
+            <Button onClick={() => copy(failure.details)}>{copied ? "Copied" : "Copy details"}</Button>
+            <Button disabled={recording} onClick={() => c.start()}>
+              Try again
+            </Button>
+          </div>
+        </div>
+      )}
+      {phase === "idle" && !failure && status.message && <p className={note}>{status.message}</p>}
     </div>
   );
 }
@@ -154,7 +328,7 @@ export function UpdatePanel() {
         <p className="text-dim">{problem}</p>
       </Panel>
     ) : null;
-  const { build, latest, failed, error } = info;
+  const { build, latest, failed, error, why } = info;
   if (build === null)
     return (
       <Panel title="Updates" className="mt-6">
@@ -171,9 +345,12 @@ export function UpdatePanel() {
         {problem && <p className="text-dim">{problem}</p>}
         {error && <p className="text-dim">{error}</p>}
         {failed !== null && failed !== build && (
-          <p className="text-dim">
-            Version {failed} did not start, so you are still on {build}.
-          </p>
+          <>
+            <p className="text-dim">
+              Version {failed} did not start, so you are still on {build}.
+            </p>
+            {why && <p className="text-dim">{why}</p>}
+          </>
         )}
         {!error && latest !== null && latest > build && latest !== failed && (
           <>

@@ -127,6 +127,9 @@ describe("launcher", () => {
       expect(readState(root)).toEqual({ version: 1, failed: 2 });
       expect(readFileSync(join(root, "started.txt"), "utf8")).toContain("1\n");
       expect(readFileSync(data, "utf8")).toBe("keep me");
+      // The log tells the lead why: the child ended (with its code), or it did not answer in time.
+      const log = JSON.parse(readFileSync(join(root, "update-failed.json"), "utf8")) as Record<string, unknown>;
+      expect(log).toMatchObject(mode === "crash" ? { build: 2, why: "exited", code: 1 } : { build: 2, why: "timeout" });
     }, 30_000);
   }
 

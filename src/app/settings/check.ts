@@ -4,7 +4,7 @@ import { LITE } from "@/lib/meetings/models";
 import { checkGithub, githubNet } from "@/lib/sync/github";
 import { isToken, SyncError } from "@/lib/sync/http";
 import { normalizeGithubHost, normalizeRepo } from "@/lib/sync/validate";
-import { failedBuild, installed, latestBuild, systemOf } from "@/lib/update";
+import { explain, failedBuild, failedReason, installed, latestBuild, SOURCE, systemOf } from "@/lib/update";
 import type { Result } from "./actions";
 
 /**
@@ -15,32 +15,55 @@ const fail = (message: string): Result => ({ ok: false, message });
 export const DEMO = "Connections are off while you are looking at the sample team. Switch to your own data first.";
 export const BAD_TOKEN = "That does not look like a token. Paste it again without spaces.";
 
-/** `latest` is null when the newest release could not be read; `error` then says so. */
-export type UpdateCheck = { build: number | null; latest: number | null; failed: number | null; error?: string };
+/**
+ * `latest` is null when the newest release could not be read; `error` then says why. `why` says why the launcher
+ * gave up on the build named in `failed`, when it said.
+ */
+export type UpdateCheck = {
+  build: number | null;
+  latest: number | null;
+  failed: number | null;
+  error?: string;
+  why?: string;
+};
 const UPDATE_CHECK_FAILED = "Could not check for updates. Check the internet connection, then try again.";
 const SIX_HOURS = 6 * 60 * 60_000;
 const ONE_HOUR = 60 * 60_000;
 /**
- * Global, because pages can get their own copy of this module. A failed check (`latest` null) is kept too, so that
- * a network which drops GitHub does not hold up every page load.
+ * Global, because pages can get their own copy of this module. A failed check (`latest` null) is kept too, with its
+ * error, so that a network which drops GitHub does not hold up every page load.
  */
-const shared = globalThis as { musterLatest?: { at: number; latest: number | null } };
+const shared = globalThis as { musterLatest?: { at: number; latest: number | null; error?: string } };
+
+/** The newest build, with the reason when the check failed. Never throws. */
+async function fetchLatest(): Promise<{ latest: number | null; error?: string }> {
+  try {
+    const latest = await latestBuild(SOURCE, []);
+    return latest === null ? { latest, error: UPDATE_CHECK_FAILED } : { latest };
+  } catch (e) {
+    return { latest: null, error: `Could not check for updates. ${explain(e, "check").reason}` };
+  }
+}
 
 /** The newest build on GitHub, checked at most every six hours unless `force` is true. Nothing is sent from a source checkout. */
 export async function checkUpdate(force?: unknown): Promise<UpdateCheck> {
   const me = installed();
   if (!me || !systemOf()) return { build: null, latest: null, failed: null };
   const failed = failedBuild(me.root);
-  const answer = (latest: number | null): UpdateCheck =>
-    latest === null
-      ? { build: me.build, latest: null, failed, error: UPDATE_CHECK_FAILED }
-      : { build: me.build, latest, failed };
+  const why = failed === null ? undefined : failedReason(me.root, failed);
+  const answer = (latest: number | null, error?: string): UpdateCheck => ({
+    build: me.build,
+    latest,
+    failed,
+    ...(latest === null && { error: error ?? UPDATE_CHECK_FAILED }),
+    ...(why !== undefined && { why }),
+  });
   const cached = shared.musterLatest;
   if (force !== true && cached && Date.now() - cached.at < (cached.latest === null ? ONE_HOUR : SIX_HOURS))
-    return answer(cached.latest);
-  const latest = await latestBuild().catch(() => null);
-  shared.musterLatest = { at: Date.now(), latest };
-  return answer(latest);
+    return answer(cached.latest, cached.error);
+  const { latest, error } = await fetchLatest();
+  shared.musterLatest = { at: Date.now(), latest, ...(error !== undefined && { error }) };
+  return answer(latest, error);
 }
 
 /** Arguments arrive from the network, so nothing is trusted to have the declared type. */

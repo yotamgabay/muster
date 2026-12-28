@@ -96,6 +96,19 @@ function waitExit(child) {
   });
 }
 
+/**
+ * Leaves a short log for the lead when a new version is dropped: why it was given up on, and the exit code when it
+ * ended. Errors are ignored, because the log only adds the reason to the notice.
+ */
+function recordFailure(root, build, why, code) {
+  try {
+    const log = { build, at: new Date().toISOString(), why, ...(typeof code === "number" && { code }) };
+    writeFileSync(join(root, "update-failed.json"), `${JSON.stringify(log, null, 2)}\n`);
+  } catch {
+    // The notice then gives no reason.
+  }
+}
+
 /** Removes every version folder except the current one and the previous one. Errors are ignored. */
 function prune(root, keep) {
   for (const name of readdirSync(join(root, "versions"))) {
@@ -143,17 +156,23 @@ export async function run({ root, port = 4747, nodeFor = defaultNode, timeoutMs 
     const ended = waitExit(running);
 
     if (state.pending) {
-      const ok = await Promise.race([healthy(port, build, timeoutMs), ended.then(() => false)]);
-      if (!ok) {
+      // Told apart: the version ended on its own, or it did not answer in time.
+      const outcome = await Promise.race([
+        healthy(port, build, timeoutMs).then((up) => (up ? "up" : "timeout")),
+        ended.then(() => "exited"),
+      ]);
+      if (outcome !== "up") {
         if (stopping) {
           // Stopped while the new version was starting: it is not at fault, so it stays pending for the next start.
           await stopChild(running, ended);
           return 0;
         }
+        const exit = outcome === "exited" ? await ended : null;
         await stopChild(running, ended);
         // Another program may have taken the port while this child started; its answer is not this version's.
         if (await portBusy(port)) return reportBusy(port);
         if (state.previous === undefined) return 1; // nothing to go back to; the file stays as it is
+        recordFailure(root, build, outcome === "exited" ? "exited" : "timeout", exit?.code ?? undefined);
         writeState(root, { version: state.previous, failed: build });
         continue;
       }
