@@ -99,11 +99,11 @@ export function refreshLauncher(
   const state = readState(root);
   if (state.pending || state.version !== build) return false;
   for (const name of LAUNCHER_FILES) {
-    const source = join(from, name);
-    if (!existsSync(source)) continue;
-    const bytes = readFileSync(source);
-    const target = join(root, name);
-    if (existsSync(target) && readFileSync(target).equals(bytes)) continue;
+    const source = join(/*turbopackIgnore: true*/ from, name);
+    if (!existsSync(/*turbopackIgnore: true*/ source)) continue;
+    const bytes = readFileSync(/*turbopackIgnore: true*/ source);
+    const target = join(/*turbopackIgnore: true*/ root, name);
+    if (existsSync(/*turbopackIgnore: true*/ target) && readFileSync(/*turbopackIgnore: true*/ target).equals(bytes)) continue;
     writeFileSync(`${target}.tmp`, bytes);
     if (name === "start.sh") chmodSync(`${target}.tmp`, 0o755);
     renameSync(`${target}.tmp`, target);
