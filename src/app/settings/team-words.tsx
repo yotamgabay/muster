@@ -1,4 +1,4 @@
-import { inputClass, Panel } from "@/components/ui";
+import { Button, inputClass, Panel } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { TeamWord } from "@/lib/meetings/words";
 import { removeTeamWord, saveTeamWord } from "./actions";
@@ -38,9 +38,15 @@ export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
   return (
     <Panel title="Team words">
       {listed && (
-        <div className="grid min-w-0 gap-2 text-sm text-dim sm:grid-cols-2">
-          <span>Heard as</span>
-          <span>Correct</span>
+        // The same columns as a row: a hidden copy of its button holds the width.
+        <div aria-hidden="true" className="flex gap-x-3 text-sm text-dim">
+          <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+            <span>Heard as</span>
+            <span>Correct</span>
+          </div>
+          <div className="invisible h-0 overflow-hidden">
+            <Button disabled>Remove</Button>
+          </div>
         </div>
       )}
       {listed && (
