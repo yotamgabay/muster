@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { RecordingPanel } from "@/app/meetings/[id]/recording";
 import { FollowUp } from "@/app/meetings/follow-up";
+import { toMarkdown } from "@/app/meetings/document";
 import { Points } from "@/app/meetings/points";
 import { lead } from "@/app/meetings/shared";
 import { Notes } from "@/app/people/[id]/notes";
@@ -179,12 +180,16 @@ describe("meeting direction", () => {
   });
 
   it("copies the meeting's summary and points as they are drawn", () => {
-    const page = read("../src/app/meetings/[id]/page.tsx");
-    const asText = page.slice(page.indexOf("function asText"), page.indexOf("const POINT_LABEL"));
-    expect(asText).toContain("copied(m.summary)");
-    expect(asText).toContain("copied(p.text)");
-    expect(asText).toContain("lead(copied(p.text), dirOf(p.text))");
-    expect(asText).toContain("lead(l, dirOf(m.summary))");
+    const md = toMarkdown({
+      lang: "he",
+      title: "סיכום",
+      day: "",
+      people: [],
+      summary: "PR 12 מחכה לסקירה.",
+      items: [{ kind: "todo", text: "בדקנו את ה-staging. pull requests חיכו", who: "", day: "", done: false }],
+    });
+    expect(md).toContain("\u200fPR 12 מחכה לסקירה.");
+    expect(md).toContain("- בדקנו את ה-\u2060staging.\u200f pull requests חיכו");
   });
 
   it("keeps a Hebrew prefix on the line with its English term in a meeting's title under Still to do", () => {

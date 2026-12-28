@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { type Doc, fileName, toHtml, toMarkdown } from "@/app/meetings/document";
+import { formatDay } from "@/lib/dates";
+
+const english: Doc = {
+  lang: "en",
+  title: "Sprint retro",
+  day: "2026-01-05",
+  people: ["Dana", "Noor, not checked"],
+  summary: "We shipped.\nTwo left.",
+  items: [
+    { kind: "todo", text: "Ship the build", who: "Dana", day: "2026-01-09", done: false },
+    { kind: "todo", text: "Write the docs", who: "", day: "", done: true },
+    { kind: "decision", text: "Use the new pipeline", who: "", day: "", done: false },
+    { kind: "change", text: "Slow reviews", who: "", day: "", done: false },
+    { kind: "question", text: "Who owns rollback?", who: "", day: "", done: false },
+  ],
+};
+
+const hebrew: Doc = {
+  lang: "he",
+  title: "סיכום ספרינט",
+  day: "2026-01-05",
+  people: [],
+  summary: "",
+  items: [
+    { kind: "todo", text: "PR 12 מחכה לסקירה.", who: "Dana, not checked", day: "2026-01-09", done: false },
+    { kind: "todo", text: "ORB-412 לבדוק את הפריסה", who: "", day: "", done: false },
+    { kind: "change", text: "לקצר את הסקירות", who: "", day: "", done: false },
+  ],
+};
+
+/** The Markdown in blocks, as a reader sees them. */
+const blocksOf = (md: string) => md.split("\n\n");
+
+describe("the summary as Markdown, in English", () => {
+  it("has the headings in order, with the owner and date on action items", () => {
+    const blocks = blocksOf(toMarkdown(english));
+    expect(blocks[0]).toBe("# Sprint retro");
+    expect(blocks[1]).toContain("5 January 2026");
+    expect(blocks[2]).toBe("People: Dana, Noor, not checked");
+    expect(blocks[3]).toBe("## Summary\nWe shipped.\nTwo left.");
+    expect(blocks[4]).toBe("## Decisions\n- Use the new pipeline");
+    expect(blocks[5]).toBe("## Action items\n- Ship the build (Dana, 9 Jan)\n- Write the docs (done)");
+    expect(blocks[6]).toBe(
+      "## Follow-ups\n\n### What to change\n- Slow reviews\n\n### Open questions\n- Who owns rollback?",
+    );
+    expect(blocks).toHaveLength(7);
+  });
+
+  it("leaves out empty sections and their headings", () => {
+    const md = toMarkdown({ ...english, summary: "", people: [], items: [english.items[2]!] });
+    const blocks = blocksOf(md);
+    expect(blocks).toHaveLength(3);
+    expect(blocks[2]).toBe("## Decisions\n- Use the new pipeline");
+    for (const heading of ["Summary", "People", "Action items", "Follow-ups"]) expect(md).not.toContain(heading);
+  });
+});
+
+describe("the summary as Markdown, in Hebrew", () => {
+  it("has Hebrew headings and the date in Hebrew", () => {
+    const md = toMarkdown(hebrew);
+    expect(md).toContain("## משימות");
+    expect(md).toContain("## המשך טיפול\n\n### מה לשנות\n- לקצר את הסקירות");
+    const day = { weekday: "long", day: "numeric", month: "long", year: "numeric" } as const;
+    expect(md).toContain(formatDay("2026-01-05", day, "he-IL"));
+    expect(md).not.toContain("## Action items");
+  });
+
+  it("marks a Hebrew line that starts in English, and keeps a ticket key's hyphen plain", () => {
+    const md = toMarkdown(hebrew);
+    const date = formatDay("2026-01-09", undefined, "he-IL");
+    expect(md).toContain(`- \u200fPR 12 מחכה לסקירה.\u200f (Dana, לא נבדק, ${date})`);
+    expect(md).toContain("ORB-412");
+    expect(md).not.toContain("ORB\u2060-412");
+  });
+
+  it("has no Hebrew text where the heading is English", () => {
+    expect(toMarkdown(english)).not.toMatch(/[\u0590-\u08ff]/);
+  });
+});
+
+describe("items without an owner, a date or a done mark", () => {
+  it("leaves the brackets out when nothing is known about them", () => {
+    const items = [{ kind: "todo" as const, text: "Check the logs", who: "", day: "", done: false }];
+    expect(toMarkdown({ ...english, items }).split("\n")).toContain("- Check the logs");
+  });
+
+  it("marks a done item and keeps the owner", () => {
+    const md = toMarkdown({
+      ...english,
+      items: [{ kind: "todo", text: "Ship it", who: "Noor", day: "", done: true }],
+    });
+    expect(md).toContain("- Ship it (Noor, done)");
+  });
+});
+
+describe("the summary as HTML", () => {
+  it("has dir=rtl for Hebrew and dir=ltr for English", () => {
+    expect(toHtml(hebrew)).toContain('<div dir="rtl">');
+    expect(toHtml(english)).toContain('<div dir="ltr">');
+  });
+
+  it("escapes every piece of text", () => {
+    const html = toHtml({
+      ...english,
+      title: "<script>alert(1)</script>",
+      items: [{ ...english.items[0]!, text: "A & B" }],
+    });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("A &amp; B");
+  });
+
+  it("gives each list item its own direction", () => {
+    const html = toHtml(hebrew);
+    expect(html).toContain('<li dir="rtl">');
+  });
+});
+
+describe("the file name", () => {
+  it("replaces slashes, colons, question marks and other characters a file name cannot have", () => {
+    expect(fileName("Dana/Noor: sprint?", "2026-01-05")).toBe("2026-01-05 Dana Noor sprint.md");
+    expect(fileName("a\tb", "2026-01-05")).toBe("2026-01-05 a b.md");
+  });
+
+  it("keeps Hebrew", () => {
+    expect(fileName("סיכום ספרינט", "2026-01-05")).toBe("2026-01-05 סיכום ספרינט.md");
+  });
+
+  it("cuts a long title to 80 characters before the extension", () => {
+    expect(fileName("a".repeat(200), "2026-01-05")).toBe(`2026-01-05 ${"a".repeat(69)}.md`);
+  });
+});

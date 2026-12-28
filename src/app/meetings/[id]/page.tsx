@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
-import { CopyButton } from "@/app/standup/copy";
 import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
@@ -19,11 +18,13 @@ import {
   pointEvents,
   voiceName,
 } from "@/lib/meetings/store";
-import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
+import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
+import { findWhen } from "@/lib/when";
 import { Check } from "../bar";
+import { type Doc, fileName, LABELS, type Lang, localeOf, longDay, toHtml, toMarkdown } from "../document";
 import { FollowUp } from "../follow-up";
 import { AddPoint, Points, type Row } from "../points";
-import { copied, dirOf, KIND_LABEL, lead, length, shown, stamp } from "../shared";
+import { dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
@@ -32,6 +33,7 @@ import { lanes, markers } from "./lanes";
 import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
 import { Replay } from "./replay";
+import { Share } from "./share";
 import { Sound } from "./sound";
 import { SummaryOffer } from "./summarise";
 import { Voices } from "./voices";
@@ -45,12 +47,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await find(params))?.title ?? "Meeting" };
 }
 
-const GROUPS: { kind: PointKind; title: string; add: string }[] = [
-  { kind: "todo", title: "To do", add: "Add a task" },
-  { kind: "decision", title: "Decided", add: "Add a decision" },
-  { kind: "change", title: "What to change", add: "Add a change" },
-  { kind: "question", title: "Open questions", add: "Add a question" },
-];
+const ADD_LABEL: Record<PointKind, string> = {
+  todo: "Add a task",
+  decision: "Add a decision",
+  change: "Add a change",
+  question: "Add a question",
+};
 
 /** The longest things a voice said are the easiest to recognise someone by. */
 function quotes(lines: MeetingLine[], voiceId: number) {
@@ -60,25 +62,6 @@ function quotes(lines: MeetingLine[], voiceId: number) {
     .filter((l) => !texts.has(l.text) && texts.add(l.text))
     .slice(0, 2)
     .map((l) => ({ text: l.text.slice(0, 240), at: l.at }));
-}
-
-function asText(m: Meeting, points: MeetingPoint[], who: (p: MeetingPoint) => string) {
-  // Each text is marked as the screen marks it; a name after a Hebrew text gets the same mark as its full stop.
-  const line = (p: MeetingPoint) => {
-    const name = who(p);
-    const mark = name && dirOf(p.text) === "rtl" ? "\u200f" : "";
-    return `- ${lead(copied(p.text), dirOf(p.text))}${name ? `${mark} (${name})` : ""}`;
-  };
-  const groups = GROUPS.flatMap((g) => {
-    const rows = points.filter((p) => p.kind === g.kind);
-    return rows.length ? [`${g.title}\n${rows.map(line).join("\n")}`] : [];
-  });
-  // Each line of the summary finds its own direction, while on screen the whole summary has one.
-  const summary = copied(m.summary)
-    .split("\n")
-    .map((l) => lead(l, dirOf(m.summary)))
-    .join("\n");
-  return [`${m.title}, ${formatDay(m.day)}`, summary, ...groups].filter(Boolean).join("\n\n");
 }
 
 const POINT_LABEL: Record<PointKind, string> = {
@@ -230,6 +213,16 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
+/** A part of the summary document: a heading and a thin rule, no card. */
+function Section({ title, nested, children }: { title: string; nested?: boolean; children: ReactNode }) {
+  const Tag = nested ? "h4" : "h3";
+  return (
+    <section className={`border-t border-line ${nested ? "pt-4" : "pt-6"}`}>
+      <Tag className={nested ? "mb-2 text-sm font-medium text-dim" : "mb-3 text-lg font-bold"}>{title}</Tag>
+      {children}
+    </section>
+  );
+}
 
 export default async function MeetingPage({ params }: Props) {
   const m = await find(params);
@@ -265,8 +258,16 @@ export default async function MeetingPage({ params }: Props) {
     const [day = "", time = ""] = (mark?.at ?? "").split(" ");
     return { url: mark?.url ?? "", when: day && time ? `${formatDay(day)} ${time}` : "", day: m.day };
   };
+  // A point's day: the calendar event's, else the day its own words name, else none.
+  const dayOf = (p: MeetingPoint) => {
+    const [calendarDay = ""] = (calendarMarks.get(p.id)?.at ?? "").split(" ");
+    return calendarDay || findWhen(p.text, m.day).day || "";
+  };
+  // Only a task with no calendar event shows its day in the list; the document has it either way.
   const row = (p: MeetingPoint): Row => {
     const time = p.line === null ? null : at.get(p.line);
+    const calendar = calendarFor(p);
+    const day = dayOf(p);
     return {
       id: p.id,
       text: p.text,
@@ -274,7 +275,8 @@ export default async function MeetingPage({ params }: Props) {
       done: p.done,
       source:
         time === undefined || p.line === null ? null : { href: `#l${p.line}`, time: time === null ? "" : stamp(time) },
-      calendar: calendarFor(p),
+      calendar,
+      due: p.kind === "todo" && !calendar?.url && day ? formatDay(day, undefined, localeOf(lang)) : undefined,
     };
   };
   const job = jobView(m.id);
@@ -318,6 +320,25 @@ export default async function MeetingPage({ params }: Props) {
   const kept = rec?.state === "failed" && lines.length > 0;
   const sound = (rec?.state === "done" || kept) && bytes > 0;
   const dir = dirOf([m.summary, ...points.map((p) => p.text)].join(" ") || m.title);
+  // The document follows the meeting's direction: a Hebrew meeting has Hebrew headings and date.
+  const lang: Lang = dir === "rtl" ? "he" : "en";
+  const L = LABELS[lang];
+  // What the Copy and Download buttons give: the summary and the lists, never the transcript.
+  const doc: Doc = {
+    lang,
+    title: m.title,
+    day: m.day,
+    people: [
+      ...new Set(
+        voices
+          .filter((v) => v.memberId !== null || v.name)
+          .map((v) => (names.get(v.id) ?? "") + (v.suggested ? ", not checked" : "")),
+      ),
+    ],
+    summary: m.summary,
+    items: points.map((p) => ({ kind: p.kind, text: p.text, who: who(p), day: dayOf(p), done: p.done })),
+  };
+  const markdown = toMarkdown(doc);
 
   // While the transcript is written again its voices are replaced, so a name typed now would be lost.
   const naming = writing ? (
@@ -357,32 +378,25 @@ export default async function MeetingPage({ params }: Props) {
   const outside = m.kind === "outside";
   const last: PointKind = outside ? "question" : "change";
   const other: PointKind = outside ? "change" : "question";
-  const group = (kind: PointKind) => {
-    const g = GROUPS.find((x) => x.kind === kind);
+  const group = (kind: PointKind, nested = false) => {
     const rows = points.filter((p) => p.kind === kind).map(row);
     return (
-      g && (
-        <Panel title={g.title}>
-          {m.unwritten === kind && (
-            <p className="mb-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
-              {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}
-            </p>
-          )}
-          {rows.length > 0 ? (
-            <Points tick={kind !== "decision"} remove rows={rows} dir={dir} from={from} />
-          ) : (
-            m.unwritten !== kind && <p className="text-dim">Nothing here yet.</p>
-          )}
-          <AddPoint
-            meetingId={m.id}
-            kind={kind}
-            label={g.add}
-            dir={dir}
-            choices={kind === "todo" ? choices : undefined}
-            from={from}
-          />
-        </Panel>
-      )
+      <Section title={L[kind]} nested={nested}>
+        {m.unwritten === kind && (
+          <p dir="ltr" className="mb-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
+            {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}
+          </p>
+        )}
+        {rows.length > 0 && <Points tick={kind !== "decision"} remove rows={rows} dir={dir} from={from} />}
+        <AddPoint
+          meetingId={m.id}
+          kind={kind}
+          label={ADD_LABEL[kind]}
+          dir={dir}
+          choices={kind === "todo" ? choices : undefined}
+          from={from}
+        />
+      </Section>
     );
   };
   // Replay: who spoke when, and the decisions and tasks on that timeline.
@@ -431,20 +445,6 @@ export default async function MeetingPage({ params }: Props) {
       )}
       {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
       {m.summary && job && <Panel title="New summary">{writer}</Panel>}
-      {m.summary && (
-        <Panel title="Summary">
-          <p
-            dir={dirOf(m.summary)}
-            className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
-          >
-            {shown(m.summary)}
-          </p>
-          <p className="mt-3 text-sm text-dim">
-            Written by a language model. Check anything important.
-            {m.missed > 0 && ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
-          </p>
-        </Panel>
-      )}
       {m.summary && (unnamed > 0 || suggested > 0) && (
         <Fold
           title="Who is who?"
@@ -459,14 +459,46 @@ export default async function MeetingPage({ params }: Props) {
           {naming}
         </Fold>
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="grid min-w-0 gap-4">{group("decision")}</div>
-        <div className="grid min-w-0 gap-4">
-          {group(last)}
+      <article
+        dir={dir}
+        lang={lang}
+        className="mx-auto w-full max-w-3xl rounded-[10px] border border-line bg-panel p-5 shadow-card sm:p-10"
+      >
+        <h2 className="text-2xl font-bold leading-tight tracking-tight">
+          <bdi>{shown(m.title)}</bdi>
+        </h2>
+        <p className="mt-1 text-sm text-dim">
+          {longDay(m.day, lang)}
+          {doc.people.length > 0 && " · "}
+          {doc.people.map((p, i) => (
+            <Fragment key={p}>
+              {i > 0 && ", "}
+              <bdi>{p}</bdi>
+            </Fragment>
+          ))}
+        </p>
+        {m.summary && (
+          <Section title={L.summary}>
+            <p
+              dir={dirOf(m.summary)}
+              className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
+            >
+              {shown(m.summary)}
+            </p>
+            <p dir="ltr" className="mt-3 text-sm text-dim">
+              Written by a language model. Check anything important.
+              {m.missed > 0 && ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
+            </p>
+          </Section>
+        )}
+        {group("decision")}
+        {group("todo")}
+        <Section title={L.followUps}>
+          {group(last, true)}
           {/* Left from before the kind of meeting was changed. */}
-          {points.some((p) => p.kind === other) && group(other)}
-        </div>
-      </div>
+          {points.some((p) => p.kind === other) && group(other, true)}
+        </Section>
+      </article>
     </div>
   );
   const transcript = (
@@ -489,7 +521,6 @@ export default async function MeetingPage({ params }: Props) {
   const replayPrompt = m.summary ? null : writing ? null : replayWording(running, unnamed, suggested);
   const tabs = [
     { id: "summary", label: "Summary", content: summaryTab },
-    { id: "tasks", label: "Tasks", content: <div className="grid gap-4">{group("todo")}</div> },
     ...(hasReplay
       ? [
           {
@@ -545,7 +576,9 @@ export default async function MeetingPage({ params }: Props) {
           .join(" · ")}
         actions={
           <>
-            {(m.summary || points.length > 0) && <CopyButton text={asText(m, points, who)} label="Copy notes" />}
+            {(m.summary || points.length > 0) && (
+              <Share key={markdown} markdown={markdown} html={toHtml(doc)} file={fileName(m.title, m.day)} />
+            )}
             <ChangeMenu key={rec?.state}>{changes}</ChangeMenu>
           </>
         }

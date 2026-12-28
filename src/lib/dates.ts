@@ -31,8 +31,12 @@ export function isDay(v: unknown): v is string {
 export function weekStart(day: string, first: number): string {
   return addDays(day, -((weekday(day) - first + 7) % 7));
 }
-export function formatDay(day: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }): string {
-  return fromDay(day).toLocaleDateString("en-GB", opts);
+export function formatDay(
+  day: string,
+  opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" },
+  locale = "en-GB",
+): string {
+  return fromDay(day).toLocaleDateString(locale, opts);
 }
 /** "26 Dec", or "26 Dec to 28 Dec". */
 export function formatSpan(start: string, end: string): string {
