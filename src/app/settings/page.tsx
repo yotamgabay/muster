@@ -60,7 +60,7 @@ function Section({ title, value, children }: { title: string; value: string; chi
 
 function DataPanel({ mode }: { mode: Mode }) {
   return (
-    <Panel title="Data" note="The sample team and your own data are kept apart.">
+    <Panel title="Data">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
         <legend className="sr-only">Data shown</legend>
         {(
