@@ -28,6 +28,8 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   Page = (await import("@/app/people/[id]/page")).default;
   db.setMode("live");
+  // GitHub is connected (a repository set), so stored GitHub data shows. Tests that need it unconnected change this.
+  db.saveSettings({ githubRepos: ["acme/app"], githubAuth: "cli" });
   ana = db.saveMember({
     name: "Ana",
     role: "",
@@ -189,6 +191,27 @@ describe("person page: first review when pull requests are unread", () => {
     expect(row(panel, "Reviews given")).toContain("No review data");
     expect(row(panel, "Never answered")).toContain("No review data");
     expect(row(panel, "Time to close")).not.toContain("No review data");
+  });
+
+  it("says GitHub is not connected and shows no GitHub figures when no repository is set, even with stored data", async () => {
+    db.saveSettings({ githubRepos: [] });
+    try {
+      db.saveGithub({ pulls: [pull(1, "ana"), pull(2, "ben")], users: [], activity: [read(1), read(2)] });
+      const html = await render(ana);
+      expect(html).toContain("GitHub is not connected");
+      expect(html).not.toContain("Sync GitHub in Settings");
+      const first = firstTimeRow(html);
+      expect(first).toContain("Connect GitHub and sync in Settings");
+      expect(first).not.toContain("85% within");
+      const size = html.split("Median pull request size")[1]?.split("</div>")[0] ?? "";
+      expect(size).toContain("–");
+      expect(size).not.toContain("Team median");
+      const merged = html.split("Merged pull requests")[1]?.split("</div>")[0] ?? "";
+      expect(merged).toContain("–");
+      expect(merged).not.toContain("Team median");
+    } finally {
+      db.saveSettings({ githubRepos: ["acme/app"] });
+    }
   });
 });
 

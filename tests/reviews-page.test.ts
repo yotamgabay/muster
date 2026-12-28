@@ -483,6 +483,17 @@ describe("Reviews page", () => {
     expect(html).toContain("Sync GitHub in Settings");
   });
 
+  it("says GitHub is not connected when the token sign-in has no saved token, even with a repository set", async () => {
+    db.saveSettings({ githubRepos: ["acme/web"], githubAuth: "token" });
+    try {
+      const html = await page();
+      expect(html).toContain("GitHub is not connected");
+      expect(html).not.toContain("No review data from GitHub yet");
+    } finally {
+      db.saveSettings({ githubAuth: "cli" });
+    }
+  });
+
   it("links to Team when no one has a GitHub login", async () => {
     const base = { role: "", groupName: "", focus: 100, jiraAccountId: null, active: true };
     benId = db.saveMember({ ...base, name: "Ben", githubLogin: null });
@@ -668,6 +679,24 @@ describe("Reviews page", () => {
     const section = html.split("<section").find((s) => s.includes("Who reviews whom")) ?? "";
     expect(section).toMatch(/<th scope="row"[\s\S]*>Ana<\/a>/);
     expect(html).toContain("No review data for 1 of 1 PRs");
+  });
+
+  it("says GitHub is not connected on Reviews when no repository is set, even with stored pull requests", async () => {
+    db.saveSettings({ githubRepos: [], githubAuth: "cli" });
+    db.saveGithub({
+      pulls: [pull("acme/web#1", { createdAt: ago(10), mergedAt: ago(8), closedAt: ago(8) })],
+      users: [],
+      activity: [activity("acme/web#1", { readyAt: ago(10) })],
+      historyDays: 90,
+    });
+    try {
+      const html = renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({}) }));
+      expect(html).toContain("GitHub is not connected");
+      expect(html).not.toContain("Sync GitHub in Settings");
+      for (const heading of HEADINGS) expect(html).not.toContain(heading);
+    } finally {
+      db.saveGithub({ pulls: [], users: [], activity: [], historyDays: 90 });
+    }
   });
 });
 
