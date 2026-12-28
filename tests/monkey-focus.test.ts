@@ -248,3 +248,29 @@ it("Escape while an Info note is open is left to the browser, so the card stays 
   expect(hooks.slots[0]).toBeNull();
   expect(focus).toHaveBeenCalledTimes(1);
 });
+
+it("Escape already used by an input is left alone, so the card stays open and focus does not move", () => {
+  const listeners = new Map<string, (e: unknown) => void>();
+  vi.stubGlobal("document", {
+    activeElement: outside,
+    addEventListener: (type: string, listener: (e: unknown) => void) => listeners.set(type, listener),
+    removeEventListener: vi.fn(),
+    querySelector: () => null,
+  });
+  const talk = { kind: "heads", item: item("a") };
+  context({});
+  render([talk, { current: null }]);
+  const keyEffect = hooks.effects[4];
+  if (keyEffect === undefined) throw new Error("ShlomiNotes renders no keydown effect");
+  keyEffect();
+  const onKey = listeners.get("keydown");
+  if (onKey === undefined) throw new Error("the keydown listener is not added");
+
+  onKey({ key: "Escape", defaultPrevented: true, ctrlKey: false, metaKey: false, altKey: false });
+  expect(hooks.slots[0]).toBe(talk);
+  expect(focus).not.toHaveBeenCalled();
+
+  onKey({ key: "Escape", defaultPrevented: false, ctrlKey: false, metaKey: false, altKey: false });
+  expect(hooks.slots[0]).toBeNull();
+  expect(focus).toHaveBeenCalledTimes(1);
+});
