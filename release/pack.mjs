@@ -75,6 +75,10 @@ try {
   copy(join(root, "release", "start.sh"), join(muster, "start.sh"));
   copy(join(root, "release", "start.cmd"), join(muster, "start.cmd"));
   chmodSync(join(muster, "start.sh"), 0o755);
+  // The same three files travel inside the version too: an update that unpacks it refreshes the install folder from them.
+  for (const file of ["launcher.mjs", "start.sh", "start.cmd"])
+    copy(join(root, "release", file), join(dir, "install", file));
+  chmodSync(join(dir, "install", "start.sh"), 0o755);
   writeFileSync(join(muster, "current.json"), `${JSON.stringify({ version: build }, null, 2)}\n`);
   for (const folder of [muster, dir]) rmSync(join(folder, "data"), { recursive: true, force: true });
   for (const folder of [muster, dir])
