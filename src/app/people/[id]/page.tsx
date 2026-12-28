@@ -285,7 +285,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
                   </Panel>
                 )}
                 {hasWork && (
-                  <Panel title="Output" note="Depends on the kind of work taken on">
+                  <Panel
+                    title="Output"
+                    actions={<Info label="About output">Depends on the kind of work taken on.</Info>}
+                  >
                     <dl className="divide-y divide-line">
                       {counts.map(([label, value, team, unit, from]) => (
                         <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
