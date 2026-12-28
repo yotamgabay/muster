@@ -18,8 +18,8 @@ export function LlmForm({ url, saved, model }: { url: string; saved: boolean; mo
             htmlFor="llm-url"
             info={
               <Info label="What LiteLLM receives">
-                Writes meeting summaries and reads Ask Shlomi sentences. It gets transcripts, and a sentence Shlomi&apos;s
-                simple rules miss with your team&apos;s names. Recordings are not sent.
+                Writes meeting summaries and reads Ask Shlomi sentences. It gets transcripts, and a sentence
+                Shlomi&apos;s simple rules miss with your team&apos;s names. Recordings are not sent.
               </Info>
             }
           >

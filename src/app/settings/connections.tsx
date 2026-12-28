@@ -205,7 +205,9 @@ export function JiraForm(p: {
           <Field
             label="Board ID (optional)"
             htmlFor="jira-board"
-            info={<Info label="Where to find the Board ID">The number after /boards/ in the board&apos;s address.</Info>}
+            info={
+              <Info label="Where to find the Board ID">The number after /boards/ in the board&apos;s address.</Info>
+            }
           >
             <input
               id="jira-board"
