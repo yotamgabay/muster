@@ -213,6 +213,17 @@ describe("planSprint", () => {
     expect(p.assigned).toBe(5);
     expect(loadFacts(p.members[1]!, true, "days")).toBe("Assigned unknown, team average 10");
   });
+  it("shows tickets held by people not on the team apart from unassigned ones", () => {
+    const s = snap(
+      [member(1, "Ana"), member(2, "Bo")],
+      [todo("S-1", "j1", 5), todo("S-2", null, 3), todo("S-3", "x9", 8)],
+    );
+    const p = planSprint(s, range, now);
+    expect([p.assigned, p.others, p.unassigned]).toEqual([13, 8, 3]);
+    expect(p.assigned + p.unassigned).toBe(16);
+    expect(p.advice[0]!.detail).toContain("3 of them unassigned");
+    expect(p.advice[0]!.detail).toContain("8 with other assignees");
+  });
 });
 
 describe("overdue advice", () => {

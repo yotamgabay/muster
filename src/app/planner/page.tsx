@@ -182,6 +182,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               <Figure value={amount(load, unit)} label={running ? "left" : "planned"} />
               <Figure value={amount(plan.likely, unit)} label="usually" />
               {plan.unassigned > 0 && <Figure value={amount(plan.unassigned, unit)} label="unassigned" />}
+              {plan.others > 0 && <Figure value={amount(plan.others, unit)} label="other assignees" />}
             </div>
             <LoadBar load={load} likely={plan.likely} high={plan.high} over={load > plan.high} unit={unit} />
           </Panel>

@@ -478,6 +478,7 @@ describe("wording without points", () => {
       high: 0,
       assigned: 3,
       unassigned: 0,
+      others: 0,
       advice: [],
     };
     expect(sprintWords("S1", sprint, 0, "days").left).toBe("3 estimated days left and no working days to go.");
