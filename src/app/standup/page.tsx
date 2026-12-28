@@ -121,7 +121,7 @@ export default function StandupPage() {
             </Empty>
           )}
           {anySlow && (
-            <div className="mt-4">
+            <div className="mt-4 border-t border-line pt-4">
               <Note label="Slow">Longer than 85% of similar finished work took.</Note>
             </div>
           )}
