@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TextLink } from "@/components/charts";
 import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today } from "@/lib/dates";
 import { getMode, listPresence, loadSnapshot } from "@/lib/db";
@@ -73,10 +74,7 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
       <PageHead title="Presence" sub={title} actions={nav} />
       <Panel>
         <Empty title="No one to mark yet">
-          <Link href="/team/manage" className="font-medium underline underline-offset-2">
-            Add people on the Team page
-          </Link>
-          , then come back to fill in their days.
+          <TextLink href="/team/manage">Add your people</TextLink>
         </Empty>
       </Panel>
     </>
