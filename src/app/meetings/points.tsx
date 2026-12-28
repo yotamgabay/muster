@@ -180,7 +180,11 @@ export function AddPoint({
           maxLength={400}
           autoComplete="off"
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.preventDefault();
+            setOpen(false);
+          }}
           className={inputClass}
         />
         <Button type="submit" disabled={busy || !text.trim()}>

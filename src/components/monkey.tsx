@@ -348,8 +348,9 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
     if (talk === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (isPaletteKey(e)) setTalk(null);
-      // While an Info note is open, Escape is left to the browser, which closes only that note.
-      else if (e.key === "Escape" && !document.querySelector(":popover-open")) {
+      // An Escape already used elsewhere is left alone: an open Info note (the browser closes only that note),
+      // or a key an input has handled and prevented.
+      else if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(":popover-open")) {
         setTalk(null);
         box.current?.focus();
       }
