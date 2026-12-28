@@ -311,12 +311,36 @@ describe("team and notes", () => {
   });
 });
 
+describe("what deleting a person removes", () => {
+  it("counts each person's presence days, past and planned, and their notes, done ones too", async () => {
+    const person = { role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active: true };
+    const kim = db.saveMember({ ...person, name: "Kim" });
+    const lee = db.saveMember({ ...person, name: "Lee" });
+    db.setPresence(
+      [
+        { memberId: kim, day: "2026-01-05" },
+        { memberId: kim, day: "2030-06-01" },
+      ],
+      "office",
+    );
+    db.addNote(kim, "2026-01-05", "one");
+    db.addNote(kim, "2026-01-06", "two");
+    db.setNoteDone(db.listNotes(kim).find((n) => n.text === "two")?.id ?? 0, true);
+
+    const { storedByMember } = await import("@/app/team/manage/stored");
+    const stored = storedByMember();
+    expect(stored[kim]).toEqual({ presence: 2, notes: 2, voice: false });
+    expect(stored[lee]).toEqual({ presence: 0, notes: 0, voice: false });
+  });
+});
+
 describe("a page left open on the other data set", () => {
   it("refuses every change it asks for and leaves your own data as it was", async () => {
     await notes.createNote(ana, "mine", "live");
     const mine = db.listNotes(ana).find((n) => n.text === "mine")?.id ?? 0;
     const people = db.listMembers();
     const ourNotes = db.listNotes(ana);
+    const marksBefore = marked();
     const day = "2026-01-12";
     const renamed = {
       id: ana,
@@ -347,7 +371,7 @@ describe("a page left open on the other data set", () => {
     }
     expect(db.listMembers()).toEqual(people);
     expect(db.listNotes(ana)).toEqual(ourNotes);
-    expect(marked()).toEqual([]);
+    expect(marked()).toEqual(marksBefore);
   });
 
   it("refuses the Settings saves and removals of an old tab in both directions and writes nothing", async () => {

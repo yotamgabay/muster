@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { MemberForm, TeamList } from "@/app/team/manage/team-list";
+import { ConfirmDelete, MemberForm, TeamList } from "@/app/team/manage/team-list";
 import { PersonSummary, type TeamRowView, TeamTable } from "@/app/team/team-table";
 import { Dialog } from "@/components/dialog";
 import { DialogButton } from "@/components/dialog-button";
@@ -355,6 +355,53 @@ describe("MemberForm", () => {
     for (const l of labels) expect(out).toContain(l);
     expect(out).not.toContain('placeholder="Account ID"');
     expect(out).toContain("Save changes");
+  });
+});
+
+describe("ConfirmDelete", () => {
+  const confirm = (stored?: { presence: number; notes: number; voice: boolean }) =>
+    renderToStaticMarkup(
+      createElement(ConfirmDelete, { name: "Dana", stored, pending: false, onConfirm: () => {}, onCancel: () => {} }),
+    );
+
+  it("shows no explaining sentence", () => {
+    const out = confirm({ presence: 12, notes: 3, voice: true });
+    for (const s of ["presence history", "cannot be undone", "deactivate them"]) expect(out).not.toContain(s);
+  });
+
+  it("lists what goes with the person as chips", () => {
+    const out = confirm({ presence: 12, notes: 3, voice: true });
+    expect(out).toContain("Presence: 12 days");
+    expect(out).toContain("1:1 notes: 3");
+    expect(out).toContain("Remembered voice");
+    expect(out).toContain('aria-label="Deleted with them"');
+  });
+
+  it("says one day in the singular", () => {
+    expect(confirm({ presence: 1, notes: 0, voice: false })).toContain("Presence: 1 day<");
+  });
+
+  it("shows no list, but the question and both buttons, when nothing is stored", () => {
+    for (const stored of [undefined, { presence: 0, notes: 0, voice: false }]) {
+      const out = confirm(stored);
+      expect(out).not.toContain("<ul");
+      expect(out).toContain("Delete Dana?");
+      expect(out).toContain("Cancel");
+      expect(count(out, "<button")).toBe(2);
+    }
+  });
+
+  it("keeps the alert dialog role", () => {
+    const out = confirm();
+    expect(out).toContain('role="alertdialog"');
+    expect(out).toContain('aria-label="Delete Dana"');
+  });
+});
+
+describe("Manage team data", () => {
+  it("passes the stored counts to the list on both pages", () => {
+    expect(read("../src/app/team/manage/page.tsx")).toContain("stored={storedByMember()}");
+    expect(read("../src/app/team/page.tsx")).toContain("stored={storedByMember()}");
   });
 });
 

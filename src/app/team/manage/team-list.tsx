@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { type FormEvent, useState, useTransition } from "react";
-import { Button, Empty, Field, Info, Initials, inputClass, PageHead, Panel } from "@/components/ui";
+import { Button, Chip, Empty, Field, Info, Initials, inputClass, PageHead, Panel } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { DirectoryUser, Member } from "@/lib/types";
 import {
@@ -14,6 +14,7 @@ import {
   submitMember,
 } from "../actions";
 import { suggestLinks } from "../match";
+import type { Stored } from "./stored";
 
 /** What the picker shows for an account. Jira ids are opaque, so show the name and add the id only when names clash. */
 function label(u: DirectoryUser, all: DirectoryUser[]): string {
@@ -31,11 +32,13 @@ export function TeamList({
   directory,
   mode,
   embedded = false,
+  stored,
 }: {
   members: Member[];
   directory: DirectoryUser[];
   mode: Mode;
   embedded?: boolean;
+  stored?: Record<number, Stored>;
 }) {
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
@@ -121,6 +124,7 @@ export function TeamList({
       {deleting === m.id && (
         <ConfirmDelete
           name={m.name}
+          stored={stored?.[m.id]}
           pending={pending}
           onCancel={() => setDeleting(null)}
           onConfirm={() =>
@@ -256,24 +260,39 @@ function MemberSummary({
   );
 }
 
-function ConfirmDelete({
+export function ConfirmDelete({
   name,
+  stored,
   pending,
   onConfirm,
   onCancel,
 }: {
   name: string;
+  stored?: Stored;
   pending: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const items: string[] = [];
+  if (stored && stored.presence > 0)
+    items.push(stored.presence === 1 ? "Presence: 1 day" : `Presence: ${stored.presence} days`);
+  if (stored && stored.notes > 0) items.push(`1:1 notes: ${stored.notes}`);
+  if (stored?.voice) items.push("Remembered voice");
   return (
     <div role="alertdialog" aria-label={`Delete ${name}`} className="mt-3 rounded-md border-2 border-accent p-3">
-      <p className="font-medium">Delete {name}? Their presence history is deleted too. This cannot be undone.</p>
-      <p className="text-sm text-dim">To keep the history, deactivate them instead.</p>
+      <p className="font-medium">{`Delete ${name}?`}</p>
+      {items.length > 0 && (
+        <ul aria-label="Deleted with them" className="mt-2 flex flex-wrap gap-2">
+          {items.map((text) => (
+            <li key={text}>
+              <Chip>{text}</Chip>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button kind="primary" disabled={pending} onClick={onConfirm}>
-          Delete {name}
+          Delete
         </Button>
         {/* Focus starts on the safe choice. */}
         <Button autoFocus onClick={onCancel}>
