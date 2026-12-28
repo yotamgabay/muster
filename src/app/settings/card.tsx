@@ -14,12 +14,15 @@ export function ConnectionCard({
   name,
   connected,
   last,
+  note,
   children,
 }: {
   id?: string;
   name: string;
   connected: boolean;
   last?: LastSync | null;
+  /** Shown in the card's corner instead of Connected / Not connected. */
+  note?: string;
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -39,7 +42,11 @@ export function ConnectionCard({
   };
   return (
     <div id={id} className="h-full scroll-mt-8">
-      <Panel title={name} note={connected ? "Connected" : "Not connected"} className="flex h-full flex-col">
+      <Panel
+        title={name}
+        note={note ?? (connected ? "Connected" : "Not connected")}
+        className="flex h-full flex-col"
+      >
         {last !== undefined && (
           <p className="mb-4 text-sm break-words text-dim">
             {last ? (

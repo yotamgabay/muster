@@ -72,6 +72,7 @@ function snap(members: Member[], extra: Issue[] = [], history = true): Snapshot 
       llmUrl: "",
       summaryModel: "",
       wordsModel: "fast",
+      googleClientId: "",
       llmModel: "",
       estimateField: { id: "customfield_9", name: "Estimate" },
     },

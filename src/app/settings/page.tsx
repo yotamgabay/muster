@@ -28,6 +28,7 @@ import { GithubForm, JiraForm, type LastSync } from "./connections";
 import { EstimateFieldForm } from "./estimate-field";
 import { fieldLabels } from "./field-labels";
 import { ActionButton, SaveForm } from "./form";
+import { GoogleForm } from "./google-form";
 import { LlmForm } from "./llm-form";
 import { OpenOnHash } from "./open-hash";
 import { StagesForm } from "./stages";
@@ -100,7 +101,7 @@ function lastSync(runs: SyncRun[], source: SyncRun["source"]): LastSync | null {
 function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) {
   if (mode === "demo") {
     return (
-      <Panel title="Jira, GitHub and LiteLLM">
+      <Panel title="Jira, GitHub, LiteLLM and Google Calendar">
         <ActionButton action={switchMode.bind(null, "live")} pendingLabel="Switching…">
           Switch to my own data
         </ActionButton>
@@ -110,7 +111,7 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
   const runs = lastSyncs();
   const sources = connectedSources();
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
       <ConnectionCard name="Jira" connected={sources.includes("jira")} last={lastSync(runs, "jira")}>
         <JiraForm
           site={s.jiraSite}
@@ -131,7 +132,24 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
         />
       </ConnectionCard>
       <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} />
+      <GoogleCard clientId={s.googleClientId} />
     </div>
+  );
+}
+
+/** Connected once a sign-in has tokens; "Sign-in expired" when the ID and secret are saved but the tokens are gone. */
+function GoogleCard({ clientId }: { clientId: string }) {
+  const connected = !!clientId && hasSecret("googleRefresh", "live");
+  const expired = !!clientId && !connected && hasSecret("googleSecret", "live");
+  return (
+    <ConnectionCard
+      id="google"
+      name="Google Calendar"
+      connected={connected}
+      note={connected ? "Connected" : expired ? "Sign-in expired" : "Not connected"}
+    >
+      <GoogleForm clientId={clientId} saved={hasSecret("googleSecret", "live")} connected={connected} />
+    </ConnectionCard>
   );
 }
 

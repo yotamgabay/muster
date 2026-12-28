@@ -179,8 +179,10 @@ export interface Settings {
   jiraFields?: { id: string; name: string }[];
   /** The estimate field the stored estimates were read from. Null when none. */
   estimateReadId?: string | null;
+  /** OAuth client ID of the Google Desktop app. "" when none is saved. */
+  googleClientId: string;
 }
-export type SecretName = "jiraToken" | "githubToken" | "llmKey";
+export type SecretName = "jiraToken" | "githubToken" | "llmKey" | "googleSecret" | "googleRefresh" | "googleAccess";
 
 export const MEETING_KINDS = ["retro", "planning", "outside", "other"] as const;
 export type MeetingKind = (typeof MEETING_KINDS)[number];

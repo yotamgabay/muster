@@ -16,6 +16,7 @@ import {
   listVoices,
   memberName,
   ownerWarning,
+  pointEvents,
   voiceName,
 } from "@/lib/meetings/store";
 import type { Meeting, MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
@@ -253,6 +254,15 @@ export default async function MeetingPage({ params }: Props) {
     const owner = members.find((x) => x.id === p.memberId);
     return (owner && memberName(owner, members)) || p.owner;
   };
+  // The calendar button shows once a Google client ID is saved, and always on sample data (where it is never sent).
+  const calendarOn = from === "demo" || !!getSettings().googleClientId;
+  const marks = new Map(pointEvents(m.id).map((e) => [e.pointId, e]));
+  const calendarFor = (p: MeetingPoint): Row["calendar"] => {
+    if (!calendarOn || !["todo", "question", "change"].includes(p.kind)) return undefined;
+    const mark = marks.get(p.id);
+    const [day = "", time = ""] = (mark?.at ?? "").split(" ");
+    return { url: mark?.url ?? "", when: day && time ? `${formatDay(day)} ${time}` : "", day: m.day };
+  };
   const row = (p: MeetingPoint): Row => {
     const time = p.line === null ? null : at.get(p.line);
     return {
@@ -262,6 +272,7 @@ export default async function MeetingPage({ params }: Props) {
       done: p.done,
       source:
         time === undefined || p.line === null ? null : { href: `#l${p.line}`, time: time === null ? "" : stamp(time) },
+      calendar: calendarFor(p),
     };
   };
   const job = jobView(m.id);

@@ -69,6 +69,7 @@ CREATE INDEX IF NOT EXISTS point_meeting ON meeting_point (meetingId);
 CREATE TABLE IF NOT EXISTS summary_job (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, runner TEXT NOT NULL, total INTEGER NOT NULL, message TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS summary_part (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY (meetingId, n));
 CREATE TABLE IF NOT EXISTS recording (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, people INTEGER NOT NULL DEFAULT 0, runner TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT '', share REAL NOT NULL DEFAULT 0, message TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS point_event (pointId INTEGER PRIMARY KEY REFERENCES meeting_point(id) ON DELETE CASCADE, eventId TEXT NOT NULL, url TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '');
 `;
 
 const open = new Map<string, DatabaseSync>();
@@ -363,30 +364,31 @@ export const DEFAULT_SETTINGS: Settings = {
   summaryModel: "",
   llmModel: "",
   wordsModel: "fast",
+  googleClientId: "",
 };
 export function getSettings(mode: Mode = getMode()): Settings {
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
   for (const r of allIn<{ key: string; value: string }>(mode, "SELECT * FROM setting")) s[r.key] = JSON.parse(r.value);
   return s as unknown as Settings;
 }
-export function saveSettings(patch: Partial<Settings>) {
+export function saveSettings(patch: Partial<Settings>, mode?: Mode) {
   upsert(
-    db(),
+    db(mode),
     "setting",
     ["key"],
     Object.entries(patch).map(([key, v]) => ({ key, value: JSON.stringify(v) })),
   );
 }
 /** Server-only. Never pass the value to a client component; use hasSecret for UI. */
-export function getSecret(name: SecretName): string | null {
-  return all<{ value: string }>("SELECT value FROM secret WHERE name=?", name)[0]?.value ?? null;
+export function getSecret(name: SecretName, mode?: Mode): string | null {
+  return allIn<{ value: string }>(mode ?? getMode(), "SELECT value FROM secret WHERE name=?", name)[0]?.value ?? null;
 }
-export function hasSecret(name: SecretName): boolean {
-  return getSecret(name) !== null;
+export function hasSecret(name: SecretName, mode?: Mode): boolean {
+  return getSecret(name, mode) !== null;
 }
-export function setSecret(name: SecretName, value: string | null) {
-  if (value) upsert(db(), "secret", ["name"], [{ name, value }]);
-  else db().prepare("DELETE FROM secret WHERE name=?").run(name);
+export function setSecret(name: SecretName, value: string | null, mode?: Mode) {
+  if (value) upsert(db(mode), "secret", ["name"], [{ name, value }]);
+  else db(mode).prepare("DELETE FROM secret WHERE name=?").run(name);
 }
 
 /* synced data */
