@@ -253,9 +253,7 @@ export function AskPanel({
   const items = paletteItems(members, meetings, recordingId, tickets, demo, status);
   const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
   // The names shown: a namesake gets its role or number, as on the meeting page.
-  const shownMembers = members
-    .filter((m) => m.active)
-    .map((m) => ({ id: m.id, name: memberName(m, members) }));
+  const shownMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: memberName(m, members) }));
   const chipsKey = JSON.stringify(chips);
   // A new person, subject, period or filter is a new question: the open row is cleared. The view is not.
   const scope = JSON.stringify([chips.who, chips.what, chips.period, chips.filter]);
