@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -12,8 +12,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/team",
   useSearchParams: () => new URLSearchParams(),
 }));
-// The Manage team dialog renders nothing while closed.
-vi.mock("@/components/dialog-button", () => ({ DialogButton: ({ children }: { children: ReactNode }) => children }));
+// Leaves out the Manage team dialog, so the only rows are the team list's.
+vi.mock("@/components/dialog-button", () => ({ DialogButton: () => null }));
 
 const dir = mkdtempSync(join(tmpdir(), "muster-team-no-jira-"));
 let db: typeof import("@/lib/db");
@@ -108,7 +108,8 @@ describe("team list without a linked Jira account", () => {
         hasWork: true,
       }),
     );
-    expect(html).toContain("Jira not linked");
+    // As text: the usual-time title says the same words.
+    expect(html).toContain(">Jira not linked<");
     expect(html).not.toContain("Nothing in progress");
   });
 });
