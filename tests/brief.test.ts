@@ -272,7 +272,7 @@ it("keeps the longest waiting pull request for each task", () => {
   expect(items[0]!.detail).toBe("Pull request waiting 4 days for a reviewer.");
 });
 
-it("never names a person in work items or the sprint-load line", () => {
+it("never names a person in work items", () => {
   const s = base({
     sprints: [{ id: 1, name: "S1", state: "active", startAt: null, endAt: null }],
     issues: [
@@ -288,7 +288,8 @@ it("never names a person in work items or the sprint-load line", () => {
     pulls: [pull(1)],
   });
   const items = needsYou(s, now);
-  expect(items.length).toBeGreaterThan(3);
+  // The sprint-load line was removed, so the blocked, waiting-for-review and slow items are what remain.
+  expect(items.length).toBe(3);
   for (const i of items) expect(`${i.title} ${i.detail}`).not.toMatch(/\b(Ana|Lee|Bo|Ek|Cy|Fox)\b/);
 });
 
