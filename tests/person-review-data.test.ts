@@ -223,7 +223,7 @@ describe("person page: sync link under dashes in All statistics", () => {
   });
 
   it("shows the link on First review and Median size for a linked person with no data, but not on a 0 merged count", async () => {
-    db.saveGithub({ pulls: [], users: [], activity: [] });
+    db.saveGithub({ pulls: [], users: [], activity: [], historyDays: 90 });
     const html = await render(ana);
     const first = firstTimeRow(html);
     expect(first).toContain("Sync GitHub in Settings");

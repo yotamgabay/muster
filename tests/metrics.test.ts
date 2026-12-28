@@ -253,6 +253,13 @@ describe("aggregates", () => {
     const cy = { ...s.members[0]!, githubLogin: "Cy" };
     expect(memberStats({ ...s, members: [cy] }, d(5), d(30), new Date(at(16, 18)))[0]!.mergedPulls).toBe(0);
   });
+  it("leaves merged pull requests unknown until GitHub has been read", () => {
+    const now = new Date(at(16, 18));
+    const unsynced = { ...s, pulls: [] };
+    expect(memberStats(unsynced, d(5), d(30), now)[0]!.mergedPulls).toBeNull();
+    const synced = { ...unsynced, settings: { ...s.settings, githubSyncedDays: 90 } };
+    expect(memberStats(synced, d(5), d(30), now)[0]!.mergedPulls).toBe(0);
+  });
   it("leaves finished work unknown for someone with no Jira account", () => {
     const bo = {
       id: 2,

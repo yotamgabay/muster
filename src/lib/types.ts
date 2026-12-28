@@ -312,7 +312,7 @@ export interface MemberStats {
   cycle: Dist;
   /** PR ready for review (else opened) -> first review by someone else at or after that */
   firstReview: Dist;
-  /** Merged pull requests in the range. null when no GitHub login is linked, so there is no count to give. */
+  /** Merged pull requests in the range. null when no GitHub login is linked or GitHub has not been read. */
   mergedPulls: number | null;
   /** Merged pull requests in the range that have activity read from GitHub. */
   readPulls: number;
