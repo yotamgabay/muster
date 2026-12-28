@@ -245,13 +245,17 @@ export function GithubForm(p: {
       .split("/")[0] || "github.com";
   return (
     <Connection source="github" save={saveGithubConnection} check removable={auth === "token" && p.saved} last={p.last}>
-      <Field label="Host" htmlFor="github-host">
+      <Field
+        label="Host"
+        htmlFor="github-host"
+        info={<Info label="About the host">github.com, or your company&apos;s GitHub address.</Info>}
+      >
         <input
           id="github-host"
           name="host"
           value={host}
           onChange={(e) => setHost(e.target.value)}
-          placeholder="github.com or github.yourcompany.com"
+          placeholder="github.yourcompany.com"
           autoCapitalize="none"
           spellCheck={false}
           className={inputClass}

@@ -100,7 +100,8 @@ describe("Jira and GitHub connection help", () => {
 describe("Host and Repositories placeholders", () => {
   it("shows the host and repository examples as placeholders", () => {
     const html = renderToStaticMarkup(createElement(GithubForm, GITHUB));
-    expect(html).toContain('placeholder="github.com or github.yourcompany.com"');
+    expect(html).toContain('placeholder="github.yourcompany.com"');
+    expect(html).toContain('aria-label="About the host"');
     expect(html).toMatch(/placeholder="your-org\/your-repo(\n|&#10;)your-org\/another-repo"/);
     expect(outside(html)).not.toContain("github.com, or your company");
     expect(outside(html)).not.toContain("One per line");
