@@ -3,7 +3,7 @@ import Link from "next/link";
 import { TextLink } from "@/components/charts";
 import { type From, SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
-import { Empty, Initials, PageHead, Panel, PRESENCE_META } from "@/components/ui";
+import { Empty, Initials, Note, PageHead, Panel, PRESENCE_META } from "@/components/ui";
 import { standup, standupNote, standupText } from "@/lib/brief";
 import { formatDay, today } from "@/lib/dates";
 import { loadSnapshot } from "@/lib/db";
@@ -120,7 +120,11 @@ export default function StandupPage() {
               <TextLink href="/team/manage">Add your people</TextLink>
             </Empty>
           )}
-          {anySlow && <p className="mt-4 text-dim">Slow: under way longer than 85% of similar finished work took.</p>}
+          {anySlow && (
+            <div className="mt-4 border-t border-line pt-4">
+              <Note label="Slow">Longer than 85% of similar finished work took.</Note>
+            </div>
+          )}
           {st.away.length > 0 && (
             <p className="mt-4 border-t border-line pt-4 text-dim">
               Away: {st.away.map((a) => `${a.member.name} (${PRESENCE_META[a.status].label.toLowerCase()})`).join(", ")}
