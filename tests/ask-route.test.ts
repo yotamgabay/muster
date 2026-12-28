@@ -21,7 +21,7 @@ const DAY = 24 * HOUR;
 /** Asks for the reviews of the team and returns the GitHub part of the answer. */
 function askReviews() {
   const chips = { who: "team", what: "reviews", period: "d5", filter: "all", view: "list" };
-  const res = route.GET(new Request("http://localhost/api/ask?q=" + encodeURIComponent(JSON.stringify(chips))));
+  const res = route.GET(new Request(`http://localhost/api/ask?q=${encodeURIComponent(JSON.stringify(chips))}`));
   return res.json() as Promise<{
     parts: { source: string; answer: { reviews: unknown; notes: { code: string }[] } }[];
   }>;

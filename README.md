@@ -97,10 +97,13 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 
 **Choose a file** takes a recording from your phone, or a finished transcript as JSON, SRT, VTT or TXT.
 
+**Team words**: click a word the summary or a point gets wrong and type the right one. It is fixed in that meeting, and later meetings use the same spelling. The list is under **Settings > Meetings**.
+
 | What | Where it goes |
 | --- | --- |
 | The recording | Stays on your computer. Delete it from the meeting when you no longer need it. |
 | The transcript | Stays on your computer until you ask for a summary. Then its text goes to the LiteLLM server you connected. |
+| Team words | Stay on your computer until you ask for a summary. Then the correct spellings go to the LiteLLM server you connected. |
 | A sentence Ask Shlomi's plain rules miss | Only that sentence, today's date and your team's names go to the LiteLLM server you connected, and only when you ask. Recordings are not sent. |
 | Talking to Shlomi (hold the microphone button) | Transcribed on your computer with the meeting transcript's model, made for Hebrew with English terms. The sound is never saved, and the words only go into the box. |
 

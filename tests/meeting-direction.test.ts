@@ -150,7 +150,9 @@ describe("meeting direction", () => {
 
   it("draws the summary and the transcript through shown()", () => {
     const page = read("../src/app/meetings/[id]/page.tsx");
-    expect(page).toContain("{shown(m.summary)}");
+    // The summary's words can be fixed one by one, so it is drawn by Marked, which draws through shown().
+    expect(page).toContain("<Marked text={m.summary}");
+    expect(read("../src/app/meetings/marked.tsx")).toContain("tokens(shown(text)");
     expect(page).toContain("{shown(l.text)}");
   });
 

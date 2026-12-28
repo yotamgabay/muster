@@ -7,7 +7,7 @@ import { UpdatePanel } from "@/components/update";
 import { plural } from "@/lib/brief";
 import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
-import { hasPrints, rememberedVoices } from "@/lib/meetings/store";
+import { hasPrints, listTeamWords, rememberedVoices } from "@/lib/meetings/store";
 import { unlistedStatuses } from "@/lib/metrics";
 import type { Holiday, Issue, Settings, SyncRun, WordsModel } from "@/lib/types";
 import {
@@ -32,6 +32,7 @@ import { GoogleForm } from "./google-form";
 import { LlmForm } from "./llm-form";
 import { OpenOnHash } from "./open-hash";
 import { StagesForm } from "./stages";
+import { TeamWords } from "./team-words";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -415,6 +416,7 @@ export default function Page() {
             content: (
               <div className="grid gap-4">
                 <WordsPanel choice={s.wordsModel} mode={mode} />
+                <TeamWords words={listTeamWords(mode)} mode={mode} />
                 <RememberedVoices mode={mode} />
               </div>
             ),

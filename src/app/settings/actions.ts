@@ -268,6 +268,28 @@ export async function removeHoliday(page: unknown, day: unknown): Promise<Result
   return done("Holiday removed.");
 }
 
+/** A team word: `id` is the entry being changed, or null for a new one. "Heard as" may be empty: the spelling then serves the summary only. */
+export async function saveTeamWord(page: unknown, id: unknown, form: FormData): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  const heard = text(form, "heard"),
+    word = text(form, "word");
+  const short = (s: string) => s.length <= 60 && !/[\r\n]/.test(s);
+  if (!word || !short(word) || !short(heard) || !/[\p{L}\p{N}]/u.test(word))
+    return fail("Give the correct spelling: up to 60 characters, with a letter or digit.");
+  if (heard === word) return fail("The correct spelling is the same as the word heard.");
+  const entry = Number.isInteger(id) && (id as number) > 0 ? (id as number) : null;
+  return store.saveTeamWord(entry, heard, word) === null
+    ? fail("That word is no longer in the list. Reload the page.")
+    : done("Saved.");
+}
+export async function removeTeamWord(page: unknown, id: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  if (!Number.isInteger(id) || (id as number) < 1) return fail("That word is no longer in the list.");
+  return store.removeTeamWord(id as number)
+    ? done("Removed.")
+    : fail("That word is no longer in the list. Reload the page.");
+}
+
 export async function saveHistory(page: unknown, form: FormData): Promise<Result> {
   if (page !== getMode()) return fail(STALE);
   const historyDays = Number(text(form, "historyDays"));

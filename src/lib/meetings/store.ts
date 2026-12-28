@@ -15,6 +15,7 @@ import type {
   Voice,
 } from "../types";
 import { MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints";
+import { replaceWords, type TeamWord } from "./words";
 
 export const listMeetings = () => all<Meeting>("SELECT * FROM meeting ORDER BY day DESC, id DESC");
 export const getMeeting = (id: number, mode: Mode = getMode()) =>
@@ -161,7 +162,9 @@ function writeTranscript(d: DatabaseSync, id: number, t: Transcript): number[] {
   // Voices take their lines with them, so the lines are written only after this.
   d.prepare("DELETE FROM voice WHERE meetingId=? AND id<=?").run(id, top);
   const line = d.prepare("INSERT INTO meeting_line (meetingId, n, voiceId, at, text) VALUES (?,?,?,?,?)");
-  for (const [n, l] of t.lines.entries()) line.run(id, n + 1, ids[l.voice] ?? null, l.at, l.text);
+  // Known mistakes of the team are fixed in new lines, so a meeting heard again reads right too.
+  const pairs = teamPairs(d);
+  for (const [n, l] of t.lines.entries()) line.run(id, n + 1, ids[l.voice] ?? null, l.at, replaceWords(l.text, pairs));
   return ids;
 }
 export function addMeeting(m: About, t: Transcript): number {
@@ -577,6 +580,7 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND ${kept}`).run(meetingId);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
+    d.prepare("DELETE FROM word_undo WHERE meetingId=?").run(meetingId);
     d.prepare("UPDATE meeting SET summary='', missed=0, unwritten='' WHERE id=?").run(meetingId);
     d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
   });
@@ -608,4 +612,142 @@ export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text
       return drop.all(meetingId, FIX_FROM, l.n, l.n).map((r) => Number(r.n));
     }),
   );
+}
+
+/* Team words: a mistake the transcript makes, and its right spelling. Kept on this computer, one list per data set. */
+
+const teamRows = (d: DatabaseSync): TeamWord[] =>
+  d
+    .prepare("SELECT id, heard, word FROM team_word ORDER BY id")
+    .all()
+    .map((r) => ({ id: Number(r.id), heard: String(r.heard), word: String(r.word) }));
+function teamPairs(d: DatabaseSync) {
+  return teamRows(d).map(({ heard, word }) => ({ heard, word }));
+}
+export const listTeamWords = (mode: Mode = getMode()): TeamWord[] =>
+  allIn<TeamWord>(mode, "SELECT id, heard, word FROM team_word ORDER BY id DESC");
+
+/** `heard` is unique ignoring case. Returns the id saved, or null when there is no entry with `id`. */
+function saveWord(d: DatabaseSync, id: number | null, heard: string, word: string): number | null {
+  const rows = teamRows(d);
+  if (id !== null && !rows.some((r) => r.id === id)) return null;
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  // Saving a heard word that is already listed updates that entry instead of adding a second one.
+  const listed = id === null ? rows.find((r) => heard && same(r.heard, heard)) : undefined;
+  const target = id ?? listed?.id ?? null;
+  for (const r of rows)
+    if (r.id !== target && heard && same(r.heard, heard)) d.prepare("DELETE FROM team_word WHERE id=?").run(r.id);
+  let saved = target;
+  // An entry matched by its heard word keeps that spelling; only an edit of the entry itself changes it.
+  if (saved !== null)
+    d.prepare("UPDATE team_word SET heard=?, word=? WHERE id=?").run(listed?.heard ?? heard, word, saved);
+  else saved = Number(d.prepare("INSERT INTO team_word (heard, word) VALUES (?,?)").run(heard, word).lastInsertRowid);
+  // The right spelling now replaces the mistake wherever it was the right spelling before.
+  if (heard)
+    for (const r of teamRows(d))
+      if (r.id !== saved && r.word === heard) d.prepare("UPDATE team_word SET word=? WHERE id=?").run(word, r.id);
+  // A word heard as the right spelling is a correct word now, so its entry goes. An entry that only changes the case
+  // of the same word (jira -> Jira, when saving gira -> Jira) is kept.
+  for (const r of teamRows(d))
+    if (r.id !== saved && r.heard && same(r.heard, word) && (r.heard === word || r.word !== word))
+      d.prepare("DELETE FROM team_word WHERE id=?").run(r.id);
+  return saved;
+}
+export function saveTeamWord(id: number | null, heard: string, word: string): number | null {
+  const d = db();
+  return tx(d, () => saveWord(d, id, heard, word));
+}
+/** False when no entry has the id. */
+export function removeTeamWord(id: number): boolean {
+  return Number(db().prepare("DELETE FROM team_word WHERE id=?").run(id).changes) > 0;
+}
+
+interface WordChange {
+  table: "meeting" | "meeting_point" | "meeting_line";
+  key: number;
+  before: string;
+  after: string;
+}
+/** What a word fix changed, so undo can put it back. `words` are the entries it changed, as they were; `added` are the ids it made. */
+interface WordUndo {
+  token: string;
+  changes: WordChange[];
+  words: TeamWord[];
+  added: number[];
+}
+
+/**
+ * Fixes a word in one meeting: its summary, points and lines. The pair is saved as a team word, and the notes written
+ * from the old words go. Returns the token that undoes it, or null when the word is not in this meeting.
+ */
+export function fixWordInMeeting(meetingId: number, heard: string, word: string): string | null {
+  const d = db();
+  return tx(d, () => {
+    const meeting = d.prepare("SELECT summary FROM meeting WHERE id=?").get(meetingId);
+    if (!meeting) return null;
+    const pairs = [{ heard, word }];
+    const changes: WordChange[] = [];
+    const check = (table: WordChange["table"], key: number, before: string) => {
+      const after = replaceWords(before, pairs);
+      if (after !== before) changes.push({ table, key, before, after });
+    };
+    check("meeting", meetingId, String(meeting.summary));
+    for (const p of d.prepare("SELECT id, text FROM meeting_point WHERE meetingId=?").all(meetingId))
+      check("meeting_point", Number(p.id), String(p.text));
+    for (const l of d.prepare("SELECT n, text FROM meeting_line WHERE meetingId=?").all(meetingId))
+      check("meeting_line", Number(l.n), String(l.text));
+    if (!changes.length) return null;
+    for (const c of changes) {
+      if (c.table === "meeting") d.prepare("UPDATE meeting SET summary=? WHERE id=?").run(c.after, c.key);
+      else if (c.table === "meeting_point") d.prepare("UPDATE meeting_point SET text=? WHERE id=?").run(c.after, c.key);
+      else d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=?").run(c.after, meetingId, c.key);
+    }
+    const before = teamRows(d);
+    saveWord(d, null, heard, word);
+    const after = teamRows(d);
+    const words = before.filter((b) => {
+      const a = after.find((x) => x.id === b.id);
+      return !a || a.heard !== b.heard || a.word !== b.word;
+    });
+    const added = after.filter((a) => !before.some((b) => b.id === a.id)).map((a) => a.id);
+    // Notes written from the old words are not right any more; corrections of the lines stay.
+    d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
+    const token = randomBytes(12).toString("hex");
+    const undo: WordUndo = { token, changes, words, added };
+    upsert(d, "word_undo", ["meetingId"], [{ meetingId, data: JSON.stringify(undo) }]);
+    return token;
+  });
+}
+
+/** Undoes the last word fix of the meeting. Text the lead has edited since is kept. False when there is nothing to undo. */
+export function undoWordFix(meetingId: number, token: string): boolean {
+  const d = db();
+  return tx(d, () => {
+    const row = d.prepare("SELECT data FROM word_undo WHERE meetingId=?").get(meetingId);
+    if (!row) return false;
+    const undo = JSON.parse(String(row.data)) as WordUndo;
+    if (undo.token !== token) return false;
+    for (const c of undo.changes) {
+      if (c.table === "meeting")
+        d.prepare("UPDATE meeting SET summary=? WHERE id=? AND summary=?").run(c.before, meetingId, c.after);
+      else if (c.table === "meeting_point")
+        d.prepare("UPDATE meeting_point SET text=? WHERE id=? AND text=?").run(c.before, c.key, c.after);
+      else
+        d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=? AND text=?").run(
+          c.before,
+          meetingId,
+          c.key,
+          c.after,
+        );
+    }
+    for (const id of undo.added) d.prepare("DELETE FROM team_word WHERE id=?").run(id);
+    for (const w of undo.words) {
+      if (d.prepare("SELECT 1 FROM team_word WHERE id=?").get(w.id))
+        d.prepare("UPDATE team_word SET heard=?, word=? WHERE id=?").run(w.heard, w.word, w.id);
+      else d.prepare("INSERT INTO team_word (id, heard, word) VALUES (?,?,?)").run(w.id, w.heard, w.word);
+    }
+    d.prepare("DELETE FROM word_undo WHERE meetingId=?").run(meetingId);
+    d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
+    return true;
+  });
 }
