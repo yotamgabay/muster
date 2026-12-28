@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PullActivity, PullRequest } from "@/lib/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -193,6 +193,14 @@ describe("person page: first review when pull requests are unread", () => {
 });
 
 describe("person page: sync link under dashes in All statistics", () => {
+  // "Sync" is the wording for a connected GitHub (a repository set), so these tests connect it first.
+  beforeEach(() => {
+    db.saveSettings({ githubRepos: ["acme/app"], githubAuth: "cli" });
+  });
+  afterEach(() => {
+    db.saveSettings({ githubRepos: [] });
+  });
+
   it("shows a Sync GitHub in Settings link under the dashes when there is no GitHub data, and no link on Jira rows", async () => {
     const fay = db.saveMember({
       name: "Fay",
