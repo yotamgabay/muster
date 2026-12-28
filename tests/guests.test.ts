@@ -1,6 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Transcript } from "@/lib/types";
 
@@ -130,6 +132,116 @@ describe("guests", () => {
 
     const c = meeting(talk([P([1, 0, 0])]));
     expect(voicesOf(c)[0]).toMatchObject({ suggested: 0, name: "" });
+  });
+
+  it("still suggests a guest after the database is reopened (criterion 1)", async () => {
+    const a = meeting(talk([P([1, 0, 0])]));
+    store.nameVoice(voicesOf(a)[0]!.id, { name: "Dana Levi" });
+
+    vi.resetModules();
+    db = await import("@/lib/db");
+    store = await import("@/lib/meetings/store");
+
+    const b = meeting(talk([P([1, 0.1, 0])]));
+    expect(voicesOf(b)[0]).toMatchObject({ suggested: 1, name: "Dana Levi", guestId: guestNamed("Dana Levi").id });
+  });
+
+  it("learns nothing from a suggestion until it is confirmed (criterion 2)", () => {
+    const a = meeting(talk([P([1, 0, 0])]));
+    store.nameVoice(voicesOf(a)[0]!.id, { name: "Dana Levi" });
+    const b = meeting(talk([P([1, 0.1, 0])]));
+    const suggestion = voicesOf(b)[0]!;
+    // Only the suggestion's print is left to learn from.
+    store.deleteMeeting(a);
+    expect(store.listGuests()).toMatchObject([{ voice: false }]);
+    const c = meeting(talk([P([1, 0.1, 0])]));
+    expect(voicesOf(c)[0]).toMatchObject({ suggested: 0, name: "" });
+
+    store.confirmVoice(suggestion.id);
+    const d = meeting(talk([P([1, 0.1, 0])]));
+    expect(voicesOf(d)[0]).toMatchObject({ suggested: 1, name: "Dana Levi" });
+  });
+
+  it("gives a guest a task with no member id, and renames and merges it (criteria 5-6, 8)", async () => {
+    const actions = await import("@/app/meetings/actions");
+    const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
+    const [a, b] = voicesOf(id);
+    store.nameVoice(a!.id, { name: "Gal" });
+    store.nameVoice(b!.id, { name: "Ron" });
+    const gal = guestNamed("Gal").id;
+    const ron = guestNamed("Ron").id;
+    const add = (guestId: unknown, from = "live") =>
+      actions.createPoint(id, "todo", "Send notes", null, null, from, guestId);
+    const owners = () => store.listPoints(id).map((p) => [p.memberId, p.owner]);
+
+    expect((await add(gal, "demo")).ok).toBe(false);
+    expect((await add(999_999)).ok).toBe(false);
+    expect((await add("1")).ok).toBe(false);
+    expect(owners()).toEqual([]);
+    expect((await add(gal)).ok).toBe(true);
+    expect(owners()).toEqual([[null, "Gal"]]);
+
+    store.renameGuest(gal, "Gal Oren");
+    expect(owners()).toEqual([[null, "Gal Oren"]]);
+    store.mergeGuests(gal, ron);
+    expect(owners()).toEqual([[null, "Ron"]]);
+  });
+
+  it("refuses stale pages and invalid ids in the settings actions (criterion 8)", async () => {
+    const settings = await import("@/app/settings/actions");
+    const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
+    const [a, b] = voicesOf(id);
+    store.nameVoice(a!.id, { name: "Gal" });
+    store.nameVoice(b!.id, { name: "Ron" });
+    const gal = guestNamed("Gal").id;
+    const ron = guestNamed("Ron").id;
+
+    for (const call of [
+      settings.renameGuest("demo", gal, "Other"),
+      settings.mergeGuests("demo", gal, ron),
+      settings.forgetGuest("demo", gal),
+      settings.renameGuest("live", "1", "Other"),
+      settings.renameGuest("live", gal, "  "),
+      settings.renameGuest("live", gal, "x".repeat(81)),
+      settings.mergeGuests("live", gal, gal),
+      settings.mergeGuests("live", gal, 1.5),
+      settings.forgetGuest("live", 0),
+    ])
+      expect((await call).ok).toBe(false);
+    expect(store.listGuests().map((g) => g.name)).toEqual(["Gal", "Ron"]);
+
+    expect((await settings.renameGuest("live", gal, "Gali")).ok).toBe(true);
+    expect((await settings.mergeGuests("live", gal, ron)).ok).toBe(true);
+    expect((await settings.forgetGuest("live", ron)).ok).toBe(true);
+    expect(store.listGuests()).toEqual([]);
+  });
+
+  it("marks guests in both pickers, and adds no empty group without them (criterion 8)", async () => {
+    const { VoiceName } = await import("@/app/meetings/[id]/voices");
+    const { default: Page } = await import("@/app/meetings/[id]/page");
+    const { AddPoint } = await import("@/app/meetings/points");
+    const voice = { id: 1, label: "Speaker 1", memberId: null, name: "Gal", guestId: 7, suggested: false, quotes: [] };
+    const draw = (guests: { id: number; name: string }[]) =>
+      renderToStaticMarkup(createElement(VoiceName, { voice, team: [], guests, from: "live" }));
+    expect(draw([{ id: 7, name: "Gal" }])).toMatch(/<optgroup label="Guests"><option value="g7" selected="">Gal</);
+    expect(draw([])).not.toContain("<optgroup");
+
+    // The task picker is closed until pressed, so what the page hands it is checked, then its source.
+    const meetingId = meeting(talk([P([1, 0, 0])]));
+    store.nameVoice(voicesOf(meetingId)[0]!.id, { name: "Gal" });
+    const other = meeting(talk([P([0, 1, 0])]));
+    const page = await Page({ params: Promise.resolve({ id: String(other) }) });
+    const offered: { value: string; name: string }[] = [];
+    const walk = (node: unknown): void => {
+      if (typeof node !== "object" || node === null) return;
+      const el = node as { type?: unknown; props?: Record<string, unknown> };
+      if (el.type === AddPoint && el.props?.choices) offered.push(...(el.props.choices as typeof offered));
+      Object.values(el.props ?? node).forEach(walk);
+    };
+    walk(page);
+    expect(offered).toContainEqual({ value: `g${guestNamed("Gal").id}`, name: "Gal" });
+    const source = readFileSync(new URL("../src/app/meetings/points.tsx", import.meta.url), "utf8");
+    expect(source).toContain('<optgroup label="Guests">');
   });
 
   it("refuses an unknown guest id", () => {

@@ -7,7 +7,7 @@ import { UpdatePanel } from "@/components/update";
 import { plural } from "@/lib/brief";
 import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
-import { hasPrints, listTeamWords, rememberedVoices } from "@/lib/meetings/store";
+import { hasPrints, listGuests, listTeamWords, rememberedVoices } from "@/lib/meetings/store";
 import { unlistedStatuses } from "@/lib/metrics";
 import type { Holiday, Issue, Settings, SyncRun, WordsModel } from "@/lib/types";
 import {
@@ -30,6 +30,7 @@ import { EstimateFieldForm } from "./estimate-field";
 import { fieldLabels } from "./field-labels";
 import { ActionButton, SaveForm } from "./form";
 import { GoogleForm } from "./google-form";
+import { Guests } from "./guests";
 import { LlmForm } from "./llm-form";
 import { OpenOnHash } from "./open-hash";
 import { StagesForm } from "./stages";
@@ -207,8 +208,8 @@ function RememberedVoices({ mode }: { mode: Mode }) {
       actions={
         <Info label="About remembered voices">
           Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and
-          remembers the person when you name it as a team member. Delete all also deletes the prints of voices with no
-          name, which otherwise stay until their meeting is deleted.
+          remembers the person when you name it as a team member or a guest. Delete all also deletes the prints of voices
+          with no name, which otherwise stay until their meeting is deleted.
         </Info>
       }
     >
@@ -429,6 +430,7 @@ export default function Page() {
                   projects={s.jiraProjects}
                   action={saveTaskSettings.bind(null, mode)}
                 />
+                <Guests guests={listGuests()} mode={mode} />
                 <RememberedVoices mode={mode} />
               </div>
             ),

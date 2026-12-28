@@ -10,6 +10,7 @@ import {
   getMeeting,
   getRecording,
   jobView,
+  listGuests,
   listLines,
   listPoints,
   listTeamWords,
@@ -237,6 +238,7 @@ export default async function MeetingPage({ params }: Props) {
   const from = getMode();
   const members = listMembers();
   const voices = listVoices(m.id);
+  const guests = listGuests();
   const lines = listLines(m.id);
   const points = listPoints(m.id);
   const names = new Map(voices.map((v) => [v.id, voiceName(v, members)]));
@@ -327,6 +329,9 @@ export default async function MeetingPage({ params }: Props) {
             )),
       )
       .map((m) => ({ value: `m${m.id}`, name: memberName(m, members) })),
+    ...guests
+      .filter((g) => writing || !voices.some((v) => !v.suggested && v.guestId === g.id))
+      .map((g) => ({ value: `g${g.id}`, name: g.name })),
   ];
   const warn = ownerWarning(m.id);
   const bytes = soundBytes(m.id);
@@ -371,11 +376,13 @@ export default async function MeetingPage({ params }: Props) {
         label: v.label || "Unknown voice",
         memberId: v.memberId,
         name: v.memberId === null ? v.name : (names.get(v.id) ?? v.name),
+        guestId: v.guestId,
         suggested: !!v.suggested,
         quotes: quotes(lines, v.id),
       }))}
       sound={sound}
       team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: memberName(x, members) }))}
+      guests={guests.map((g) => ({ id: g.id, name: g.name }))}
       from={from}
     />
   );

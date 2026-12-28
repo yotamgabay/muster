@@ -274,6 +274,31 @@ export async function forgetVoices(page: unknown): Promise<Result> {
   return done("All remembered voices forgotten.");
 }
 
+const isGuestId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+const NO_GUEST = "That guest is no longer in the list. Reload the page.";
+
+export async function renameGuest(page: unknown, id: unknown, name: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  if (!isGuestId(id)) return fail(NO_GUEST);
+  const typed = typeof name === "string" ? name.trim() : "";
+  if (!typed || typed.length > 80) return fail("Use a name of up to 80 characters.");
+  return store.renameGuest(id, typed)
+    ? done("Saved.")
+    : fail("Not renamed. A team member or another guest has that name, or this guest is gone.");
+}
+
+export async function mergeGuests(page: unknown, fromId: unknown, intoId: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  if (!isGuestId(fromId) || !isGuestId(intoId)) return fail(NO_GUEST);
+  return store.mergeGuests(fromId, intoId) ? done("Merged.") : fail(NO_GUEST);
+}
+
+export async function forgetGuest(page: unknown, id: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  if (!isGuestId(id)) return fail(NO_GUEST);
+  return store.forgetGuest(id) ? done("Guest forgotten.") : fail(NO_GUEST);
+}
+
 export async function addHoliday(page: unknown, form: FormData): Promise<Result> {
   if (page !== getMode()) return fail(STALE);
   const day = text(form, "day"),

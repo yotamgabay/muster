@@ -489,10 +489,12 @@ export function addPoint(
   text: string,
   voiceId: number | null = null,
   member: Member | null = null,
+  /** A guest owns by name alone: they have no member id. */
+  guest: { name: string } | null = null,
 ) {
   db()
     .prepare("INSERT INTO meeting_point (meetingId, kind, text, voiceId, memberId, owner) VALUES (?,?,?,?,?,?)")
-    .run(meetingId, kind, text, voiceId, member?.id ?? null, member?.name ?? "");
+    .run(meetingId, kind, text, voiceId, member?.id ?? null, member?.name ?? guest?.name ?? "");
 }
 /** False when no point has that id, so an old page can be told so. */
 export function setPointDone(id: number, done: boolean): boolean {

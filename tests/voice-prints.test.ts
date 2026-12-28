@@ -310,7 +310,7 @@ describe("remembering voices in the meetings", () => {
     expect(printRows()).toBe(0);
   });
 
-  it("keeps the print of a voice that takes a guest's name in a merge, and forgets a typed non-guest one", () => {
+  it("keeps the print of a voice that takes a guest's name in a merge", () => {
     const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
     const [a, b] = voicesOf(id);
     store.nameVoice(a!.id, { name: "Dana" });
