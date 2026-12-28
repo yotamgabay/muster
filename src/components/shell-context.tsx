@@ -23,12 +23,12 @@ export function DemoNotice() {
   const { demo } = useContext(ShellContext);
   if (!demo) return null;
   return (
-    <p className="-order-1 -mt-2 mb-4 rounded-md bg-sunk px-3 py-2 text-sm">
-      You’re looking at a sample team.{" "}
-      <Link href="/settings" className="font-medium underline underline-offset-2">
-        Switch to your own data
-      </Link>
-    </p>
+    <Link
+      href="/settings"
+      className="-order-1 -mt-2 mb-4 ml-auto block w-fit rounded-md bg-sunk px-3 py-1.5 text-sm font-medium underline underline-offset-2"
+    >
+      Switch to your own data
+    </Link>
   );
 }
 
