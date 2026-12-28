@@ -274,10 +274,12 @@ describe("remembering voices in the meetings", () => {
     expect(store.rememberedVoices().map((p) => p.id)).toEqual([kim]);
   });
 
-  it("forgets the print of a typed outsider name, one person, everyone, a member and a meeting (criterion 6)", () => {
+  it("forgets the print of one person, everyone, a member and a meeting (criterion 6)", () => {
+    // A typed outsider name is a guest now, and its print is kept (see guests.test.ts).
     const typed = meeting(talk([P([1, 0, 0])]));
     store.nameVoice(voicesOf(typed)[0]!.id, { name: "Dana from design" });
-    expect(printRows()).toBe(0);
+    expect(printRows()).toBe(1);
+    store.forgetVoices();
 
     const ari = person("Ari");
     const base = meeting(talk([P([1, 0, 0])]));
@@ -308,13 +310,14 @@ describe("remembering voices in the meetings", () => {
     expect(printRows()).toBe(0);
   });
 
-  it("forgets the print of a voice that takes a typed name in a merge", () => {
+  it("keeps the print of a voice that takes a guest's name in a merge, and forgets a typed non-guest one", () => {
     const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
     const [a, b] = voicesOf(id);
     store.nameVoice(a!.id, { name: "Dana" });
     expect(store.mergeVoices(a!.id, b!.id)).toBe(true);
     expect(voicesOf(id)).toMatchObject([{ id: b!.id, memberId: null, name: "Dana" }]);
-    expect(printRows()).toBe(0);
+    // The print of `a` went with its voice; `b` now names a guest, so its own print stays.
+    expect(printRows()).toBe(1);
   });
 
   it("clears a deleted member's suggestions, and keeps confirmed names as text (criterion 7)", () => {

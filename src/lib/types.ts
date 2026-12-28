@@ -227,6 +227,8 @@ export interface Voice {
   name: string;
   /** Named by Troop from the voice, not yet checked by the lead. 0 or 1 in the database. */
   suggested: boolean | number;
+  /** The guest this voice is named after, when the name is one kept in the guest list. */
+  guestId?: number | null;
 }
 /** What a voice sounds like: a vector from the voice model, kept on this computer only. Never sent anywhere. */
 export interface VoicePrint {
