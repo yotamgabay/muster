@@ -135,7 +135,11 @@ export function WeeklyTrend({ points, unit }: { points: WeekPoint[]; unit: Unit 
           color="bg-dim"
           height="h-20"
           describe={(p) =>
-            `${p.medianCycle === null ? "no finished work" : `${p.medianCycle.toFixed(1)} days median cycle`}, ${p.issues} finished`
+            p.issues === 0
+              ? "no finished work"
+              : p.medianCycle === null
+                ? `no cycle time for the ${p.issues} finished`
+                : `${p.medianCycle.toFixed(1)} days median cycle, ${p.issues} finished`
           }
         />
       </div>
