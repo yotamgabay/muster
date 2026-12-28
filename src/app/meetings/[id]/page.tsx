@@ -90,12 +90,15 @@ const POINT_LABEL: Record<PointKind, string> = {
 function TranscriptLines({
   lines,
   names,
+  unchecked,
   points,
   sound,
   fixable,
 }: {
   lines: MeetingLine[];
   names: Map<number, string>;
+  /** The voices whose names are only suggested, so each of their lines is marked. */
+  unchecked: Set<number>;
   points: MeetingPoint[];
   sound: boolean;
   /** Each name opens the dialog that changes who said the line; see fix.tsx. */
@@ -111,7 +114,9 @@ function TranscriptLines({
     >
       {lines.map((l, i) => {
         const who = names.get(l.voiceId) ?? "";
-        const same = who === names.get(lines[i - 1]?.voiceId ?? 0);
+        const mark = unchecked.has(l.voiceId);
+        const same =
+          who === names.get(lines[i - 1]?.voiceId ?? 0) && mark === unchecked.has(lines[i - 1]?.voiceId ?? 0);
         const time = l.at === null ? "" : stamp(l.at);
         return (
           <li
@@ -133,7 +138,7 @@ function TranscriptLines({
                 <button
                   type="button"
                   data-fix={l.n}
-                  aria-label={`${who}: Change who said line ${l.n}`}
+                  aria-label={`${who}${mark ? ", not checked" : ""}: Change who said line ${l.n}`}
                   className="max-w-full truncate text-start hover:underline"
                 >
                   <bdi>{who}</bdi>
@@ -141,6 +146,7 @@ function TranscriptLines({
               ) : (
                 <bdi>{who}</bdi>
               )}
+              {mark && <span className="block text-sm font-normal text-dim">not checked</span>}
             </span>
             {timed &&
               (sound && time ? (
@@ -230,6 +236,7 @@ export default async function MeetingPage({ params }: Props) {
   const names = new Map(voices.map((v) => [v.id, voiceName(v, members)]));
   const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
   const suggested = voices.filter((v) => !!v.suggested).length;
+  const unchecked = new Set(voices.filter((v) => v.suggested).map((v) => v.id));
   const at = new Map(lines.map((l) => [l.n, l.at]));
   const who = (p: MeetingPoint) => {
     if (p.kind !== "todo") return "";
@@ -447,7 +454,14 @@ export default async function MeetingPage({ params }: Props) {
         {sound && <Sound meetingId={m.id} />}
         <Find people={people} />
       </div>
-      <TranscriptLines lines={lines} names={names} points={points} sound={sound} fixable={!writing} />
+      <TranscriptLines
+        lines={lines}
+        names={names}
+        unchecked={unchecked}
+        points={points}
+        sound={sound}
+        fixable={!writing}
+      />
       {!writing && <FixLines meetingId={m.id} voices={offers} from={from} />}
     </Panel>
   );
