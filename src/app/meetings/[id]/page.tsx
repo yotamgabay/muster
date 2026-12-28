@@ -336,7 +336,14 @@ export default async function MeetingPage({ params }: Props) {
       ),
     ],
     summary: m.summary,
-    items: points.map((p) => ({ kind: p.kind, text: p.text, who: who(p), day: dayOf(p), done: p.done })),
+    // Only a task has a date in the document, as on the screen; a decision or a change is never dated.
+    items: points.map((p) => ({
+      kind: p.kind,
+      text: p.text,
+      who: who(p),
+      day: p.kind === "todo" ? dayOf(p) : "",
+      done: p.done,
+    })),
   };
   const markdown = toMarkdown(doc);
 
