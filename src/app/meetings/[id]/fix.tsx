@@ -10,6 +10,7 @@ interface Target {
   n: number;
   text: string;
   who: string;
+  voice: number;
   after: number;
   last: number;
 }
@@ -26,8 +27,8 @@ export function FixLines({
   from,
 }: {
   meetingId: number;
-  /** One entry per name on the page: the voice that stands for it. */
-  voices: { id: number; name: string }[];
+  /** One entry per confirmed name, and one per suggested voice. */
+  voices: { id: number; name: string; suggested: boolean }[];
   /** The data the page was drawn from. */
   from: Mode;
 }) {
@@ -58,6 +59,7 @@ export function FixLines({
         n: Number(line.id.slice(1)),
         text: line.querySelector("[data-text]")?.textContent ?? "",
         who: line.dataset.who ?? "",
+        voice: Number(line.dataset.voice),
         after,
         last,
       });
@@ -65,6 +67,9 @@ export function FixLines({
     document.addEventListener("click", click);
     return () => document.removeEventListener("click", click);
   }, []);
+
+  // A line of a suggested voice may also go to its member's confirmed name, which is the same name without the mark.
+  const unchecked = target !== null && voices.some((v) => v.id === target.voice && v.suggested);
 
   const save = (voiceId: number | null) => {
     if (!target) return;
@@ -106,7 +111,7 @@ export function FixLines({
               <button
                 key={v.id}
                 type="button"
-                disabled={busy || v.name === target.who}
+                disabled={busy || v.id === target.voice || (!unchecked && v.name === target.who)}
                 onClick={() => save(v.id)}
                 className={BUTTON}
               >
