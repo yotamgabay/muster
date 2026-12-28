@@ -14,7 +14,8 @@ export type TeamRowView = {
   name: string;
   role: string;
   status: PresenceStatus | null;
-  doing: { key: string; summary: string }[];
+  /** Null when Jira is not linked, so nothing can be said about work in progress. */
+  doing: { key: string; summary: string }[] | null;
   usual: string;
   /** The usual ticket time in days: null when there are no finished tickets to show. */
   days?: number | null;
@@ -95,7 +96,11 @@ export function TeamTable({
                 )}
                 {hasWork && (
                   <td className="w-full max-w-0 px-4 py-3">
-                    <span className="block truncate">{r.doing[0]?.summary ?? "Nothing in progress"}</span>
+                    {r.doing === null ? (
+                      <span className="block truncate text-dim">Jira not linked</span>
+                    ) : (
+                      <span className="block truncate">{r.doing[0]?.summary ?? "Nothing in progress"}</span>
+                    )}
                   </td>
                 )}
                 {hasWork && (
@@ -158,7 +163,9 @@ export function PersonSummary({
             In progress
             <SourceMark from="jira" />
           </h3>
-          {row.doing.length ? (
+          {row.doing === null ? (
+            <p className="text-dim">Jira not linked</p>
+          ) : row.doing.length ? (
             <ul className="divide-y divide-line">
               {row.doing.map((d) => (
                 <li key={d.key} className="break-words py-2">
