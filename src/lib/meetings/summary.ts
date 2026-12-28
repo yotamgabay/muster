@@ -464,8 +464,8 @@ async function conclude(job: Job, good: Part[]) {
     if (!isObj(o) || !words(o.summary, 4000)) throw new SyntaxError("no summary");
     return { summary: words(o.summary, 4000), results: items(o[result], known) };
   });
-  // Without a final answer the notes are still worth reading.
-  return final ?? { summary: good.map((p) => p.notes).join("\n"), results: all };
+  // Without a final answer the notes are still worth reading. Raw problems are not the team's changes, so none are listed.
+  return final ?? { summary: good.map((p) => p.notes).join("\n"), results: [] };
 }
 
 async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][], kept: number) {

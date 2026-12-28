@@ -907,6 +907,31 @@ describe("the summary", () => {
     expect(asked.some((a) => a.text.startsWith("[1] "))).toBe(false);
     expect(store.getMeeting(id)?.summary).not.toBe("");
   });
+  it("lists no changes when the final answer cannot be read", async () => {
+    const id = await add();
+    reply = (a) => (a.text.startsWith("Notes:") ? '{"summary": cut' : PART);
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(asked.filter((a) => a.text.startsWith("Notes:"))).toHaveLength(2);
+    expect(store.jobView(id)).toBeNull();
+    expect(store.getMeeting(id)?.summary).toBe("Reviews are slow.");
+    const points = store.listPoints(id);
+    expect(points.filter((p) => p.kind === "change")).toEqual([]);
+    expect(points.filter((p) => p.kind === "decision").length).toBeGreaterThan(0);
+    expect(points.filter((p) => p.kind === "todo").length).toBeGreaterThan(0);
+  });
+  it("lists no open questions when the final answer cannot be read", async () => {
+    const id = (await actions.importMeeting({ ...about, kind: "outside" }, long(2))).id!;
+    reply = (a) =>
+      a.text.startsWith("Notes:")
+        ? '{"summary": cut'
+        : JSON.stringify({ notes: "Dates.", decisions: [], todos: [], questions: [{ text: "Who tests it?", line: 1 }] });
+    await summaries.startSummary(id, "ollama:small:4b", true, "live");
+    await settled(id);
+    expect(asked.filter((a) => a.text.startsWith("Notes:"))).toHaveLength(2);
+    expect(store.listPoints(id).filter((p) => p.kind === "question")).toEqual([]);
+    await actions.removeMeeting(id, "live");
+  });
   it("Go on gives a task to the right voice after a member is renamed", async () => {
     const id = await add();
     const noor = db.saveMember({
