@@ -64,7 +64,7 @@ export default function StandupPage() {
       />
       {!s.issues.length ? (
         <Empty title="No Jira data synced yet">
-          <TextLink href="/settings">Connect Jira in Settings</TextLink> to fill this in.
+          <TextLink href="/settings">Connect Jira in Settings</TextLink>
         </Empty>
       ) : (
         <Panel>
@@ -109,7 +109,7 @@ export default function StandupPage() {
                       />
                     ))}
                     {!r.finished.length && !r.opened.length && !r.now.length && (
-                      <li className="py-1 text-dim">No tracked work. Worth asking what they are on.</li>
+                      <li className="py-1 text-dim">No tracked work</li>
                     )}
                   </ul>
                 </li>
@@ -117,7 +117,7 @@ export default function StandupPage() {
             </ul>
           ) : (
             <Empty title="No one on the team yet">
-              <TextLink href="/team/manage">Add your people</TextLink> to see their standup.
+              <TextLink href="/team/manage">Add your people</TextLink>
             </Empty>
           )}
           {anySlow && <p className="mt-4 text-dim">Slow: under way longer than 85% of similar finished work took.</p>}
