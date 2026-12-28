@@ -1,6 +1,6 @@
 "use client";
 import type { FormEvent } from "react";
-import { Button, Field, inputClass } from "@/components/ui";
+import { Button, Field, Info, inputClass } from "@/components/ui";
 import { saveLlm } from "./actions";
 import { requestCheck, SaveForm, Status, useAction } from "./form";
 
@@ -13,7 +13,16 @@ export function LlmForm({ url, saved, model }: { url: string; saved: boolean; mo
     <>
       <SaveForm action={saveLlm} label="Save and check" check>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Field label="Address" htmlFor="llm-url">
+          <Field
+            label="Address"
+            htmlFor="llm-url"
+            info={
+              <Info label="What LiteLLM receives">
+                Writes meeting summaries and reads Ask Shlomi sentences. It gets transcripts, and a sentence Shlomi&apos;s
+                simple rules miss with your team&apos;s names. Recordings are not sent.
+              </Info>
+            }
+          >
             <input
               id="llm-url"
               name="url"
@@ -24,14 +33,14 @@ export function LlmForm({ url, saved, model }: { url: string; saved: boolean; mo
               className={inputClass}
             />
           </Field>
-          <Field label="Key" htmlFor="llm-key" hint={saved ? "Saved. Leave empty to keep it." : undefined}>
+          <Field label="Key" htmlFor="llm-key">
             <input
               id="llm-key"
               name="token"
               type="password"
               autoComplete="off"
               spellCheck={false}
-              placeholder={saved ? "Saved" : ""}
+              placeholder={saved ? "Saved, leave empty to keep" : ""}
               className={inputClass}
             />
           </Field>
@@ -50,16 +59,21 @@ function ByHand({ model }: { model: string }) {
     const data = new FormData(e.currentTarget);
     void runSync("model", () => requestCheck("llm-model", data));
   };
-  const hint = model && (
-    <span className="block break-words">{`Saved: ${model}. Used when the server's list gives no model.`}</span>
-  );
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 border-t border-line pt-4" noValidate>
-      <p className="text-sm text-dim">
-        If the check finds no model that writes text, type the name of one exactly as LiteLLM lists it. It is tried
-        once, and saved only if it answers.
-      </p>
-      <Field label="Model name" htmlFor="llm-model" hint={hint}>
+      <Field
+        label="Model name"
+        htmlFor="llm-model"
+        info={
+          <Info label="About the model name">
+            If the check finds no model that writes text, type the name of one exactly as LiteLLM lists it. It is tried
+            once, and saved only if it answers.
+            {model && (
+              <span className="mt-2 block break-words">{`Saved: ${model}. Used when the server's list gives no model.`}</span>
+            )}
+          </Info>
+        }
+      >
         <input
           key={model}
           id="llm-model"

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Field, inputClass } from "@/components/ui";
+import { Field, Info, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import { saveStages } from "./actions";
 import { SaveForm } from "./form";
@@ -35,7 +35,16 @@ export function StagesForm({ initial, seen, page }: { initial: Record<Key, strin
     <SaveForm action={saveStages.bind(null, page)}>
       <div className="space-y-4">
         {STAGES.map(([key, label]) => (
-          <Field key={key} label={label} htmlFor={key}>
+          <Field
+            key={key}
+            label={label}
+            htmlFor={key}
+            info={
+              key === "devStatuses" ? (
+                <Info label="About stages">Jira status names for each stage, separated by commas.</Info>
+              ) : undefined
+            }
+          >
             <input
               id={key}
               name={key}

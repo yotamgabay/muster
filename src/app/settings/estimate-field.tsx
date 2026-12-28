@@ -1,6 +1,6 @@
 "use client";
 import type { FormEvent } from "react";
-import { Button, Field, inputClass } from "@/components/ui";
+import { Button, Field, Info, inputClass } from "@/components/ui";
 import type { Result } from "./actions";
 import { requestSync, Status, useAction } from "./form";
 
@@ -29,7 +29,11 @@ export function EstimateFieldForm({
   };
   return (
     <form onSubmit={submit} className="max-w-md" noValidate>
-      <Field label="Jira field" htmlFor="estimate-field" hint="Plain numbers count as days">
+      <Field
+        label="Jira field"
+        htmlFor="estimate-field"
+        info={<Info label="About the estimate">Plain numbers count as days</Info>}
+      >
         <input
           id="estimate-field"
           name="field"
