@@ -99,7 +99,7 @@ function lastSync(runs: SyncRun[], source: SyncRun["source"]): LastSync | null {
 function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) {
   if (mode === "demo") {
     return (
-      <Panel title="Jira, GitHub and LiteLLM" note="Switch to your own data to connect them.">
+      <Panel title="Jira, GitHub and LiteLLM">
         <ActionButton action={switchMode.bind(null, "live")} pendingLabel="Switching…">
           Switch to my own data
         </ActionButton>
