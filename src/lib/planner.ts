@@ -100,7 +100,12 @@ function planMember(team: Team, m: Member): Planned {
       likely: Math.round(exact.likely),
       high: Math.round(exact.high),
       assigned: m.jiraAccountId
-        ? round1(sumPoints(team.open.filter((i) => i.assigneeId === m.jiraAccountId), team.sz))
+        ? round1(
+            sumPoints(
+              team.open.filter((i) => i.assigneeId === m.jiraAccountId),
+              team.sz,
+            ),
+          )
         : null,
       basis,
     },
