@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import { confirmVoice, mergeVoices, type Result, removeSuggestion, setVoice } from "../actions";
@@ -10,14 +10,29 @@ export interface VoiceRow {
   label: string;
   memberId: number | null;
   name: string;
+  /** The guest the name stands for, when it is one in the guest list. */
+  guestId?: number | null;
   /** Named by Troop from the voice, and not checked yet. */
   suggested: boolean;
   quotes: { text: string; at: number | null }[];
 }
 const OTHER = "other";
 
-function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number; name: string }[]; from: Mode }) {
-  const saved = voice.memberId ? String(voice.memberId) : voice.name ? OTHER : "";
+type Person = { id: number; name: string };
+
+export function VoiceName({
+  voice,
+  team,
+  guests = [],
+  from,
+}: {
+  voice: VoiceRow;
+  team: Person[];
+  guests?: Person[];
+  from: Mode;
+}) {
+  const list = useId();
+  const saved = voice.memberId ? String(voice.memberId) : voice.guestId ? `g${voice.guestId}` : voice.name ? OTHER : "";
   const [choice, setChoice] = useState(saved);
   const [was, setWas] = useState(saved);
   // A merge can give this voice a name it did not have: the select follows the saved choice, without a new mount.
@@ -39,7 +54,10 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
   const save = (memberId: number | null, name: string) => run(() => setVoice(voice.id, memberId, name, from));
   const pick = (value: string) => {
     setChoice(value);
-    if (value !== OTHER) save(value ? Number(value) : null, "");
+    if (value === OTHER) return;
+    const guest = guests.find((g) => `g${g.id}` === value);
+    if (guest) save(null, guest.name);
+    else save(value ? Number(value) : null, "");
   };
   return (
     <div className="grid content-start gap-2">
@@ -67,6 +85,15 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
             {m.name}
           </option>
         ))}
+        {guests.length > 0 && (
+          <optgroup label="Guests">
+            {guests.map((g) => (
+              <option key={g.id} value={`g${g.id}`}>
+                {g.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
         <option value={OTHER}>Someone else…</option>
       </select>
       {choice === OTHER && (
@@ -77,10 +104,19 @@ function VoiceName({ voice, team, from }: { voice: VoiceRow; team: { id: number;
           dir="auto"
           defaultValue={voice.memberId ? "" : voice.name}
           maxLength={80}
-          onBlur={(e) => e.target.value.trim() !== voice.name && save(null, e.target.value)}
+          // Against what the box started with, so leaving a member's empty box untouched clears nothing.
+          onBlur={(e) => e.target.value.trim() !== e.target.defaultValue.trim() && save(null, e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          list={guests.length ? list : undefined}
           className={inputClass}
         />
+      )}
+      {choice === OTHER && guests.length > 0 && (
+        <datalist id={list}>
+          {guests.map((g) => (
+            <option key={g.id} value={g.name} label="Guest" />
+          ))}
+        </datalist>
       )}
       {error && (
         <p role="alert" className="text-sm font-medium">
@@ -171,11 +207,13 @@ function Listen({ at }: { at: number }) {
 export function Voices({
   voices,
   team,
+  guests,
   sound,
   from,
 }: {
   voices: VoiceRow[];
-  team: { id: number; name: string }[];
+  team: Person[];
+  guests?: Person[];
   /** There is a recording to listen to. */
   sound: boolean;
   /** The data the page was drawn from. */
@@ -193,7 +231,13 @@ export function Voices({
               <bdi>{v.label}</bdi>
             </p>
             {/* Keyed by the name and its state, so the choice on screen follows a change made elsewhere. */}
-            <VoiceName key={`${v.memberId ?? ""}|${v.name}|${v.suggested}`} voice={v} team={team} from={from} />
+            <VoiceName
+              key={`${v.memberId ?? ""}|${v.guestId ?? ""}|${v.name}|${v.suggested}`}
+              voice={v}
+              team={team}
+              guests={guests}
+              from={from}
+            />
             {voices.length > 1 && (
               <div className="mt-3">
                 <Merge voice={v} others={voices.filter((x) => x.id !== v.id)} from={from} />

@@ -1,7 +1,7 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { all, allIn, db, getMode, listMembers, type Mode, tx, upsert } from "../db";
+import { all, allIn, db, foldName, getMode, listMembers, type Mode, teamNames, tidyName, tx, upsert } from "../db";
 import { memberName } from "../member-name";
 import type {
   Issue,
@@ -181,21 +181,67 @@ export function deleteMeeting(id: number) {
 }
 
 /**
+ * Notes that name a guest are written again, as nameVoice does. A running summary keeps its notes. Word corrections
+ * stay. Run after the names change, so the meetings of `owner` are found.
+ */
+function dropNotesOf(d: DatabaseSync, guestId: number, owner: string) {
+  d.prepare(
+    `DELETE FROM summary_part WHERE n < ?
+     AND (meetingId IN (SELECT meetingId FROM voice WHERE guestId=?)
+          OR meetingId IN (SELECT meetingId FROM meeting_point WHERE memberId IS NULL AND owner=?))
+     AND NOT EXISTS (SELECT 1 FROM summary_job WHERE meetingId = summary_part.meetingId AND state='running' AND runner=?)`,
+  ).run(FIX_FROM, guestId, owner, RUNNER);
+}
+
+/**
+ * The guest a typed name stands for, made if new. Names are the same when they differ only in case or spacing.
+ * Null for a team member's name: that is a member, not a guest.
+ */
+function guestFor(d: DatabaseSync, typed: string): { id: number; name: string } | null {
+  const key = foldName(typed);
+  if (!key || teamNames(d).has(key)) return null;
+  const found = d
+    .prepare("SELECT id, name FROM guest ORDER BY id")
+    .all()
+    .find((g) => foldName(String(g.name)) === key);
+  if (found) return { id: Number(found.id), name: String(found.name) };
+  const name = tidyName(typed);
+  return { id: Number(d.prepare("INSERT INTO guest (name) VALUES (?)").run(name).lastInsertRowid), name };
+}
+
+/** Removes a guest that no voice is named after and no task is owned by. A typo fixed this way leaves nothing behind. */
+function dropGuestIfUnused(d: DatabaseSync, id: number) {
+  const g = d.prepare("SELECT name FROM guest WHERE id=?").get(id);
+  if (!g) return;
+  if (d.prepare("SELECT 1 FROM voice WHERE guestId=?").get(id)) return;
+  if (d.prepare("SELECT 1 FROM meeting_point WHERE memberId IS NULL AND owner=?").get(String(g.name))) return;
+  d.prepare("DELETE FROM guest WHERE id=?").run(id);
+}
+
+/**
  * The name is stored next to the link so the transcript still reads well after someone leaves the team.
+ * A typed name of someone outside the team makes a guest, kept in the guest list. A team member's name makes none.
  * False when no voice has that id, so an old page can be told so.
- * `onlySuggested`: the change is made only while the voice is still a suggestion, in the same statement as the check.
+ * `onlySuggested`: the change is made only while the voice is still a suggestion, checked before anything is written.
  */
 export function nameVoice(id: number, who: { member: Member } | { name: string }, onlySuggested = false): boolean {
-  const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, who.name];
   const d = db();
   return tx(d, () => {
-    const updated = d
-      .prepare("UPDATE voice SET memberId=?, name=?, suggested=0 WHERE id=? AND (? = 0 OR suggested=1)")
-      .run(memberId, name, id, Number(onlySuggested));
-    const changed = Number(updated.changes) > 0;
-    if (!changed) return false;
-    // A typed name is someone outside the team, so nothing is learnt of their voice. Clearing a name keeps it.
-    if (memberId === null && name) d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(id);
+    const voice = d.prepare("SELECT guestId, suggested FROM voice WHERE id=?").get(id);
+    if (!voice || (onlySuggested && !Number(voice.suggested))) return false;
+    const previous = voice.guestId === null ? null : Number(voice.guestId);
+    const guest = "name" in who && who.name.trim() ? guestFor(d, who.name) : null;
+    const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, guest ? guest.name : who.name];
+    d.prepare("UPDATE voice SET memberId=?, name=?, guestId=?, suggested=0 WHERE id=?").run(
+      memberId,
+      name,
+      guest?.id ?? null,
+      id,
+    );
+    // A team member's name typed by hand links to no one, so its print goes. A guest's print stays, and so does the print
+    // when a name is cleared.
+    if (memberId === null && name && !guest) d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(id);
+    if (previous !== null && previous !== guest?.id) dropGuestIfUnused(d, previous);
     // Notes from a summary that broke off still name the old voice. A running summary keeps its notes: it still adds to
     // them. Word corrections stay: they do not depend on names.
     d.prepare(
@@ -212,17 +258,20 @@ export function confirmVoice(id: number): boolean {
 
 /* Voice prints: kept on this computer only. Their rows never leave this file, except through the functions below. */
 
-/** The confirmed prints of active people in this data set, read in one query. */
+/**
+ * The confirmed prints of active people and of guests in this data set, read in one query. A guest's id is sent as
+ * negative, so it never meets a member's: `-guestId` in the result is a guest (ids of guests start at 1).
+ */
 function learnt(d: DatabaseSync) {
   return d
     .prepare(
-      `SELECT v.memberId, p.print, p.seconds FROM voice_print p
-       JOIN voice v ON v.id = p.voiceId JOIN member m ON m.id = v.memberId
-       WHERE v.suggested = 0 AND m.active = 1 AND p.model = ? AND p.seconds >= ?`,
+      `SELECT v.memberId, v.guestId, p.print, p.seconds FROM voice_print p
+       JOIN voice v ON v.id = p.voiceId LEFT JOIN member m ON m.id = v.memberId
+       WHERE v.suggested = 0 AND (v.guestId IS NOT NULL OR m.active = 1) AND p.model = ? AND p.seconds >= ?`,
     )
     .all(PRINT_MODEL, MIN_SECONDS)
     .map((r) => ({
-      memberId: Number(r.memberId),
+      memberId: r.guestId ? -Number(r.guestId) : Number(r.memberId),
       print: JSON.parse(String(r.print)) as number[],
       seconds: Number(r.seconds),
     }));
@@ -250,6 +299,81 @@ export function forgetVoice(memberId: number) {
 /** Forgets every voice, the unnamed ones too. */
 export function forgetVoices() {
   db().prepare("DELETE FROM voice_print").run();
+}
+
+/* Guests: people outside the team, kept by name. Never members, so team pages and Jira do not see them. */
+
+export interface Guest {
+  id: number;
+  name: string;
+  /** Meetings with a voice named after the guest. */
+  meetings: number;
+  /** A confirmed voice print is kept for the guest, so their voice is recognised. */
+  voice: boolean;
+}
+export function listGuests(): Guest[] {
+  return all<Omit<Guest, "voice"> & { voice: number }>(
+    `SELECT g.id, g.name, (SELECT COUNT(DISTINCT meetingId) FROM voice WHERE guestId = g.id) AS meetings,
+       EXISTS (SELECT 1 FROM voice v JOIN voice_print p ON p.voiceId = v.id
+               WHERE v.guestId = g.id AND v.suggested = 0 AND p.model = ? AND p.seconds >= ?) AS voice
+     FROM guest g ORDER BY g.name`,
+    PRINT_MODEL,
+    MIN_SECONDS,
+  ).map((g) => ({ ...g, voice: !!g.voice }));
+}
+/** A guest named like another guest or a team member is refused. A change of case alone is allowed. False when refused or no guest has the id. */
+export function renameGuest(id: number, typed: string): boolean {
+  const d = db();
+  return tx(d, () => {
+    const g = d.prepare("SELECT name FROM guest WHERE id=?").get(id);
+    const name = tidyName(typed);
+    const key = foldName(name);
+    if (!g || !key || teamNames(d).has(key)) return false;
+    const taken = d
+      .prepare("SELECT id, name FROM guest WHERE id<>?")
+      .all(id)
+      .some((o) => foldName(String(o.name)) === key);
+    if (taken) return false;
+    const old = String(g.name);
+    d.prepare("UPDATE guest SET name=? WHERE id=?").run(name, id);
+    d.prepare("UPDATE voice SET name=? WHERE guestId=?").run(name, id);
+    d.prepare("UPDATE meeting_point SET owner=? WHERE memberId IS NULL AND owner=?").run(name, old);
+    dropNotesOf(d, id, name);
+    return true;
+  });
+}
+/** `fromId` goes into `intoId`: its voices and tasks now name `intoId`. False when either guest is missing or they are the same. */
+export function mergeGuests(fromId: number, intoId: number): boolean {
+  const d = db();
+  return tx(d, () => {
+    const from = fromId === intoId ? undefined : d.prepare("SELECT name FROM guest WHERE id=?").get(fromId);
+    const into = fromId === intoId ? undefined : d.prepare("SELECT name FROM guest WHERE id=?").get(intoId);
+    if (!from || !into) return false;
+    const intoName = String(into.name);
+    d.prepare("UPDATE voice SET guestId=?, name=? WHERE guestId=?").run(intoId, intoName, fromId);
+    d.prepare("UPDATE meeting_point SET owner=? WHERE memberId IS NULL AND owner=?").run(intoName, String(from.name));
+    dropNotesOf(d, intoId, intoName);
+    // The prints of both stay on the voices, so the merged person is recognised from either.
+    d.prepare("DELETE FROM guest WHERE id=?").run(fromId);
+    return true;
+  });
+}
+/**
+ * Their voice prints go, and suggested names are taken back, as for a member. A name the lead confirmed stays as plain
+ * text. False when no guest has the id.
+ */
+export function forgetGuest(id: number): boolean {
+  const d = db();
+  return tx(d, () => {
+    const g = d.prepare("SELECT name FROM guest WHERE id=?").get(id);
+    if (!g) return false;
+    dropNotesOf(d, id, String(g.name));
+    d.prepare("DELETE FROM voice_print WHERE voiceId IN (SELECT id FROM voice WHERE guestId=?)").run(id);
+    d.prepare("UPDATE voice SET name='', guestId=NULL, suggested=0 WHERE guestId=? AND suggested=1").run(id);
+    d.prepare("UPDATE voice SET guestId=NULL WHERE guestId=?").run(id);
+    d.prepare("DELETE FROM guest WHERE id=?").run(id);
+    return true;
+  });
 }
 
 /** True while the meeting of this voice is written again, so the voice is about to be replaced. */
@@ -329,7 +453,7 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
   const d = db();
   return tx(d, () => {
     const pair = d
-      .prepare("SELECT id, meetingId, memberId, name, suggested FROM voice WHERE id IN (?,?)")
+      .prepare("SELECT id, meetingId, memberId, guestId, name, suggested FROM voice WHERE id IN (?,?)")
       .all(fromId, intoId);
     const from = pair.find((v) => Number(v.id) === fromId);
     const into = pair.find((v) => Number(v.id) === intoId);
@@ -340,18 +464,24 @@ export function mergeVoices(fromId: number, intoId: number): boolean {
     const confirmed = !from.suggested && (from.memberId !== null || from.name !== "");
     const takes = blank || (!!into.suggested && confirmed);
     if (takes)
-      d.prepare("UPDATE voice SET memberId=?, name=?, suggested=? WHERE id=?").run(
+      d.prepare("UPDATE voice SET memberId=?, guestId=?, name=?, suggested=? WHERE id=?").run(
         from.memberId ?? null,
+        from.guestId ?? null,
         from.name ?? "",
         Number(from.suggested ?? 0),
         intoId,
       );
-    // As in nameVoice: nothing is learnt of someone with a typed name.
-    if (takes && from.memberId === null && from.name) d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(intoId);
+    // As in nameVoice: nothing is learnt of someone with a typed name that is no guest.
+    if (takes && from.memberId === null && from.guestId === null && from.name)
+      d.prepare("DELETE FROM voice_print WHERE voiceId=?").run(intoId);
     // Notes of a stopped summary name the speakers as they were; the notes are written again. Corrections stay.
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(Number(from.meetingId), FIX_FROM);
     // Last: the lines of this voice would go with it.
     d.prepare("DELETE FROM voice WHERE id=?").run(fromId);
+    // A guest left with no voice and no task goes, as in nameVoice: a merged-away typo leaves nothing behind.
+    for (const g of [from.guestId, takes ? into.guestId : null]) {
+      if (g !== null && g !== undefined) dropGuestIfUnused(d, Number(g));
+    }
     return true;
   });
 }
@@ -362,10 +492,12 @@ export function addPoint(
   text: string,
   voiceId: number | null = null,
   member: Member | null = null,
+  /** A guest owns by name alone: they have no member id. */
+  guest: { name: string } | null = null,
 ) {
   db()
     .prepare("INSERT INTO meeting_point (meetingId, kind, text, voiceId, memberId, owner) VALUES (?,?,?,?,?,?)")
-    .run(meetingId, kind, text, voiceId, member?.id ?? null, member?.name ?? "");
+    .run(meetingId, kind, text, voiceId, member?.id ?? null, member?.name ?? guest?.name ?? "");
 }
 /** False when no point has that id, so an old page can be told so. */
 export function setPointDone(id: number, done: boolean): boolean {
@@ -631,13 +763,18 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
       const voice = ids[i];
       if (p && voice !== undefined) put.run(voice, PRINT_MODEL, JSON.stringify(p.print), p.seconds);
     });
-    // Suggested, not confirmed: the lead checks the name with one click.
-    const suggest = d.prepare(
-      "UPDATE voice SET memberId=?, name=(SELECT name FROM member WHERE id=?), suggested=1 WHERE id=?",
+    // Suggested, not confirmed: the lead checks the name with one click. A negative match is a guest (see learnt).
+    const suggestMember = d.prepare(
+      "UPDATE voice SET memberId=?, guestId=NULL, name=(SELECT name FROM member WHERE id=?), suggested=1 WHERE id=?",
+    );
+    const suggestGuest = d.prepare(
+      "UPDATE voice SET memberId=NULL, guestId=?, name=(SELECT name FROM guest WHERE id=?), suggested=1 WHERE id=?",
     );
     merged.matches.forEach((m, i) => {
       const voice = ids[i];
-      if (m !== null && voice !== undefined) suggest.run(m, m, voice);
+      if (m === null || voice === undefined) return;
+      if (m < 0) suggestGuest.run(-m, -m, voice);
+      else suggestMember.run(m, m, voice);
     });
     // A marked task keeps its link, but the line it was read from is an old one now: it points nowhere.
     d.prepare("UPDATE meeting_point SET line=NULL WHERE meetingId=? AND auto=1").run(meetingId);

@@ -190,7 +190,7 @@ export function AddPoint({
   kind: PointKind;
   label: string;
   dir: Dir;
-  /** `v<voiceId>` for a voice, `m<memberId>` for a team member. */
+  /** `v<voiceId>` for a voice, `m<memberId>` for a team member, `g<guestId>` for a guest. */
   choices?: { value: string; name: string }[];
   /** The data the page was drawn from. */
   from: Mode;
@@ -206,8 +206,9 @@ export function AddPoint({
     e.preventDefault();
     const voiceId = chosen.startsWith("v") ? Number(chosen.slice(1)) : null;
     const memberId = chosen.startsWith("m") ? Number(chosen.slice(1)) : null;
+    const guestId = chosen.startsWith("g") ? Number(chosen.slice(1)) : null;
     run(
-      () => createPoint(meetingId, kind, text, voiceId, memberId, from),
+      () => createPoint(meetingId, kind, text, voiceId, memberId, from, guestId),
       () => {
         setText("");
         setWho("");
@@ -259,11 +260,24 @@ export function AddPoint({
           className={`${inputClass} mt-2`}
         >
           <option value="">Who does it? (optional)</option>
-          {choices.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.name}
-            </option>
-          ))}
+          {choices
+            .filter((c) => !c.value.startsWith("g"))
+            .map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.name}
+              </option>
+            ))}
+          {choices.some((c) => c.value.startsWith("g")) && (
+            <optgroup label="Guests">
+              {choices
+                .filter((c) => c.value.startsWith("g"))
+                .map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.name}
+                  </option>
+                ))}
+            </optgroup>
+          )}
         </select>
       ) : null}
       {alert}

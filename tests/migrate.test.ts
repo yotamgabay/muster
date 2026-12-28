@@ -139,6 +139,41 @@ INSERT INTO meeting_point (id, meetingId, kind, text, auto, done, owner) VALUES 
   rmSync(pointsDir, { recursive: true, force: true });
 });
 
+it("makes guests of an old database's typed names once, and a forgotten one stays forgotten", async () => {
+  vi.resetModules();
+  const guestDir = mkdtempSync(join(tmpdir(), "muster-guest-"));
+  process.env.MUSTER_DATA_DIR = guestDir;
+  const old = new DatabaseSync(join(guestDir, "muster.db"));
+  old.exec(`
+CREATE TABLE meeting (id INTEGER PRIMARY KEY, title TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, summary TEXT NOT NULL DEFAULT '', missed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE member (id INTEGER PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', focus INTEGER NOT NULL DEFAULT 100, jiraAccountId TEXT UNIQUE, githubLogin TEXT UNIQUE COLLATE NOCASE, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE voice (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, label TEXT NOT NULL, memberId INTEGER REFERENCES member(id) ON DELETE SET NULL, name TEXT NOT NULL DEFAULT '');
+INSERT INTO meeting (id, title, day, kind) VALUES (1, 'Retro', '2026-01-05', 'retro');
+INSERT INTO member (id, name) VALUES (1, 'Ana');
+INSERT INTO voice (id, meetingId, label, name) VALUES (1, 1, 'S1', 'Dana Levi'), (2, 1, 'S2', 'dana  levi'), (3, 1, 'S3', 'ana'), (4, 1, 'S4', '');
+`);
+  old.close();
+
+  const db = await import("@/lib/db");
+  const store = await import("@/lib/meetings/store");
+  db.setMode("live");
+  const [guest, ...rest] = store.listGuests();
+  expect(rest).toEqual([]);
+  expect(guest).toMatchObject({ name: "Dana Levi", meetings: 1 });
+  expect(store.listVoices(1).map((v) => [v.name, v.guestId])).toEqual([
+    ["Dana Levi", guest!.id],
+    ["Dana Levi", guest!.id],
+    ["ana", null],
+    ["", null],
+  ]);
+  store.forgetGuest(guest!.id);
+
+  vi.resetModules();
+  const again = await import("@/lib/meetings/store");
+  expect(again.listGuests()).toEqual([]);
+  rmSync(guestDir, { recursive: true, force: true });
+});
+
 it("opens a sprint table from before the clean check with its sprints intact, and saves the flag both ways", async () => {
   vi.resetModules();
   const cleanDir = mkdtempSync(join(tmpdir(), "muster-clean-"));

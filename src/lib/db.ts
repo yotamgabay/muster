@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { seedDemo, seedReviewActivity } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
 import { seedMeeting } from "./meetings/sample";
+import { memberName } from "./member-name";
 import { reviewClock } from "./metrics";
 import { SAMPLE_HREF } from "./sample-link";
 import type {
@@ -62,6 +63,7 @@ CREATE TABLE IF NOT EXISTS voice (id INTEGER PRIMARY KEY, meetingId INTEGER NOT 
 CREATE INDEX IF NOT EXISTS voice_meeting ON voice (meetingId);
 CREATE TABLE IF NOT EXISTS voice_gone (id INTEGER PRIMARY KEY);
 CREATE TRIGGER IF NOT EXISTS voice_deleted AFTER DELETE ON voice BEGIN INSERT OR IGNORE INTO voice_gone VALUES (OLD.id); END;
+CREATE TABLE IF NOT EXISTS guest (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS voice_print (voiceId INTEGER PRIMARY KEY REFERENCES voice(id) ON DELETE CASCADE, model TEXT NOT NULL, print TEXT NOT NULL, seconds REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS meeting_line (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, voiceId INTEGER NOT NULL REFERENCES voice(id) ON DELETE CASCADE, at REAL, text TEXT NOT NULL, PRIMARY KEY (meetingId, n));
 CREATE TABLE IF NOT EXISTS meeting_point (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, kind TEXT NOT NULL, text TEXT NOT NULL, voiceId INTEGER REFERENCES voice(id) ON DELETE SET NULL, line INTEGER, auto INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0);
@@ -95,9 +97,13 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addIssueUpdatedColumn(d);
     addIssueEstimateColumns(d);
     addVoiceSuggestedColumn(d);
+    addVoiceGuestColumn(d);
     addMeetingUnwrittenColumn(d);
     // Merges made by an earlier version left prints on voices with a typed name: nothing is learnt of those people.
-    d.exec("DELETE FROM voice_print WHERE voiceId IN (SELECT id FROM voice WHERE memberId IS NULL AND name <> '')");
+    // A guest's voice keeps its print: it is learnt for that guest.
+    d.exec(
+      "DELETE FROM voice_print WHERE voiceId IN (SELECT id FROM voice WHERE memberId IS NULL AND guestId IS NULL AND name <> '')",
+    );
     open.set(file, d);
     if (mode === "demo") {
       // A const keeps the narrowed type inside the closure below.
@@ -189,6 +195,49 @@ function addVoiceSuggestedColumn(d: DatabaseSync) {
     const cols = d.prepare("PRAGMA table_info(voice)").all();
     if (!cols.some((c) => c.name === "suggested"))
       d.exec("ALTER TABLE voice ADD COLUMN suggested INTEGER NOT NULL DEFAULT 0");
+  });
+}
+
+/** A typed name, tidied: outer and doubled spaces go. What the lead typed is kept otherwise. */
+export const tidyName = (name: string) => name.trim().replace(/\s+/g, " ");
+/** Names are the same when they differ only in case or spacing. Lower-cased in JS, so Hebrew and other scripts work too. */
+export const foldName = (name: string) => tidyName(name).toLocaleLowerCase();
+/** Folded names of the active team, namesakes' long names included. */
+export function teamNames(d: DatabaseSync): Set<string> {
+  const rows = d.prepare("SELECT id, name, role, active FROM member").all();
+  const members = rows.map((r) => ({ id: Number(r.id), name: String(r.name), role: String(r.role) }));
+  const names = new Set<string>();
+  for (const [i, m] of members.entries()) {
+    if (!rows[i]?.active) continue;
+    names.add(foldName(m.name));
+    names.add(foldName(memberName(m, members)));
+  }
+  return names;
+}
+
+/**
+ * Voices made before guests existed get the column. Each typed name of someone outside the team becomes one guest,
+ * once: a guest forgotten later must not come back, so this runs only while the column is missing.
+ */
+function addVoiceGuestColumn(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(voice)").all();
+    if (cols.some((c) => c.name === "guestId")) return;
+    d.exec("ALTER TABLE voice ADD COLUMN guestId INTEGER REFERENCES guest(id) ON DELETE SET NULL");
+    const team = teamNames(d);
+    const guests = new Map<string, { id: number; name: string }>();
+    const link = d.prepare("UPDATE voice SET guestId=?, name=? WHERE id=?");
+    for (const v of d.prepare("SELECT id, name FROM voice WHERE memberId IS NULL AND name <> '' ORDER BY id").all()) {
+      const key = foldName(String(v.name));
+      if (team.has(key)) continue;
+      let g = guests.get(key);
+      if (!g) {
+        const name = tidyName(String(v.name));
+        g = { id: Number(d.prepare("INSERT INTO guest (name) VALUES (?)").run(name).lastInsertRowid), name };
+        guests.set(key, g);
+      }
+      link.run(g.id, g.name, Number(v.id));
+    }
   });
 }
 

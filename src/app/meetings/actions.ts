@@ -214,7 +214,7 @@ export async function removeSuggestion(voiceId: unknown, from: unknown): Promise
 }
 
 /**
- * A task can be given to one of the meeting's voices, or to an active team member; nothing else can.
+ * A task can be given to one of the meeting's voices, an active team member or a guest; nothing else can.
  * Other kinds of point have no owner.
  */
 export async function createPoint(
@@ -224,6 +224,7 @@ export async function createPoint(
   voiceId: unknown = null,
   memberId: unknown = null,
   from: unknown,
+  guestId: unknown = null,
 ): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
   if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
@@ -240,7 +241,12 @@ export async function createPoint(
     member = listMembers().find((m) => m.id === memberId && m.active) ?? null;
     if (!member) return fail("That person is no longer on the team.");
   }
-  store.addPoint(meetingId, kind as PointKind, words, owned ? (voiceId as number) : null, member);
+  let guest: { name: string } | null = null;
+  if (todo && !owned && !member && guestId !== null) {
+    guest = store.listGuests().find((g) => g.id === guestId) ?? null;
+    if (!guest) return fail("That guest is no longer in the list.");
+  }
+  store.addPoint(meetingId, kind as PointKind, words, owned ? (voiceId as number) : null, member, guest);
   return done();
 }
 export async function tickPoint(id: unknown, ticked: unknown, from: unknown): Promise<Result> {

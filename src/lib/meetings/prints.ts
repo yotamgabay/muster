@@ -16,6 +16,7 @@ const GAP = 0.1;
 
 /** A remembered person: the blend of their confirmed voices. */
 export interface Known {
+  /** A team member's id. A guest's id is sent as its negative (store.ts learnt), so it never meets a member's. */
   memberId: number;
   print: number[];
   seconds: number;
