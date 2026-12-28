@@ -3,6 +3,7 @@ import Link from "next/link";
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, Chip, Empty, Field, Info, Initials, inputClass, PageHead, Panel } from "@/components/ui";
 import type { Mode } from "@/lib/db";
+import { memberName } from "@/lib/member-name";
 import type { DirectoryUser, Member } from "@/lib/types";
 import {
   addFromJira,
@@ -94,6 +95,7 @@ export function TeamList({
       ) : (
         <MemberSummary
           member={m}
+          label={memberName(m, members)}
           directory={directory}
           pending={pending}
           onEdit={() => {
@@ -123,7 +125,7 @@ export function TeamList({
       )}
       {deleting === m.id && (
         <ConfirmDelete
-          name={m.name}
+          name={memberName(m, members)}
           stored={stored?.[m.id]}
           pending={pending}
           onCancel={() => setDeleting(null)}
@@ -208,6 +210,7 @@ export function TeamList({
 
 function MemberSummary({
   member: m,
+  label,
   directory,
   pending,
   onEdit,
@@ -215,6 +218,7 @@ function MemberSummary({
   onDelete,
 }: {
   member: Member;
+  label: string;
   directory: DirectoryUser[];
   pending: boolean;
   onEdit: () => void;
@@ -224,13 +228,13 @@ function MemberSummary({
   return (
     <div className="grid items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_auto]">
       <div className="flex min-w-0 items-center gap-3">
-        <Initials name={m.name} />
+        <Initials name={label} />
         <div className="min-w-0">
           <Link
             href={`/people/${m.id}`}
             className="flex min-h-6 items-center break-words font-medium underline underline-offset-2"
           >
-            {m.name}
+            {label}
           </Link>
           <p className="text-sm text-dim">{m.role || "No role set"}</p>
         </div>

@@ -7,6 +7,7 @@ import { TeamTabs } from "@/components/team-tabs";
 import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
 import { listDirectory, loadSnapshot } from "@/lib/db";
+import { memberName } from "@/lib/member-name";
 import { issueFlows, memberStats, sizing, weeklyTrend } from "@/lib/metrics";
 import { finishedIn, lastDays, parseDays, partialNote, type Search } from "./shared";
 
@@ -18,7 +19,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const { start, end } = lastDays(days);
   const partial = partialNote(days, s.settings);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
-  const names = new Map(s.members.map((m) => [m.id, m.name]));
+  const names = new Map(s.members.map((m) => [m.id, memberName(m, s.members)]));
   const jiraNames = new Map(
     listDirectory()
       .filter((u) => u.source === "jira")
@@ -128,16 +129,17 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
           />
           <ul className="divide-y divide-line">
             {rows.map(({ m, st }) => {
-              const text = `${m.name}: median dev ${formatDays(st.dev.median)}, median review ${formatDays(st.review.median)}`;
+              const label = names.get(m.id) ?? m.name;
+              const text = `${label}: median dev ${formatDays(st.dev.median)}, median review ${formatDays(st.review.median)}`;
               return (
                 <li
                   key={m.id}
                   className="grid gap-x-4 gap-y-1 py-3 md:grid-cols-[10rem_minmax(0,1fr)_21rem] md:items-center"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <Initials name={m.name} />
+                    <Initials name={label} />
                     <Link href={`/people/${m.id}?days=${days}`} className="min-w-0 font-medium hover:underline">
-                      {m.name}
+                      {label}
                     </Link>
                   </div>
                   <Bar
@@ -148,12 +150,12 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                       {
                         value: st.dev.median ?? 0,
                         color: "bg-brand",
-                        title: `${m.name} dev: ${formatDays(st.dev.median)} (${st.dev.n} timed)`,
+                        title: `${label} dev: ${formatDays(st.dev.median)} (${st.dev.n} timed)`,
                       },
                       {
                         value: st.review.median ?? 0,
                         color: "bg-review",
-                        title: `${m.name} review: ${formatDays(st.review.median)} (${st.review.n} timed)`,
+                        title: `${label} review: ${formatDays(st.review.median)} (${st.review.n} timed)`,
                       },
                     ]}
                   />
