@@ -2,11 +2,6 @@
 
 A local control plane for software team leads. Open it, glance at it, and know who is in, whether the sprint is on track and what needs you.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/today-dark.png">
-  <img src="docs/today-light.png" alt="The Today page: who is in, whether the sprint is on track, and what needs the lead">
-</picture>
-
 Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHub Enterprise), keeps everything in local files, and never writes to either service.
 
 ## What it does
@@ -21,13 +16,6 @@ Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHu
 | **Meetings** | Who said what, what was agreed, and what should change? |
 | **Team** | Is the team getting faster or slower? Trends for work finished (your estimate field, or ticket counts), ticket time and review time. |
 | **A person's page** | How are they doing against their own past, and what should we talk about in our 1:1? |
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/team-dark.png">
-  <img src="docs/team-light.png" alt="The Team page: trend charts for points per week, time per ticket and time in review, above a table of the people">
-</picture>
-
-The people and tickets in these pictures are invented.
 
 ## Quick start
 

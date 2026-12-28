@@ -486,10 +486,4 @@ describe("stage E source", () => {
   it("leaves dialogs out of the main column width rule", () => {
     expect(read("../src/app/globals.css")).toContain("main > :not(dialog, [data-shlomi])");
   });
-
-  it("describes the team image as a table", () => {
-    const readme = read("../README.md");
-    expect(readme).toContain("a table of the people");
-    expect(readme).not.toContain("a card for each person");
-  });
 });
