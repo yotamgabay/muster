@@ -5,7 +5,16 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -72,6 +81,34 @@ export function failedBuild(root: string): number | null {
   } catch {
     return null;
   }
+}
+
+/** The files beside versions/ that the launcher starts Troop with. Each version carries its own copies in install/. */
+const LAUNCHER_FILES = ["launcher.mjs", "start.cmd", "start.sh"];
+
+/**
+ * Brings the launcher files in the install folder up to the running version's. Runs only once the launcher has
+ * accepted this version: nothing is written while it is pending or when it is another build. Each file is written
+ * beside the old one and renamed over it, because a start script may be open. Missing source files are skipped.
+ */
+export function refreshLauncher(
+  root: string,
+  build: number,
+  from = join(/*turbopackIgnore: true*/ process.cwd(), "install"),
+): boolean {
+  const state = readState(root);
+  if (state.pending || state.version !== build) return false;
+  for (const name of LAUNCHER_FILES) {
+    const source = join(from, name);
+    if (!existsSync(source)) continue;
+    const bytes = readFileSync(source);
+    const target = join(root, name);
+    if (existsSync(target) && readFileSync(target).equals(bytes)) continue;
+    writeFileSync(`${target}.tmp`, bytes);
+    if (name === "start.sh") chmodSync(`${target}.tmp`, 0o755);
+    renameSync(`${target}.tmp`, target);
+  }
+  return true;
 }
 
 const headers = { "user-agent": "muster", accept: "application/vnd.github+json" };
