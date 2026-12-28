@@ -321,3 +321,56 @@ describe("person page: Time taken says timed for tickets with a time", () => {
     expect(cycle).not.toContain("finished");
   });
 });
+
+describe("person page: figures counted on pull requests closed before the period", () => {
+  const dec = (d: number, h = 9) => new Date(2025, 11, d, h).toISOString();
+  // Closed before the period (22 Dec to 20 Jan), so only its activity dated in the period is counted.
+  const mergedBeforePeriod = (number: number, author: string) => ({
+    ...pull(number, author),
+    createdAt: dec(10),
+    mergedAt: dec(15),
+    closedAt: dec(15),
+  });
+
+  it("counts Ana's reviews given, response time and comments given when Ben's only unread pull request was merged in the period", async () => {
+    const reviewed: PullActivity = {
+      ...read(1),
+      readyAt: dec(10),
+      requests: [{ reviewer: "ana", at: dec(29), removedAt: null }],
+      reviews: [{ author: "ana", state: "commented", at: dec(30) }],
+      comments: [{ author: "ana", at: dec(30), kind: "review" }],
+    };
+    db.saveGithub({ pulls: [mergedBeforePeriod(1, "ben"), pull(2, "ben")], users: [], activity: [reviewed] });
+    const panel = reviewsPanel(await render(ana));
+    expect(row(panel, "Reviews given")).toContain(">1<");
+    expect(row(panel, "Reviews given")).not.toContain("No review data");
+    expect(row(panel, "Response time")).toContain("1 answered");
+    expect(row(panel, "Response time")).not.toContain("No review data");
+    expect(row(panel, "Comments given")).toContain(">1<");
+    expect(row(panel, "Comments given")).not.toContain("No review data");
+  });
+
+  it("counts a request to Ana that was never answered, and still says no review data for the zero counts", async () => {
+    const asked: PullActivity = {
+      ...read(1),
+      readyAt: dec(10),
+      requests: [{ reviewer: "ana", at: dec(29), removedAt: null }],
+    };
+    db.saveGithub({ pulls: [mergedBeforePeriod(1, "ben"), pull(2, "ben")], users: [], activity: [asked] });
+    const panel = reviewsPanel(await render(ana));
+    expect(row(panel, "Never answered")).toContain(">1<");
+    expect(row(panel, "Never answered")).not.toContain("No review data");
+    expect(row(panel, "Reviews given")).toContain("No review data");
+  });
+
+  it("counts Ana's comments received when her only unread pull request was merged in the period", async () => {
+    db.saveGithub({
+      pulls: [mergedBeforePeriod(3, "ana"), pull(4, "ana")],
+      users: [],
+      activity: [{ ...read(3), readyAt: dec(10), comments: [{ author: "ben", at: dec(30), kind: "issue" }] }],
+    });
+    const panel = reviewsPanel(await render(ana));
+    expect(row(panel, "Comments received")).toContain(">1<");
+    expect(row(panel, "Comments received")).not.toContain("No review data");
+  });
+});
