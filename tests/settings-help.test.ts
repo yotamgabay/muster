@@ -152,4 +152,11 @@ describe("Settings page source", () => {
     expect(read("../src/app/settings/stages.tsx")).toMatch(/<Info label="About stages">\s*Jira status names/);
     expect(read("../src/app/settings/llm-form.tsx")).toMatch(/<Info\s+label="What LiteLLM receives">/);
   });
+
+  it("puts the remembered voices note behind an Info mark, not under the title", () => {
+    const page = read("../src/app/settings/page.tsx");
+    expect(page).toMatch(/<Info label="About remembered voices">\s*Kept on this computer only and never sent\./);
+    expect(page).toMatch(/remembers the person when you name it as a team member\.\s*Delete all also deletes/);
+    expect(page).not.toMatch(/note="Kept on this computer/);
+  });
 });
