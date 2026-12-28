@@ -132,6 +132,8 @@ export type Report =
   | { said: string }
   /** `prints`: what each speaker sounds like, by speaker number; absent when there is nobody to tell apart. */
   | { segments: Spoken[]; seconds: number; prints?: (VoicePrint | null)[] }
+  /** The words before the names: shown while the names are worked out. */
+  | { draft: { at: number; text: string }[] }
   | { error: string };
 
 class Told extends Error {}
@@ -258,12 +260,24 @@ const IDLE = 30 * 60_000;
 export const doneFile = (file: string) => `${file}.done`;
 
 const samplesIn = (file: string) => (statSync(file, { throwIfNoEntry: false })?.size ?? 0) >> 1;
-const blockCount = (file: string) => Math.max(1, Math.ceil(samplesIn(file) / RATE / BLOCK));
+const blockCountOf = (size: number) => Math.max(1, Math.ceil(size / RATE / BLOCK));
+const blockCount = (file: string) => blockCountOf(samplesIn(file));
 /** A recording that is still going on is complete once it says so. */
 const complete = (file: string, live: boolean) => !live || existsSync(doneFile(file));
 
 /** Called every moment while a meeting goes on, between and during blocks. */
 type Tick = () => Promise<unknown>;
+
+/**
+ * Where block `n` begins: a quiet moment in the last `LOOK` seconds before it, so no word is cut in two. Block 0 begins
+ * at the start, and the last block ends at `size`. Only the sound before the block's own end is read.
+ */
+function edgeAt(fd: number, n: number, count: number, size: number): number {
+  if (n <= 0) return 0;
+  if (n >= count) return size;
+  const look = (n * BLOCK - LOOK) * RATE;
+  return look + quietest(read(fd, look, n * BLOCK * RATE));
+}
 
 /** Waits until `enough`, or until the recording is complete. */
 async function arrival(file: string, live: boolean, enough: number, tick?: Tick) {
@@ -298,12 +312,7 @@ export async function* blocks(file: string, first: number, step: number, live = 
     let samples: Float32Array;
     let from: number;
     try {
-      const edge = (n: number) => {
-        if (n <= 0) return 0;
-        if (n >= count) return size;
-        const look = (n * BLOCK - LOOK) * RATE;
-        return look + quietest(read(fd, look, n * BLOCK * RATE));
-      };
+      const edge = (n: number) => edgeAt(fd, n, count, size);
       from = edge(i);
       samples = read(fd, from, edge(i + 1));
     } finally {
@@ -653,8 +662,18 @@ export function weave(words: Word[], turns: Turn[], pause = 1.5): Spoken[] {
   return out;
 }
 
-/** One finder of speech for all blocks: a new one each time would keep the old ones in memory. */
-export function speechFinder(sherpa: Sherpa, m: Models, longest = 20) {
+type Seg = { start: number; end: number };
+/** Speech found as it comes: times are seconds since the last reset. */
+export interface Speech {
+  reset(): void;
+  /** Whole 512-sample chunks only; returns the segments that are finished by now. */
+  feed(samples: Float32Array): Seg[];
+  /** The speech still open at the end, once the sound is all in. */
+  flush(): Seg[];
+}
+
+/** One finder of speech, fed piece by piece: a new one each time would keep the old ones in memory. */
+export function speechStream(sherpa: Sherpa, m: Models, longest = 20): Speech {
   const vad = new sherpa.Vad(
     {
       sileroVad: {
@@ -670,49 +689,133 @@ export function speechFinder(sherpa: Sherpa, m: Models, longest = 20) {
     },
     BLOCK + 60,
   );
-  return (samples: Float32Array) => {
-    vad.reset();
-    const found: { start: number; end: number }[] = [];
-    const take = () => {
-      while (!vad.isEmpty()) {
-        const s = vad.front(false);
-        found.push({ start: s.start / RATE, end: (s.start + s.samples.length) / RATE });
-        vad.pop();
-      }
-    };
-    for (let i = 0; i + 512 <= samples.length; i += 512) {
-      vad.acceptWaveform(samples.subarray(i, i + 512));
-      take();
+  const take = () => {
+    const found: Seg[] = [];
+    while (!vad.isEmpty()) {
+      const s = vad.front(false);
+      found.push({ start: s.start / RATE, end: (s.start + s.samples.length) / RATE });
+      vad.pop();
     }
-    vad.flush();
-    take();
     return found;
   };
+  return {
+    reset: () => vad.reset(),
+    feed(samples) {
+      const found: Seg[] = [];
+      for (let i = 0; i + 512 <= samples.length; i += 512) {
+        vad.acceptWaveform(samples.subarray(i, i + 512));
+        found.push(...take());
+      }
+      return found;
+    },
+    flush() {
+      vad.flush();
+      return take();
+    },
+  };
+}
+
+/** The speech of one piece of sound, all at once. */
+export function speechFinder(sherpa: Sherpa, m: Models, longest = 20) {
+  const speech = speechStream(sherpa, m, longest);
+  return (samples: Float32Array) => {
+    speech.reset();
+    return [...speech.feed(samples), ...speech.flush()];
+  };
+}
+
+type Extractor = Pick<InstanceType<Sherpa["SpeakerEmbeddingExtractor"]>, "createStream" | "isReady" | "compute">;
+
+/** The print of one window of speech, or null when the extractor has too little to go on. */
+function printOf(extractor: Extractor, samples: Float32Array): number[] | null {
+  const stream = extractor.createStream();
+  stream.acceptWaveform({ samples, sampleRate: RATE });
+  stream.inputFinished();
+  if (!extractor.isReady(stream)) return null;
+  return [...extractor.compute(stream, false)];
 }
 
 /** A print of each window of the speech in `samples`, with times counted from `at`. */
 export function hearPrints(
-  extractor: Pick<InstanceType<Sherpa["SpeakerEmbeddingExtractor"]>, "createStream" | "isReady" | "compute">,
+  extractor: Extractor,
   speechIn: (samples: Float32Array) => { start: number; end: number }[],
   samples: Float32Array,
   at: number,
 ) {
   return windows(speechIn(samples)).flatMap((w) => {
-    const stream = extractor.createStream();
-    stream.acceptWaveform({ samples: samples.subarray(w.start * RATE, w.end * RATE), sampleRate: RATE });
-    stream.inputFinished();
-    if (!extractor.isReady(stream)) return [];
-    return [{ from: w.from + at, to: w.to + at, print: [...extractor.compute(stream, false)] }];
+    const print = printOf(extractor, samples.subarray(w.start * RATE, w.end * RATE));
+    return print ? [{ from: w.from + at, to: w.to + at, print }] : [];
   });
+}
+
+/**
+ * Tells apart the voices of every `step`-th block, starting at `first`, as the sound comes in. Each block's speech is
+ * found and printed while the meeting goes on, so only the last piece is left at Stop. The block is the same as
+ * `blocks()` gives it, so the voices are the same as afterwards.
+ */
+export async function hearVoices(
+  file: string,
+  first: number,
+  step: number,
+  live: boolean,
+  extractor: Extractor,
+  speech: Speech,
+  note: (n: Note<Local>) => Promise<unknown>,
+) {
+  const tick: Tick = async () => {};
+  for (let i = first; ; i += step) {
+    await arrival(file, live, i * BLOCK * RATE, tick);
+    const size = samplesIn(file);
+    const count = blockCount(file);
+    if (i >= count || !size) return;
+    const fd = openSync(file, "r");
+    try {
+      const from = edgeAt(fd, i, count, size);
+      const prints: { from: number; to: number; print: number[] }[] = [];
+      // Each found segment is printed at once, from its own windows; times are counted from the start of the block.
+      const take = (found: Seg[]) => {
+        for (const seg of found)
+          for (const w of windows([seg])) {
+            const samples = read(fd, from + Math.trunc(w.start * RATE), from + Math.trunc(w.end * RATE));
+            const print = printOf(extractor, samples);
+            if (print) prints.push({ from: w.from + from / RATE, to: w.to + from / RATE, print });
+          }
+      };
+      // At most 30 s is read and fed at a time, so memory stays flat. Only whole 512-sample chunks, from `from` on.
+      let fed = from;
+      const feed = (limit: number) => {
+        const stop = fed + Math.floor(Math.min(limit - fed, 30 * RATE) / 512) * 512;
+        if (stop <= fed) return false;
+        take(speech.feed(read(fd, fed, stop)));
+        fed = stop;
+        return true;
+      };
+      speech.reset();
+      for (;;) {
+        // Read before the size: once the recording is complete, the size is the last one.
+        const done = complete(file, live);
+        const now = samplesIn(file);
+        if (done || now > (i + 1) * BLOCK * RATE) break;
+        // Up to here the block is the same however its end turns out.
+        const safe = Math.min(now, ((i + 1) * BLOCK - LOOK) * RATE);
+        if (!feed(safe)) await arrival(file, live, now, tick);
+      }
+      // The end of the block is known now: the rest of it, and the speech still open.
+      const last = samplesIn(file);
+      const to = edgeAt(fd, i + 1, blockCountOf(last), last);
+      while (feed(to));
+      take(speech.flush());
+      await note({ block: i, found: cluster(prints) });
+    } finally {
+      closeSync(fd);
+    }
+  }
 }
 
 /** Tells apart the voices of every `step`-th block, starting at `first`. */
 async function listen(sherpa: Sherpa, m: Models, file: string, first: number, step: number, live: boolean) {
   const extractor = new sherpa.SpeakerEmbeddingExtractor({ model: m.voices, numThreads: 1 });
-  const speechIn = speechFinder(sherpa, m);
-  for await (const block of blocks(file, first, step, live)) {
-    await send({ block: block.index, found: cluster(hearPrints(extractor, speechIn, block.samples, block.at)) });
-  }
+  await hearVoices(file, first, step, live, extractor, speechStream(sherpa, m), send);
 }
 
 /* Helpers: the models use one core each, so the blocks are shared out over a few processes. */
@@ -813,8 +916,10 @@ async function main([file, dir, people, threadCount, model]: string[], live: boo
   if (!words.length) throw new Told("No speech was heard in this recording. Check that the right microphone was used.");
   wordsDone = true;
   report({ stage: "voices", share: share() });
-  const locals = await found;
   const talked = Number(live ? readFileSync(doneFile(file), "utf8") : people) || 0;
+  // The words are there before the names: they are shown while the names are worked out. One person needs no names.
+  if (talked !== 1) await report({ draft: weave(words, []).map((s) => ({ at: s.start, text: s.text })) });
+  const locals = await found;
   // One person talking has no one to tell apart, so no voice is learnt from it.
   const told = talked === 1 ? null : tell(locals, talked);
   await report({ segments: weave(words, told?.turns ?? []), seconds: seconds(), prints: told?.prints });

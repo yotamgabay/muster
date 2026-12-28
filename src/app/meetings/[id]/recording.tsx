@@ -138,8 +138,65 @@ const STEPS = [
   { stage: "voices", now: "Telling the voices apart" },
 ];
 
+/** A line of the words before the names: when it was said, and its text. */
+type Draft = { at: number; text: string };
+
+/** The words before the names: shown at once, with a mark where each name goes until the names come. */
+function Drafting({
+  draft,
+  share,
+  label,
+  problem,
+  busy,
+  onStop,
+}: {
+  draft: Draft[];
+  share: number;
+  label: string;
+  problem: string;
+  busy: boolean;
+  onStop: () => void;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">Transcript</h2>
+        <p role="status" className="flex items-center gap-2 rounded-full bg-sunk px-3 py-1 text-sm">
+          <span
+            aria-hidden
+            className="size-2 rounded-full bg-brand dark:animate-pulse dark:motion-reduce:animate-none"
+          />
+          Names are still being worked out
+        </p>
+      </div>
+      {problem && <p className="mb-3 rounded-md bg-warn-soft px-3 py-2 font-medium">{problem}</p>}
+      <Bar share={share} label={label} />
+      <ol dir={dirOf(draft.map((d) => d.text).join(" "))} className="my-4 grid max-h-[55vh] gap-3 overflow-y-auto">
+        {draft.map((d, i) => (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: the draft is replaced as a whole, in order
+            key={i}
+            className="grid gap-1 [contain-intrinsic-size:auto_3rem] [content-visibility:auto]"
+          >
+            <span className="flex items-center gap-2 text-sm tabular-nums text-dim">
+              {stamp(d.at)}
+              <span aria-hidden className="h-2.5 w-16 rounded-full bg-line" />
+            </span>
+            <bdi dir={dirOf(d.text)} className="max-w-[72ch] [overflow-wrap:anywhere]">
+              {shown(d.text)}
+            </bdi>
+          </li>
+        ))}
+      </ol>
+      <Button disabled={busy} onClick={onStop}>
+        Stop
+      </Button>
+    </div>
+  );
+}
+
 /** What is done, what runs now with how long it still takes, and what comes next. */
-function Working({ rec, onStop, busy }: { rec: Recording; onStop: () => void; busy: boolean }) {
+function Working({ rec, onStop, busy, draft }: { rec: Recording; onStop: () => void; busy: boolean; draft?: Draft[] }) {
   const { problem } = useRecorder();
   const { stage, share } = rec;
   const [seen, setSeen] = useState({ stage, first: { at: Date.now(), share }, now: { at: Date.now(), share } });
@@ -153,6 +210,8 @@ function Working({ rec, onStop, busy }: { rec: Recording; onStop: () => void; bu
   // Only the first time is there something to download, and then the share moves.
   const loading = stage === "models" && share > 0;
   const label = loading ? "Getting the speech models. This happens once." : (steps[at]?.now ?? "Starting…");
+  if (draft?.length)
+    return <Drafting draft={draft} share={share} label={label} problem={problem} busy={busy} onStop={onStop} />;
   return (
     <div>
       <h2 className="mb-4 text-lg font-bold">Writing the transcript</h2>
@@ -237,7 +296,8 @@ export function Again({ rec, label, warn, from }: { rec: Recording; label: strin
 /** Only while a transcript is written in another tab or process: it looks for progress, and the router is needed for that alone. */
 function Looking() {
   // Never while recording: when Troop does not answer, a refresh reloads the page and ends the recording.
-  useProgress(true, 3000);
+  // Once a second, so that the words and then the names show up promptly.
+  useProgress(true, 1000);
   return null;
 }
 
@@ -249,6 +309,7 @@ export function RecordingPanel({
   warn,
   kept,
   from,
+  draft,
 }: {
   rec: Recording;
   seconds: number;
@@ -258,6 +319,8 @@ export function RecordingPanel({
   kept?: boolean;
   /** The data the page was drawn from. */
   from: Mode;
+  /** The words before the names, while the names are worked out. */
+  draft?: Draft[];
 }) {
   const recorder = useRecorder();
   const [busy, start] = useTransition();
@@ -277,6 +340,7 @@ export function RecordingPanel({
         <Working
           rec={rec}
           busy={busy}
+          draft={draft}
           onStop={() =>
             start(async () => {
               await stopTranscript(rec.meetingId, from).catch(() => null);
