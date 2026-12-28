@@ -483,6 +483,17 @@ describe("Reviews page", () => {
     expect(html).toContain("Sync GitHub in Settings");
   });
 
+  it("says GitHub is not connected when the token sign-in has no saved token, even with a repository set", async () => {
+    db.saveSettings({ githubRepos: ["acme/web"], githubAuth: "token" });
+    try {
+      const html = await page();
+      expect(html).toContain("GitHub is not connected");
+      expect(html).not.toContain("No review data from GitHub yet");
+    } finally {
+      db.saveSettings({ githubAuth: "cli" });
+    }
+  });
+
   it("links to Team when no one has a GitHub login", async () => {
     const base = { role: "", groupName: "", focus: 100, jiraAccountId: null, active: true };
     benId = db.saveMember({ ...base, name: "Ben", githubLogin: null });
@@ -668,6 +679,36 @@ describe("Reviews page", () => {
     const section = html.split("<section").find((s) => s.includes("Who reviews whom")) ?? "";
     expect(section).toMatch(/<th scope="row"[\s\S]*>Ana<\/a>/);
     expect(html).toContain("No review data for 1 of 1 PRs");
+  });
+
+  it("says GitHub is not connected on a person's page when no repository is set, and offers no sync", async () => {
+    db.saveSettings({ githubRepos: [], githubAuth: "cli" });
+    db.saveGithub({ pulls: [], users: [], activity: [], historyDays: 90 });
+    db.saveJira({
+      issues: [
+        {
+          key: "ORB-9",
+          summary: "Export",
+          type: "Story",
+          status: "In Progress",
+          statusCategory: "doing",
+          assigneeId: null,
+          points: 2,
+          createdAt: ago(20),
+          resolvedAt: null,
+          sprintId: null,
+          url: "",
+        },
+      ],
+      transitions: [],
+      sprints: [],
+      users: [],
+    });
+    const person = renderToStaticMarkup(
+      await PersonPage({ params: Promise.resolve({ id: String(benId) }), searchParams: Promise.resolve({}) }),
+    );
+    expect(person).toContain("GitHub is not connected");
+    expect(person).not.toContain("Sync GitHub in Settings");
   });
 });
 

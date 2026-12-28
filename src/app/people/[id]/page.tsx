@@ -30,7 +30,15 @@ import {
 } from "@/components/ui";
 import { inDays, talkingPoints } from "@/lib/brief";
 import { formatDay, formatDays, today } from "@/lib/dates";
-import { getMode, listDirectory, listMembers, listNotes, listPullActivity, loadSnapshot } from "@/lib/db";
+import {
+  connectedSources,
+  getMode,
+  listDirectory,
+  listMembers,
+  listNotes,
+  listPullActivity,
+  loadSnapshot,
+} from "@/lib/db";
 import {
   amount,
   dist,
@@ -89,6 +97,9 @@ export default async function PersonPage({ params, searchParams }: Props) {
   // Sample logins can be real people's accounts, so on the sample team they are shown as plain text.
   const mode = getMode();
   const sample = mode === "demo";
+  // The same connection test as Settings and Reviews, so the words here agree with them.
+  const githubConnected = connectedSources().includes("github");
+  const githubLink = githubConnected ? "Sync GitHub in Settings" : "Connect GitHub and sync in Settings";
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
@@ -255,7 +266,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                           )}
                           {x.label === "First review" && x.d.median === null && !activity.length && (
                             <span className="col-span-2 text-sm">
-                              <TextLink href="/settings">Sync GitHub in Settings</TextLink>
+                              <TextLink href="/settings">{githubLink}</TextLink>
                             </span>
                           )}
                         </li>
@@ -290,7 +301,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                           )}
                           {from === "github" && value === "–" && !activity.length && (
                             <dd className="col-span-2 text-sm">
-                              <TextLink href="/settings">Sync GitHub in Settings</TextLink>
+                              <TextLink href="/settings">{githubLink}</TextLink>
                             </dd>
                           )}
                         </div>
@@ -527,8 +538,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
       </div>
       <div className="mt-4">
         {!activity.length ? (
-          <Empty title="No review data from GitHub yet">
-            <TextLink href="/settings">Sync GitHub in Settings</TextLink>
+          <Empty title={githubConnected ? "No review data from GitHub yet" : "GitHub is not connected"}>
+            <TextLink href="/settings">{githubLink}</TextLink>
           </Empty>
         ) : !reviewMine ? (
           <Empty title="No GitHub account linked">

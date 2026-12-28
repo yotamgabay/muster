@@ -15,7 +15,7 @@ import {
 import { type From, SourceMark } from "@/components/source";
 import { Empty, figureClass, Info, Initials, labelClass, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, formatDays, today } from "@/lib/dates";
-import { listPullActivity, loadSnapshot } from "@/lib/db";
+import { connectedSources, listPullActivity, loadSnapshot } from "@/lib/db";
 import { dist, issueFlows, jiraDays } from "@/lib/metrics";
 import {
   allUnread,
@@ -220,7 +220,7 @@ export default async function ReviewsPage({
   );
 
   if (!activity.length) {
-    const connected = s.settings.githubRepos.length > 0;
+    const connected = connectedSources().includes("github");
     return (
       <>
         {head}
