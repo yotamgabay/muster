@@ -268,7 +268,11 @@ it("groups people under their team's title in name order, puts No owner last, an
 
 it("shows a waiting pull request from an unmatched author under No owner", () => {
   const s = base({
-    members: [member(1, "Ana Lee"), { ...member(2, "Bo Ek"), githubLogin: null }, { ...member(3, "Cy Fox"), active: false }],
+    members: [
+      member(1, "Ana Lee"),
+      { ...member(2, "Bo Ek"), githubLogin: null },
+      { ...member(3, "Cy Fox"), active: false },
+    ],
     pulls: [
       pull(1, { author: "outsider", title: "Outsider change" }),
       pull(2, { author: "g2" }),
