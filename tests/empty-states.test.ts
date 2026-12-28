@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PullActivity, PullRequest } from "@/lib/types";
@@ -15,8 +14,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/app/standup/copy", () => ({ CopyButton: () => null }));
 vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
-// The people page's dialogs render nothing while closed, so only the page's own states are checked.
-vi.mock("@/components/dialog-button", () => ({ DialogButton: ({ children }: { children: ReactNode }) => children }));
 
 const dir = mkdtempSync(join(tmpdir(), "muster-empty-states-"));
 let db: typeof import("@/lib/db");
