@@ -511,6 +511,42 @@ describe("answer: meetings and tasks", () => {
     });
     expect(answer(query({ what: "meetings", who: [2], period }), onlySuggested, NOW).items).toEqual([]);
   });
+
+  const qa: Member = { ...ana, id: 1, name: "Dana", role: "QA", jiraAccountId: "j1", githubLogin: "dana-qa" };
+  const dev: Member = { ...ana, id: 2, name: "Dana", role: "Developer", jiraAccountId: "j2", githubLogin: "dana-dev" };
+  const namesakes = (voices: Voice[], points: MeetingPoint[]) =>
+    data({ snapshot: snap({ members: [qa, dev] }), meetings, voices, points });
+  const jan = { start: "2026-01-05", end: "2026-01-16" };
+
+  it("tells namesakes apart by role in a task's who", () => {
+    const r = answer(
+      query({ what: "tasks", period: jan }),
+      namesakes(
+        [{ id: 3, meetingId: 1, label: "Speaker 3", memberId: 2, name: "", suggested: false }],
+        [point(1, { memberId: 1 }), point(2, { voiceId: 3 })],
+      ),
+      NOW,
+    );
+    // Ordered by the name shown, so the Developer comes first.
+    expect(r.items.map((i) => (i.kind === "task" ? [i.pointId, i.who] : null))).toEqual([
+      [2, "Dana (Developer)"],
+      [1, "Dana (QA)"],
+    ]);
+  });
+
+  it("tells namesakes apart by role in a suggested name's not checked", () => {
+    const r = answer(
+      query({ what: "tasks", period: jan }),
+      namesakes(
+        [{ id: 3, meetingId: 1, label: "Speaker 3", memberId: 1, name: "Dana", suggested: true }],
+        [point(1, { voiceId: 3 })],
+      ),
+      NOW,
+    );
+    expect(r.items.map((i) => (i.kind === "task" ? [i.pointId, i.who] : null))).toEqual([
+      [1, "Dana (QA), not checked"],
+    ]);
+  });
 });
 
 describe("answer with no data", () => {

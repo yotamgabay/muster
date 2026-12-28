@@ -30,6 +30,7 @@ import {
 import { rowCount } from "@/lib/ask-rows";
 import { asText, followUps, summary } from "@/lib/ask-summary";
 import { formatDay } from "@/lib/dates";
+import { memberName } from "@/lib/member-name";
 import { panelMood } from "@/lib/monkey";
 import { type Item, paletteItems } from "@/lib/palette";
 import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
@@ -251,6 +252,8 @@ export function AskPanel({
   const field = useRef<HTMLInputElement>(null);
   const items = paletteItems(members, meetings, recordingId, tickets, demo, status);
   const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
+  // The names shown: a namesake gets its role or number, as on the meeting page.
+  const shownMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: memberName(m, members) }));
   const chipsKey = JSON.stringify(chips);
   // A new person, subject, period or filter is a new question: the open row is cleared. The view is not.
   const scope = JSON.stringify([chips.who, chips.what, chips.period, chips.filter]);
@@ -406,7 +409,10 @@ export function AskPanel({
   const recording = items.find((i) => i.id === "recording");
   // The people chosen, in order. "team" is every active member.
   const list: number[] = chips.who === "team" ? [] : chips.who;
-  const nameOfId = (id: number): string => members.find((m) => m.id === id)?.name ?? "";
+  const nameOfId = (id: number): string => {
+    const m = members.find((x) => x.id === id);
+    return m ? memberName(m, members) : "";
+  };
   const personLabel = list.length === 0 ? "Team" : list.map(nameOfId).filter(Boolean).join(" and ") || "Team";
   const whatValue = [WHAT_SHORT[chips.what], chips.filter === "all" ? "" : FILTER_LABEL[chips.filter]]
     .filter(Boolean)
@@ -416,12 +422,12 @@ export function AskPanel({
   const choices = viewChoices(chips);
   const view: View = choices.includes(chips.view) ? chips.view : "list";
   const loaded = load.status === "ok" ? load.response : null;
-  const sentence = loaded ? summary(loaded, chips.who, activeMembers) : null;
+  const sentence = loaded ? summary(loaded, chips.who, shownMembers) : null;
   const rows = loaded ? rowCount(loaded) : 0;
   const hasRows = rows > 0;
-  const copyText = loaded && hasRows ? asText(summary(loaded, chips.who, activeMembers), loaded, activeMembers) : "";
-  const follow = loaded ? followUps(chips, loaded, activeMembers).slice(0, 2) : [];
-  const notes = loaded ? notesOf(loaded, activeMembers) : [];
+  const copyText = loaded && hasRows ? asText(summary(loaded, chips.who, shownMembers), loaded, shownMembers) : "";
+  const follow = loaded ? followUps(chips, loaded, shownMembers).slice(0, 2) : [];
+  const notes = loaded ? notesOf(loaded, shownMembers) : [];
   // Under "Since": widen the history in Settings. Not when 180 days are kept and synced; "Sync" when the widening is not synced.
   const reachLabel: string | null =
     reach.historyDays === 180 && reach.synced >= 180
@@ -602,7 +608,7 @@ export function AskPanel({
               >
                 Team
               </button>
-              {activeMembers.map((m) => {
+              {shownMembers.map((m) => {
                 const chosen = list.includes(m.id);
                 return (
                   <div key={m.id} className="flex items-center gap-1">
@@ -761,7 +767,7 @@ export function AskPanel({
             )}
           </p>
         )}
-        {loaded && <AskAnswer response={loaded} members={activeMembers} view={view} openId={openId ?? undefined} />}
+        {loaded && <AskAnswer response={loaded} members={shownMembers} view={view} openId={openId ?? undefined} />}
         {load.status === "error" && <p className="text-dim">{load.message}</p>}
         {load.status === "failed" && (
           <p className="flex flex-wrap items-center gap-3 text-dim">

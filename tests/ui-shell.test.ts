@@ -325,6 +325,25 @@ describe("Initials", () => {
     expect(colour("Dana Cohen")).toBeTruthy();
     expect(colour("Dana Cohen")).toBe(colour("Dana Cohen"));
   });
+
+  const render = (name: string, team: string[]) =>
+    renderToStaticMarkup(createElement(ShellProvider, { demo: false, team }, createElement(Initials, { name })));
+  const colour = (html: string) => html.match(/background-color:([^;"]+)/)?.[1];
+
+  it("shows a namesake with a role or number as the member's own letter and colour", () => {
+    const team = ["Eli Novak", "Dana"];
+    const dana = render("Dana", team);
+    for (const name of ["Dana (QA)", "Dana (2)", "Dana (QA (lead))"]) {
+      const html = render(name, team);
+      expect(html).toMatch(/>D<\/span>/);
+      expect(colour(html)).toBe(colour(dana));
+    }
+  });
+
+  it("keeps the own colour of a member whose name has brackets", () => {
+    const team = ["Eli Novak", "Dana", "Dana (Ops)"];
+    expect(colour(render("Dana (Ops)", team))).not.toBe(colour(render("Dana", team)));
+  });
 });
 
 describe("settings and shell source", () => {
