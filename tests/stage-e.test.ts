@@ -487,9 +487,11 @@ describe("stage E source", () => {
     expect(read("../src/app/globals.css")).toContain("main > :not(dialog, [data-shlomi])");
   });
 
-  it("describes the team image as a table", () => {
+  it("shows no old pictures in the README until they are retaken", () => {
     const readme = read("../README.md");
-    expect(readme).toContain("a table of the people");
+    expect(readme).not.toContain("<picture");
+    expect(readme).not.toContain("docs/team-light.png");
+    expect(readme).not.toContain("docs/today-light.png");
     expect(readme).not.toContain("a card for each person");
   });
 });
