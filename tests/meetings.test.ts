@@ -925,7 +925,12 @@ describe("the summary", () => {
     reply = (a) =>
       a.text.startsWith("Notes:")
         ? '{"summary": cut'
-        : JSON.stringify({ notes: "Dates.", decisions: [], todos: [], questions: [{ text: "Who tests it?", line: 1 }] });
+        : JSON.stringify({
+            notes: "Dates.",
+            decisions: [],
+            todos: [],
+            questions: [{ text: "Who tests it?", line: 1 }],
+          });
     await summaries.startSummary(id, "ollama:small:4b", true, "live");
     await settled(id);
     expect(asked.filter((a) => a.text.startsWith("Notes:"))).toHaveLength(2);
