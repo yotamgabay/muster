@@ -163,26 +163,30 @@ export function SizeChart({ rows, unit }: { rows: SizeRow[]; unit: Unit }) {
                 {r.points}
                 <span className="ml-1 text-sm font-normal text-dim">d</span>
               </span>
-              <div>
-                <Bar
-                  className="h-3"
-                  max={max}
-                  label={text}
-                  segments={[{ value: r.cycle.median ?? 0, color: "bg-brand", title: text }]}
-                />
-                <Bar
-                  className="mt-0.5 h-1.5"
-                  max={max}
-                  label={text}
-                  segments={[{ value: r.cycle.p85 ?? 0, color: "bg-dim", title: text }]}
-                />
-                <p className="mt-1 text-sm tabular-nums">
-                  Median {formatDays(r.cycle.median)}, 85% within {formatDays(r.cycle.p85)}{" "}
-                  <span className="text-dim">
-                    {r.cycle.n < 5 ? `(only ${r.cycle.n} finished)` : `(${r.cycle.n} finished)`}
-                  </span>
-                </p>
-              </div>
+              {r.cycle.n === 0 ? (
+                <p className="text-sm text-dim">No data</p>
+              ) : (
+                <div>
+                  <Bar
+                    className="h-3"
+                    max={max}
+                    label={text}
+                    segments={[{ value: r.cycle.median ?? 0, color: "bg-brand", title: text }]}
+                  />
+                  <Bar
+                    className="mt-0.5 h-1.5"
+                    max={max}
+                    label={text}
+                    segments={[{ value: r.cycle.p85 ?? 0, color: "bg-dim", title: text }]}
+                  />
+                  <p className="mt-1 text-sm tabular-nums">
+                    Median {formatDays(r.cycle.median)}, 85% within {formatDays(r.cycle.p85)}{" "}
+                    <span className="text-dim">
+                      {r.cycle.n < 5 ? `(only ${r.cycle.n} finished)` : `(${r.cycle.n} finished)`}
+                    </span>
+                  </p>
+                </div>
+              )}
             </li>
           );
         })}
