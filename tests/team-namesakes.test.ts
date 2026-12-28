@@ -35,6 +35,7 @@ vi.mock("@/components/dialog-button", async () => {
 const dir = mkdtempSync(join(tmpdir(), "muster-team-namesakes-"));
 let db: typeof import("@/lib/db");
 let FlowPage: typeof import("@/app/flow/page").default;
+let PresencePage: typeof import("@/app/presence/page").default;
 let TeamPage: typeof import("@/app/team/page").default;
 let MemberForm: typeof import("@/app/team/manage/team-list").MemberForm;
 let TeamList: typeof import("@/app/team/manage/team-list").TeamList;
@@ -46,6 +47,7 @@ beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
   FlowPage = (await import("@/app/flow/page")).default;
+  PresencePage = (await import("@/app/presence/page")).default;
   TeamPage = (await import("@/app/team/page")).default;
   ({ MemberForm, TeamList } = await import("@/app/team/manage/team-list"));
   db.setMode("live");
@@ -115,6 +117,15 @@ describe("namesakes on the Flow page", () => {
       expect(html).toContain(`title="${who} review: `);
       expect(html).toContain(`aria-label="${who}: median dev `);
     }
+  });
+});
+
+describe("namesakes on the Presence page", () => {
+  it("tells two Danas apart in the roll call", async () => {
+    const html = renderToStaticMarkup(await PresencePage({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain("Dana (Dev)");
+    expect(html).toContain("Dana (QA)");
+    expect(html).not.toContain(">Dana<");
   });
 });
 

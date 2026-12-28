@@ -17,6 +17,7 @@ import { type From, SourceMark } from "@/components/source";
 import { Empty, figureClass, Info, Initials, labelClass, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDays, formatSpan, today } from "@/lib/dates";
 import { connectedSources, getMode, listPullActivity, loadSnapshot } from "@/lib/db";
+import { memberName } from "@/lib/member-name";
 import { dist, issueFlows, jiraDays } from "@/lib/metrics";
 import {
   allUnread,
@@ -451,7 +452,7 @@ export default async function ReviewsPage({
             <PeopleTable
               figures={figures}
               before={peopleBefore}
-              names={new Map(s.members.map((m) => [m.id, m.name]))}
+              names={new Map(s.members.map((m) => [m.id, memberName(m, s.members)]))}
             />
           )}
         </Panel>
