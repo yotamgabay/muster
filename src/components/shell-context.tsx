@@ -36,7 +36,7 @@ export function DemoNotice() {
 export function Initials({ name, small = false }: { name: string; small?: boolean }) {
   const team = useTeam();
   // A namesake's role or number, as in "Dana (QA)", is not part of the name. Brackets in a member's own name are.
-  const base = team.includes(name) ? name : name.replace(/\s*\([^)]*\)$/, "");
+  const base = team.includes(name) ? name : (team.find((t) => name.startsWith(`${t} (`)) ?? name);
   return (
     <span
       aria-hidden
