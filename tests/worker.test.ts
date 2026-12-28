@@ -278,7 +278,7 @@ describe("voices while the meeting goes on", () => {
   const extractor = (onCompute = () => {}) =>
     ({
       createStream: () => ({
-        heard: new Float32Array(0),
+        heard: new Float32Array(0) as Float32Array,
         acceptWaveform(o: { samples: Float32Array }) {
           this.heard = o.samples;
         },
