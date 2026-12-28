@@ -91,7 +91,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                 <li>
                   Medians add up differently from totals, so median dev plus median review need not equal median cycle.
                 </li>
-                <li>"85% ≤" means 85% of finished tickets took that long or less. The median is the middle one.</li>
+                <li>"85% ≤" means 85% of timed tickets took that long or less. The median is the middle one.</li>
                 <li>These numbers describe the work, not a person’s worth.</li>
               </ul>
             </DialogButton>
@@ -143,12 +143,12 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                       {
                         value: st.dev.median ?? 0,
                         color: "bg-brand",
-                        title: `${m.name} dev: ${formatDays(st.dev.median)} (${st.dev.n} finished)`,
+                        title: `${m.name} dev: ${formatDays(st.dev.median)} (${st.dev.n} timed)`,
                       },
                       {
                         value: st.review.median ?? 0,
                         color: "bg-review",
-                        title: `${m.name} review: ${formatDays(st.review.median)} (${st.review.n} finished)`,
+                        title: `${m.name} review: ${formatDays(st.review.median)} (${st.review.n} timed)`,
                       },
                     ]}
                   />
@@ -175,7 +175,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                     </dl>
                     {st.cycle.n > 0 && (
                       <p className="flex flex-wrap items-center gap-2 text-sm text-dim">
-                        85% ≤ {formatDays(st.cycle.p85)} · {st.cycle.n} finished
+                        85% ≤ {formatDays(st.cycle.p85)} · {st.cycle.n} timed
                         {st.cycle.n < 5 && <Chip title={`Only ${st.cycle.n}, too few to judge`}>Too few</Chip>}
                       </p>
                     )}

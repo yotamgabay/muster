@@ -56,7 +56,7 @@ import { closedCoverageOf, coverageOf, reviewFigures, reviewPeriods } from "@/li
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
 import { type Dist, PRESENCE, type PullRequest } from "@/lib/types";
-import { finishedIn, lastDays, median, nText, parseDays, partialNote, type Search, syncNote } from "../../flow/shared";
+import { finishedIn, lastDays, median, parseDays, partialNote, type Search, syncNote } from "../../flow/shared";
 import { Notes } from "./notes";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Search> };
@@ -262,12 +262,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
                               85% within {formatDays(x.d.p85)},{" "}
                               {x.d.n < 5 ? (
                                 <strong className="font-medium text-ink">
-                                  only {x.d.n} {x.label === "First review" ? "reviewed" : "finished"}
+                                  only {x.d.n} {x.label === "First review" ? "reviewed" : "timed"}
                                   {x.label === "First review" && unreadNote}
                                 </strong>
                               ) : (
                                 <>
-                                  {x.d.n} {x.label === "First review" ? "reviewed" : "finished"}
+                                  {x.d.n} {x.label === "First review" ? "reviewed" : "timed"}
                                   {x.label === "First review" && unreadNote}
                                 </>
                               )}
@@ -444,7 +444,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     <Figure value={formatDays(median(teamDone.map((f) => f.cycleDays)))} label="team" />
                   </div>
                   <p className="mt-4 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
-                    Last {days} days · {me.cycle.n === 0 ? nText(0) : `${me.cycle.n} finished`}
+                    Last {days} days · {me.cycle.n} timed
                     {me.cycle.n < 5 && <Chip title={`Only ${me.cycle.n}, too few to judge`}>Too few</Chip>}
                   </p>
                   <Bar

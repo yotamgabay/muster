@@ -29,7 +29,7 @@ function DaysBar({ row }: { row: TodayRow }) {
       ? `Blocked for ${inDays(days)}`
       : usual === null
         ? inDays(days)
-        : `${inDays(days)}; similar work usually takes up to ${usual.toFixed(1)} days (${row.n} finished)`;
+        : `${inDays(days)}; similar work usually takes up to ${usual.toFixed(1)} days (${row.n} timed)`;
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
       <span role="img" aria-label={label} title={label} className="flex gap-0.5">

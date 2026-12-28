@@ -20,10 +20,13 @@ vi.mock("@/app/team/actions", () => ({
   submitMember: vi.fn(),
 }));
 
+vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
+
 const dir = mkdtempSync(join(tmpdir(), "muster-delivery-tabs-"));
 let db: typeof import("@/lib/db");
 let TeamPage: typeof import("@/app/team/page").default;
 let FlowPage: typeof import("@/app/flow/page").default;
+let PersonPage: typeof import("@/app/people/[id]/page").default;
 let ana: number;
 
 /** A Jira sync with one ticket for Ana, or with no tickets at all. */
@@ -57,6 +60,7 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   TeamPage = (await import("@/app/team/page")).default;
   FlowPage = (await import("@/app/flow/page")).default;
+  PersonPage = (await import("@/app/people/[id]/page")).default;
   db.setMode("live");
   ana = db.saveMember({
     name: "Ana",
@@ -206,5 +210,42 @@ describe("Team list counts finished tickets that have no time", () => {
     syncJira();
     const html = team();
     expect(html).toContain("No finished tickets in 30 days");
+  });
+
+  it("says timed, not finished, for the tickets that have a time", async () => {
+    db.saveJira({
+      issues: Array.from({ length: 5 }, (_, i) => ({
+        key: `WEB-${20 + i}`,
+        summary: "Done ticket",
+        type: "Story",
+        status: "Done",
+        statusCategory: "done",
+        assigneeId: "j1",
+        points: 1,
+        createdAt: "2026-01-02T10:00:00.000Z",
+        resolvedAt: new Date().toISOString(),
+        sprintId: null,
+        url: "",
+      })),
+      transitions: [0, 1].map((i) => ({
+        issueKey: `WEB-${20 + i}`,
+        at: "2026-01-05T10:00:00.000Z",
+        from: "To Do",
+        to: "In Progress",
+      })),
+      sprints: [],
+      users: [],
+    });
+    const html = team();
+    expect(html).toContain("(only 2 timed)");
+    expect(html).not.toContain("only 2 finished");
+    const page = await flow();
+    expect(page).toMatch(/85% ≤ [^<]+ · 2 timed/);
+    expect(page).not.toMatch(/85% ≤ [^<]+ · 2 finished/);
+    const person = renderToStaticMarkup(
+      await PersonPage({ params: Promise.resolve({ id: String(ana) }), searchParams: Promise.resolve({}) }),
+    );
+    expect(person).toContain("Last 30 days · 2 timed");
+    syncJira();
   });
 });

@@ -84,6 +84,6 @@ describe("Sprint size rows with no cycle time", () => {
     expect(r).not.toContain("on little evidence");
     expect(r).not.toContain("Median");
     expect(r).not.toContain("–");
-    expect(r).not.toContain("none finished");
+    expect(r).not.toContain("none timed");
   });
 });

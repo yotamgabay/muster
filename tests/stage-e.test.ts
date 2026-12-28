@@ -107,9 +107,9 @@ describe("TeamTable", () => {
   });
 
   it("drops the words 'A ticket usually takes' from the usual time in the table", () => {
-    const row = { ...dana, usual: "A ticket usually takes 2.3 days (only 3 finished)" };
+    const row = { ...dana, usual: "A ticket usually takes 2.3 days (only 3 timed)" };
     const out = renderToStaticMarkup(createElement(TeamTable, { rows: [row], hasWork: true }));
-    expect(out).toContain("2.3 days (only 3 finished)");
+    expect(out).toContain("2.3 days (only 3 timed)");
     expect(out).not.toContain("A ticket usually takes");
   });
 
@@ -136,7 +136,7 @@ describe("TeamTable", () => {
 
 describe("PersonSummary", () => {
   it("shows the usual time as a figure with its label and the Jira mark, and a Too few chip", () => {
-    const row = { ...dana, usual: "A ticket usually takes 2.3 days (only 3 finished)", days: 2.3, few: 3 };
+    const row = { ...dana, usual: "A ticket usually takes 2.3 days (only 3 timed)", days: 2.3, few: 3 };
     const out = renderToStaticMarkup(createElement(PersonSummary, { row, hasWork: true }));
     expect(out).toContain("2.3 days");
     expect(out).toContain("Usual ticket time");

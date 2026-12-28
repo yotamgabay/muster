@@ -188,7 +188,7 @@ export function SizeChart({ rows, unit }: { rows: SizeRow[]; unit: Unit }) {
                   <p className="mt-1 text-sm tabular-nums">
                     Median {formatDays(r.cycle.median)}, 85% within {formatDays(r.cycle.p85)}{" "}
                     <span className="text-dim">
-                      {r.cycle.n < 5 ? `(only ${r.cycle.n} finished)` : `(${r.cycle.n} finished)`}
+                      {r.cycle.n < 5 ? `(only ${r.cycle.n} timed)` : `(${r.cycle.n} timed)`}
                     </span>
                   </p>
                 </div>

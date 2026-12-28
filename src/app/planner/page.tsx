@@ -232,7 +232,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                         />
                         {usual && usual.median !== null && (
                           <p className="text-sm tabular-nums text-dim">
-                            {formatDays(usual.median)} · {usual.n} finished
+                            {formatDays(usual.median)} · {usual.n} timed
                           </p>
                         )}
                       </div>
