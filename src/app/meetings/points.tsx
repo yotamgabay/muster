@@ -143,6 +143,7 @@ export function AddPoint({
   const [text, setText] = useState("");
   const [who, setWho] = useState("");
   const { busy, run, alert } = useRun();
+  const [escaped, setEscaped] = useState(false);
   // The page refreshes while transcribing, so a choice picked earlier may no longer be listed.
   const chosen = choices?.some((c) => c.value === who) ? who : "";
   const add = (e: FormEvent) => {
@@ -161,6 +162,8 @@ export function AddPoint({
     return (
       <button
         type="button"
+        // biome-ignore lint/a11y/noAutofocus: it takes back the focus its input had when Escape removed it
+        autoFocus={escaped}
         onClick={() => setOpen(true)}
         className="mt-3 min-h-6 text-sm text-dim underline underline-offset-2 hover:text-ink"
       >
@@ -184,6 +187,7 @@ export function AddPoint({
             if (e.key !== "Escape") return;
             e.preventDefault();
             setOpen(false);
+            setEscaped(true);
           }}
           className={inputClass}
         />
