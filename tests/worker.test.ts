@@ -20,10 +20,10 @@ import {
   report,
   shorten,
   spread,
-  weave,
   type Word,
-  writeDown,
+  weave,
   wordsConfig,
+  writeDown,
 } from "@/worker/transcribe";
 import { cluster, group, type Local, toTurns, windows } from "@/worker/voices";
 
