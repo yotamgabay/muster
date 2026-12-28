@@ -112,6 +112,26 @@ describe("TeamTable", () => {
     expect(out).toContain("2.3 days (only 3 finished)");
     expect(out).not.toContain("A ticket usually takes");
   });
+
+  it("drops the 1:1 notes column when nobody shown has open notes", () => {
+    const out = renderToStaticMarkup(createElement(TeamTable, { rows: [omer], hasWork: true }));
+    expect(out).not.toContain("1:1 notes");
+    // "<th " with the space, so that <thead> is not counted as a header cell.
+    expect(count(out, "<th ")).toBe(count(out, "<td"));
+  });
+
+  it("keeps the 1:1 notes column with a cell per row when someone has notes", () => {
+    const out = renderToStaticMarkup(createElement(TeamTable, { rows: [dana, omer], hasWork: true }));
+    expect(out).toContain("1:1 notes");
+    expect(out).toContain("2 notes");
+    const headers = count(out, "<th ");
+    expect(count(out, "<tr")).toBe(3);
+    const body = out.split("<tbody")[1] ?? "";
+    expect(body).not.toBe("");
+    for (const cells of body.split("<tr").slice(1)) {
+      expect(count(cells, "<td")).toBe(headers);
+    }
+  });
 });
 
 describe("PersonSummary", () => {
@@ -173,7 +193,7 @@ describe("PersonSummary", () => {
     expect(table).not.toContain(">Today</th>");
     expect(table).not.toContain("Not marked");
     expect(table).toContain("Omer Levi");
-    expect(table).toContain("1:1 notes");
+    expect(table).not.toContain("1:1 notes");
     const drawer = renderToStaticMarkup(createElement(PersonSummary, { row: omer, hasWork: false, showToday: false }));
     expect(drawer).not.toContain("Not marked");
     expect(drawer).toContain(">OL</span>");
