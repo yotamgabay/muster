@@ -2,7 +2,7 @@
 
 Status: spec only, no code. The next job builds a first version from this file.
 
-Note: "not legal advice". Products and law below come from the author's knowledge and were not checked online. Numbers are estimates to measure, not results.
+Not legal advice. Products and law are from the author's knowledge, not checked online. Numbers are estimates.
 
 ## 1. Idea and direction
 
@@ -19,18 +19,14 @@ Note: "not legal advice". Products and law below come from the author's knowledg
 | Limitless pendant | Wearable, records all day, cloud | Transcripts; had a consent mode for new speakers. Bought by Meta late 2025; pendant sales stopped | Consent for others matters from day one |
 | Rewind | Local screen and audio memory | Searchable history of everything | Wound down with its business model; "keep everything" is hard to sell |
 | Bee | Always-listening wearable | Summaries and facts. Bought by Amazon 2025 | Useful summaries beat raw archives |
-| Omi | Open-source wearable | Continuous transcription | Open source shows the hardware and cloud trade-off |
+| Omi | Open-source wearable | Continuous transcription | Open source alone does not keep sound local |
 | Granola | User starts it for each meeting | Notes; keeps no audio | Keeping no audio builds trust |
 | Otter | Bot joins the call | Transcripts. Sued in the US in 2025 over consent | A visible bot is not enough; the other side must agree |
 | Plaud | Press to record | Recordings and transcripts | Explicit start is the least surprising |
 | Microsoft Recall | Screen snapshots, not sound | Searchable screen history | Backlash led to opt-in and on-device storage |
 | Pixel Now Playing | On-device cascade | Only the result (song name) | Cheap first steps and keeping only the result work |
 
-Lessons:
-
-- Keeping everything makes noise and distrust.
-- A cheap cascade and keeping only the result work.
-- None of these does all of the following: civilian use, local processing, Hebrew, and keeping only work knowledge.
+None of these does all of the following: civilian use, local processing, Hebrew, and keeping only work knowledge.
 
 ## 3. Personas
 
@@ -38,7 +34,7 @@ These people are invented. They are not interviews. Each uses they/them.
 
 **Team leads (from `.factory/people-before.md`)**
 
-- **Priya Raman**, development team lead (eight people, two-week sprints). Wants flow and fewer waiting pull requests. Refuses anything that ranks her people or needs setup. Spec: suggestions only, no scores, works on first open.
+- **Priya Raman**, development team lead (eight people, two-week sprints). Wants flow and fewer waiting pull requests. Refuses anything that ranks their people or needs setup. Spec: suggestions only, no scores; setup is one 30-second recording and one confirmation.
 - **Tomas Okafor**, DevOps team lead (six people, platform work). Wants to know which planned ticket is blocked and why. Refuses anything heavy on a 16 GB laptop. Spec: light cascade, stops when a meeting or Ask Shlomi runs.
 - **Anika Lindqvist**, head of the technology division (four leads). Wants one answer about dependencies and "done". Refuses numbers that repeat the screen. Spec: Knowledge shows topics and decisions, not counts.
 
@@ -47,8 +43,6 @@ These people are invented. They are not interviews. Each uses they/them.
 - **Noam Ben-David**, a developer at the next desk. Not asked, wary of being recorded. Wants to know whether their voice is captured. Refuses anything that records others. Spec: the lead's voice must match before any words are made; no audio is kept; no speaker names are stored.
 - **Sasha Levi**, the company's security and privacy officer. Wants a written basis, data minimisation and a clear stop. Refuses any cloud transfer of sound or text. Spec: local only, nothing sent to LiteLLM, Jira or GitHub, written approval required (section 9).
 
-For each persona, the spec answers: what they want, what would make them refuse, and what the spec does about it.
-
 ## 4. Detecting relevance
 
 The cascade runs in order. Each step runs only if the step before passed.
@@ -56,6 +50,10 @@ The cascade runs in order. Each step runs only if the step before passed.
 1. **Loudness**: is there sound above the floor?
 2. **Silero voice detection**: is there a human voice?
 3. **The lead's own voice**: a CAM++ voice print that the lead records once, about 30 seconds. Is the lead speaking in this stretch?
+   - Stretch: a run of voiced segments from step 2 with gaps under 2 seconds, cut into pieces of at most 60 seconds (the sound memory limit).
+   - Enough: at least 15 seconds of the lead's speech in the stretch, and a likeness of at least 0.7 to the lead's print.
+   - Only the lead's segments become words. Other people's segments in the stretch are dropped unheard.
+   - These figures are starting values to measure, not results.
 4. **Live words**: Hebrew words from the zipformer model already used for live words.
 5. **Plain matching**: team words, Jira ticket keys, project names, repository names, and phrases for decisions and reasons, in Hebrew and English. Examples: "we decided", "the reason is", "החלטנו", "בגלל ש".
 
@@ -86,10 +84,11 @@ Rules:
 | Data | Rule |
 |---|---|
 | Sound | At most 60 seconds in memory. Never on disk |
+| Lead's voice print | Stored on this computer at setup, its sound is not. Deleted in Settings, which turns listening off |
 | Words from stretches without the lead's voice | Never made |
 | Irrelevant words | Dropped at once, no log |
 | Relevant stretch | A suggestion in memory only. Gone after 10 minutes or on restart |
-| Kept note | Only when the lead clicks **Keep**: up to 5 sentences, a topic (the matched term), and the date. Editable and deletable |
+| Kept note | Only when the lead clicks **Keep**: the words of the matched stretch as heard, cut to 500 characters, which the lead can edit before Keep; plus a topic (the matched term) and the date. Editable and deletable |
 
 Never kept:
 
@@ -119,7 +118,7 @@ Never kept:
 How the design answers, and what it cannot do:
 
 - A voice match does not prove the lead is part of the talk. They may speak near others.
-- So Keep asks only for talk the lead took part in.
+- The lead must pause when they are not part of the talk, and dismiss any suggestion from talk they were not in.
 - The microphone still hears others briefly, to decide. This is the gap the spec cannot close.
 - Ask company counsel before real use.
 
@@ -144,28 +143,27 @@ How the design answers, and what it cannot do:
 - Send a short team notice, two sentences in each language:
   - English: "While my laptop is charging, Troop may listen and keep only work knowledge, such as systems and decisions. Anyone can ask me to pause it, or to see and delete a note."
   - Hebrew: "כשהמחשב שלי בטעינה, Troop עשויה להקשיב ולשמור רק ידע עבודה, כמו מערכות והחלטות. כל אחד יכול לבקש ממני להשהות זאת, או לראות ולמחוק הערה."
-- Anyone may ask the lead to pause, or to see and delete a note.
 - Never in one-to-ones or personal talk.
 - No use for reviews of people.
-- On calls, speakers let the other side be heard. Tell them, or use headphones.
+- Pause before a call: Troop cannot detect one, and speakers let the other side be heard.
 
 ## 10. Knowledge page and first version
 
 - A top-bar tab after Meetings.
 - Layout: suggestions on top (Keep, Dismiss); then kept notes, newest first, grouped by topic; one search box; edit and delete.
 - Almost no text. Direction: show, do not tell.
-- Data: a `knowledge` table (id, day, topic, text) in the live data only. SQL goes in a new store beside `src/lib/meetings/store.ts`, per AGENTS.md.
+- Data: a `knowledge` table (id, day, topic, text) in the live data only. The table goes in `SCHEMA` in `src/lib/db.ts`; its queries go in a new `src/lib/knowledge/store.ts`. The v1 job adds that file to the SQL rule in AGENTS.md.
 - Reuse:
   - `getUserMedia` as in `src/app/meetings/recorder.ts`;
   - `public/recorder-worklet.js`;
-  - the VAD, prints and live-words code in `src/worker/transcribe.ts`.
+  - Reuse the models (`LIGHT`), the `OnlineRecognizer` settings in `hear()`, `speechStream()` and `printOf()` (not exported today). Do not reuse `captions()` or `hearVoices()`: they read a file. Send sound over stdin, as `--say` does (`src/lib/meetings/talk.ts`).
 - Sound goes to 127.0.0.1 only and stays in memory.
 - New worker files go into `release/pack.mjs`.
 - The job that builds v1 updates the AGENTS.md and README privacy rows.
 
 ## 11. Acceptance criteria for v1
 
-1. Nothing is written to disk before Keep.
+1. No sound, words or suggestion is written to disk before Keep.
 2. No words are made without the lead's voice.
 3. Off by default.
 4. No listening when not charging, when paused, during a recording, or on sample data.
@@ -173,6 +171,9 @@ How the design answers, and what it cannot do:
 6. A suggestion expires after 10 minutes.
 7. Sensitive words drop the stretch.
 8. The relevance rule of section 4 holds.
+9. The Listening mark shows whenever the microphone is open.
+10. Cannot be turned on without the voice recording and the confirmation.
+11. Stops after 30 minutes without the lead's voice.
 
 ## 12. Edge cases
 
@@ -184,7 +185,7 @@ How the design answers, and what it cannot do:
 - Dark mode: uses theme tokens.
 - Microphone unplugged: listening stops and the mark goes off.
 - Long, noisy day: the memory and processor budgets still hold.
-- Lead on a video call: the listening stops when the call uses the microphone.
+- Lead on a video call: Troop cannot detect it. The lead pauses first; the Listening mark stays visible.
 
 ## 13. Pages to cut or merge
 
