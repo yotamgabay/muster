@@ -56,6 +56,7 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
       summaryModel: "",
       llmModel: "",
       wordsModel: "fast",
+      googleClientId: "",
     },
     ...over,
   };

@@ -54,6 +54,7 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
       llmUrl: "",
       summaryModel: "",
       wordsModel: "fast",
+      googleClientId: "",
       llmModel: "",
       estimateField: { id: "customfield_9", name: "Estimate" },
     },

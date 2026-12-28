@@ -1,4 +1,5 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
+import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { all, allIn, db, getMode, listMembers, type Mode, tx, upsert } from "../db";
 import { memberName } from "../member-name";
@@ -370,6 +371,32 @@ export function deletePoint(id: number): boolean {
   return Number(db().prepare("DELETE FROM meeting_point WHERE id=?").run(id).changes) > 0;
 }
 
+/* Calendar marks: a point that became a Google Calendar event keeps its mark and is never added twice. */
+export type PointEvent = { pointId: number; eventId: string; url: string; at: string };
+export const pointEvents = (meetingId: number) =>
+  all<PointEvent>(
+    "SELECT e.* FROM point_event e JOIN meeting_point p ON p.id = e.pointId WHERE p.meetingId=?",
+    meetingId,
+  );
+export const pointEvent = (pointId: number) =>
+  all<PointEvent>("SELECT * FROM point_event WHERE pointId=?", pointId)[0] ?? null;
+/** The event id a point reserved before its Google call. Same id on every call, so a lost reply cannot add a second event. */
+export function reserveEvent(pointId: number): string {
+  const d = db();
+  return tx(d, () => {
+    const have = d.prepare("SELECT eventId FROM point_event WHERE pointId=?").get(pointId);
+    if (have) return String(have.eventId);
+    const eventId = randomBytes(16).toString("hex");
+    d.prepare("INSERT INTO point_event (pointId, eventId) VALUES (?,?)").run(pointId, eventId);
+    return eventId;
+  });
+}
+export const pointById = (id: number) =>
+  all<MeetingPoint>("SELECT * FROM meeting_point WHERE id=?", id).map(point)[0] ?? null;
+export function saveEventUrl(pointId: number, url: string, at: string) {
+  db().prepare("UPDATE point_event SET url=?, at=? WHERE pointId=?").run(url, at, pointId);
+}
+
 /* The summary runs for a long time, so its progress lives here: a restart picks up where it stopped. */
 
 export interface Job {
@@ -440,11 +467,25 @@ export function finishJob(
       result.unwritten ?? "",
       meetingId,
     );
-    d.prepare("DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0").run(meetingId);
+    // A point sent to the calendar stays with its mark, as a ticked one does.
+    const kept = `id NOT IN (SELECT pointId FROM point_event WHERE url <> '')`;
+    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0 AND ${kept}`).run(meetingId);
+    const has = new Set(
+      d
+        .prepare(
+          "SELECT kind, text FROM meeting_point WHERE meetingId=? AND id IN (SELECT pointId FROM point_event WHERE url <> '')",
+        )
+        .all(meetingId)
+        .map((r) => `${r.kind}\n${r.text}`),
+    );
     const add = d.prepare(
       "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, auto) VALUES (?,?,?,?,?,1)",
     );
-    for (const p of result.points) add.run(meetingId, p.kind, p.text, p.voiceId, p.line);
+    for (const p of result.points) {
+      // Same kind and text as a kept point: that one stands, so the calendar mark is not lost to a copy.
+      if (has.has(`${p.kind}\n${p.text}`)) continue;
+      add.run(meetingId, p.kind, p.text, p.voiceId, p.line);
+    }
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
   });
@@ -505,10 +546,13 @@ export function recentRecordings(
 export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
   const d = db(mode);
   tx(d, () => {
-    // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first.
+    // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first. Marked tasks too,
+    // since they stay.
+    const kept = `id NOT IN (SELECT pointId FROM point_event WHERE url <> '')`;
+    const marked = `(meeting_point.auto = 0 OR meeting_point.id IN (SELECT pointId FROM point_event WHERE url <> ''))`;
     d.prepare(
       `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
-       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND meeting_point.auto = 0 AND v.name <> '' AND v.suggested = 0`,
+       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND ${marked} AND v.name <> '' AND v.suggested = 0`,
     ).run(meetingId);
     // Read before the voices are replaced, so that writing again can still match this meeting's own names.
     const matches = match(t.prints ?? [], remembered(learnt(d)));
@@ -528,7 +572,9 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
       const voice = ids[i];
       if (m !== null && voice !== undefined) suggest.run(m, m, voice);
     });
-    d.prepare("DELETE FROM meeting_point WHERE meetingId=? AND auto=1").run(meetingId);
+    // A marked task keeps its link, but the line it was read from is an old one now: it points nowhere.
+    d.prepare("UPDATE meeting_point SET line=NULL WHERE meetingId=? AND auto=1").run(meetingId);
+    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND ${kept}`).run(meetingId);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
     d.prepare("UPDATE meeting SET summary='', missed=0, unwritten='' WHERE id=?").run(meetingId);

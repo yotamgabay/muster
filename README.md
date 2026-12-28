@@ -106,6 +106,8 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 
 To keep the text on your computer too, install [Ollama](https://ollama.com/download) and run `ollama pull gemma3:4b`. Its models then show up in the same list.
 
+**Add to calendar** on a task, question or change adds an event to your Google Calendar, once. Its title and time go to Google only when you press Save, and no guests are invited. Connect your calendar under **Settings**.
+
 The speech models are [parakeet-tdt-0.6b-hebrew](https://huggingface.co/dm15/parakeet-tdt-0.6b-hebrew) by dm15 (CC BY 4.0), converted to ONNX, for the fast transcript (download 0.65 GB), or [ivrit-ai Whisper large v3 turbo](https://huggingface.co/Ibrerhim/sherpa-ivrit-whisper) for the most accurate one, [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) by ivrit.ai (CC BY 4.0) for the live words only, Silero VAD and 3D-Speaker CAM++, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
 ## Your data

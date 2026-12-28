@@ -234,6 +234,7 @@ describe("days in the state", () => {
         llmUrl: "",
         summaryModel: "",
         wordsModel: "fast",
+        googleClientId: "",
         llmModel: "",
       },
     };

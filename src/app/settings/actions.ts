@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { isDay } from "@/lib/dates";
 import {
   clearEstimates,
@@ -11,6 +12,7 @@ import {
   setMode,
   setSecret,
 } from "@/lib/db";
+import { beginSignIn, revoke } from "@/lib/google";
 import { LITE } from "@/lib/meetings/models";
 import * as store from "@/lib/meetings/store";
 import { isToken } from "@/lib/sync/http";
@@ -122,6 +124,45 @@ export async function removeLlm(): Promise<Result> {
   setSecret("llmKey", null);
   saveSettings({ llmUrl: "", summaryModel: "", llmModel: "" });
   return done("LiteLLM disconnected.");
+}
+
+/**
+ * Saves the client ID and secret, then returns the Google page to open. The sign-in itself ends at the callback route.
+ * A changed client ID needs its secret again and drops the old tokens.
+ */
+export async function connectGoogle(form: FormData): Promise<Result & { url?: string }> {
+  if (getMode() === "demo") return fail(DEMO);
+  const clientId = text(form, "clientId");
+  if (!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(clientId))
+    return fail("Paste the client ID, which ends in .apps.googleusercontent.com.");
+  const secret = text(form, "secret");
+  if (secret.length > 200) return fail("That does not look like a client secret. Paste it again.");
+  const changed = getSettings("live").googleClientId !== clientId;
+  if (changed && !secret) return fail("A different client ID needs its client secret again.");
+  if (!secret && !hasSecret("googleSecret", "live")) return fail("Enter the client secret.");
+  // The browser comes back to this same loopback address, so the sign-in must start from one.
+  const host = (await headers()).get("host") ?? "";
+  const port = /^(?:127\.0\.0\.1|localhost):(\d{1,5})$/.exec(host);
+  if (!port) return fail("Open Troop at 127.0.0.1 or localhost to connect Google Calendar.");
+  if (changed) {
+    setSecret("googleRefresh", null, "live");
+    setSecret("googleAccess", null, "live");
+  }
+  if (secret) setSecret("googleSecret", secret, "live");
+  saveSettings({ googleClientId: clientId, googleExpired: false }, "live");
+  const url = beginSignIn(clientId, `http://127.0.0.1:${port[1]}/api/google/callback`, host);
+  return { ok: true, message: "Opening Google…", url };
+}
+
+/** Revokes the sign-in where Google can be reached, then forgets the ID, the secret and the tokens. Event marks stay. */
+export async function disconnectGoogle(): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  await revoke();
+  setSecret("googleRefresh", null, "live");
+  setSecret("googleAccess", null, "live");
+  setSecret("googleSecret", null, "live");
+  saveSettings({ googleClientId: "", googleExpired: false }, "live");
+  return done("Google Calendar disconnected.");
 }
 
 export async function removeToken(source: unknown): Promise<Result> {

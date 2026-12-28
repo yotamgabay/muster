@@ -4,6 +4,7 @@ import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { PointKind } from "@/lib/types";
 import { createPoint, type Result, removePoint, tickPoint } from "./actions";
+import { AddEvent } from "./add-event";
 import { dirOf, shown } from "./shared";
 
 type Dir = "rtl" | "ltr";
@@ -17,6 +18,11 @@ export interface Row {
    * section by itself.
    */
   source: { href: string; time: string } | null;
+  /**
+   * Google Calendar. Undefined = no button. `url` is the event once it is added, and `when` says when; `day` is the
+   * meeting's day, which "Thursday" and similar words are read from.
+   */
+  calendar?: { url: string; when: string; day: string };
 }
 
 function useRun() {
@@ -79,6 +85,7 @@ export function Points({
   from: Mode;
 }) {
   const { busy, run, alert } = useRun();
+  const [adding, setAdding] = useState<Row | null>(null);
   return (
     <>
       <ul dir={dir} className="-my-1 divide-y divide-line">
@@ -101,13 +108,33 @@ export function Points({
               >
                 <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>
               </label>
-              {(r.who || r.source) && (
+              {(r.who || r.source || r.calendar) && (
                 <p className="flex flex-wrap gap-x-3 text-sm text-dim">
                   {r.who && <bdi className={r.done ? "" : "font-medium text-ink"}>{r.who}</bdi>}
                   {r.source && (
                     <a href={r.source.href} className="underline underline-offset-2 hover:text-ink">
                       {r.source.time ? `Said at ${r.source.time}` : "In the transcript"}
                     </a>
+                  )}
+                  {r.calendar?.url && (
+                    <a
+                      href={r.calendar.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-2 hover:text-ink"
+                    >
+                      In calendar, {r.calendar.when}
+                    </a>
+                  )}
+                  {r.calendar && !r.calendar.url && !r.done && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setAdding(r)}
+                      className="underline underline-offset-2 hover:text-ink"
+                    >
+                      Add to calendar
+                    </button>
                   )}
                 </p>
               )}
@@ -116,6 +143,16 @@ export function Points({
           </li>
         ))}
       </ul>
+      {adding?.calendar && (
+        <AddEvent
+          key={adding.id}
+          pointId={adding.id}
+          text={adding.text}
+          meetingDay={adding.calendar.day}
+          from={from}
+          onClose={() => setAdding(null)}
+        />
+      )}
       {alert}
     </>
   );

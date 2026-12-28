@@ -60,6 +60,7 @@ function snap(tasks: { day: string; points: number; length: number }[], over: Pa
       llmUrl: "",
       summaryModel: "",
       wordsModel: "fast",
+      googleClientId: "",
       llmModel: "",
       estimateField: { id: "customfield_9", name: "Estimate" },
     },
