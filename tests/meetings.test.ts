@@ -558,6 +558,23 @@ describe("warning before a task's owner is lost", () => {
     store.deleteMeeting(id);
     db.deleteMember(noor.id);
   });
+  it("names two suggested namesakes apart in the warning", () => {
+    const id = meeting();
+    const [first, second] = [member("Dana"), member("Dana")];
+    store.addPoint(id, "todo", "One", voice(id, "S1").id);
+    store.addPoint(id, "todo", "Two", voice(id, "S2").id);
+    db.db("live")
+      .prepare("UPDATE voice SET memberId=?, name=?, suggested=1 WHERE id=?")
+      .run(first.id, "Dana", voice(id, "S1").id);
+    db.db("live")
+      .prepare("UPDATE voice SET memberId=?, name=?, suggested=1 WHERE id=?")
+      .run(second.id, "Dana", voice(id, "S2").id);
+    const warn = store.ownerWarning(id);
+    expect(warn).toContain(": Dana (1), Dana (2).");
+    expect(warn).toContain("these voices");
+    store.deleteMeeting(id);
+    for (const m of [first, second]) db.deleteMember(m.id);
+  });
   it("marks a task's suggested name as not checked in the open list, until the lead confirms", () => {
     const id = meeting();
     const noor = member("Noor");
