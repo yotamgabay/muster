@@ -71,7 +71,7 @@ describe("the summary as Markdown, in Hebrew", () => {
   it("marks a Hebrew line that starts in English, and keeps a ticket key's hyphen plain", () => {
     const md = toMarkdown(hebrew);
     const date = formatDay("2026-01-09", undefined, "he-IL");
-    expect(md).toContain(`- \u200fPR 12 מחכה לסקירה.\u200f (Dana, לא נבדק, ${date})`);
+    expect(md).toContain(`- \u200fPR 12 מחכה לסקירה.\u200f (Dana, לא נבדק, \u200f${date})`);
     expect(md).toContain("ORB-412");
     expect(md).not.toContain("ORB\u2060-412");
   });
@@ -85,6 +85,15 @@ describe("items without an owner, a date or a done mark", () => {
   it("leaves the brackets out when nothing is known about them", () => {
     const items = [{ kind: "todo" as const, text: "Check the logs", who: "", day: "", done: false }];
     expect(toMarkdown({ ...english, items }).split("\n")).toContain("- Check the logs");
+  });
+
+  it("keeps a date after a Hebrew owner in an English document on its month", () => {
+    const md = toMarkdown({
+      ...english,
+      items: [{ kind: "todo", text: "Check the build", who: "רונית", day: "2026-01-09", done: false }],
+    });
+    const date = formatDay("2026-01-09", undefined, "en-GB");
+    expect(md).toContain(`- Check the build (רונית, \u200e${date})`);
   });
 
   it("marks a done item and keeps the owner", () => {
@@ -116,6 +125,15 @@ describe("the summary as HTML", () => {
   it("gives each list item its own direction", () => {
     const html = toHtml(hebrew);
     expect(html).toContain('<li dir="rtl">');
+  });
+
+  it("puts the direction mark before a date after a name that reads the other way", () => {
+    const html = toHtml({
+      ...english,
+      items: [{ kind: "todo", text: "Check the build", who: "רונית", day: "2026-01-09", done: false }],
+    });
+    const date = formatDay("2026-01-09", undefined, "en-GB");
+    expect(html).toContain(`<span>(רונית, \u200e${date})</span>`);
   });
 });
 

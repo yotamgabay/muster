@@ -217,7 +217,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 function Section({ title, nested, children }: { title: string; nested?: boolean; children: ReactNode }) {
   const Tag = nested ? "h4" : "h3";
   return (
-    <section className={`border-t border-line ${nested ? "pt-4" : "pt-6"}`}>
+    <section className={nested ? "mt-6 first-of-type:mt-0" : "mt-6 border-t border-line pt-6"}>
       <Tag className={nested ? "mb-2 text-sm font-medium text-dim" : "mb-3 text-lg font-bold"}>{title}</Tag>
       {children}
     </section>

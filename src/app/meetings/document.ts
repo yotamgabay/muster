@@ -79,7 +79,12 @@ function partsOf(it: Item, lang: Lang): string[] {
   const L = LABELS[lang];
   const parts: string[] = [];
   if (it.who) parts.push(named(it.who, L));
-  if (it.day) parts.push(formatDay(it.day, undefined, localeOf(lang)));
+  if (it.day) {
+    // A date after a name that reads the other way would be drawn away from its month, so a direction mark goes before it.
+    const dir = lang === "he" ? "rtl" : "ltr";
+    const mark = it.who && dirOf(it.who) !== dir ? (dir === "rtl" ? "\u200f" : "\u200e") : "";
+    parts.push(mark + formatDay(it.day, undefined, localeOf(lang)));
+  }
   if (it.done) parts.push(L.done);
   return parts;
 }
