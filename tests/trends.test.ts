@@ -85,6 +85,34 @@ it("measures pace per working week and the median task", () => {
   expect(latest?.review).toBeNull();
 });
 
+it("leaves people with no Jira account out of team pace, and gives them no pace", () => {
+  const ben = {
+    id: 2,
+    name: "Ben",
+    role: "",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: null,
+    githubLogin: null,
+    active: true,
+  };
+  const s = snap(
+    [
+      { day: "2026-02-19", points: 5, length: 1 },
+      { day: "2026-02-26", points: 3, length: 3 },
+    ],
+    {
+      members: [...snap([]).members, ben],
+      presence: [
+        { memberId: 1, day: "2025-11-03", status: "office" },
+        { memberId: 2, day: "2025-11-03", status: "office" },
+      ],
+    },
+  );
+  expect(run(s).at(-1)?.pace).toBeCloseTo((8 / 20) * 5);
+  expect(run(s, 2).map((p) => p.pace)).toEqual([null, null, null, null, null]);
+});
+
 it("does not count days off against someone, and gives no pace when they were hardly there", () => {
   const off = (from: string, to: string) =>
     dayRange(from, to).map((day) => ({ memberId: 1, day, status: "vacation" as const }));

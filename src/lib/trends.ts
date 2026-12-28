@@ -35,7 +35,7 @@ export function trend(s: Snapshot, flows: IssueFlow[], now: Date, memberId?: num
   const today = toDay(now);
   const oldest = addDays(today, 1 - jiraDays(s.settings));
   const people = s.members
-    .filter((m) => (memberId === undefined ? m.active : m.id === memberId))
+    .filter((m) => m.jiraAccountId && (memberId === undefined ? m.active : m.id === memberId))
     .map((m) => ({ id: m.id, since: firstSeen(s, m.id, flows) }));
   const ids = new Set(people.map((p) => p.id));
   const sz = sizing(s);
