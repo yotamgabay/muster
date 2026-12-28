@@ -11,6 +11,7 @@ import { getMode, listDirectory, listMembers, listNotes, loadSnapshot } from "@/
 import { issueFlows, memberStats, sizing } from "@/lib/metrics";
 import { trend } from "@/lib/trends";
 import { lastDays, syncNote } from "../flow/shared";
+import { storedByMember } from "./manage/stored";
 import { TeamList } from "./manage/team-list";
 import { type TeamRowView, TeamTable } from "./team-table";
 
@@ -58,7 +59,14 @@ export default function TeamPage() {
         title="Team"
         actions={
           <DialogButton label="Manage team" title="Manage team" variant="wide" keepMounted>
-            <TeamList key={mode} embedded members={listMembers()} directory={listDirectory()} mode={mode} />
+            <TeamList
+              key={mode}
+              embedded
+              members={listMembers()}
+              directory={listDirectory()}
+              mode={mode}
+              stored={storedByMember()}
+            />
           </DialogButton>
         }
       />
