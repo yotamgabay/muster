@@ -455,6 +455,10 @@ describe("answer sentences and views", () => {
       createElement(AskAnswer, { response, members: members.map((m) => ({ id: m.id, name: m.name })), view }),
     );
 
+  it("says GitHub is not connected for the notConnected note", () => {
+    expect(noteSentence({ code: "notConnected" }, "GitHub", new Map())).toBe("GitHub is not connected.");
+  });
+
   it("says pull request for GitHub and ticket for Jira", () => {
     expect(noteSentence({ code: "unknownUpdate", count: 1 }, "GitHub", new Map())).toBe(
       "1 pull request has no known last update, so it is left out of the quiet filter.",

@@ -417,6 +417,13 @@ describe("answer: reviews", () => {
     expect(r.reviews).toBeNull();
     expect(r.notes).toContainEqual({ code: "noData" });
   });
+
+  it("says not connected, not no data, for empty GitHub reviews and pulls while GitHub is off", () => {
+    const off = data({ githubOff: true });
+    expect(answer(query({ what: "reviews" }), off, NOW).notes).toContainEqual({ code: "notConnected" });
+    expect(answer(query({ what: "pulls" }), off, NOW).notes).toContainEqual({ code: "notConnected" });
+    expect(answer(query({ what: "tickets" }), off, NOW).notes).toContainEqual({ code: "noData" });
+  });
 });
 
 describe("answer: presence", () => {

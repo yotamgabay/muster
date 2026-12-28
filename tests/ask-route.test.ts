@@ -88,7 +88,15 @@ describe("GET /api/ask uses stored GitHub activity only while GitHub is connecte
     seedLiveReviews();
     const answer = await githubAnswer();
     expect(answer.reviews).toBeNull();
+    expect(answer.notes.map((n) => n.code)).toContain("notConnected");
+    expect(answer.notes.map((n) => n.code)).not.toContain("noData");
+  });
+
+  it("says no data, not not connected, when GitHub is connected but has no activity", async () => {
+    db.saveSettings({ githubHost: "github.com", githubAuth: "cli", githubRepos: ["acme/web"] });
+    const answer = await githubAnswer();
     expect(answer.notes.map((n) => n.code)).toContain("noData");
+    expect(answer.notes.map((n) => n.code)).not.toContain("notConnected");
   });
 
   it("uses stored activity once GitHub is connected", async () => {
@@ -104,5 +112,6 @@ describe("GET /api/ask uses stored GitHub activity only while GitHub is connecte
     const answer = await githubAnswer();
     db.setMode("live");
     expect(answer.reviews).not.toBeNull();
+    expect(answer.notes.map((n) => n.code)).not.toContain("notConnected");
   });
 });

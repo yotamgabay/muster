@@ -44,6 +44,8 @@ export function noteSentence(note: Note, source: string, names: Names): string {
   switch (note.code) {
     case "noData":
       return `${source} has no data for this question yet.`;
+    case "notConnected":
+      return "GitHub is not connected.";
     case "partialHistory":
       return "Troop has not kept the start of this period, so earlier work may be missing.";
     case "currentOnly":

@@ -224,6 +224,16 @@ describe("summary sentences", () => {
     expect(summary(r, "team", names)).toBe("Jira has no data for this question yet.");
   });
 
+  it("says GitHub is not connected when only GitHub is asked, and no data when Jira is empty too", () => {
+    const off = responseOf(part("GitHub", answerOf("reviews", [], { notes: [{ code: "notConnected" }] })));
+    expect(summary(off, "team", names)).toBe("GitHub is not connected.");
+    const both = responseOf(
+      part("Jira", answerOf("tickets", [], { notes: [{ code: "noData" }] })),
+      part("GitHub", answerOf("pulls", [], { notes: [{ code: "notConnected" }] })),
+    );
+    expect(summary(both, "team", names)).toBe("Jira has no data for this question yet. GitHub is not connected.");
+  });
+
   it("says the account is not linked, and never counts it as zero", () => {
     const unlinked = (memberIds: number[]) =>
       responseOf(part("Jira", answerOf("tickets", [], { notes: [{ code: "notLinked", memberIds }] })));

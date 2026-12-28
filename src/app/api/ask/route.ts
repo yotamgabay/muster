@@ -46,6 +46,7 @@ export function GET(request: Request) {
       meetings: listMeetings(),
       voices: listAllVoices(),
       points: listAllPoints(),
+      githubOff: !showGithub,
     },
     new Date(),
   );
