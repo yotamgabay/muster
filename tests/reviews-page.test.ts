@@ -677,10 +677,44 @@ describe("Reviews page", () => {
     });
     const html = await page();
     const section = html.split("<section").find((s) => s.includes("First review")) ?? "";
-    expect(section).toMatch(/>1 PRs?</);
+    expect(section).toMatch(/>1 PR</);
     expect(section).not.toMatch(/text-4xl[^>]*>–</);
     expect(section).not.toContain("No review data");
     expect(section).toContain("median to first review, 1 pull request");
+  });
+
+  it("says 1 ticket, not 1 tickets, when one ticket is finished in the period by an active member", async () => {
+    db.saveSettings({ historyDays: 90 });
+    const base = { role: "", groupName: "", focus: 100, active: true, githubLogin: null };
+    db.saveMember({ ...base, name: "Cy", jiraAccountId: "j-cy" });
+    db.saveJira({
+      issues: [
+        {
+          key: "WEB-9",
+          summary: "Thing",
+          type: "Story",
+          status: "Done",
+          statusCategory: "done",
+          assigneeId: "j-cy",
+          points: null,
+          createdAt: ago(12),
+          resolvedAt: ago(3),
+          sprintId: null,
+          url: "",
+        },
+      ],
+      transitions: [
+        { issueKey: "WEB-9", at: ago(10), from: "To Do", to: "In Progress" },
+        { issueKey: "WEB-9", at: ago(3), from: "In Progress", to: "Done" },
+      ],
+      sprints: [],
+      users: [],
+      historyDays: 90,
+    });
+    const html = await page();
+    const section = html.split("<section").find((s) => s.includes("Per ticket")) ?? "";
+    expect(section).toMatch(/>1 ticket</);
+    expect(section).not.toContain("1 tickets");
   });
 
   it("shows the grid, and the No review data chip, when the only review in the period is by someone outside the team", async () => {

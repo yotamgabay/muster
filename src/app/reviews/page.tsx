@@ -110,7 +110,8 @@ function Change({
 
 /** How many figures a tile rests on, in words, with the too-few chip. */
 function Sample({ n, unit }: { n: number; unit: "PRs" | "tickets" }) {
-  const text = n === 0 ? (unit === "PRs" ? "No pull requests" : "No tickets") : `${n} ${unit}`;
+  const text =
+    n === 0 ? (unit === "PRs" ? "No pull requests" : "No tickets") : `${n} ${n === 1 ? unit.slice(0, -1) : unit}`;
   return (
     <>
       {text}
