@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isValidElement } from "react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { lanes } from "@/app/meetings/[id]/lanes";
 
@@ -716,6 +717,38 @@ describe("two members with one name", () => {
     const todos = store.listPoints(id).filter((p) => p.kind === "todo");
     expect(todos.map((t) => [t.text, t.voiceId])).toEqual([["Follow up", voice(id, "S1").id]]);
     await actions.removeMeeting(id, "live");
+    for (const m of [first, second]) db.deleteMember(m.id);
+  });
+  it("tells namesakes apart in search, open to-dos and the people chips", async () => {
+    const id = meeting();
+    const [first, second] = [member("Dana"), member("Dana")];
+    store.nameVoice(voice(id, "S1").id, { member: first });
+    store.nameVoice(voice(id, "S2").id, { member: second });
+    db.db()
+      .prepare("UPDATE voice SET memberId=?, name=?, suggested=1 WHERE id=?")
+      .run(first.id, "Dana", voice(id, "S3").id);
+    store.addPoint(id, "todo", "Ask for logs", voice(id, "S1").id);
+    store.addPoint(id, "todo", "Book the room", null, second);
+    store.addPoint(id, "todo", "Check the build", voice(id, "S3").id);
+    expect(store.searchLines("zqnamesake").map((h) => h.who)).toEqual(["Dana (1)", "Dana (2)"]);
+    expect(
+      store
+        .openTodos()
+        .filter((p) => p.meetingId === id)
+        .map((p) => p.who),
+    ).toEqual(["Dana (1)", "Dana (2)", "Dana (1), not checked"]);
+    const { default: Page } = await import("@/app/meetings/page");
+    const { Filters } = await import("@/app/meetings/filters");
+    const find = (node: unknown): { members: { name: string }[] } | undefined => {
+      if (Array.isArray(node)) return node.map(find).find((hit) => hit !== undefined);
+      if (isValidElement<{ members: { name: string }[] }>(node)) {
+        return node.type === Filters ? node.props : find(node.props);
+      }
+      return typeof node === "object" && node !== null ? find(Object.values(node)) : undefined;
+    };
+    const chips = find(await Page({ searchParams: Promise.resolve({ q: "zqnamesake" }) }));
+    expect(chips?.members.map((m) => m.name).sort()).toEqual(["Dana (1)", "Dana (2)"]);
+    store.deleteMeeting(id);
     for (const m of [first, second]) db.deleteMember(m.id);
   });
 });
