@@ -3,8 +3,8 @@
  * one, and nothing is logged. Tokens live in the live data set, like the other keys.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { getSecret, getSettings, setSecret } from "./db";
 import { addDays, fromDay } from "./dates";
+import { getSecret, getSettings, setSecret } from "./db";
 import type { SecretName } from "./types";
 
 export const SCOPE = "https://www.googleapis.com/auth/calendar.events";

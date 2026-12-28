@@ -42,11 +42,7 @@ export function ConnectionCard({
   };
   return (
     <div id={id} className="h-full scroll-mt-8">
-      <Panel
-        title={name}
-        note={note ?? (connected ? "Connected" : "Not connected")}
-        className="flex h-full flex-col"
-      >
+      <Panel title={name} note={note ?? (connected ? "Connected" : "Not connected")} className="flex h-full flex-col">
         {last !== undefined && (
           <p className="mb-4 text-sm break-words text-dim">
             {last ? (

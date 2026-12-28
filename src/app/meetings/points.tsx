@@ -3,8 +3,8 @@ import { type FormEvent, useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { PointKind } from "@/lib/types";
-import { AddEvent } from "./add-event";
 import { createPoint, type Result, removePoint, tickPoint } from "./actions";
+import { AddEvent } from "./add-event";
 import { dirOf, shown } from "./shared";
 
 type Dir = "rtl" | "ltr";
