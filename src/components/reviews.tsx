@@ -69,7 +69,7 @@ function periodNote(p: ReviewPeriods): string {
 
 /**
  * One figure as a tile: its name, the figure, a small sample, and how it stood before. Words sit behind the "i" mark.
- * When every pull request behind it is unread, the figure is replaced by "No review data".
+ * When every pull request behind it is unread and nothing was counted, the figure is replaced by "No review data".
  */
 function Row({
   label,
@@ -80,6 +80,7 @@ function Row({
   earlier,
   trend,
   coverage,
+  counted,
   wide = false,
   children,
 }: {
@@ -96,10 +97,12 @@ function Row({
   trend?: readonly [number | null, number | null] | null;
   /** The pull requests behind this figure: unread ones are not counted in it. */
   coverage?: Coverage;
+  /** What the figure counted in the period, from pull requests read or not: a count above zero is shown. */
+  counted?: number;
   wide?: boolean;
   children?: ReactNode;
 }) {
-  const missing = coverage !== undefined && allUnread(coverage);
+  const missing = coverage !== undefined && allUnread(coverage) && !counted;
   const [now, before] = !missing && trend ? trend : [null, null];
   const step = now === null || before === null ? null : Math.sign(now - before);
   const shownValue = missing ? undefined : value;
@@ -249,6 +252,7 @@ export function ReviewPanel({
           trend={pair(beforeOthers, (r) => r.reviewsGiven)}
           earlier={e(beforeOthers, (r) => String(r.reviewsGiven))}
           coverage={others}
+          counted={now.reviewsGiven}
         />
         <Row
           label="Response time (median)"
@@ -263,6 +267,7 @@ export function ReviewPanel({
             r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
           )}
           coverage={others}
+          counted={now.response.n}
         />
         {team ? (
           <Row
@@ -272,6 +277,7 @@ export function ReviewPanel({
             trend={pair(beforeOthers, (r) => r.commentsGiven)}
             earlier={e(beforeOthers, (r) => String(r.commentsGiven))}
             coverage={others}
+            counted={now.commentsGiven}
           />
         ) : (
           <>
@@ -282,6 +288,7 @@ export function ReviewPanel({
               trend={pair(beforeOthers, (r) => r.commentsGiven)}
               earlier={e(beforeOthers, (r) => String(r.commentsGiven))}
               coverage={others}
+              counted={now.commentsGiven}
             />
             <Row
               label="Comments received"
@@ -290,6 +297,7 @@ export function ReviewPanel({
               trend={pair(beforeMine, (r) => r.commentsReceived)}
               earlier={e(beforeMine, (r) => String(r.commentsReceived))}
               coverage={mine}
+              counted={now.commentsReceived}
             />
           </>
         )}
@@ -300,6 +308,7 @@ export function ReviewPanel({
           trend={pair(beforeOthers, (r) => r.unanswered)}
           earlier={e(beforeOthers, (r) => String(r.unanswered))}
           coverage={others}
+          counted={now.unanswered}
         />
         <Row
           label="Time to close (average)"
