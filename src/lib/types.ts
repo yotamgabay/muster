@@ -398,7 +398,11 @@ export interface SprintPlan {
   low: number;
   likely: number;
   high: number;
+  /** Open sprint work in the team's unit, including `others`. */
   assigned: number;
+  /** Open sprint work with no assignee at all. */
   unassigned: number;
+  /** The part of `assigned` held by people not linked to an active member. */
+  others: number;
   advice: Advice[];
 }

@@ -145,6 +145,11 @@ export function planSprint(
   const total = (k: "assigned") => members.reduce((n, m) => n + (m[k] ?? 0), 0);
   // Summed unrounded, then rounded once: rounding each person first drifts by up to half a unit per person.
   const teamTotal = (k: "low" | "likely" | "high") => Math.round(planned.reduce((n, p) => n + p.exact[k], 0));
+  // Held by someone outside the active team: part of the load, named apart from unassigned work.
+  const unlinked = sumPoints(
+    team.open.filter((i) => !!i.assigneeId && !accounts.has(i.assigneeId)),
+    team.sz,
+  );
   const plan: Plan = {
     start,
     end,
@@ -152,13 +157,14 @@ export function planSprint(
     low: teamTotal("low"),
     likely: teamTotal("likely"),
     high: teamTotal("high"),
-    assigned: round1(total("assigned")),
+    assigned: round1(total("assigned") + unlinked),
     unassigned: round1(
       sumPoints(
-        team.open.filter((i) => !i.assigneeId || !accounts.has(i.assigneeId)),
+        team.open.filter((i) => !i.assigneeId),
         team.sz,
       ),
     ),
+    others: round1(unlinked),
   };
 
   return { ...plan, advice: advise(team, active, plan, sprintId !== null) };
@@ -228,7 +234,9 @@ export function loadWords(
 /** The sprint as a whole. The wording follows the team figures, even if one person is over theirs. */
 function loadAdvice(plan: Plan, unit: Unit): Advice[] {
   const load = round1(plan.assigned + plan.unassigned);
-  const loose = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
+  const unowned = plan.unassigned ? `, ${plan.unassigned} of them unassigned` : "";
+  const others = plan.others ? `, ${plan.others} with other assignees` : "";
+  const loose = `${unowned}${others}`;
   const range =
     unit === "tickets"
       ? `The team usually finishes ${plan.low} to ${plan.high}, likely ${plan.likely}.`
