@@ -210,11 +210,7 @@ function RememberedVoices({ mode }: { mode: Mode }) {
           ))}
         </ul>
       ) : (
-        <p className="text-dim">
-          {stored
-            ? "No team member voices yet"
-            : "No voices are remembered yet."}
-        </p>
+        <p className="text-dim">{stored ? "No team member voices yet" : "No voices are remembered yet."}</p>
       )}
       {stored && (
         <div className="mt-4">
