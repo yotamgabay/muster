@@ -175,6 +175,33 @@ describe("Team list counts finished tickets that have no time", () => {
     syncJira();
   });
 
+  it("says Jira not linked, not no finished tickets, when the person has no Jira account", () => {
+    db.saveMember({
+      id: ana,
+      name: "Ana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    syncJira();
+    const html = team();
+    expect(html).not.toContain("No finished tickets in 30 days");
+    expect(html).toContain('title="Jira not linked"');
+    db.saveMember({
+      id: ana,
+      name: "Ana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: "j1",
+      githubLogin: null,
+      active: true,
+    });
+  });
+
   it("still says no finished tickets when nothing is finished", () => {
     syncJira();
     const html = team();

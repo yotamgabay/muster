@@ -44,9 +44,11 @@ export default function TeamPage() {
       usual: !x
         ? ""
         : x.cycle.median === null
-          ? x.doneIssues
-            ? `${x.doneIssues} finished in 30 days`
-            : "No finished tickets in 30 days"
+          ? x.doneIssues === null
+            ? "Jira not linked"
+            : x.doneIssues
+              ? `${x.doneIssues} finished in 30 days`
+              : "No finished tickets in 30 days"
           : `A ticket usually takes ${formatDays(x.cycle.median)}${x.cycle.n < 5 ? ` (only ${x.cycle.n} finished)` : ""}`,
       days: x ? x.cycle.median : null,
       few: x && x.cycle.median !== null && x.cycle.n < 5 ? x.cycle.n : null,
