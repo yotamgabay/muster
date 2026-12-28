@@ -335,7 +335,7 @@ async function* shortBlocks(
     const mine = i >= first && (i - first) % step === 0;
     const fd = openSync(file, "r");
     let end: number;
-    let samples = new Float32Array(0);
+    let samples: Float32Array = new Float32Array(0);
     try {
       const reached = size > from + length * RATE;
       if (reached) {
