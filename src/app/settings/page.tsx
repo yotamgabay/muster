@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
 import { MonkeySwitch } from "@/components/monkey";
 import { Tabs } from "@/components/tabs";
-import { Field, inputClass, PageHead, Panel } from "@/components/ui";
+import { Field, Info, inputClass, PageHead, Panel } from "@/components/ui";
 import { UpdatePanel } from "@/components/update";
 import { formatDay } from "@/lib/dates";
 import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
@@ -137,10 +137,6 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
 function LanguageModel({ url, saved, model }: { url: string; saved: boolean; model: string }) {
   return (
     <ConnectionCard id="llm" name="LiteLLM" connected={!!url}>
-      <p className="mb-4 text-sm text-dim">
-        Writes meeting summaries and reads Ask Shlomi sentences. It gets transcripts, and a sentence Shlomi&apos;s
-        simple rules miss with your team&apos;s names. Recordings are not sent.
-      </p>
       <LlmForm url={url} saved={saved} model={model} />
       {url && (
         <div className="mt-3">
@@ -257,20 +253,25 @@ function Holidays({ holidays, hebrew, mode }: { holidays: Holiday[]; hebrew: boo
   const added = holidays.length ? `${holidays.length} added` : "none added";
   return (
     <Section title="Holidays" value={hebrew ? `${added}, Hebrew holidays on` : added}>
-      <p className="mb-4 text-sm text-dim">Days nobody works. They are left out of durations and capacity.</p>
       <SaveForm action={saveHebrewHolidays.bind(null, mode)} className="mb-6">
-        <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-md border border-line px-3 has-checked:border-ink has-checked:bg-sunk">
-          <input type="checkbox" name="hebrewHolidays" defaultChecked={hebrew} className="size-4 accent-ink" />
-          <span>Show Hebrew holidays (Israel)</span>
-        </label>
-        <p className="mt-2 text-sm text-dim">
-          Days off count as holidays. Eves, Hanukkah and similar days only get a label.
-        </p>
+        <div className="flex items-center gap-2">
+          <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-md border border-line px-3 has-checked:border-ink has-checked:bg-sunk">
+            <input type="checkbox" name="hebrewHolidays" defaultChecked={hebrew} className="size-4 accent-ink" />
+            <span>Show Hebrew holidays (Israel)</span>
+          </label>
+          <Info label="About Hebrew holidays">
+            Days off count as holidays. Eves, Hanukkah and similar days only get a label.
+          </Info>
+        </div>
       </SaveForm>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <SaveForm action={addHoliday.bind(null, mode)} label="Add holiday" reset>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Date" htmlFor="holiday-day">
+            <Field
+              label="Date"
+              htmlFor="holiday-day"
+              info={<Info label="About holidays">Days nobody works. They are left out of durations and capacity.</Info>}
+            >
               <input id="holiday-day" name="day" type="date" className={inputClass} />
             </Field>
             <Field label="Name" htmlFor="holiday-name">
@@ -355,7 +356,11 @@ function HistoryWindow({ days, mode }: { days: number; mode: Mode }) {
     <Section title="History window" value={`${days} days`}>
       <OpenOnHash id="historyDays">
         <SaveForm action={saveHistory.bind(null, mode)} className="max-w-xs">
-          <Field label="How far back to look" htmlFor="historyDays" hint="Sync again after widening it.">
+          <Field
+            label="How far back to look"
+            htmlFor="historyDays"
+            info={<Info label="After changing">Sync again after widening it.</Info>}
+          >
             <select id="historyDays" name="historyDays" defaultValue={days} className={inputClass}>
               {[30, 60, 90, 180].map((n) => (
                 <option key={n} value={n}>
@@ -418,7 +423,6 @@ export default function Page() {
                   title="Workflow stages"
                   value={`work starts at ${s.devStatuses[0] ?? "none"}, ends at ${s.doneStatuses[0] ?? "none"}`}
                 >
-                  <p className="mb-4 text-sm text-dim">Jira status names for each stage, separated by commas.</p>
                   <StagesForm initial={s} seen={seen} page={mode} />
                 </Section>
                 <WorkingWeek workWeek={s.workWeek} mode={mode} />

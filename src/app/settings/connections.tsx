@@ -1,6 +1,6 @@
 "use client";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
-import { Button, Field, inputClass } from "@/components/ui";
+import { Button, Field, Info, inputClass } from "@/components/ui";
 import type { Settings } from "@/lib/types";
 import { removeToken, saveGithubConnection, saveJiraConnection } from "./actions";
 import { requestCheck, requestSync, Status, useAction } from "./form";
@@ -33,22 +33,22 @@ function TokenField({
   source,
   label,
   saved,
-  hint,
+  info,
 }: {
   source: Source;
   label: string;
   saved: boolean;
-  hint?: ReactNode;
+  info?: ReactNode;
 }) {
   return (
-    <Field label={label} htmlFor={`${source}-token`} hint={saved ? "Saved. Leave empty to keep it." : hint}>
+    <Field label={label} htmlFor={`${source}-token`} info={info}>
       <input
         id={`${source}-token`}
         name="token"
         type="password"
         autoComplete="off"
         spellCheck={false}
-        placeholder={saved ? "Saved" : ""}
+        placeholder={saved ? "Saved, leave empty to keep" : ""}
         className={inputClass}
       />
     </Field>
@@ -174,8 +174,8 @@ export function JiraForm(p: {
         source="jira"
         label="API token"
         saved={p.saved}
-        hint={
-          <>
+        info={
+          <Info label="Token help">
             <a
               className={link}
               href="https://id.atlassian.com/manage-profile/security/api-tokens"
@@ -185,7 +185,7 @@ export function JiraForm(p: {
               Create a token
             </a>{" "}
             for that account.
-          </>
+          </Info>
         }
       />
       <Field label="Project keys" htmlFor="jira-projects">
@@ -205,7 +205,9 @@ export function JiraForm(p: {
           <Field
             label="Board ID (optional)"
             htmlFor="jira-board"
-            hint="The number after /boards/ in the board's address."
+            info={
+              <Info label="Where to find the Board ID">The number after /boards/ in the board&apos;s address.</Info>
+            }
           >
             <input
               id="jira-board"
@@ -243,23 +245,32 @@ export function GithubForm(p: {
       .split("/")[0] || "github.com";
   return (
     <Connection source="github" save={saveGithubConnection} check removable={auth === "token" && p.saved} last={p.last}>
-      <Field label="Host" htmlFor="github-host" hint="github.com, or your company's GitHub address.">
+      <Field
+        label="Host"
+        htmlFor="github-host"
+        info={<Info label="About the host">github.com, or your company&apos;s GitHub address.</Info>}
+      >
         <input
           id="github-host"
           name="host"
           value={host}
           onChange={(e) => setHost(e.target.value)}
+          placeholder="github.yourcompany.com"
           autoCapitalize="none"
           spellCheck={false}
           className={inputClass}
         />
       </Field>
-      <Field label="Repositories" htmlFor="github-repos" hint="One per line, as owner/repo, or paste its address.">
+      <Field
+        label="Repositories"
+        htmlFor="github-repos"
+        info={<Info label="About repositories">One per line, as owner/repo, or paste its address.</Info>}
+      >
         <textarea
           id="github-repos"
           name="repos"
           rows={3}
-          placeholder="your-org/your-repo"
+          placeholder={"your-org/your-repo\nyour-org/another-repo"}
           defaultValue={p.repos.join("\n")}
           autoCapitalize="none"
           spellCheck={false}
@@ -283,19 +294,24 @@ export function GithubForm(p: {
         ))}
       </fieldset>
       {auth === "cli" ? (
-        <p className="text-sm break-words text-dim">
-          No token is stored. Install it from{" "}
-          <a className={link} href="https://cli.github.com" target="_blank" rel="noreferrer">
-            cli.github.com
-          </a>
-          , then run <code>gh auth login --hostname {name}</code>
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="min-w-0 break-all text-sm">gh auth login --hostname {name}</code>
+          <Info label="GitHub CLI setup">
+            No token is stored. Install it from{" "}
+            <a className={link} href="https://cli.github.com" target="_blank" rel="noreferrer">
+              cli.github.com
+            </a>
+            , then run this command.
+          </Info>
+        </div>
       ) : (
         <TokenField
           source="github"
           label="Token"
           saved={p.saved}
-          hint={`A token from ${name} that can read pull requests on these repositories.`}
+          info={
+            <Info label="Token help">{`A token from ${name} that can read pull requests on these repositories.`}</Info>
+          }
         />
       )}
     </Connection>

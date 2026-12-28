@@ -124,22 +124,31 @@ export const inputClass =
   "min-h-10 w-full rounded-md border border-line bg-panel px-3 text-base text-ink placeholder:text-dim";
 export function Field({
   label,
-  hint,
+  info,
   htmlFor,
   children,
 }: {
   label: string;
-  hint?: ReactNode;
+  /** An "i" mark (Info) beside the label, holding the help text. */
+  info?: ReactNode;
   htmlFor: string;
   children: ReactNode;
 }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium">
-        {label}
-      </label>
+      {info ? (
+        <div className="mb-1 flex items-center gap-2">
+          <label htmlFor={htmlFor} className="block text-sm font-medium">
+            {label}
+          </label>
+          {info}
+        </div>
+      ) : (
+        <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium">
+          {label}
+        </label>
+      )}
       {children}
-      {hint && <p className="mt-1 text-sm text-dim">{hint}</p>}
     </div>
   );
 }
