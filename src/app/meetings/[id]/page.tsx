@@ -256,10 +256,10 @@ export default async function MeetingPage({ params }: Props) {
   };
   // The calendar button shows once a Google client ID is saved, and always on sample data (where it is never sent).
   const calendarOn = from === "demo" || !!getSettings().googleClientId;
-  const marks = new Map(pointEvents(m.id).map((e) => [e.pointId, e]));
+  const calendarMarks = new Map(pointEvents(m.id).map((e) => [e.pointId, e]));
   const calendarFor = (p: MeetingPoint): Row["calendar"] => {
     if (!calendarOn || !["todo", "question", "change"].includes(p.kind)) return undefined;
-    const mark = marks.get(p.id);
+    const mark = calendarMarks.get(p.id);
     const [day = "", time = ""] = (mark?.at ?? "").split(" ");
     return { url: mark?.url ?? "", when: day && time ? `${formatDay(day)} ${time}` : "", day: m.day };
   };
