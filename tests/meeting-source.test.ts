@@ -39,7 +39,7 @@ function elements(node: unknown): ReactElement<Record<string, unknown>>[] {
   return [node, ...elements(node.props.children)];
 }
 
-/** The first element, anywhere in the tree or its props, that matches. Actions such as Copy notes keep theirs in props. */
+/** The first element, anywhere in the tree or its props, that matches. Actions such as Copy keep theirs in props. */
 function found(
   node: unknown,
   match: (el: ReactElement<Record<string, unknown>>) => boolean,
@@ -57,6 +57,13 @@ function holds(node: unknown, type: unknown): boolean {
   if (Array.isArray(node)) return node.some((n) => holds(n, type));
   if (isValidElement<Record<string, unknown>>(node)) return node.type === type || holds(node.props, type);
   return typeof node === "object" && node !== null && Object.values(node).some((v) => holds(v, type));
+}
+
+/** The rows of the Action items section, which is in the Summary tab. */
+function actionRows(tabs: { id: string; content: unknown }[]): Row[] {
+  const summary = elements(tabs.find((t) => t.id === "summary")!.content);
+  const section = summary.find((el) => el.props.title === "Action items")!;
+  return elements(section.props.children).find((el) => el.type === Points)!.props.rows as Row[];
 }
 
 describe("naming while the transcript is written again", () => {
@@ -106,7 +113,9 @@ describe("naming while the transcript is written again", () => {
       id: string;
       content: unknown;
     }[];
-    const add = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === AddPoint)!;
+    const add = elements(tabs.find((t) => t.id === "summary")!.content).find(
+      (el) => el.type === AddPoint && el.props.kind === "todo",
+    )!;
     const values = (add.props.choices as { value: string }[]).map((c) => c.value);
     expect(values.filter((v) => v.startsWith("v"))).toEqual([]);
     expect(values).toEqual(
@@ -180,7 +189,9 @@ describe("namesakes offered as task owners", () => {
       id: string;
       content: unknown;
     }[];
-    const add = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === AddPoint)!;
+    const add = elements(tabs.find((t) => t.id === "summary")!.content).find(
+      (el) => el.type === AddPoint && el.props.kind === "todo",
+    )!;
     return add.props.choices as { value: string; name: string }[];
   };
   const offered = async (id: number) => (await choicesOf(id)).map((c) => c.value);
@@ -245,7 +256,7 @@ describe("namesakes offered as task owners", () => {
 });
 
 describe("a task given to a suggested name", () => {
-  it("shows the name as not checked in the task row and in Copy notes", async () => {
+  it("shows the name as not checked in the task row and in the copied document", async () => {
     const dana = db.saveMember({
       name: "Dana",
       role: "",
@@ -270,11 +281,10 @@ describe("a task given to a suggested name", () => {
       id: string;
       content: unknown;
     }[];
-    const rows = elements(tabs.find((t) => t.id === "tasks")!.content).find((el) => el.type === Points)!.props
-      .rows as Row[];
+    const rows = actionRows(tabs);
     expect(rows.map((r) => r.who)).toEqual(["Dana, not checked"]);
-    const copy = found(page, (el) => el.props.label === "Copy notes")!;
-    expect(String(copy.props.text)).toContain("Dana, not checked");
+    const copy = found(page, (el) => el.props.markdown !== undefined)!;
+    expect(String(copy.props.markdown)).toContain("Dana, not checked");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
@@ -380,6 +390,26 @@ describe("a suggested namesake in Who said this", () => {
   });
 });
 
+describe("the summary document", () => {
+  it("is copied and downloaded without the transcript", async () => {
+    const id = store.addMeeting(about, {
+      voices: ["S1"],
+      lines: [{ voice: 0, at: 0, text: "Ship the build on Friday." }],
+      seconds: 10,
+    });
+    store.finishJob("live", id, { summary: "Notes.", missed: 0, points: [] });
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const share = found(page, (el) => el.props.markdown !== undefined)!;
+    expect(String(share.props.markdown)).toContain("Notes.");
+    expect(String(share.props.markdown)).not.toContain("Ship the build on Friday.");
+    expect(String(share.props.html)).not.toContain("Ship the build on Friday.");
+
+    store.deleteMeeting(id);
+  });
+});
+
 describe("a list the summary could not write", () => {
   const transcript = {
     voices: ["Speaker 1"],
@@ -400,12 +430,12 @@ describe("a list the summary could not write", () => {
       .map((el) => String(el.props.children));
   };
 
-  it("says so in the panel of the list that could not be written, and only there", async () => {
+  it("says so in the section of the list that could not be written, and only there", async () => {
     const id = store.addMeeting(about, transcript);
     store.finishJob("live", id, { summary: "Notes.", missed: 0, unwritten: "change", points: [] });
 
     expect(await panelTexts(id, "What to change")).toEqual(["Could not be written. Write the summary again from ⋯."]);
-    expect(await panelTexts(id, "Decided")).toEqual(["Nothing here yet."]);
+    expect(await panelTexts(id, "Decisions")).toEqual([]);
     store.deleteMeeting(id);
   });
 
@@ -418,11 +448,11 @@ describe("a list the summary could not write", () => {
     store.deleteMeeting(id);
   });
 
-  it("says nothing and shows 'Nothing here yet.' when the list was written", async () => {
+  it("says nothing when the list was written", async () => {
     const id = store.addMeeting(about, transcript);
     store.finishJob("live", id, { summary: "Notes.", missed: 0, points: [] });
 
-    expect(await panelTexts(id, "What to change")).toEqual(["Nothing here yet."]);
+    expect(await panelTexts(id, "What to change")).toEqual([]);
     store.deleteMeeting(id);
   });
 
@@ -457,8 +487,7 @@ describe("a point said at 0:00", () => {
       id: string;
       content: unknown;
     }[];
-    const tasks = elements(tabs.find((t) => t.id === "tasks")!.content);
-    const rows = tasks.find((el) => el.type === Points)!.props.rows as Row[];
+    const rows = actionRows(tabs);
 
     expect(rows.map((r) => r.source)).toEqual([
       { href: "#l1", time: "0:00" },

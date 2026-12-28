@@ -3,13 +3,13 @@ import { expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-it("orders the meeting tabs Summary, Tasks, Replay, Transcript", () => {
+it("orders the meeting tabs Summary, Replay, Transcript, with no Tasks tab", () => {
   const page = read("../src/app/meetings/[id]/page.tsx");
   const at = (id: string) => page.indexOf(`id: "${id}"`);
   expect(at("summary")).toBeGreaterThan(-1);
-  expect(at("summary")).toBeLessThan(at("tasks"));
-  expect(at("tasks")).toBeLessThan(at("replay"));
+  expect(at("summary")).toBeLessThan(at("replay"));
   expect(at("replay")).toBeLessThan(at("transcript"));
+  expect(at("tasks")).toBe(-1);
 });
 
 it("words the Replay summary link by what is left: writing, naming, or getting the summary", () => {
