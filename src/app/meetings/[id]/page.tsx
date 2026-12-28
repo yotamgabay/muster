@@ -228,14 +228,6 @@ export default async function MeetingPage({ params }: Props) {
   const lines = listLines(m.id);
   const points = listPoints(m.id);
   const names = new Map(voices.map((v) => [v.id, voiceName(v, members)]));
-  const owners = [
-    ...new Map(
-      voices.map((v) => {
-        const name = voiceName(v, members);
-        return [v.memberId ?? name, { id: v.id, name }] as const;
-      }),
-    ).values(),
-  ];
   const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
   const suggested = voices.filter((v) => !!v.suggested).length;
   const at = new Map(lines.map((l) => [l.n, l.at]));
@@ -272,7 +264,7 @@ export default async function MeetingPage({ params }: Props) {
         const name = voiceName(v, members);
         return [
           v.suggested ? `s${v.id}` : (v.memberId ?? name),
-          { id: v.id, name: v.suggested && name ? `${name}, not checked` : name },
+          { id: v.id, name: v.suggested && name ? `${name}, not checked` : name, suggested: !!v.suggested },
         ] as const;
       }),
     ).values(),
@@ -456,7 +448,7 @@ export default async function MeetingPage({ params }: Props) {
         <Find people={people} />
       </div>
       <TranscriptLines lines={lines} names={names} points={points} sound={sound} fixable={!writing} />
-      {!writing && <FixLines meetingId={m.id} voices={owners} from={from} />}
+      {!writing && <FixLines meetingId={m.id} voices={offers} from={from} />}
     </Panel>
   );
   const replayPrompt = m.summary ? null : writing ? null : replayWording(running, unnamed, suggested);

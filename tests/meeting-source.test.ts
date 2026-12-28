@@ -15,6 +15,7 @@ let AddPoint: typeof import("@/app/meetings/points").AddPoint;
 let recording: typeof import("@/lib/meetings/recording");
 let Sound: typeof import("@/app/meetings/[id]/sound").Sound;
 let RecordingPanel: typeof import("@/app/meetings/[id]/recording").RecordingPanel;
+let FixLines: typeof import("@/app/meetings/[id]/fix").FixLines;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
@@ -25,6 +26,7 @@ beforeAll(async () => {
   ({ Points, AddPoint } = await import("@/app/meetings/points"));
   ({ Sound } = await import("@/app/meetings/[id]/sound"));
   ({ RecordingPanel } = await import("@/app/meetings/[id]/recording"));
+  ({ FixLines } = await import("@/app/meetings/[id]/fix"));
   db.setMode("live");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -273,6 +275,51 @@ describe("a task given to a suggested name", () => {
     expect(rows.map((r) => r.who)).toEqual(["Dana, not checked"]);
     const copy = found(page, (el) => el.props.label === "Copy notes")!;
     expect(String(copy.props.text)).toContain("Dana, not checked");
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+  });
+});
+
+describe("a suggested namesake in Who said this", () => {
+  it("offers the suggested voice of a confirmed name as not checked, next to the confirmed voice", async () => {
+    const dana = db.saveMember({
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
+      {
+        voices: ["Speaker 1", "Speaker 2"],
+        lines: [
+          { voice: 0, at: 0, text: "Ship the build on Friday." },
+          { voice: 1, at: 5, text: "Agreed." },
+        ],
+        seconds: 10,
+      },
+    );
+    const [voice1, voice2] = store.listVoices(id);
+    const member = db.listMembers().find((m) => m.id === dana)!;
+    store.nameVoice(voice1!.id, { member });
+    store.nameVoice(voice2!.id, { member });
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice2!.id);
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    const fix = elements(tabs.find((t) => t.id === "transcript")!.content).find((el) => el.type === FixLines)!;
+    expect(fix.props.voices).toEqual([
+      { id: voice1!.id, name: "Dana", suggested: false },
+      { id: voice2!.id, name: "Dana, not checked", suggested: true },
+    ]);
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
