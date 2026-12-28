@@ -174,11 +174,7 @@ export function workItems(s: Snapshot, now: Date = new Date()): Attention[] {
 export function needsYou(s: Snapshot, now: Date = new Date()): Attention[] {
   const day = toDay(now);
   const members = s.members.filter((m) => m.active);
-  return [
-    ...workItems(s, now),
-    ...thinDayItems(s, members.length, day),
-    ...unmarkedItems(s, members, day),
-  ];
+  return [...workItems(s, now), ...thinDayItems(s, members.length, day), ...unmarkedItems(s, members, day)];
 }
 
 /** Working days when at most half the team is available, today excluded. */
