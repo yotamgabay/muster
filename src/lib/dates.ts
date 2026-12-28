@@ -34,6 +34,10 @@ export function weekStart(day: string, first: number): string {
 export function formatDay(day: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }): string {
   return fromDay(day).toLocaleDateString("en-GB", opts);
 }
+/** "26 Dec", or "26 Dec to 28 Dec". */
+export function formatSpan(start: string, end: string): string {
+  return start === end ? formatDay(start) : `${formatDay(start)} to ${formatDay(end)}`;
+}
 /** "0.4 days", "12 days", "–" */
 export function formatDays(n: number | null): string {
   return n === null ? "–" : `${n < 10 ? n.toFixed(1) : Math.round(n)} days`;

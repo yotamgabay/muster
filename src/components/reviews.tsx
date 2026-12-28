@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { SourceMark } from "@/components/source";
 import { Chip, figureClass, Info, Note, Panel } from "@/components/ui";
-import { dayRange, formatDay, formatDays } from "@/lib/dates";
+import { dayRange, formatDays, formatSpan } from "@/lib/dates";
 import { allUnread, type Coverage, type ReviewPeriods } from "@/lib/reviews";
 import type { ReviewTotals } from "@/lib/types";
 
@@ -61,7 +61,7 @@ function earlierLabel(p: ReviewPeriods): string {
 }
 
 function periodNote(p: ReviewPeriods): string {
-  const dates = `${formatDay(p.start)} to ${formatDay(p.end)}`;
+  const dates = formatSpan(p.start, p.end);
   if (!p.sprint) return `Last 30 days, ${dates}`;
   const name = /sprint/i.test(p.sprint) ? p.sprint : `Sprint ${p.sprint}`;
   return `${name}, ${dates}`;
