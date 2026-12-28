@@ -322,7 +322,7 @@ describe("person page: Time taken says timed for tickets with a time", () => {
   });
 });
 
-describe("person page: counted figures when the unread pull requests are outside the earlier window", () => {
+describe("person page: figures counted on pull requests closed before the period", () => {
   const dec = (d: number, h = 9) => new Date(2025, 11, d, h).toISOString();
   // Closed before the period (22 Dec to 20 Jan), so only its activity dated in the period is counted.
   const mergedBeforePeriod = (number: number, author: string) => ({

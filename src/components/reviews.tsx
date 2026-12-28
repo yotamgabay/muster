@@ -97,7 +97,7 @@ function Row({
   trend?: readonly [number | null, number | null] | null;
   /** The pull requests behind this figure: unread ones are not counted in it. */
   coverage?: Coverage;
-  /** What the figure counted in the period, from pull requests read or not: a count above zero is shown. */
+  /** How many the figure counted, also on pull requests outside `coverage`. Above zero, it is shown. */
   counted?: number;
   wide?: boolean;
   children?: ReactNode;
