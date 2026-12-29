@@ -116,9 +116,11 @@ function claim(): Promise<boolean> {
 }
 
 function stopSound() {
+  const s = sound;
+  // A start in progress owns the lock. It lets it go itself if the gate is still closed.
+  if (!s && starting) return;
   freeLock?.();
   freeLock = null;
-  const s = sound;
   if (!s) return;
   sound = null;
   clearInterval(s.timer);
