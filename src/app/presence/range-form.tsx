@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import { PRESENCE, type PresenceStatus } from "@/lib/types";
-import type { Brush, Person } from "./cells";
 import type { Words } from "./board";
+import type { Brush, Person } from "./cells";
 
 export function RangeForm({
   members,

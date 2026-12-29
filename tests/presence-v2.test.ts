@@ -38,8 +38,7 @@ const render = async () =>
   renderToStaticMarkup(await PresencePage({ searchParams: Promise.resolve({}) })).replace(/<!-- -->/g, "");
 /** The page's visible words, without tags and attributes. */
 const words = (html: string) => html.replace(/<[^>]*>/g, " ");
-const longDay = (locale: string) =>
-  dates.formatDay(DAY, { weekday: "long", day: "numeric", month: "long" }, locale);
+const longDay = (locale: string) => dates.formatDay(DAY, { weekday: "long", day: "numeric", month: "long" }, locale);
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
@@ -54,7 +53,15 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   const member = (name: string) =>
-    db.saveMember({ name, role: "Dev", groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active: true });
+    db.saveMember({
+      name,
+      role: "Dev",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
   ana = member("Ana");
   ben = member("Ben");
   cara = member("Cara");
@@ -85,7 +92,14 @@ describe("the Presence page", () => {
 
   it("keeps every feature in English", async () => {
     const html = await render();
-    for (const words of ["Previous", "Today", "Next", "Totals per person", "Book time off", "Mark everyone in the office today"])
+    for (const words of [
+      "Previous",
+      "Today",
+      "Next",
+      "Totals per person",
+      "Book time off",
+      "Mark everyone in the office today",
+    ])
       expect(html).toContain(words);
     for (const words of ["Office", "Remote", "Vacation", "Sick", "Other leave", "Clear", "Roll call", "Person"])
       expect(html).toContain(words);

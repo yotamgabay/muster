@@ -1,8 +1,8 @@
 import { type ComponentProps, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { PRESENCE_META } from "@/components/ui";
 import type { PresenceStatus } from "@/lib/types";
-import { type Brush, type Cells, type Day, keyOf, LETTER, type Patch, type Person, paintable } from "./cells";
 import type { Words } from "./board";
+import { type Brush, type Cells, type Day, keyOf, LETTER, type Patch, type Person, paintable } from "./cells";
 import type { Pos, useStroke } from "./use-stroke";
 
 const KEYS: Record<string, Brush> = {

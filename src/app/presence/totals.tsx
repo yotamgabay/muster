@@ -1,7 +1,7 @@
 import { countStatuses } from "@/lib/metrics";
 import { PRESENCE, type PresenceCount, type PresenceStatus } from "@/lib/types";
-import { type Cells, type Day, keyOf, type Person } from "./cells";
 import type { Words } from "./board";
+import { type Cells, type Day, keyOf, type Person } from "./cells";
 
 export function Totals({
   month,
@@ -49,8 +49,7 @@ export function Totals({
               </dl>
               {long && (
                 <p className="mt-1 text-sm text-dim">
-                  {w.twelveMonths}:{" "}
-                  {PRESENCE.map((s) => `${statusName(s).toLowerCase()} ${long.counts[s]}`).join(", ")}
+                  {w.twelveMonths}: {PRESENCE.map((s) => `${statusName(s).toLowerCase()} ${long.counts[s]}`).join(", ")}
                 </p>
               )}
             </li>

@@ -136,7 +136,11 @@ export function Board({
   }
   const named = namedDays(days);
   const markEveryone = () =>
-    marks.run(null, () => markOfficeToday(mode), (n) => (n ? w.markedToday(n) : w.alreadyMarked));
+    marks.run(
+      null,
+      () => markOfficeToday(mode),
+      (n) => (n ? w.markedToday(n) : w.alreadyMarked),
+    );
 
   return (
     <>

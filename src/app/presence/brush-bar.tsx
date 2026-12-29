@@ -1,7 +1,7 @@
 import { PRESENCE_META } from "@/components/ui";
 import { PRESENCE, type PresenceStatus } from "@/lib/types";
-import { type Brush, LETTER } from "./cells";
 import type { Words } from "./board";
+import { type Brush, LETTER } from "./cells";
 
 const BRUSHES: Brush[] = [...PRESENCE, null];
 

@@ -10,7 +10,9 @@ import type { PropsWithChildren } from "react";
  */
 export function MainFrame({ children }: PropsWithChildren) {
   const path = usePathname();
-  const rebuilt = ["/", "/meetings", "/reviews", "/team", "/presence", "/knowledge", "/ask", "/settings"].includes(path);
+  const rebuilt = ["/", "/meetings", "/reviews", "/team", "/presence", "/knowledge", "/ask", "/settings"].includes(
+    path,
+  );
   return (
     <main
       className={`flex min-w-0 flex-1 flex-col${rebuilt ? "" : " px-4 pb-10 sm:px-6"}`}
