@@ -150,18 +150,19 @@ These numbers describe how work flows, not how good someone is. They can't see h
 
 ## Battery
 
-Not measured yet; run the script to fill in the table. On the desktop app, find its process id, then:
+Measured on 29 December in a Linux container, not on a laptop battery, so compare the rows rather than reading them as battery life. CPU is % of one core. On Linux, this measures CPU and context switches of the server, its worker and a headless Chrome tab in four cases:
 
-    node desktop/measure.mjs <pid> --power 60
+    npm run build
+    node scripts/measure-battery.mjs --audio speech.wav
 
-It samples CPU and context switches (voluntary and involuntary, on every system) for 60 seconds and prints `CPU x.x % of one core, y context switches/s`. Add the browser's pids too, several at once, to measure a browser setup. Run it in each of four cases, on the previous release and on the new one, on battery:
+Chrome comes from `CHROME` or the PATH. `--seconds` sets the length of each case (60), and `--data` keeps a data folder with downloaded models. The transcribing case needs a file with real speech.
 
-| Case | Previous: CPU, context switches/s | New: CPU, context switches/s |
-| --- | --- | --- |
-| Idle in the tray | | |
-| Tab open, untouched for 1 minute | | |
-| Recording | | |
-| Transcribing | | |
+| Case | Server | Worker | Tab |
+| --- | --- | --- | --- |
+| Idle (server, no tab) | 0.0 %, 0.1 switches/s | 0.0 %, 0.0 switches/s | no tab |
+| Tab open, untouched for 1 minute | 0.0 %, 0.0 switches/s | 0.0 %, 0.0 switches/s | 0.4 %, 12 switches/s |
+| Recording | 1.0 %, 16 switches/s | 15.3 %, 554 switches/s | 9.5 %, 1087 switches/s |
+| Transcribing | 5.3 %, 220 switches/s | 242.9 %, 727 switches/s | 9.2 %, 1156 switches/s |
 
 ## Development
 
