@@ -86,7 +86,7 @@ export function longDay(day: string, lang: Lang): string {
 }
 
 /** A name from the page: a suggested one ends ", not checked", which is said in the document's language. */
-function named(name: string, L: Labels): string {
+export function named(name: string, L: Labels): string {
   return name.endsWith(SUFFIX) ? `${name.slice(0, -SUFFIX.length)}, ${L.unchecked}` : name;
 }
 
