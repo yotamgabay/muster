@@ -191,7 +191,9 @@ export async function setVoice(
     // A guest picked from the list is sent with its id; the name alone cannot tell it from a typed one.
     if (guestId !== null && !store.listGuests().some((g) => g.id === guestId && g.name === name.trim()))
       return fail("That guest was renamed or removed. Reload the page.");
-    return store.nameVoice(voiceId, { name: name.trim() }) ? done() : fail("That voice no longer exists.");
+    return store.nameVoice(voiceId, { name: name.trim(), guestId: isId(guestId) ? guestId : undefined })
+      ? done()
+      : fail("That voice no longer exists.");
   }
   const member = listMembers().find((m) => m.id === memberId);
   if (!member) return fail("That person is no longer on the team.");
