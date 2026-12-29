@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Fragment, type ReactNode } from "react";
-import { Tabs } from "@/components/tabs";
-import { Fold, PageHead, Panel } from "@/components/ui";
+import type { ReactNode } from "react";
+import { Fold, Panel } from "@/components/ui";
 import { countProposed } from "@/lib/brain/store";
-import { formatDay } from "@/lib/dates";
-import { getMode, getSettings, listMembers } from "@/lib/db";
+import { addDays, formatDay, toDay, today, weekday } from "@/lib/dates";
+import { getMode, getSettings, listMembers, listSprints } from "@/lib/db";
 import { assigneeOf, type Bucket, bucketOf, isMe, leadOf } from "@/lib/meetings/mine";
 import { draftOf, RATE, soundBytes } from "@/lib/meetings/recording";
 import {
@@ -14,6 +13,7 @@ import {
   getRecording,
   guessPeople,
   jobView,
+  listDismissed,
   listGuests,
   listLines,
   listPoints,
@@ -23,30 +23,21 @@ import {
   memberName,
   ownerWarning,
   pointEvents,
+  savedNote,
   taskMarks,
   voiceName,
   voiceRemembered,
 } from "@/lib/meetings/store";
+import { foldName } from "@/lib/names";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { findWhen } from "@/lib/when";
 import { Check } from "../bar";
-import {
-  BETWEEN,
-  type Doc,
-  fileName,
-  type Lang,
-  labelsFor,
-  localeOf,
-  longDay,
-  named,
-  toHtml,
-  toMarkdown,
-} from "../document";
+import { BETWEEN, type Doc, fileName, type Lang, labelsFor, toHtml, toMarkdown } from "../document";
 import { FollowUp } from "../follow-up";
 import { Marked } from "../marked";
-import { AddPoint, Points, type Row } from "../points";
-import { apart, dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
+import { AddPoint, type Row } from "../points";
+import { dirOf, shown, stamp } from "../shared";
 import { WhoAmI } from "../who-am-i";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
@@ -56,6 +47,18 @@ import { JiraTasks } from "./jira-tasks";
 import { lanes, markers } from "./lanes";
 import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
+import {
+  Columns,
+  Header,
+  type Person,
+  type PointData,
+  Screen,
+  type SectionData,
+  Sections,
+  Summary,
+  type TaskData,
+  Tasks,
+} from "./review";
 import { Share } from "./share";
 import { Sound } from "./sound";
 import { SummaryOffer } from "./summarise";
@@ -72,13 +75,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await find(params))?.title ?? "Meeting" };
 }
 
-const ADD_LABEL: Record<PointKind, string> = {
-  todo: "Add a task",
-  decision: "Add a decision",
-  change: "Add a change",
-  question: "Add a question",
-};
-
 /** The longest things a voice said are the easiest to recognise someone by. */
 function quotes(lines: MeetingLine[], voiceId: number) {
   const own = lines.filter((l) => l.voiceId === voiceId).sort((a, b) => b.text.length - a.text.length);
@@ -88,13 +84,6 @@ function quotes(lines: MeetingLine[], voiceId: number) {
     .slice(0, 2)
     .map((l) => ({ text: l.text.slice(0, 240), at: l.at }));
 }
-
-/** A 1:1 asks for what was agreed and for follow-ups, not for decisions and open questions. */
-const ONE_ADD_LABEL: Record<PointKind, string> = {
-  ...ADD_LABEL,
-  decision: "Add an agreed point",
-  question: "Add a follow-up",
-};
 
 const POINT_LABEL: Record<PointKind, string> = {
   todo: "To do",
@@ -154,7 +143,7 @@ function TranscriptLines({
             data-voice={l.voiceId}
             data-from={l.at ?? undefined}
             // Off-screen lines are not laid out, so a two-hour transcript opens at once.
-            className={`group/line grid scroll-mt-40 grid-cols-[auto_minmax(0,1fr)] gap-x-4 rounded-md px-2 py-1 outline-none [contain-intrinsic-size:auto_2.5rem] [content-visibility:auto] sm:scroll-mt-24 md:grid-cols-(--cols) data-now:bg-good-soft target:bg-warn-soft focus:bg-warn-soft ${same ? "" : "mt-2 first:mt-0"}`}
+            className={`group/line grid scroll-mt-16 grid-cols-[auto_minmax(0,1fr)] gap-x-4 rounded-md px-2 py-1 outline-none [contain-intrinsic-size:auto_2.5rem] [content-visibility:auto] md:grid-cols-(--cols) data-picked:bg-sel data-now:bg-good-soft target:bg-warn-soft focus:bg-warn-soft ${same ? "" : "mt-2 first:mt-0"}`}
           >
             {/* The same person going on needs no second name, unless the lines between are hidden. It shows when the line is
                 hovered or focused, and stays clickable while hidden. */}
@@ -256,16 +245,6 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
-/** A part of the summary document: a heading and a thin rule, no card. */
-function Section({ title, nested, children }: { title: string; nested?: boolean; children: ReactNode }) {
-  const Tag = nested ? "h4" : "h3";
-  return (
-    <section className={nested ? "mt-6 first-of-type:mt-0" : "mt-6 border-t border-line pt-6"}>
-      <Tag className={nested ? "mb-2 text-sm font-medium text-dim" : "mb-3 text-lg font-bold"}>{title}</Tag>
-      {children}
-    </section>
-  );
-}
 
 export default async function MeetingPage({ params }: Props) {
   const m = await find(params);
@@ -281,7 +260,6 @@ export default async function MeetingPage({ params }: Props) {
   const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
   const suggested = voices.filter((v) => !!v.suggested).length;
   const unchecked = new Set(voices.filter((v) => v.suggested).map((v) => v.id));
-  const at = new Map(lines.map((l) => [l.n, l.at]));
   // Whose each task is: the lead's, someone else's, or nobody's (see lib/meetings/mine.ts).
   const me = leadOf(getSettings().me, members);
   const assignee = (p: MeetingPoint) => {
@@ -309,7 +287,12 @@ export default async function MeetingPage({ params }: Props) {
     const mark = calendarMarks.get(p.id);
     if (!calendarOn && !mark?.url) return undefined;
     const [day = "", time = ""] = (mark?.at ?? "").split(" ");
-    return { url: mark?.url ?? "", when: day && time ? `${formatDay(day)} ${time}` : "", day: m.day };
+    return {
+      url: mark?.url ?? "",
+      when: day && time ? `${formatDay(day)} ${time}` : "",
+      day: m.day,
+      event: day && time ? { day, time } : undefined,
+    };
   };
   // A point's day: the calendar event's, else the due day the summary read from the words said, else the day its own words name, else none.
   const dayOf = (p: MeetingPoint) => {
@@ -321,32 +304,13 @@ export default async function MeetingPage({ params }: Props) {
       .filter((t) => t.key)
       .map((t) => [t.pointId, { key: t.key, url: from === "demo" ? SAMPLE_HREF : t.url }]),
   );
-  // Only a task with no calendar event shows its day in the list; the document has it either way.
-  const row = (p: MeetingPoint): Row => {
-    const time = p.line === null ? null : at.get(p.line);
-    const calendar = calendarFor(p);
-    const day = dayOf(p);
-    return {
-      id: p.id,
-      text: p.text,
-      who: named(who(p), L),
-      done: p.done,
-      source:
-        time === undefined || p.line === null ? null : { href: `#l${p.line}`, time: time === null ? "" : stamp(time) },
-      calendar,
-      ticket: tickets.get(p.id),
-      due: p.kind === "todo" && !calendar?.url && day ? formatDay(day, undefined, localeOf(lang)) : undefined,
-      // Only a task has an owner to claim: decisions, questions and changes get no Mine button.
-      mine: p.kind === "todo" ? bucketOf(p, assignee(p), me) === "mine" : undefined,
-    };
-  };
   const job = jobView(m.id);
   const running = job?.state === "running";
   // The team's correct spellings are not marked as mistakes, and the summary and points can be fixed word by word.
   const known = listTeamWords().map((w) => w.word);
-  const people = [...new Set(names.values())];
+  const voiceNames = [...new Set(names.values())];
   // The names that only a suggested voice has: Who is talking marks them as not checked.
-  const onlySuggested = people.filter((p) => voices.every((v) => v.suggested || names.get(v.id) !== p));
+  const onlySuggested = voiceNames.filter((p) => voices.every((v) => v.suggested || names.get(v.id) !== p));
   const rec = getRecording(m.id);
   const writing = rec?.state === "working";
   // Words are underlined only where a click on them can open Fix word: not while the transcript or a summary is being written.
@@ -467,70 +431,127 @@ export default async function MeetingPage({ params }: Props) {
     );
   // With other teams and in a 1:1, what is still open matters more than how the team works.
   const outside = m.kind === "outside";
-  const questions = outside || oneOnOne;
-  const last: PointKind = questions ? "question" : "change";
-  const other: PointKind = questions ? "change" : "question";
-  const addLabel = oneOnOne ? ONE_ADD_LABEL : ADD_LABEL;
-  const group = (kind: PointKind, nested = false) => {
-    const rowsIn = (b?: Bucket) =>
-      points.filter((p) => p.kind === kind && (b === undefined || bucket(p) === b)).map(row);
-    // Action items: the lead's first, then unassigned, then others'. Only the lead's can be ticked.
-    const parts: [Bucket | undefined, string, boolean][] =
-      kind === "todo"
-        ? [
-            ["mine", "", true],
-            ["unassigned", L.unassigned, false],
-            ["others", L.others, false],
-          ]
-        : [[undefined, "", kind !== "decision"]];
-    return (
-      <Section title={L[kind]} nested={nested}>
-        {kind === "todo" && !!m.tasksUnread && (
-          <p dir="ltr" className="mb-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
-            {`${points.some((p) => p.kind === "todo") ? "Some tasks" : "The tasks"} could not be read.${job || writing ? "" : " Write the summary again from ⋯."}`}
-          </p>
-        )}
-        {m.unwritten === kind && (
-          <p dir="ltr" className="mb-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
-            {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}
-          </p>
-        )}
-        {kind === "todo" && !me && points.some((p) => p.kind === "todo") && <WhoAmI from={from} names={pickable} />}
-        {parts.map(([b, heading, tick]) => {
-          const rows = rowsIn(b);
-          if (!rows.length) return null;
-          return heading ? (
-            <Fragment key={heading}>
-              <h4 className="mb-2 mt-4 text-sm text-dim">{heading}</h4>
-              <div className="text-sm text-dim">
-                <Points tick={tick} remove rows={rows} dir={dir} from={from} known={fixable} />
-              </div>
-            </Fragment>
-          ) : (
-            <Fragment key="own">
-              <Points tick={tick} remove rows={rows} dir={dir} from={from} known={fixable} />
-            </Fragment>
-          );
-        })}
-        <AddPoint
-          meetingId={m.id}
-          kind={kind}
-          label={addLabel[kind]}
-          dir={dir}
-          choices={kind === "todo" ? choices : undefined}
-          from={from}
-        />
-      </Section>
-    );
-  };
-  // The timeline: who spoke when, and the tasks, decisions and questions on it.
-  const timeline = lanes(lines, names, m.seconds, unchecked);
-  const hasReplay = lines.some((l) => l.at !== null) && voices.length > 0;
+  // The task rows, the chips that name an owner, and the decisions, questions and changes: plain data for review.tsx.
+  const lineByN = new Map(lines.map((l) => [l.n, l]));
   const voiceById = new Map(voices.map((v) => [v.id, v]));
   const noName = (id: number) => {
     const v = voiceById.get(id);
     return !!v && !v.memberId && !v.name;
   };
+  const pointData = (p: MeetingPoint): PointData => {
+    const said = p.line === null ? undefined : lineByN.get(p.line);
+    const voice = said && voiceById.get(said.voiceId);
+    return {
+      id: p.id,
+      text: p.text,
+      line: p.line,
+      quote: said
+        ? {
+            name: voice && !noName(voice.id) ? (names.get(voice.id) ?? "") : "",
+            label: voice?.label ?? "",
+            unchecked: !!voice?.suggested,
+            at: said.at,
+            text: said.text,
+          }
+        : null,
+      calendar: calendarFor(p),
+      ticket: tickets.get(p.id),
+    };
+  };
+  const inOrder = (a: PointData, b: PointData) =>
+    (a.quote?.at ?? Number.MAX_SAFE_INTEGER) - (b.quote?.at ?? Number.MAX_SAFE_INTEGER) || a.id - b.id;
+  // Who can be named in the editor: active members, guests, confirmed typed names, and the lead if typed.
+  const named = [
+    ...members.filter((x) => x.active).map((x) => ({ value: `m${x.id}`, name: memberName(x, members) })),
+    ...guests.map((g) => ({ value: `g${g.id}`, name: g.name })),
+    ...(writing ? [] : voices)
+      .filter((v) => !v.suggested && v.memberId === null && !v.guestId && v.name)
+      .map((v) => ({ value: `v${v.id}`, name: v.name })),
+    ...(me && me.memberId === null ? [{ value: "me", name: me.name }] : []),
+  ].filter((c, i, all) => all.findIndex((x) => foldName(x.name) === foldName(c.name)) === i);
+  const firstOf = (name: string) => name.split(/[\s,]+/)[0] || name;
+  const people: Person[] = named.map((c) => ({
+    value: c.value,
+    name: named.some((x) => x !== c && firstOf(x.name) === firstOf(c.name)) ? c.name : firstOf(c.name),
+  }));
+  const whoValue = (p: MeetingPoint): string => {
+    const voice = p.voiceId === null ? undefined : voiceById.get(p.voiceId);
+    const byName = (name: string) => named.find((c) => foldName(c.name) === foldName(name))?.value;
+    let value: string | undefined;
+    if (p.mine === true && me) value = me.memberId === null ? byName(me.name) : `m${me.memberId}`;
+    else if (p.memberId !== null) value = `m${p.memberId}`;
+    else if (p.owner) value = byName(p.owner);
+    else if (voice) value = voice.memberId === null ? byName(voice.name) : `m${voice.memberId}`;
+    return named.some((c) => c.value === value) ? (value as string) : "keep";
+  };
+  const UNCHECKED = ", not checked";
+  const taskData = (p: MeetingPoint): TaskData => {
+    const owned = bucket(p) !== "unassigned";
+    // A voice nobody has named owns nothing, so its label is not shown as an owner.
+    const label = !owned && p.voiceId !== null && noName(p.voiceId) ? "" : who(p);
+    const ownerUnchecked = label.endsWith(UNCHECKED);
+    const checked = p.state === "checked";
+    // A day the words name stands in until the lead has checked or changed the task.
+    const due = p.due ?? (p.original || checked ? null : findWhen(p.text, m.day).day || null);
+    const twin = points.find((x) => x.id === p.duplicateOf);
+    const flag =
+      p.flag === "no_owner" && !owned ? "owner" : p.flag === "possible_duplicate" && twin ? "duplicate" : null;
+    return {
+      ...pointData(p),
+      owner: ownerUnchecked ? label.slice(0, -UNCHECKED.length) : label,
+      ownerUnchecked,
+      owned,
+      who: owned ? whoValue(p) : "",
+      checked,
+      done: p.done,
+      mine: bucket(p) === "mine",
+      due,
+      flag,
+      other: twin?.text ?? "",
+    };
+  };
+  const todos = points.filter((p) => p.kind === "todo");
+  const tasks = todos.map(taskData).sort(inOrder);
+  const nextDay = (weekDay: number) => addDays(m.day, ((weekDay - weekday(m.day) + 6) % 7) + 1);
+  const sprintEnd = listSprints().find((s) => s.state === "active")?.endAt;
+  const days = {
+    today: today(),
+    tomorrow: addDays(m.day, 1),
+    thursday: nextDay(4),
+    sunday: nextDay(0),
+    nextSprint: sprintEnd ? addDays(toDay(new Date(sprintEnd)), 1) : null,
+  };
+  const add = (kind: PointKind) => (
+    <AddPoint
+      meetingId={m.id}
+      kind={kind}
+      oneOnOne={oneOnOne}
+      dir={dir}
+      choices={kind === "todo" ? choices : undefined}
+      from={from}
+    />
+  );
+  // Decisions, then open questions, then what to change. The kind this meeting does not ask for shows only with rows.
+  const hidden: PointKind = outside || oneOnOne ? "change" : "question";
+  const sections: SectionData[] = (["decision", "question", "change"] as const)
+    .filter((kind) => kind !== hidden || m.unwritten === kind || points.some((p) => p.kind === kind))
+    .map((kind) => ({
+      kind,
+      rows: points
+        .filter((p) => p.kind === kind)
+        .map((p) => ({
+          ...pointData(p),
+          saved: kind === "decision" && from === "live" && savedNote(p),
+          checked: p.state === "checked",
+          done: p.done,
+        }))
+        .sort(inOrder),
+      add: add(kind),
+      unwritten: m.unwritten === kind,
+    }));
+  // The timeline: who spoke when, and the tasks, decisions and questions on it.
+  const timeline = lanes(lines, names, m.seconds, unchecked);
+  const hasReplay = lines.some((l) => l.at !== null) && voices.length > 0;
   const timelineLanes = timeline.lanes.map((l) => ({
     ...l,
     label: voiceById.get(l.voices[0] ?? 0)?.label ?? "",
@@ -550,93 +571,79 @@ export default async function MeetingPage({ params }: Props) {
   const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
 
   const proposed = from === "live" ? countProposed(from, m.id) : 0;
-  // Only the content follows the meeting's language. Panels, headings and buttons stay left to right.
-  const summaryTab = (
-    <div className="grid gap-4">
-      {!m.summary && (
-        <Panel>
-          <ol className="divide-y divide-line">
-            {unnamed > 0 || suggested > 0 ? (
-              <Step n={1} title={suggested > 0 ? "Check the suggested names" : "Who is who?"} note={namesNote}>
-                {naming}
+  // The screen follows the app's language; the parts not translated yet stay English and left to right.
+  const column = (
+    <>
+      <div dir="ltr" lang="en" className="mb-6 grid gap-4 empty:hidden">
+        {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
+        {m.summary && job && <Panel title="New summary">{writer}</Panel>}
+        {m.summary && (unnamed > 0 || suggested > 0) && (
+          <Fold
+            title="Who is who?"
+            note={
+              suggested > 0
+                ? `${suggested} suggested ${suggested === 1 ? "name" : "names"} to check`
+                : unnamed === 1
+                  ? "1 voice has no name"
+                  : `${unnamed} voices have no name`
+            }
+          >
+            {naming}
+          </Fold>
+        )}
+        {proposed > 0 && (
+          <Link href="/knowledge#proposed" className="text-sm font-medium underline underline-offset-2">
+            {proposed} proposed {proposed === 1 ? "note" : "notes"}
+          </Link>
+        )}
+        {!m.summary && (
+          <Panel>
+            <ol className="divide-y divide-line">
+              {unnamed > 0 || suggested > 0 ? (
+                <Step n={1} title={suggested > 0 ? "Check the suggested names" : "Who is who?"} note={namesNote}>
+                  {naming}
+                </Step>
+              ) : (
+                <Step n={1} title="Every voice has a name" done>
+                  <details>
+                    <summary className="list-none [&::-webkit-details-marker]:hidden">
+                      {voiceNames.map((p, i) => (
+                        <span key={p}>
+                          {i > 0 && BETWEEN}
+                          <bdi>{p}</bdi>
+                        </span>
+                      ))}
+                      <span className="ms-3 text-sm text-dim underline underline-offset-2">Change</span>
+                    </summary>
+                    <div className="mt-5">{naming}</div>
+                  </details>
+                </Step>
+              )}
+              <Step
+                n={2}
+                title={running ? "Writing the summary" : "Get the summary"}
+                note={
+                  oneOnOne
+                    ? "The main points, who does what, what was agreed and what to follow up."
+                    : `The main points, who does what, what was decided and what ${outside ? "is still open" : "to change"}.`
+                }
+              >
+                {writer}
               </Step>
-            ) : (
-              <Step n={1} title="Every voice has a name" done>
-                <details>
-                  <summary className="list-none [&::-webkit-details-marker]:hidden">
-                    {people.map((p, i) => (
-                      <span key={p}>
-                        {i > 0 && BETWEEN}
-                        <bdi>{p}</bdi>
-                      </span>
-                    ))}
-                    <span className="ms-3 text-sm text-dim underline underline-offset-2">Change</span>
-                  </summary>
-                  <div className="mt-5">{naming}</div>
-                </details>
-              </Step>
-            )}
-            <Step
-              n={2}
-              title={running ? "Writing the summary" : "Get the summary"}
-              note={
-                oneOnOne
-                  ? "The main points, who does what, what was agreed and what to follow up."
-                  : `The main points, who does what, what was decided and what ${outside ? "is still open" : "to change"}.`
-              }
-            >
-              {writer}
-            </Step>
-          </ol>
-        </Panel>
-      )}
-      {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
-      {m.summary && job && <Panel title="New summary">{writer}</Panel>}
-      {m.summary && (unnamed > 0 || suggested > 0) && (
-        <Fold
-          title="Who is who?"
-          note={
-            suggested > 0
-              ? `${suggested} suggested ${suggested === 1 ? "name" : "names"} to check`
-              : unnamed === 1
-                ? "1 voice has no name"
-                : `${unnamed} voices have no name`
-          }
-        >
-          {naming}
-        </Fold>
-      )}
-      {proposed > 0 && (
-        <Link
-          href="/knowledge#proposed"
-          className="mx-auto w-full max-w-3xl text-sm font-medium underline underline-offset-2"
-        >
-          {proposed} proposed {proposed === 1 ? "note" : "notes"}
-        </Link>
-      )}
-      <article
-        dir={dir}
-        lang={lang}
-        className="mx-auto w-full max-w-3xl rounded-[10px] border border-line bg-panel p-5 sm:p-10"
-      >
-        <h2 className="text-2xl font-bold leading-tight tracking-tight">
-          <bdi>{shown(m.title)}</bdi>
-        </h2>
-        <p className="mt-1 text-sm text-dim">
-          {longDay(m.day, lang)}
-          {doc.people.length > 0 && " · "}
-          {doc.people.map((p, i) => (
-            <Fragment key={p}>
-              {i > 0 && BETWEEN}
-              <bdi>{named(p, L)}</bdi>
-            </Fragment>
-          ))}
-        </p>
-        {m.summary && (
-          <Section title={L.summary}>
+            </ol>
+          </Panel>
+        )}
+      </div>
+      {m.summary && (
+        <Summary
+          meetingId={m.id}
+          text={m.summary}
+          missed={m.missed}
+          from={from}
+          view={
             <p
               dir={dirOf(m.summary)}
-              className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:me-auto rtl:ms-0"
+              className="mt-1 max-w-[64ch] whitespace-pre-line text-[18px] leading-[1.55] rtl:me-auto rtl:ms-0"
             >
               {fixable ? (
                 <Marked text={m.summary} known={fixable} />
@@ -644,45 +651,57 @@ export default async function MeetingPage({ params }: Props) {
                 <bdi dir={dirOf(m.summary)}>{shown(m.summary)}</bdi>
               )}
             </p>
-            <p dir="ltr" className="mt-3 text-sm text-dim">
-              Written by a language model. Check anything important.
-              {m.missed > 0 && ` It could not read ${m.missed === 1 ? "1 part" : `${m.missed} parts`} of the meeting.`}
-            </p>
-          </Section>
-        )}
-        {group("decision")}
-        {group("todo")}
-        <Section title={L.followUps}>
-          {group(last, true)}
-          {/* Left from before the kind of meeting was changed. */}
-          {points.some((p) => p.kind === other) && group(other, true)}
-        </Section>
-      </article>
-    </div>
+          }
+        />
+      )}
+      <Tasks
+        meetingId={m.id}
+        tasks={tasks}
+        people={people}
+        days={days}
+        voices={timeline.lanes.map((l) => l.name)}
+        oneOnOne={oneOnOne}
+        from={from}
+        known={fixable}
+        unread={!!m.tasksUnread}
+        writing={!!job || writing}
+        whoAmI={!me && tasks.length > 0 ? <WhoAmI from={from} names={pickable} /> : null}
+        add={add("todo")}
+      />
+      <Sections
+        meetingId={m.id}
+        sections={sections}
+        voices={timeline.lanes.map((l) => l.name)}
+        oneOnOne={oneOnOne}
+        from={from}
+        known={fixable}
+        writing={!!job || writing}
+        removed={listDismissed(m.id).length}
+      />
+    </>
   );
   const transcript = (
-    <Panel>
-      <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
-        {sound && <Sound meetingId={m.id} controls={!hasReplay} />}
-        <Find people={people} unchecked={onlySuggested} />
-      </div>
-      <TranscriptLines
-        lines={lines}
-        names={names}
-        unchecked={unchecked}
-        word={L.unchecked}
-        points={points}
-        sound={sound}
-        fixable={!writing}
-        oneOnOne={oneOnOne}
-      />
-      {!writing && <FixLines meetingId={m.id} voices={offers} from={from} />}
-    </Panel>
+    <div dir="ltr" lang="en">
+      <Panel>
+        <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
+          {sound && <Sound meetingId={m.id} controls={!hasReplay} />}
+          <Find people={voiceNames} unchecked={onlySuggested} />
+        </div>
+        <TranscriptLines
+          lines={lines}
+          names={names}
+          unchecked={unchecked}
+          word={L.unchecked}
+          points={points}
+          sound={sound}
+          fixable={!writing}
+          oneOnOne={oneOnOne}
+        />
+        {!writing && <FixLines meetingId={m.id} voices={offers} from={from} />}
+      </Panel>
+    </div>
   );
-  const tabs = [
-    { id: "summary", label: "Summary", content: summaryTab },
-    { id: "transcript", label: "Transcript", content: transcript },
-  ];
+  const fill = !writing && lines.length > 0;
 
   // What is used less often, behind the header's menu button.
   const changes = (
@@ -715,47 +734,52 @@ export default async function MeetingPage({ params }: Props) {
   );
 
   return (
-    <Fragment key={from}>
-      <PageHead
+    <Screen key={from} fill={fill}>
+      <Header
         title={shown(m.title)}
-        sub={[
-          oneOnOne && withName ? `1:1 with ${apart(withName)}` : KIND_LABEL[m.kind],
-          formatDay(m.day, { weekday: "long", day: "numeric", month: "long" }),
-          m.seconds ? length(m.seconds) : "",
-          people.length ? (people.length === 1 ? "1 voice" : `${people.length} people`) : "",
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        actions={
-          <>
-            {points.length > 0 && !oneOnOne && <JiraTasks meetingId={m.id} from={from} />}
-            {(m.summary || points.length > 0) && (
-              <Share key={markdown} markdown={markdown} html={toHtml(doc)} file={fileName(m.title, m.day)} />
-            )}
-            <ChangeMenu key={rec?.state}>{changes}</ChangeMenu>
-          </>
+        day={m.day}
+        today={today()}
+        seconds={m.seconds}
+        withName={oneOnOne ? withName : ""}
+        tasks={
+          lines.length
+            ? tasks.map((k) => ({ id: k.id, line: k.line, at: k.quote?.at ?? null, checked: k.checked }))
+            : []
         }
-      />
-      <div className="grid gap-4">
-        {rec && rec.state !== "done" && !(kept && !bytes) && (
-          <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} kept={kept} from={from} draft={draft}>
-            <FollowUp title="From earlier meetings" meeting={m} />
-          </RecordingPanel>
+      >
+        {(m.summary || points.length > 0) && (
+          <Share key={markdown} markdown={markdown} html={toHtml(doc)} file={fileName(m.title, m.day)} />
         )}
-        {!writing && <FixWords meetingId={m.id} from={from} />}
+        {points.length > 0 && !oneOnOne && <JiraTasks meetingId={m.id} from={from} />}
+        <ChangeMenu key={rec?.state}>{changes}</ChangeMenu>
+      </Header>
+      <div className="grid gap-4 px-8 empty:hidden">
+        {rec && rec.state !== "done" && !(kept && !bytes) && (
+          <div dir="ltr" lang="en">
+            <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} kept={kept} from={from} draft={draft}>
+              <FollowUp title="From earlier meetings" meeting={m} />
+            </RecordingPanel>
+          </div>
+        )}
+        {!writing && (
+          <div dir="ltr" lang="en" className="empty:hidden">
+            <FixWords meetingId={m.id} from={from} />
+          </div>
+        )}
         {hasReplay && (
           <Timeline
             lanes={timelineLanes}
             end={timeline.end}
             marks={markers(points, lines)}
+            lineOf={Object.fromEntries(points.map((p) => [p.id, p.line]))}
             topics={listTopics(m.id)}
             sound={sound}
             from={from}
             ask={ask}
           />
         )}
-        {lines.length > 0 && <Tabs label="Meeting" initial="summary" tabs={tabs} />}
       </div>
-    </Fragment>
+      {lines.length > 0 && <Columns left={column} right={transcript} fill={fill} />}
+    </Screen>
   );
 }

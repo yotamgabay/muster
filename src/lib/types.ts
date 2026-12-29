@@ -313,6 +313,8 @@ export interface MeetingPoint {
   mine?: boolean | null;
   /** Absent or "suggested" until the lead checks or dismisses it. */
   state?: PointState;
+  /** The Knowledge note saved from a decision. Null or absent when none. */
+  noteId?: number | null;
   /** Day the task is due, "YYYY-MM-DD". Null or absent when none. */
   due?: string | null;
   flag?: PointFlag | null;

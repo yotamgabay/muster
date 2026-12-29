@@ -3,19 +3,16 @@ import { expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-it("orders the meeting tabs Summary, Transcript, with no Replay or Tasks tab", () => {
+it("puts the summary's column before the transcript's, with no tabs", () => {
   const page = read("../src/app/meetings/[id]/page.tsx");
-  const at = (id: string) => page.indexOf(`id: "${id}"`);
-  expect(at("summary")).toBeGreaterThan(-1);
-  expect(at("summary")).toBeLessThan(at("transcript"));
-  expect(at("replay")).toBe(-1);
-  expect(at("tasks")).toBe(-1);
+  expect(page).toContain("<Columns left={column} right={transcript}");
+  expect(page).not.toContain("<Tabs");
 });
 
-it("shows the timeline above the tabs", () => {
+it("shows the timeline above the columns", () => {
   const page = read("../src/app/meetings/[id]/page.tsx");
   expect(page.indexOf("<Timeline")).toBeGreaterThan(-1);
-  expect(page.indexOf("<Timeline")).toBeLessThan(page.indexOf('<Tabs label="Meeting"'));
+  expect(page.indexOf("<Timeline")).toBeLessThan(page.indexOf("<Columns"));
 });
 
 it("offers no summary while the transcript is being written again", () => {
@@ -25,8 +22,4 @@ it("offers no summary while the transcript is being written again", () => {
   expect(page).toContain("running || writing || !lines.length");
   expect(page).toContain("writing && !running");
   expect(page).toContain("The transcript is being written. You can get the summary when it is done.");
-});
-
-it("opens on Summary", () => {
-  expect(read("../src/app/meetings/[id]/page.tsx")).toContain('initial="summary"');
 });

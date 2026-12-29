@@ -23,6 +23,7 @@ export function Dialog({
   variant = "center",
   keepMounted = false,
   bare = false,
+  english = false,
   children,
 }: {
   open: boolean;
@@ -33,6 +34,8 @@ export function Dialog({
   variant?: keyof typeof VARIANT;
   keepMounted?: boolean;
   bare?: boolean;
+  /** The contents are not translated yet, so they stay left to right on a Hebrew screen. */
+  english?: boolean;
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -56,6 +59,8 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      dir={english ? "ltr" : undefined}
+      lang={english ? "en" : undefined}
       onClose={() => {
         opener.current?.focus();
         onClose();

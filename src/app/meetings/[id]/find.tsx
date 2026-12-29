@@ -68,7 +68,7 @@ export function Find({ people, unchecked }: { people: string[]; unchecked: strin
       line.focus({ preventScroll: true });
     };
     const go = (hash: string) => {
-      history.replaceState(null, "", `?tab=transcript${hash}`);
+      history.replaceState(null, "", hash);
       timers.push(window.setTimeout(() => reach(hash.slice(1), 100), 0));
     };
     const hashed = () => {
@@ -87,7 +87,7 @@ export function Find({ people, unchecked }: { people: string[]; unchecked: strin
     // A name pressed on the timeline.
     const asked = (e: Event) => {
       setWho((e as CustomEvent<string>).detail);
-      history.replaceState(null, "", "?tab=transcript");
+      history.replaceState(null, "", location.pathname);
     };
     window.addEventListener("troop:who", asked);
     document.addEventListener("click", click);
@@ -112,7 +112,7 @@ export function Find({ people, unchecked }: { people: string[]; unchecked: strin
         aria-label="Find in the transcript"
         placeholder="Find in the transcript"
         onChange={(e) => setWords(e.target.value)}
-        className={`${inputClass} min-w-0 flex-1 basis-32 sm:max-w-64`}
+        className={`${inputClass} min-w-0 flex-1 basis-40 sm:max-w-64`}
       />
       {people.length > 1 && (
         <select

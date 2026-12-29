@@ -11,6 +11,7 @@ import { he } from "@/strings/he";
 import { setVoice } from "../actions";
 import { dirOf, shown, stamp } from "../shared";
 import { BARS, groupMarks, type Lane, type Marker, step, wave } from "./lanes";
+import { onMoment, selectMoment } from "./moment";
 
 export interface TimelineLane extends Lane {
   /** What the file called the lane's first voice, such as "Speaker 1". */
@@ -29,13 +30,13 @@ export interface Ask {
 type Words = ReturnType<typeof useStrings>["timeline"];
 
 /** "Speaker 4" from the file reads "Voice 4" here. */
-function voiceText(label: string, t: Words): string {
+export function voiceText(label: string, t: Words): string {
   const n = /^Speaker (\d+)$/.exec(label)?.[1];
   return n ? t.voice(Number(n)) : label || t.unknownVoice;
 }
 
 /** A namesake's role or number, as in "Dana (QA)", is not part of the initials. */
-const initials = (name: string) =>
+export const initials = (name: string) =>
   name
     .replace(/ \([^)]*\)$/, "")
     .split(/\s+/)
@@ -45,7 +46,7 @@ const initials = (name: string) =>
     .toUpperCase();
 
 /** The icon of a moment: its path, fill and stroke. */
-const ICON = {
+export const ICON = {
   decision: ["M8 1.500 14.500 8 8 14.500 1.500 8z", "var(--acc)", "var(--acc)"],
   todo: [
     "M3.500 2.500h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1M5.500 8.200l1.800 1.800 3.400-3.800",
@@ -194,10 +195,13 @@ export function Timeline({
   sound,
   from,
   ask,
+  lineOf,
 }: {
   lanes: TimelineLane[];
   end: number;
   marks: Marker[];
+  /** The transcript line of each mark, by its point's id. */
+  lineOf?: Record<number, number | null>;
   topics: Topic[];
   sound: boolean;
   from: Mode;
@@ -274,12 +278,26 @@ export function Timeline({
     if (audio) audio.playbackRate = next;
     setRate(next);
   };
+  // A moment picked here or in the column below.
+  useEffect(
+    () =>
+      onMoment((m) => {
+        setSelected(m.id);
+        if (m.at === null) return;
+        const play = () =>
+          player()
+            ?.play()
+            .catch(() => {});
+        jumpTo(seek, m.at, m.play && sound ? play : null);
+      }),
+    [seek, sound],
+  );
+
   const times = marks.map((m) => m.at);
   const move = (dir: "prev" | "next") => {
     const at = step(times, time, dir);
-    if (at === undefined) return;
-    seek(at);
-    setSelected(marks.find((m) => m.at === at)?.id ?? null);
+    const mark = marks.find((m) => m.at === at);
+    if (mark) selectMoment({ id: mark.id, line: lineOf?.[mark.id] ?? null, at: mark.at, play: false });
   };
   // A second press on the picked name clears the filter.
   const filter = (name: string) => {
@@ -381,19 +399,7 @@ export function Timeline({
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => {
-                    jumpTo(
-                      seek,
-                      m.at,
-                      sound
-                        ? () =>
-                            player()
-                              ?.play()
-                              .catch(() => {})
-                        : null,
-                    );
-                    setSelected(m.id);
-                  }}
+                  onClick={() => selectMoment({ id: m.id, line: lineOf?.[m.id] ?? null, at: m.at, play: true })}
                   aria-label={text}
                   aria-pressed={selected === m.id}
                   title={text}

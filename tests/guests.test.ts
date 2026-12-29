@@ -254,7 +254,7 @@ describe("guests", () => {
     walk(page);
     expect(offered).toContainEqual({ value: `g${guestNamed("Gal").id}`, name: "Gal" });
     const source = readFileSync(new URL("../src/app/meetings/points.tsx", import.meta.url), "utf8");
-    expect(source).toContain('<optgroup label="Guests">');
+    expect(source).toContain("<optgroup label={words.guests}>");
   });
 
   it("refuses a guest picked from an old page after a rename or a forget (criterion 8)", async () => {

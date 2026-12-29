@@ -5,6 +5,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { lanes, markers } from "@/app/meetings/[id]/lanes";
+import { onMoment, selectMoment } from "@/app/meetings/[id]/moment";
 import { type Ask, jumpTo, Timeline, type TimelineLane, WhoIs } from "@/app/meetings/[id]/timeline";
 import { ShellProvider } from "@/components/shell-context";
 import { StringsProvider } from "@/components/strings";
@@ -346,6 +347,18 @@ describe("guessing who a voice is", () => {
     store.deleteMeeting(second);
     for (const id of ids) db.deleteMember(id);
   });
+});
+
+it("tells everyone listening which moment was picked, until they stop", () => {
+  vi.stubGlobal("window", new EventTarget());
+  const moment = { id: 4, line: 2, at: 30, play: true };
+  const heard: unknown[] = [];
+  const stop = onMoment((m) => heard.push(m));
+  selectMoment(moment);
+  stop();
+  selectMoment(moment);
+  expect(heard).toEqual([moment]);
+  vi.unstubAllGlobals();
 });
 
 it("the lane name keeps its alignment class apart from its picked colour", () => {

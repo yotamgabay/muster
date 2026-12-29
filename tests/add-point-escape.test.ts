@@ -18,6 +18,11 @@ vi.mock("react", async (original) => ({
   useTransition: () => [false, vi.fn()],
 }));
 vi.mock("@/app/meetings/actions", () => ({ createPoint: vi.fn(), removePoint: vi.fn(), tickPoint: vi.fn() }));
+// The words come from a context that a hand-called component cannot read: English, as the default, is used.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 
 type Input = { props: { onKeyDown: (e: unknown) => void } };
 

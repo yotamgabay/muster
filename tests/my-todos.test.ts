@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Row } from "@/app/meetings/points";
+import type { TaskData } from "@/app/meetings/[id]/review";
 import { assigneeOf, bucketOf, isMe } from "@/lib/meetings/mine";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -333,27 +333,18 @@ function elements(node: unknown): ReactElement<Record<string, unknown>>[] {
   return [node, ...elements(node.props.children)];
 }
 
-/** The Action items section of a meeting's page: which tasks have a box, its headings, and whether it asks who. */
+/** The tasks of a meeting's page: which are the lead's (only they get a Done box), their owners, and whether it asks who. */
 async function actionItems(id: number) {
   const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
-  const { Tabs } = await import("@/components/tabs");
-  const { Points } = await import("@/app/meetings/points");
-  const { WhoAmI } = await import("@/app/meetings/who-am-i");
+  const { Columns, Tasks } = await import("@/app/meetings/[id]/review");
   const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-  const tabs = elements(page).find((el) => el.type === Tabs)?.props.tabs as { id: string; content: unknown }[];
-  const section = elements(tabs.find((t) => t.id === "summary")?.content).find(
-    (el) => el.props.title === "Action items",
-  );
-  const inside = elements(section?.props.children);
-  const lists = inside.filter((el) => el.type === Points);
-  const rows = lists.flatMap((el) =>
-    (el.props.rows as Row[]).map((r) => ({ ...r, box: el.props.tick === true && r.mine === true })),
-  );
+  const left = elements(page).find((el) => el.type === Columns)?.props.left;
+  const list = elements(left).find((el) => el.type === Tasks);
+  const rows = list?.props.tasks as TaskData[];
   return {
-    boxes: rows.filter((r) => r.box).map((r) => r.text),
-    who: Object.fromEntries(rows.map((r) => [r.text, r.who])),
-    headings: inside.filter((el) => el.type === "h4").map((el) => el.props.children),
-    asks: inside.some((el) => el.type === WhoAmI),
+    boxes: rows.filter((r) => r.mine).map((r) => r.text),
+    who: Object.fromEntries(rows.map((r) => [r.text, r.owner])),
+    asks: !!list?.props.whoAmI,
   };
 }
 
@@ -381,7 +372,6 @@ describe("the pages", () => {
 
     const page = await actionItems(id);
     expect(page.boxes.sort()).toEqual(["By member", "By name", "By voice"]);
-    expect(page.headings).toEqual(["Unassigned", "Others"]);
     expect(page.who["Their task"]).toBe("Omer");
     expect(page.asks).toBe(false);
 

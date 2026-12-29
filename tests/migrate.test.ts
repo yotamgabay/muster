@@ -311,7 +311,7 @@ INSERT INTO meeting_point (id, meetingId, kind, text, voiceId, line, auto, done,
     { id: 1, text: "Ship the build", auto: true, state: "suggested", due: null, flag: null, duplicateOf: null },
     { id: 2, text: "Shorter standup", auto: false, mine: true, state: "suggested", due: null, original: null },
   ]);
-  expect(first.points.every((p) => p.original === null)).toBe(true);
+  expect(first.points.every((p) => p.original === null && p.noteId === null)).toBe(true);
   // A line nobody fixed has no original, so the key is left out.
   expect(first.lines).toEqual([
     { n: 1, voiceId: 1, at: 0, text: "Ship the build on Friday." },

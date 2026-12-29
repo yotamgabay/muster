@@ -4,14 +4,13 @@ import { join } from "node:path";
 import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Row } from "@/app/meetings/points";
+import type { TaskData } from "@/app/meetings/[id]/review";
 import { ShellProvider } from "@/components/shell-context";
 
 const dir = mkdtempSync(join(tmpdir(), "muster-meeting-source-"));
 let db: typeof import("@/lib/db");
 let store: typeof import("@/lib/meetings/store");
-let Tabs: typeof import("@/components/tabs").Tabs;
-let Points: typeof import("@/app/meetings/points").Points;
+let review: typeof import("@/app/meetings/[id]/review");
 let AddPoint: typeof import("@/app/meetings/points").AddPoint;
 let recording: typeof import("@/lib/meetings/recording");
 let Sound: typeof import("@/app/meetings/[id]/sound").Sound;
@@ -26,8 +25,8 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   store = await import("@/lib/meetings/store");
   recording = await import("@/lib/meetings/recording");
-  ({ Tabs } = await import("@/components/tabs"));
-  ({ Points, AddPoint } = await import("@/app/meetings/points"));
+  review = await import("@/app/meetings/[id]/review");
+  ({ AddPoint } = await import("@/app/meetings/points"));
   ({ Sound } = await import("@/app/meetings/[id]/sound"));
   ({ RecordingPanel } = await import("@/app/meetings/[id]/recording"));
   ({ FixLines } = await import("@/app/meetings/[id]/fix"));
@@ -66,14 +65,20 @@ function holds(node: unknown, type: unknown): boolean {
   return typeof node === "object" && node !== null && Object.values(node).some((v) => holds(v, type));
 }
 
-/** The rows of the Action items section, which is in the Summary tab: the lead's, then unassigned, then others'. */
-function actionRows(tabs: { id: string; content: unknown }[], title = "Action items"): Row[] {
-  const summary = elements(tabs.find((t) => t.id === "summary")!.content);
-  const section = summary.find((el) => el.props.title === title)!;
-  return elements(section.props.children)
-    .filter((el) => el.type === Points)
-    .flatMap((el) => el.props.rows as Row[]);
+/** The page's two columns: the summary with its lists, and the transcript. */
+function columns(page: unknown): { id: string; content: unknown }[] {
+  const { left, right } = elements(page).find((el) => el.type === review.Columns)!.props;
+  return [
+    { id: "summary", content: left },
+    { id: "transcript", content: right },
+  ];
 }
+/** The spellings the task list and the other lists may fix words against: undefined when they may not. */
+const known = (summary: unknown) =>
+  [review.Tasks, review.Sections].map((type) => found(summary, (el) => el.type === type)!.props.known);
+/** The task rows of the left column. */
+const taskRows = (tabs: { id: string; content: unknown }[]) =>
+  found(tabs[0]!.content, (el) => el.type === review.Tasks)!.props.tasks as TaskData[];
 
 describe("naming while the transcript is written again", () => {
   it("offers no voice names on the page while it is written, and offers them once that has failed", async () => {
@@ -118,13 +123,7 @@ describe("naming while the transcript is written again", () => {
 
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
-    const add = elements(tabs.find((t) => t.id === "summary")!.content).find(
-      (el) => el.type === AddPoint && el.props.kind === "todo",
-    )!;
+    const add = found(columns(page)[0]!.content, (el) => el.type === AddPoint && el.props.kind === "todo")!;
     const values = (add.props.choices as { value: string }[]).map((c) => c.value);
     expect(values.filter((v) => v.startsWith("v"))).toEqual([]);
     expect(values).toEqual(
@@ -194,13 +193,7 @@ describe("namesakes offered as task owners", () => {
   const choicesOf = async (id: number) => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
-    const add = elements(tabs.find((t) => t.id === "summary")!.content).find(
-      (el) => el.type === AddPoint && el.props.kind === "todo",
-    )!;
+    const add = found(columns(page)[0]!.content, (el) => el.type === AddPoint && el.props.kind === "todo")!;
     return add.props.choices as { value: string; name: string }[];
   };
   const offered = async (id: number) => (await choicesOf(id)).map((c) => c.value);
@@ -286,12 +279,8 @@ describe("a task given to a suggested name", () => {
 
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
-    const rows = actionRows(tabs);
-    expect(rows.map((r) => r.who)).toEqual(["Dana, not checked"]);
+    const rows = taskRows(columns(page));
+    expect(rows.map((r) => [r.owner, r.ownerUnchecked, r.owned])).toEqual([["Dana", true, false]]);
     const copy = found(page, (el) => el.props.markdown !== undefined)!;
     expect(String(copy.props.markdown)).toContain("Dana, not checked");
 
@@ -320,18 +309,15 @@ describe("a task given to a suggested name", () => {
 
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
-    // The section's heading is in the meeting's language too.
-    expect(actionRows(tabs, "משימות").map((r) => r.who)).toEqual(["Dana, לא נבדק"]);
-    const article = found(page, (el) => el.type === "article")!;
-    const bdis = elements(article.props.children)
-      .filter((el) => el.type === "bdi")
-      .map((el) => String(el.props.children));
-    expect(bdis).toContain("Dana, לא נבדק");
-    expect(bdis).not.toContain("Dana, not checked");
+    // The screen's words follow the app's language.
+    const list = found(columns(page)[0]!.content, (el) => el.type === review.Tasks)!;
+    const html = renderToStaticMarkup(
+      createElement(StringsProvider, { lang: "he" }, createElement(review.Tasks, list.props as never)),
+    );
+    expect(html).toContain("Dana, לא נבדק");
+    expect(html).not.toContain("not checked");
+    const copy = found(page, (el) => el.props.markdown !== undefined)!;
+    expect(String(copy.props.markdown)).toContain("Dana, לא נבדק");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
@@ -342,7 +328,7 @@ describe("a suggested name in a Hebrew meeting", () => {
   const pageTabs = async (id: number) => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    return elements(page).find((el) => el.type === Tabs)!.props.tabs as { id: string; content: unknown }[];
+    return columns(page);
   };
   const transcriptHtml = (tabs: { id: string; content: unknown }[]) =>
     renderToStaticMarkup(
@@ -469,10 +455,7 @@ describe("a suggested namesake in Who said this", () => {
 
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
+    const tabs = columns(page);
     const fix = elements(tabs.find((t) => t.id === "transcript")!.content).find((el) => el.type === FixLines)!;
     expect(fix.props.voices).toEqual([
       { id: voice1!.id, name: "Dana", suggested: false },
@@ -513,10 +496,7 @@ describe("a suggested namesake in Who said this", () => {
 
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
+    const tabs = columns(page);
     const transcript = elements(tabs.find((t) => t.id === "transcript")!.content).find(
       (el) => typeof el.type === "function" && el.type.name === "TranscriptLines",
     )!;
@@ -577,10 +557,7 @@ describe("a suggested namesake in Who said this", () => {
 
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
+    const tabs = columns(page);
     const find = elements(tabs.find((t) => t.id === "transcript")!.content).find((el) => el.type === Find)!;
     const html = renderToStaticMarkup(createElement(Find, find.props as never));
     // The label says not checked, but the value stays the bare name, which is what each line's data-who holds.
@@ -635,56 +612,6 @@ describe("a suggested namesake in Who said this", () => {
   });
 });
 
-describe("the people line under the title", () => {
-  it("puts a dot between a confirmed and a suggested name, and keeps a comma in a name apart", async () => {
-    const cohen = db.saveMember({
-      name: "Cohen, Dana",
-      role: "",
-      groupName: "",
-      focus: 100,
-      jiraAccountId: null,
-      githubLogin: null,
-      active: true,
-    });
-    const noor = db.saveMember({
-      name: "Noor",
-      role: "",
-      groupName: "",
-      focus: 100,
-      jiraAccountId: null,
-      githubLogin: null,
-      active: true,
-    });
-    const id = store.addMeeting(
-      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
-      {
-        voices: ["Speaker 1", "Speaker 2"],
-        lines: [
-          { voice: 0, at: 0, text: "Ship the build on Friday." },
-          { voice: 1, at: 5, text: "Agreed." },
-        ],
-        seconds: 10,
-      },
-    );
-    const [voice1, voice2] = store.listVoices(id);
-    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === cohen)! });
-    store.nameVoice(voice2!.id, { member: db.listMembers().find((m) => m.id === noor)! });
-    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice2!.id);
-
-    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
-    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const article = found(page, (el) => el.type === "article")!;
-    const line = elements(article.props.children).find(
-      (el) => el.type === "p" && elements(el.props.children).some((c) => c.type === "bdi"),
-    )!;
-    expect(renderToStaticMarkup(line)).toContain("<bdi>Cohen, Dana</bdi> · <bdi>Noor, not checked</bdi>");
-
-    store.deleteMeeting(id);
-    db.deleteMember(cohen);
-    db.deleteMember(noor);
-  });
-});
-
 describe("the summary document", () => {
   it("is copied and downloaded without the transcript", async () => {
     const id = store.addMeeting(about, {
@@ -711,26 +638,20 @@ describe("a list the summary could not write", () => {
     lines: [{ voice: 0, at: 0, text: "Ship the build on Friday." }],
     seconds: 10,
   };
-  /** The texts of the paragraphs in a panel of the Summary tab. */
-  const panelTexts = async (id: number, title: string) => {
+  /** The lists that say they could not be written, and whether something is being written now. */
+  const unwritten = async (id: number) => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
-    const panel = elements(tabs.find((t) => t.id === "summary")!.content).find((el) => el.props.title === title)!;
-    return elements(panel.props.children)
-      .filter((el) => el.type === "p")
-      .map((el) => String(el.props.children));
+    const props = found(columns(page)[0]!.content, (el) => el.type === review.Sections)!.props;
+    const lists = props.sections as { kind: string; unwritten: boolean }[];
+    return { lists: lists.filter((s) => s.unwritten).map((s) => s.kind), writing: props.writing };
   };
 
   it("says so in the section of the list that could not be written, and only there", async () => {
     const id = store.addMeeting(about, transcript);
     store.finishJob("live", id, { summary: "Notes.", missed: 0, unwritten: "change", points: [] });
 
-    expect(await panelTexts(id, "What to change")).toEqual(["Could not be written. Write the summary again from ⋯."]);
-    expect(await panelTexts(id, "Decisions")).toEqual([]);
+    expect(await unwritten(id)).toEqual({ lists: ["change"], writing: false });
     store.deleteMeeting(id);
   });
 
@@ -739,7 +660,7 @@ describe("a list the summary could not write", () => {
     store.finishJob("live", id, { summary: "Notes.", missed: 0, unwritten: "change", points: [] });
     store.startJob("live", id, 1, true);
 
-    expect(await panelTexts(id, "What to change")).toEqual(["Could not be written"]);
+    expect(await unwritten(id)).toEqual({ lists: ["change"], writing: true });
     store.deleteMeeting(id);
   });
 
@@ -747,7 +668,7 @@ describe("a list the summary could not write", () => {
     const id = store.addMeeting(about, transcript);
     store.finishJob("live", id, { summary: "Notes.", missed: 0, points: [] });
 
-    expect(await panelTexts(id, "What to change")).toEqual([]);
+    expect((await unwritten(id)).lists).toEqual([]);
     store.deleteMeeting(id);
   });
 
@@ -762,7 +683,7 @@ describe("a list the summary could not write", () => {
 });
 
 describe("a point said at 0:00", () => {
-  it("says when it was said, and only a line with no time says 'In the transcript'", async () => {
+  it("keeps the time it was said, apart from a line with no time", async () => {
     const id = store.addMeeting(about, {
       voices: ["S1"],
       lines: [
@@ -778,15 +699,9 @@ describe("a point said at 0:00", () => {
 
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
-    const rows = actionRows(tabs);
-
-    expect(rows.map((r) => r.source)).toEqual([
-      { href: "#l1", time: "0:00" },
-      { href: "#l2", time: "" },
+    expect(taskRows(columns(page)).map((r) => [r.line, r.quote?.at])).toEqual([
+      [1, 0],
+      [2, null],
     ]);
     store.deleteMeeting(id);
   });
@@ -806,26 +721,18 @@ describe("words to fix while the transcript is written again", () => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const summaryTab = async () => {
       const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-      const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-        id: string;
-        content: unknown;
-      }[];
-      return { page, summary: tabs.find((t) => t.id === "summary")!.content };
+      return { page, summary: columns(page)[0]!.content };
     };
 
     store.setRecording("live", id, { state: "working" });
     const writing = await summaryTab();
-    const writingPoints = elements(writing.summary).filter((el) => el.type === Points);
     expect(holds(writing.page, Marked)).toBe(false);
-    expect(writingPoints.length).toBeGreaterThan(0);
-    expect(writingPoints.every((el) => el.props.known === undefined)).toBe(true);
+    expect(known(writing.summary)).toEqual([undefined, undefined]);
 
     store.setRecording("live", id, { state: "failed", message: "Stopped." });
     const failed = await summaryTab();
-    const after = elements(failed.summary).filter((el) => el.type === Points);
     expect(holds(failed.page, Marked)).toBe(true);
-    expect(after.length).toBeGreaterThan(0);
-    expect(after.every((el) => Array.isArray(el.props.known))).toBe(true);
+    expect(known(failed.summary).every(Array.isArray)).toBe(true);
 
     store.deleteMeeting(id);
   });
@@ -843,35 +750,25 @@ describe("words to fix while the transcript is written again", () => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const summaryTab = async () => {
       const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-      const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-        id: string;
-        content: unknown;
-      }[];
-      return { page, summary: tabs.find((t) => t.id === "summary")!.content };
+      return { page, summary: columns(page)[0]!.content };
     };
 
     store.startJob("live", id, 1, true);
     const running = await summaryTab();
-    const runningPoints = elements(running.summary).filter((el) => el.type === Points);
     expect(holds(running.page, Marked)).toBe(false);
-    expect(runningPoints.length).toBeGreaterThan(0);
-    expect(runningPoints.every((el) => el.props.known === undefined)).toBe(true);
+    expect(known(running.summary)).toEqual([undefined, undefined]);
 
     store.failJob("live", id, "Stopped.");
     const stopped = await summaryTab();
-    const after = elements(stopped.summary).filter((el) => el.type === Points);
     expect(holds(stopped.page, Marked)).toBe(true);
-    expect(after.length).toBeGreaterThan(0);
-    expect(after.every((el) => Array.isArray(el.props.known))).toBe(true);
+    expect(known(stopped.summary).every(Array.isArray)).toBe(true);
 
     store.startJob("live", id, 1, true);
     expect(holds((await summaryTab()).page, Marked)).toBe(false);
     store.finishJob("live", id, { summary: "Ship it on Friday.", missed: 0, points: [] });
     const finished = await summaryTab();
-    const last = elements(finished.summary).filter((el) => el.type === Points);
     expect(holds(finished.page, Marked)).toBe(true);
-    expect(last.length).toBeGreaterThan(0);
-    expect(last.every((el) => Array.isArray(el.props.known))).toBe(true);
+    expect(known(finished.summary).every(Array.isArray)).toBe(true);
 
     store.deleteMeeting(id);
   });

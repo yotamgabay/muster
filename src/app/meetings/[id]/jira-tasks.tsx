@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { Explain } from "@/components/explain";
+import { useStrings } from "@/components/strings";
 import { Button, Chip, Field, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { CreateAnswer, CreateResult, DraftAnswer, DraftCard } from "@/lib/tasks";
@@ -17,7 +18,20 @@ async function ask<T>(body: object): Promise<T> {
   return res.json();
 }
 
-export function JiraTasks({ meetingId, from }: { meetingId: number; from: Mode }) {
+export function JiraTasks({
+  meetingId,
+  from,
+  pointId,
+  label,
+}: {
+  meetingId: number;
+  from: Mode;
+  /** Only this point is drafted. */
+  pointId?: number;
+  /** The button's words, in the screen's language. */
+  label?: string;
+}) {
+  const words = useStrings().review;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<"" | "draft" | "create">("");
@@ -30,7 +44,7 @@ export function JiraTasks({ meetingId, from }: { meetingId: number; from: Mode }
     setBusy("draft");
     setError("");
     try {
-      const r = await ask<DraftAnswer>({ action: "draft", meetingId, from });
+      const r = await ask<DraftAnswer>({ action: "draft", meetingId, from, pointId });
       if (!r.ok && cards.length) {
         // A failed draft must not throw away what the lead has already edited.
         if (answer && !answer.ok) setAnswer({ ...answer, message: r.message, needs: r.needs });
@@ -71,9 +85,9 @@ export function JiraTasks({ meetingId, from }: { meetingId: number; from: Mode }
           if (!answer && !busy) void draft();
         }}
       >
-        Create Jira tasks
+        {label ?? words.createJira}
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Jira tasks" variant="wide" keepMounted>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Jira tasks" variant="wide" keepMounted english>
         {busy === "draft" ? (
           <p role="status" className="flex items-center gap-3 py-8 text-dim">
             <span

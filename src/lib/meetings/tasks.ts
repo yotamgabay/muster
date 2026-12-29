@@ -156,14 +156,15 @@ function sampleDrafts(m: Meeting, s: Settings, points: MeetingPoint[]): DraftAns
   return answer({ drafts, projects, people: assignees(), tickets });
 }
 
-export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnswer> {
+export async function draftTasks(meetingId: number, net: Net, pointId?: number): Promise<DraftAnswer> {
   const mode = getMode();
   const m = getMeeting(meetingId, mode);
   if (!m) return fail("That meeting no longer exists.");
   // A 1:1 is never sent anywhere but its summary: refused before any model is asked.
   if (m.kind === "oneonone") return fail("1:1 meetings are not sent for Jira drafts.");
   const s = getSettings(mode);
-  const points = listPoints(meetingId);
+  // With `pointId`, that point alone is drafted.
+  const points = listPoints(meetingId).filter((p) => pointId === undefined || p.id === pointId);
   if (mode === "demo") return sampleDrafts(m, s, points);
 
   const access = jiraAccess(mode);
