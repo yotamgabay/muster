@@ -4,10 +4,9 @@ import { removeNote } from "@/app/people/[id]/actions";
 import { Notes } from "@/app/people/[id]/notes";
 import type { Note } from "@/lib/types";
 
-// As in task-focus.test.ts there is no DOM: Notes is called, its Delete buttons are called by hand, and a stub document
+// As in task-focus.test.ts there is no DOM: Notes and the components in it are called by hand, and a stub document
 // holds the rows' tick boxes and the New note field. Layout effects are kept, so a test can run their cleanups as React does.
 type Effect = () => (() => void) | undefined;
-type DeleteProps = { busy: boolean; onDelete: () => void };
 type Out = ReactElement<{
   disabled?: boolean;
   "aria-disabled"?: boolean;
@@ -113,32 +112,33 @@ function noteOf(id: number, done = true): Note {
   return { id, memberId: 1, day: "2026-12-28", text: `Note ${id}`, done };
 }
 
-/** Every Delete button Notes draws, in row order. */
-function deletes(node: unknown): ReactElement<DeleteProps>[] {
-  if (Array.isArray(node)) return node.flatMap(deletes);
+type Drawn = { out: Out; effects: Effect[] };
+
+/** Every Delete button under this node, in row order, calling any component on the way, with that component's effects. */
+function deletes(node: unknown, effects: Effect[] = []): Drawn[] {
+  if (Array.isArray(node)) return node.flatMap((child) => deletes(child, effects));
   if (typeof node !== "object" || node === null || !("props" in node)) return [];
-  const el = node as ReactElement<DeleteProps & { children?: unknown }>;
-  const own = typeof el.type === "function" && el.type.name === "DeleteNote" ? [el as ReactElement<DeleteProps>] : [];
-  return [...own, ...deletes(el.props.children)];
+  const el = node as ReactElement<{ children?: unknown }>;
+  if (typeof el.type === "function") {
+    const component = el.type as (props: object) => unknown;
+    const drawn = render(() => component(el.props));
+    return deletes(drawn.out, drawn.effects);
+  }
+  if (el.type === "button" && el.props.children === "Delete") return [{ out: el as Out, effects }];
+  return deletes(el.props.children, effects);
 }
 
 /** Notes drawn with these notes, with the Delete button of row `index`. */
-function deleteAt(notes: Note[], index: number): ReactElement<DeleteProps> {
+function deleteAt(notes: Note[], index: number): Drawn {
   const { out } = render(() => Notes({ memberId: 1, notes, mode: "live" }));
   const found = deletes(out)[index];
   if (found === undefined) throw new Error(`Notes renders no Delete for row ${index}`);
   return found;
 }
 
-/** Calls a Delete button by hand with its props, as Notes drew them. */
-function callDelete(control: ReactElement<DeleteProps>) {
-  const Control = control.type as unknown as (props: DeleteProps) => Out;
-  return render(() => Control({ ...control.props }));
-}
-
 it("while saving, Delete stays focusable and pressing it starts no delete", () => {
   hooks.busy = true;
-  const { out } = callDelete(deleteAt([noteOf(1)], 0));
+  const { out } = deleteAt([noteOf(1)], 0);
   expect(out.props.disabled).toBeUndefined();
   expect(out.props["aria-disabled"]).toBe(true);
   out.props.onClick?.({ currentTarget: button(makeRows(1)[0] as Li) });
@@ -153,7 +153,7 @@ it.each<{ count: number; pressed: number; target: number | "field"; goes: string
   const rows = makeRows(count);
   const row = rows[pressed] as Li;
   const notes = Array.from({ length: count }, (_, i) => noteOf(i + 1));
-  const { out, effects } = callDelete(deleteAt(notes, pressed));
+  const { out, effects } = deleteAt(notes, pressed);
   out.props.onClick?.({ currentTarget: button(row) });
   // The save takes the row away, with focus left on the body.
   page.activeElement = page.body;
@@ -169,7 +169,7 @@ it.each<{ count: number; pressed: number; target: number | "field"; goes: string
 it("after focus left the Delete button before the row went, nothing takes it back", async () => {
   const rows = makeRows(2);
   const btn = button(rows[0] as Li);
-  const { out, effects } = callDelete(deleteAt([noteOf(1), noteOf(2)], 0));
+  const { out, effects } = deleteAt([noteOf(1), noteOf(2)], 0);
   out.props.onClick?.({ currentTarget: btn });
   // Focus moves to another control, then the row goes with focus on the body.
   page.activeElement = {};
