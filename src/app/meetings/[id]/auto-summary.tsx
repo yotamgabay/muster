@@ -64,7 +64,12 @@ export function AutoSummary({ meetingId, from, ...asked }: Asked & { meetingId: 
       .catch(() => setThrown(true));
   }, [step, meetingId, asked.model, from, router]);
   if (step === "short") return <p className="mb-6 rounded-md bg-warn-soft px-3 py-2 font-medium">{t.tooShort}</p>;
-  if (thrown) return <p role="alert" className="mb-6 font-medium">{strings.requestFailed}</p>;
+  if (thrown)
+    return (
+      <p role="alert" className="mb-6 font-medium">
+        {strings.requestFailed}
+      </p>
+    );
   if (!error) return null;
   // The reasons from the server are still English, as on the offer below.
   return (
