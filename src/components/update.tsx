@@ -224,9 +224,10 @@ function Close({ onClose }: { onClose: () => void }) {
 /**
  * Starts the update, then shows each step with its bar until the new version answers and the page reloads. `tone` is
  * the text colour of the notes. `bar` is the top bar's version: the recording hint becomes the button's title, and the
- * notes float below the button so the bar keeps its height.
+ * notes float below the button so the bar keeps its height. `offer` draws the Update button; without it, only a
+ * running update, a failure or a message is shown.
  */
-function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
+function Install({ tone, bar = false, offer = true }: { tone: string; bar?: boolean; offer?: boolean }) {
   const recorder = useRecorder();
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState<UpdateStatus>({ running: false });
@@ -264,17 +265,20 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
   const note = bar
     ? `absolute right-0 top-full z-40 mt-2 w-64 break-words rounded-lg bg-side-raised px-3 py-2 text-sm ${tone}`
     : `mt-1 break-words text-sm ${tone}`;
+  if (!offer && phase === "idle" && !failure && !status.message) return null;
   return (
     <div className={bar ? "relative" : undefined}>
-      <Button
-        kind="primary"
-        disabled={recording || phase !== "idle"}
-        onClick={begin}
-        className="w-full"
-        title={bar && recording ? "Finish the recording first." : undefined}
-      >
-        {working ? "Updating…" : "Update"}
-      </Button>
+      {(offer || phase !== "idle") && (
+        <Button
+          kind="primary"
+          disabled={recording || phase !== "idle"}
+          onClick={begin}
+          className="w-full"
+          title={bar && recording ? "Finish the recording first." : undefined}
+        >
+          {working ? "Updating…" : "Update"}
+        </Button>
+      )}
       {/* Changes every second, so it is not read out; failures below still are. */}
       {working && (
         <div className={note} aria-live="off">
@@ -367,9 +371,13 @@ export function UpdatePanel() {
       <div className="mt-6 border-t border-line pt-4">
         {heading}
         <p className="text-dim">{problem}</p>
+        <div className="max-w-xs">
+          <Install tone="text-dim" offer={false} />
+        </div>
       </div>
     ) : null;
   const { build, latest, failed, error, why } = info;
+  const offer = !error && latest !== null && latest > build && latest !== failed;
   if (build === null)
     return (
       <div className="mt-6 border-t border-line pt-4">
@@ -395,15 +403,11 @@ export function UpdatePanel() {
             {why && <p className="text-dim">{why}</p>}
           </>
         )}
-        {!error && latest !== null && latest > build && latest !== failed && (
-          <>
-            <p>Version {latest} is ready.</p>
-            <div className="max-w-xs">
-              <Install tone="text-dim" />
-            </div>
-          </>
-        )}
+        {offer && <p>Version {latest} is ready.</p>}
         {!error && latest !== null && latest <= build && <p className="text-dim">You have the latest version.</p>}
+        <div className="max-w-xs">
+          <Install tone="text-dim" offer={offer} />
+        </div>
       </div>
     </div>
   );
