@@ -191,8 +191,8 @@ fn follow(app: AppHandle, shared: Arc<Shared>) {
                 }
             };
             if owned {
-                // Our own server: only its exit counts. An in-app update frees the port but keeps the launcher alive.
-                if exited {
+                // Our own server: only its exit counts. An in-app update frees the port but keeps the launcher alive. Another Troop may still answer after our own exits.
+                if exited && (!up || port == Port::Free) {
                     if shared.quitting.load(Ordering::SeqCst) {
                         return;
                     }
