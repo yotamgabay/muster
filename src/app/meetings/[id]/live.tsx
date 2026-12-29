@@ -5,7 +5,7 @@ import { Button } from "@/components/ui";
 import { he } from "@/strings/he";
 import { askSummary } from "../actions";
 import { mark, pause, stop, useRecorder } from "../recorder";
-import { dirOf, mmss, NOT_ANSWERING, NOT_SAVED, shown, stamp } from "../shared";
+import { dirOf, mmss, NOT_ANSWERING, NOT_SAVED, shown } from "../shared";
 import { wave } from "./lanes";
 import { Back, Columns, Screen, useDate } from "./review";
 import { ICON } from "./timeline";
@@ -177,7 +177,7 @@ export function LiveRoom({
   const quiet = status === "on" && heard.length === READINGS && Math.max(...heard) < 0.01;
   const said = problem === NOT_ANSWERING ? t.notAnswering : problem === NOT_SAVED ? t.notSaved : problem;
   const saving = status === "saving";
-  const sub = [date, saved > 0 ? t.savedTo(stamp(saved)) : "", status === "paused" ? t.paused : saving ? t.saving : ""];
+  const sub = [date, saved > 0 ? t.savedTo(mmss(saved)) : "", status === "paused" ? t.paused : saving ? t.saving : ""];
   const finish = () => {
     // Asked for first and not waited on: the recording stops whether or not Troop takes the request.
     void askSummary(meetingId).catch(() => null);
@@ -200,9 +200,9 @@ export function LiveRoom({
         >
           <span
             aria-hidden
-            className={`size-3 rounded-full ${status === "on" ? "bg-accent" : "border-2 border-accent"}`}
+            className={`size-3 rounded-full ${status === "on" ? "bg-accent" : "border-2 border-dim"}`}
           />
-          {stamp(seconds)}
+          {mmss(seconds)}
         </span>
         <Button disabled={saving} onClick={() => pause(status === "on")}>
           {status === "paused" ? t.goOn : t.pause}
@@ -229,7 +229,7 @@ export function LiveRoom({
               <div key={at} className="-mx-[14px] flex min-h-[50px] items-center gap-4 border-t border-line px-[14px]">
                 <Diamond />
                 <span className="flex-1 font-medium">{t.marked}</span>
-                <span className="text-sm tabular-nums text-brand">{stamp(at)}</span>
+                <span className="text-sm tabular-nums text-brand">{mmss(at)}</span>
               </div>
             ))}
             {children && (
