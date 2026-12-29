@@ -4,7 +4,7 @@ import { Deleting } from "@/app/meetings/[id]/deleting";
 import { removeMeeting } from "@/app/meetings/actions";
 
 // There is no DOM here, so Ask is called by hand. Its state lives in its own slots, which the mocked hooks reuse.
-const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0 }));
+const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, busy: false }));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useState: (init: unknown) => {
@@ -16,7 +16,7 @@ vi.mock("react", async (original) => ({
     };
     return [slots[i], set];
   },
-  useTransition: () => [false, (job: () => unknown) => job()],
+  useTransition: () => [hooks.busy, (job: () => unknown) => job()],
 }));
 vi.mock("@/app/meetings/actions", () => ({ removeMeeting: vi.fn(), removeSound: vi.fn() }));
 vi.mock("@/app/meetings/recorder", () => ({ useRecorder: () => ({ id: null }) }));
@@ -91,6 +91,30 @@ it("asking again after a failed delete shows the question, not the old error", a
   button(draw(ask()), "Keep").props.onClick?.();
   button(draw(ask()), "Delete meeting").props.onClick?.();
   expect(span(draw(ask()))?.props.children).toBe("Delete the transcript and everything here?");
+});
+
+it("while the delete runs, the buttons stay focusable and presses do nothing", () => {
+  hooks.slots = [];
+  button(draw(ask()), "Delete meeting").props.onClick?.();
+  hooks.busy = true;
+  try {
+    const tree = draw(ask());
+    for (const text of ["Delete", "Keep"]) {
+      const b = button(tree, text);
+      expect(b.props.disabled).toBeFalsy();
+      expect(b.props["aria-disabled"]).toBe(true);
+    }
+
+    vi.mocked(removeMeeting).mockClear();
+    button(tree, "Delete").props.onClick?.();
+    expect(removeMeeting).not.toHaveBeenCalled();
+
+    button(draw(ask()), "Keep").props.onClick?.();
+    const span = elements(draw(ask())).find((el) => el.type === "span");
+    expect(span?.props.children).toBe("Delete the transcript and everything here?");
+  } finally {
+    hooks.busy = false;
+  }
 });
 
 it("after the recording is deleted, focus moves to the last button left in the row", () => {

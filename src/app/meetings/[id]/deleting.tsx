@@ -46,10 +46,23 @@ function Ask({
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2">
       <span>{error || question}</span>
-      <Button disabled={busy} onClick={remove}>
+      <Button
+        aria-disabled={busy}
+        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        onClick={() => {
+          if (!busy) remove();
+        }}
+      >
         Delete
       </Button>
-      <Button disabled={busy} autoFocus onClick={() => setAsking(false)}>
+      <Button
+        aria-disabled={busy}
+        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        autoFocus
+        onClick={() => {
+          if (!busy) setAsking(false);
+        }}
+      >
         Keep
       </Button>
     </div>
