@@ -51,12 +51,13 @@ export function VoiceName({
         setError("Not saved. Is Troop still running?");
       }
     });
-  const save = (memberId: number | null, name: string) => run(() => setVoice(voice.id, memberId, name, from));
+  const save = (memberId: number | null, name: string, guestId?: number) =>
+    run(() => setVoice(voice.id, memberId, name, from, guestId ?? null));
   const pick = (value: string) => {
     setChoice(value);
     if (value === OTHER) return;
     const guest = guests.find((g) => `g${g.id}` === value);
-    if (guest) save(null, guest.name);
+    if (guest) save(null, guest.name, guest.id);
     else save(value ? Number(value) : null, "");
   };
   return (

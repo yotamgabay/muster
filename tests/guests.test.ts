@@ -244,6 +244,39 @@ describe("guests", () => {
     expect(source).toContain('<optgroup label="Guests">');
   });
 
+  it("refuses a guest picked from an old page after a rename or a forget (criterion 8)", async () => {
+    const actions = await import("@/app/meetings/actions");
+    const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
+    const [a, b] = voicesOf(id);
+    store.nameVoice(a!.id, { name: "Gal" });
+    const gal = guestNamed("Gal").id;
+    const stale = "That guest was renamed or removed. Reload the page.";
+    const pick = (name: string) => actions.setVoice(b!.id, null, name, "live", gal);
+
+    store.renameGuest(gal, "Gal Oren");
+    expect(await pick("Gal")).toMatchObject({ ok: false, message: stale });
+    expect(voicesOf(id)[1]).toMatchObject({ name: "", guestId: null });
+    expect(store.listGuests().map((g) => g.name)).toEqual(["Gal Oren"]);
+
+    expect(await pick("Gal Oren")).toMatchObject({ ok: true });
+    expect(voicesOf(id)[1]).toMatchObject({ name: "Gal Oren", guestId: gal });
+    expect(store.listGuests().map((g) => g.name)).toEqual(["Gal Oren"]);
+
+    const other = meeting(talk([P([0, 0, 1]), P([0, 0, 1])]));
+    const [c, d] = voicesOf(other);
+    store.nameVoice(c!.id, { name: "Ilan" });
+    const ilan = guestNamed("Ilan").id;
+    store.forgetGuest(ilan);
+    expect(await actions.setVoice(d!.id, null, "Ilan", "live", ilan)).toMatchObject({ ok: false, message: stale });
+    expect(voicesOf(other)[1]).toMatchObject({ name: "", guestId: null });
+    expect(store.listGuests().map((g) => g.name)).toEqual(["Gal Oren"]);
+  });
+
+  it("sends the guest's id when a guest is picked in the voice list", () => {
+    const source = readFileSync(new URL("../src/app/meetings/[id]/voices.tsx", import.meta.url), "utf8");
+    expect(source).toContain("save(null, guest.name, guest.id)");
+  });
+
   it("refuses an unknown guest id", () => {
     expect(store.renameGuest(-1, "Nobody")).toBe(false);
     expect(store.mergeGuests(-1, -2)).toBe(false);

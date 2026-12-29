@@ -176,12 +176,21 @@ export async function removeMeeting(id: unknown, from: unknown): Promise<Result>
 }
 
 /** `memberId` for someone on the team, else a typed `name`. An empty name clears it. */
-export async function setVoice(voiceId: unknown, memberId: unknown, name: unknown, from: unknown): Promise<Result> {
+export async function setVoice(
+  voiceId: unknown,
+  memberId: unknown,
+  name: unknown,
+  from: unknown,
+  guestId: unknown = null,
+): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
   if (!isId(voiceId)) return fail("That voice no longer exists.");
   if (store.writingVoice(voiceId)) return fail("The transcript is being written. Name the voices when it is done.");
   if (memberId === null) {
     if (typeof name !== "string" || name.trim().length > 80) return fail("Use a name of up to 80 characters.");
+    // A guest picked from the list is sent with its id; the name alone cannot tell it from a typed one.
+    if (guestId !== null && !store.listGuests().some((g) => g.id === guestId && g.name === name.trim()))
+      return fail("That guest was renamed or removed. Reload the page.");
     return store.nameVoice(voiceId, { name: name.trim() }) ? done() : fail("That voice no longer exists.");
   }
   const member = listMembers().find((m) => m.id === memberId);
