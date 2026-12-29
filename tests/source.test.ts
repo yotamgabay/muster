@@ -261,7 +261,7 @@ it("carries a source on each conversation starter, and none on the vacation prom
     presence: [{ memberId: 1, day: "2025-09-01", status: "office" }],
   });
   const points = talkingPoints(s, 1, now);
-  expect(points[0]).toEqual({ text: "Finished A-1, Thing. Worth a mention.", from: "jira" });
+  expect(points[0]).toEqual({ text: "Finished A-1, Thing.", from: "jira" });
   expect(points.at(-1)).toEqual({
     text: "No vacation in the last 90 days, and none booked. Do they need a break?",
     from: null,

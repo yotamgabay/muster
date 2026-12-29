@@ -245,11 +245,11 @@ export const PRESENCE_META: Record<PresenceStatus, { label: string; letter: stri
   other: { label: "Other leave", letter: "L", bg: "bg-other", border: "border-other" },
 };
 /** Colour chip plus label, so status never depends on colour alone. */
-export function PresenceTag({ status }: { status: PresenceStatus | null }) {
+export function PresenceTag({ status, label }: { status: PresenceStatus | null; label?: string }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
       <span aria-hidden className={`size-2 rounded-full ${status ? PRESENCE_META[status].bg : "border border-dim"}`} />
-      {status ? PRESENCE_META[status].label : "Not marked"}
+      {label ?? (status ? PRESENCE_META[status].label : "Not marked")}
     </span>
   );
 }

@@ -158,16 +158,6 @@ export function sizing(s: Pick<Snapshot, "issues" | "settings">): Sizing {
   return out;
 }
 
-const rounded = (n: number) => Math.round(n * 10) / 10;
-/** A size in words that match its unit: "2.5 estimated days", "3 tickets". */
-export function amount(n: number, unit: Unit): string {
-  const v = rounded(n);
-  const one = v === 1;
-  const num = String(v);
-  if (unit === "days") return `${num} estimated ${one ? "day" : "days"}`;
-  return `${num} ${one ? "ticket" : "tickets"}`;
-}
-
 /* ---------- people and pull requests ---------- */
 
 /** GitHub logins are compared without regard to case. */

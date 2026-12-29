@@ -476,7 +476,9 @@ export function talkingPoints(
   s: Snapshot,
   memberId: number,
   now: Date = new Date(),
+  strings: typeof en = en,
 ): { text: string; from: From | null }[] {
+  const words = strings.person.talk;
   const out: { text: string; from: From | null }[] = [];
   const day = toDay(now),
     from = addDays(day, -29);
@@ -486,14 +488,11 @@ export function talkingPoints(
   );
   const sz = sizing(s);
   const best = [...recent].sort((a, b) => (sz.of(b.issue) ?? 0) - (sz.of(a.issue) ?? 0))[0];
-  if (best) out.push({ text: `Finished ${best.issue.key}, ${best.issue.summary}. Worth a mention.`, from: "jira" });
+  if (best) out.push({ text: words.finished(best.issue.key, best.issue.summary), from: "jira" });
   for (const { flow } of overdue(s, flows, day)
     .filter((x) => x.flow.memberId === memberId)
     .slice(0, 2)) {
-    out.push({
-      text: `${flow.issue.key}, ${flow.issue.summary}, is taking longer than usual. What is in the way?`,
-      from: "jira",
-    });
+    out.push({ text: words.overdue(flow.issue.key, flow.issue.summary), from: "jira" });
   }
   const stats = memberStats(s, from, day, now);
   const mine = stats.find((x) => x.memberId === memberId);
@@ -511,17 +510,13 @@ export function talkingPoints(
         toDay(new Date(f.doneAt)) <= day,
     );
     const source = reviewFrom(finishedTeam, "reviewDays");
-    out.push({
-      text: `Their tickets wait in review ${theirs.toFixed(1)} days, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
-      from: source,
-    });
+    out.push({ text: words.inReview(theirs.toFixed(1), usual.toFixed(1)), from: source });
   }
   const doing = mine ? mine.inProgress.filter((f) => f.blockedSince === null) : [];
-  if (doing.length >= 4)
-    out.push({ text: `${doing.length} tickets in progress at once. Can some wait?`, from: "jira" });
+  if (doing.length >= 4) out.push({ text: words.busy(doing.length), from: "jira" });
   const marks = s.presence.filter((p) => p.memberId === memberId).sort((a, b) => a.day.localeCompare(b.day));
   const cutoff = addDays(day, -90);
   if (marks[0] && marks[0].day <= cutoff && !marks.some((p) => p.status === "vacation" && p.day > cutoff))
-    out.push({ text: "No vacation in the last 90 days, and none booked. Do they need a break?", from: null });
+    out.push({ text: words.vacation, from: null });
   return out;
 }

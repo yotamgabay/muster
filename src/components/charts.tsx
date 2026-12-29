@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { dayText } from "@/app/flow/shared";
 import { formatDay, formatDays } from "@/lib/dates";
-import { amount, type Unit } from "@/lib/metrics";
+import type { Unit } from "@/lib/metrics";
 import type { IssueFlow, SizeRow, WeekPoint } from "@/lib/types";
 import { en } from "@/strings/en";
 import { type From, reviewFrom, SourceMark } from "./source";
@@ -164,29 +164,44 @@ export function WeeklyTrend({
 }
 
 /** Cycle time by ticket size. Counting tickets has no sizes, so there are no rows for it. */
-export function SizeChart({ rows, unit }: { rows: SizeRow[]; unit: Unit }) {
+export function SizeChart({
+  rows,
+  unit,
+  t = en.person.sizes,
+  day = formatDays,
+  amount = en.delivery.weekly.amount,
+}: {
+  rows: SizeRow[];
+  unit: Unit;
+  /** The page's words for the chart. Left out, English. */
+  t?: typeof en.person.sizes;
+  /** Days in the page's words. Left out, as formatDays. */
+  day?: (n: number | null) => string;
+  /** A size in the page's words, such as "2.5 estimated days". Left out, English. */
+  amount?: (n: number, unit: Unit) => string;
+}) {
   const max = Math.max(0, ...rows.map((r) => r.cycle.p85 ?? 0));
   return (
     <>
       {rows.some((r) => r.cycle.n > 0) && (
         <Legend
           items={[
-            ["size-3 rounded-sm bg-brand", "Median"],
-            ["size-3 rounded-sm bg-dim", "85th percentile"],
+            ["size-3 rounded-sm bg-brand", t.median],
+            ["size-3 rounded-sm bg-dim", t.p85],
           ]}
         />
       )}
       <ul className="grid gap-3">
         {rows.map((r) => {
-          const text = `${amount(r.points, unit)}: median ${formatDays(r.cycle.median)}, 85% within ${formatDays(r.cycle.p85)}`;
+          const text = t.line(amount(r.points, unit), day(r.cycle.median), day(r.cycle.p85));
           return (
             <li key={r.points} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3">
               <span className="text-lg font-medium tabular-nums">
                 {r.points}
-                <span className="ms-1 text-sm font-normal text-dim">d</span>
+                <span className="ms-1 text-sm font-normal text-dim">{t.day}</span>
               </span>
               {r.cycle.n === 0 ? (
-                <p className="text-sm text-dim">No data</p>
+                <p className="text-sm text-dim">{t.noData}</p>
               ) : (
                 <div>
                   <Bar
@@ -202,10 +217,8 @@ export function SizeChart({ rows, unit }: { rows: SizeRow[]; unit: Unit }) {
                     segments={[{ value: r.cycle.p85 ?? 0, color: "bg-dim", title: text }]}
                   />
                   <p className="mt-1 text-sm tabular-nums">
-                    Median {formatDays(r.cycle.median)}, 85% within {formatDays(r.cycle.p85)}{" "}
-                    <span className="text-dim">
-                      {r.cycle.n < 5 ? `(only ${r.cycle.n} timed)` : `(${r.cycle.n} timed)`}
-                    </span>
+                    {t.detail(day(r.cycle.median), day(r.cycle.p85))}{" "}
+                    <span className="text-dim">{t.timed(r.cycle.n)}</span>
                   </p>
                 </div>
               )}

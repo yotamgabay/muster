@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/people/1",
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
 
 const dir = mkdtempSync(join(tmpdir(), "muster-person-today-"));
@@ -48,7 +49,8 @@ describe("person page: Today line", () => {
     vi.setSystemTime(new Date(2026, 0, 10, 10));
     const html = await render();
     expect(html).not.toContain("Today:");
-    expect(html).not.toContain("Not marked");
+    // The Presence bar below the header counts "Not marked" days in the range, so only the header's Today line is checked.
+    expect(html.split("</header>")[0]).not.toContain("Not marked");
   });
 
   it("shows Today and Not marked on an unmarked working day", async () => {
