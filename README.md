@@ -151,9 +151,9 @@ Not measured yet; run the script to fill in the table. On the desktop app, find 
 
     node desktop/measure.mjs <pid> --power 60
 
-It samples CPU and wake-ups for 60 seconds and prints `CPU x.x % of one core, y wake-ups/s`. Add the browser's pids too, several at once, to measure a browser setup. Run it in each of four cases, on the previous release and on the new one, on battery:
+It samples CPU and context switches (voluntary and involuntary, on every system) for 60 seconds and prints `CPU x.x % of one core, y context switches/s`. Add the browser's pids too, several at once, to measure a browser setup. Run it in each of four cases, on the previous release and on the new one, on battery:
 
-| Case | Previous: CPU, wake-ups/s | New: CPU, wake-ups/s |
+| Case | Previous: CPU, context switches/s | New: CPU, context switches/s |
 | --- | --- | --- |
 | Idle in the tray | | |
 | Tab open, untouched for 1 minute | | |

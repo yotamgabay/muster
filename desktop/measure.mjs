@@ -5,8 +5,8 @@
  * between their users); Windows uses private memory. Processes that cannot be read are skipped.
  *
  * Power: node desktop/measure.mjs <pid...> --power [seconds=60]
- * Samples the CPU time and the wake-ups of the process trees (several pids are allowed, so a browser can be added)
- * before and after the given seconds, and prints "CPU x.x % of one core, y wake-ups/s".
+ * Samples the CPU time and the context switches of the process trees (several pids are allowed, so a browser can be added)
+ * before and after the given seconds, and prints "CPU x.x % of one core, y context switches/s".
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -45,7 +45,7 @@ export function treeTotal(rows, rootPid) {
 }
 
 /**
- * CPU seconds and voluntary context switches (wake-ups) used between two samples, summed over the pids in both.
+ * CPU seconds and context switches used between two samples, summed over the pids in both.
  * A pid missing from either sample is skipped. Rows are { pid, cpuSeconds, switches }.
  */
 export function powerBetween(before, after, seconds) {
@@ -58,7 +58,14 @@ export function powerBetween(before, after, seconds) {
     cpuSeconds += row.cpuSeconds - was.cpuSeconds;
     switches += row.switches - was.switches;
   }
-  return { cpuPercent: (cpuSeconds / seconds) * 100, wakeUpsPerSecond: switches / seconds };
+  return { cpuPercent: (cpuSeconds / seconds) * 100, switchesPerSecond: switches / seconds };
+}
+
+/** All context switches (voluntary and involuntary) listed in a /proc/<pid>/task/<tid>/status text. */
+export function linuxSwitches(statusText) {
+  let total = 0;
+  for (const match of statusText.matchAll(/^(?:non)?voluntary_ctxt_switches:\s+(\d+)/gm)) total += Number(match[1]);
+  return total;
 }
 
 function linuxRows() {
@@ -87,7 +94,7 @@ function windowsRows() {
   }));
 }
 
-/** Every process with its parent, CPU seconds and voluntary context switches summed over its threads. */
+/** Every process with its parent, CPU seconds and context switches summed over its threads. */
 function linuxPowerRows() {
   const rows = [];
   for (const entry of readdirSync("/proc")) {
@@ -102,7 +109,7 @@ function linuxPowerRows() {
       let switches = 0;
       for (const task of readdirSync(`/proc/${entry}/task`)) {
         const status = readFileSync(`/proc/${entry}/task/${task}/status`, "utf8");
-        switches += Number(/^voluntary_ctxt_switches:\s+(\d+)/m.exec(status)?.[1] ?? 0);
+        switches += linuxSwitches(status);
       }
       rows.push({ pid: Number(entry), ppid, cpuSeconds, switches });
     } catch {
@@ -165,8 +172,8 @@ async function power(args, flag) {
   await new Promise((done) => setTimeout(done, seconds * 1000));
   const elapsed = (performance.now() - started) / 1000;
   const after = powerSample(pids);
-  const { cpuPercent, wakeUpsPerSecond } = powerBetween(before, after, elapsed);
-  console.log(`CPU ${cpuPercent.toFixed(1)} % of one core, ${wakeUpsPerSecond.toFixed(1)} wake-ups/s`);
+  const { cpuPercent, switchesPerSecond } = powerBetween(before, after, elapsed);
+  console.log(`CPU ${cpuPercent.toFixed(1)} % of one core, ${switchesPerSecond.toFixed(1)} context switches/s`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();

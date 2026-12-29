@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { powerBetween, treeTotal } from "../desktop/measure.mjs";
+import { linuxSwitches, powerBetween, treeTotal } from "../desktop/measure.mjs";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -32,7 +32,12 @@ describe("desktop measure", () => {
 });
 
 describe("desktop power", () => {
-  it("gives the CPU % of one core and the wake-ups a second", () => {
+  it("counts voluntary and involuntary context switches on Linux", () => {
+    expect(linuxSwitches("voluntary_ctxt_switches:\t10\nnonvoluntary_ctxt_switches:\t3\n")).toBe(13);
+    expect(linuxSwitches("Name:\tbash\nvoluntary_ctxt_switches:\t0\n")).toBe(0);
+  });
+
+  it("gives the CPU % of one core and the context switches a second", () => {
     const before = [
       { pid: 1, cpuSeconds: 10, switches: 100 },
       { pid: 2, cpuSeconds: 5, switches: 50 },
@@ -41,9 +46,9 @@ describe("desktop power", () => {
       { pid: 1, cpuSeconds: 11, switches: 160 },
       { pid: 2, cpuSeconds: 5.5, switches: 70 },
     ];
-    const { cpuPercent, wakeUpsPerSecond } = powerBetween(before, after, 60);
+    const { cpuPercent, switchesPerSecond } = powerBetween(before, after, 60);
     expect(cpuPercent).toBeCloseTo(1.5 * (100 / 60), 6);
-    expect(wakeUpsPerSecond).toBeCloseTo(80 / 60, 6);
+    expect(switchesPerSecond).toBeCloseTo(80 / 60, 6);
   });
 
   it("skips a process that is missing from either sample", () => {
@@ -55,9 +60,9 @@ describe("desktop power", () => {
       { pid: 1, cpuSeconds: 2, switches: 20 },
       { pid: 3, cpuSeconds: 100, switches: 1000 },
     ];
-    const { cpuPercent, wakeUpsPerSecond } = powerBetween(before, after, 10);
+    const { cpuPercent, switchesPerSecond } = powerBetween(before, after, 10);
     expect(cpuPercent).toBeCloseTo(20, 6);
-    expect(wakeUpsPerSecond).toBeCloseTo(2, 6);
+    expect(switchesPerSecond).toBeCloseTo(2, 6);
   });
 });
 
