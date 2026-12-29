@@ -4,6 +4,7 @@ import { type MouseEvent, memo, useCallback, useEffect, useRef, useState } from 
 import { useTeam } from "@/components/shell-context";
 import { Button, Panel } from "@/components/ui";
 import { voiceColors } from "@/lib/palette";
+import { LABELS } from "../document";
 import { dirOf, shown, stamp } from "../shared";
 import { around, type Lane, type Lanes, type Marker } from "./lanes";
 
@@ -27,12 +28,14 @@ const Track = memo(function Track({
   seek,
   now,
   color,
+  word,
 }: {
   lane: Lane;
   end: number;
   seek: (t: number) => void;
   now: () => number;
   color: string;
+  word: string;
 }) {
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     const block = (e.target as Element).closest<HTMLElement>("[data-from]");
@@ -50,7 +53,7 @@ const Track = memo(function Track({
     <button
       type="button"
       onClick={click}
-      aria-label={`Seek in ${lane.name}'s lane${lane.unchecked ? ", not checked" : ""}`}
+      aria-label={`Seek in ${lane.name}'s lane${lane.unchecked ? `, ${word}` : ""}`}
       className="relative block h-7 w-full cursor-pointer rounded-sm bg-sunk"
     >
       {lane.blocks.map((b) => (
@@ -144,6 +147,8 @@ export function Replay({
   const ratio = Math.min(1, time / span);
   const { current, from, to } = around(lines, time);
   const transcriptDir = dirOf(lines.map((l) => l.text).join(" "));
+  // "not checked" in the meeting's language, the same as the document's.
+  const word = LABELS[dir === "rtl" ? "he" : "en"].unchecked;
 
   return (
     <div className="grid gap-4">
@@ -197,14 +202,14 @@ export function Replay({
                   <bdi className="min-w-0 [overflow-wrap:anywhere] sm:truncate" title={lane.name}>
                     {lane.name}
                   </bdi>
-                  {lane.unchecked && <span className="shrink-0 text-dim">not checked</span>}
+                  {lane.unchecked && <span className="shrink-0 text-dim">{word}</span>}
                   <span className="shrink-0 tabular-nums text-dim" title="Estimated share of talk">
                     {lane.share}%
                   </span>
                   <span className="sr-only">estimated share of talk</span>
                 </p>
                 <div className="min-w-0 flex-1">
-                  <Track lane={lane} end={span} seek={seek} now={now} color={colors[i] ?? ""} />
+                  <Track lane={lane} end={span} seek={seek} now={now} color={colors[i] ?? ""} word={word} />
                 </div>
               </div>
             ))}
@@ -253,7 +258,7 @@ export function Replay({
                   <span className="font-medium">
                     <bdi>{l.who}</bdi>
                   </span>
-                  {l.unchecked && <span className="text-dim">not checked</span>}
+                  {l.unchecked && <span className="text-dim">{word}</span>}
                 </p>
                 <p className="[overflow-wrap:anywhere]">
                   <bdi dir={dirOf(l.text)}>{shown(l.text)}</bdi>
