@@ -29,9 +29,11 @@ import {
   doingNow,
   lastChecks,
   newestMention,
+  type PullItem,
   sprintPace,
   stageDays,
   standing,
+  type TaskItem,
   type TodayItem,
   todayItems,
 } from "@/lib/today";
@@ -106,6 +108,12 @@ function copyText(s: Snapshot, clock: Date, lang: Lang): string {
   return todayText(now, count, sprint, work, groups);
 }
 
+/** Task rows: blocked or slow. */
+const isTask = (item: TodayItem): item is TaskItem => item.kind === "blocked" || item.kind === "slow";
+/** Pull request rows: review, failing or ready. */
+const isPull = (item: TodayItem): item is PullItem =>
+  item.kind === "review" || item.kind === "failing" || item.kind === "ready";
+
 export default async function TodayPage({ searchParams }: { searchParams?: Promise<{ item?: string }> }) {
   const lang = parseLang((await cookies()).get(LANG_COOKIE)?.value);
   const strings = lang === "he" ? he : en;
@@ -131,7 +139,7 @@ export default async function TodayPage({ searchParams }: { searchParams?: Promi
   const activity = listPullActivity();
   const meetings = libraryRows();
   const items = todayItems(s, activity, meetings, listPoints, s.settings.todaySnooze, clock);
-  const openable = items.filter((x) => x.kind !== "meeting");
+  const openable: TodayItem[] = items.filter((x) => x.kind !== "meeting");
   const selected = openable.find((x) => x.id === picked) ?? openable[0];
   const fresh = freshness(connectedSources(), lastSyncs(), lastGoodSyncs(), clock, t.fresh);
   const pace = s.issues.length > 0 ? sprintPace(s, clock) : null;
@@ -153,15 +161,15 @@ export default async function TodayPage({ searchParams }: { searchParams?: Promi
   };
 
   const row = (item: TodayItem): ListRow => {
-    if (item.kind === "meeting") {
-      const me = s.settings.me?.name || t.you;
-      return { item, title: t.toCheck(item.count), sub: item.title, tone: "mut", who: me };
-    }
-    if (item.kind === "blocked" || item.kind === "slow") {
+    if (isTask(item)) {
       const time = t.duration(item.days);
       const who = item.memberId === null ? null : (names.get(item.memberId) ?? null);
       const sub = item.kind === "blocked" ? t.stuck(time) : t.slow(time);
       return { item, title: item.issue.summary, sub, tone: "warn", who };
+    }
+    if (!isPull(item)) {
+      const me = s.settings.me?.name || t.you;
+      return { item, title: t.toCheck(item.count), sub: item.title, tone: "mut", who: me };
     }
     const sub =
       item.kind === "ready"
@@ -187,7 +195,7 @@ export default async function TodayPage({ searchParams }: { searchParams?: Promi
   const detail = () => {
     if (!selected) return null;
     const links = ticketLinks(s.issues);
-    if (selected.kind === "blocked" || selected.kind === "slow") {
+    if (isTask(selected)) {
       const who = (selected.memberId === null ? null : names.get(selected.memberId)) ?? t.noOwner;
       return (
         <TaskDetail
@@ -200,7 +208,7 @@ export default async function TodayPage({ searchParams }: { searchParams?: Promi
         />
       );
     }
-    if (selected.kind === "meeting") return null;
+    if (!isPull(selected)) return null;
     const { tone, sub } = row(selected);
     const a = byPull.get(selected.pull.id);
     return (
