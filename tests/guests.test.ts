@@ -274,7 +274,7 @@ describe("guests", () => {
 
   it("sends the guest's id when a guest is picked in the voice list", () => {
     const source = readFileSync(new URL("../src/app/meetings/[id]/voices.tsx", import.meta.url), "utf8");
-    expect(source).toContain("save(null, guest.name, guest.id)");
+    expect(source).toContain("save(null, guest.name, guest.id, undo)");
   });
 
   it("refuses an unknown guest id", () => {

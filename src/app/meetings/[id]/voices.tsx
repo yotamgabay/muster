@@ -42,23 +42,27 @@ export function VoiceName({
   }
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
-  const run = (act: () => Promise<Result>) =>
+  // `undo` puts the select back when the server refuses the save, so it shows what is really saved.
+  const run = (act: () => Promise<Result>, undo?: () => void) =>
     start(async () => {
       try {
         const r = await act();
+        if (!r.ok) undo?.();
         setError(r.message);
       } catch {
+        undo?.();
         setError("Not saved. Is Troop still running?");
       }
     });
-  const save = (memberId: number | null, name: string, guestId?: number) =>
-    run(() => setVoice(voice.id, memberId, name, from, guestId ?? null));
+  const save = (memberId: number | null, name: string, guestId?: number, undo?: () => void) =>
+    run(() => setVoice(voice.id, memberId, name, from, guestId ?? null), undo);
   const pick = (value: string) => {
     setChoice(value);
     if (value === OTHER) return;
+    const undo = () => setChoice(saved);
     const guest = guests.find((g) => `g${g.id}` === value);
-    if (guest) save(null, guest.name, guest.id);
-    else save(value ? Number(value) : null, "");
+    if (guest) save(null, guest.name, guest.id, undo);
+    else save(value ? Number(value) : null, "", undefined, undo);
   };
   return (
     <div className="grid content-start gap-2">
