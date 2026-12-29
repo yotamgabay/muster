@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useStrings } from "@/components/strings";
 import { Chip, Field, inputClass } from "@/components/ui";
 import { fill } from "@/lib/tasks";
 import type { TaskLang } from "@/lib/types";
@@ -48,12 +49,13 @@ export function TaskSettings({
   const [b, setBody] = useState(body);
   const [l, setLang] = useState(lang);
   const [instructions, setHow] = useState(how);
+  const words = useStrings().settings.tasks;
   const values = EXAMPLE[l === "he" ? "he" : "en"];
   const preview = { title: fill(t, values), body: fill(b, values) };
   return (
     <SaveForm action={action}>
       <div className="grid gap-4">
-        <Field label="Instructions" htmlFor="task-how">
+        <Field label={words.how} htmlFor="task-how">
           <textarea
             id="task-how"
             name="how"
@@ -67,10 +69,12 @@ export function TaskSettings({
         </Field>
         <div className="flex flex-wrap gap-2">
           {PLACEHOLDERS.map((p) => (
-            <Chip key={p}>{p}</Chip>
+            <Chip key={p}>
+              <bdi dir="ltr">{p}</bdi>
+            </Chip>
           ))}
         </div>
-        <Field label="Title" htmlFor="task-title">
+        <Field label={words.taskTitle} htmlFor="task-title">
           <input
             id="task-title"
             name="title"
@@ -81,7 +85,7 @@ export function TaskSettings({
             className={inputClass}
           />
         </Field>
-        <Field label="Description" htmlFor="task-body">
+        <Field label={words.body} htmlFor="task-body">
           <textarea
             id="task-body"
             name="body"
@@ -94,18 +98,18 @@ export function TaskSettings({
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Default project" htmlFor="task-project">
+          <Field label={words.project} htmlFor="task-project">
             <select id="task-project" name="project" defaultValue={project} className={inputClass}>
-              <option value="">First project</option>
+              <option value="">{words.firstProject}</option>
               {projects.map((p) => (
                 <option key={p}>{p}</option>
               ))}
             </select>
           </Field>
-          <Field label="Issue type" htmlFor="task-type">
-            <input id="task-type" name="type" maxLength={80} defaultValue={type} className={inputClass} />
+          <Field label={words.type} htmlFor="task-type">
+            <input id="task-type" name="type" dir="auto" maxLength={80} defaultValue={type} className={inputClass} />
           </Field>
-          <Field label="Language" htmlFor="task-lang">
+          <Field label={words.lang} htmlFor="task-lang">
             <select
               id="task-lang"
               name="lang"
@@ -113,13 +117,13 @@ export function TaskSettings({
               onChange={(e) => setLang(e.target.value as TaskLang)}
               className={inputClass}
             >
-              <option value="meeting">As the meeting</option>
-              <option value="he">Hebrew</option>
-              <option value="en">English</option>
+              <option value="meeting">{words.asMeeting}</option>
+              <option value="he">{words.he}</option>
+              <option value="en">{words.en}</option>
             </select>
           </Field>
         </div>
-        <figure aria-label="Preview" className="min-w-0 rounded-lg bg-sunk p-3 break-words">
+        <figure aria-label={words.preview} className="min-w-0 rounded-lg bg-sunk p-3 break-words">
           <p dir={dirOf(preview.title)} className="font-medium">
             <bdi>{shown(preview.title)}</bdi>
           </p>

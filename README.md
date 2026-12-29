@@ -109,7 +109,7 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 
 **Choose a file** takes a recording from your phone, or a finished transcript as JSON, SRT, VTT or TXT.
 
-**Brain**: under **Settings > Connections > Brain**, name a private GitHub repository of your own. After a LiteLLM summary (not for a 1:1), the model proposes short notes on what was decided and learned, each with its quoted line. They wait under **Knowledge > Proposed**, and only a note you **Approve** is written to the repository, as a Markdown file. Pay, sick days, leave, performance, keys and passwords are refused. With a pasted token, it needs **Contents: read and write** on that repository.
+**Brain**: under **Settings > Knowledge**, name a private GitHub repository of your own. After a LiteLLM summary (not for a 1:1), the model proposes short notes on what was decided and learned, each with its quoted line. They wait under **Knowledge > Proposed**, and only a note you **Approve** is written to the repository, as a Markdown file. Pay, sick days, leave, performance, keys and passwords are refused. With a pasted token, it needs **Contents: read and write** on that repository.
 
 **Team words**: click a word the summary or a point gets wrong and type the right one. It is fixed in that meeting, and later meetings use the same spelling. The list is under **Settings > Meetings**.
 

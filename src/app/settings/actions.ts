@@ -167,6 +167,19 @@ export async function disconnectGoogle(): Promise<Result> {
   return done("Google Calendar disconnected.");
 }
 
+/** Forgets the sign-in of a synced connection. Its site, repositories and synced data stay. */
+export async function disconnect(source: unknown): Promise<Result> {
+  if (getMode() === "demo") return fail(DEMO);
+  if (source !== "jira" && source !== "github") return fail("Unknown connection.");
+  if (source === "jira") setSecret("jiraToken", null);
+  else {
+    setSecret("githubToken", null);
+    // The CLI needs no token, so GitHub would stay connected through it.
+    saveSettings({ githubAuth: "token" });
+  }
+  return done("Disconnected.");
+}
+
 export async function removeToken(source: unknown): Promise<Result> {
   if (getMode() === "demo") return fail(DEMO);
   if (source !== "jira" && source !== "github") return fail("Unknown connection.");

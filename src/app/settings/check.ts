@@ -41,7 +41,7 @@ async function fetchLatest(): Promise<{ latest: number | null; error?: string }>
     const latest = await latestBuild(SOURCE, []);
     return latest === null ? { latest, error: UPDATE_CHECK_FAILED } : { latest };
   } catch (e) {
-    return { latest: null, error: `Could not check for updates. ${explain(e, "check").reason}` };
+    return { latest: null, error: explain(e, "check").reason };
   }
 }
 

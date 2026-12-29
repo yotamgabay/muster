@@ -7,6 +7,7 @@ import { LlmForm } from "@/app/settings/llm-form";
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
+
 vi.mock("@/app/settings/actions", () => ({ saveLlm: vi.fn() }));
 
 describe("LlmForm model name field", () => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConnectionCard } from "@/app/settings/card";
 import { OpenOnHash } from "@/app/settings/open-hash";
+import { SettingsScreen } from "@/app/settings/screen";
 import { Dialog } from "@/components/dialog";
 
 // There is no DOM here, so the components are called by hand. Their state lives in slots, and an effect runs again
@@ -58,7 +59,16 @@ function render<T>(component: () => T): T {
 
 type Rendered = { props: { children: ({ type: unknown; props: { open: boolean; onClose: () => void } } | null)[] } };
 
-/** The props of the dialog a card renders. Found by its type, since the icon and name come before it in the row. */
+const llmCard = () =>
+  ConnectionCard({
+    id: "llm",
+    name: "Language model",
+    summary: "",
+    connected: false,
+    labels: { connect: "Connect", disconnect: "Disconnect", manage: "Manage" },
+  });
+
+/** The props of the dialog a card renders. Found by its type, since the name and buttons come before it. */
 function dialogOf(element: unknown) {
   const dialog = (element as Rendered).props.children.find((child) => child?.type === Dialog);
   if (!dialog) throw new Error("no dialog rendered");
@@ -102,7 +112,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it("opens the LiteLLM form when its hash arrives after Settings is open, and the next press works too", () => {
-  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", icon: null, connected: false });
+  const card = llmCard;
   expect(dialogOf(render(card)).open).toBe(false);
 
   // Ask Shlomi's button pushes /settings#llm while this page is already showing.
@@ -122,8 +132,38 @@ it("opens the LiteLLM form when its hash arrives after Settings is open, and the
   expect(dialogOf(render(card)).open).toBe(true);
 });
 
+/** The ids of the panes the screen shows, found in the tree it returns. */
+function shown(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(shown);
+  if (typeof node !== "object" || node === null || !("props" in node)) return [];
+  const props = (node as { props: { "data-item"?: string; hidden?: boolean; children?: unknown } }).props;
+  const id = props["data-item"];
+  return id ? (props.hidden ? [] : [id]) : shown(props.children);
+}
+
+it("opens the item a hash names, and keeps it open when the hash is dropped", () => {
+  const items = ["jira", "llm", "google", "brain", "workflow"].map((id) => ({ id, title: id, content: null }));
+  const screen = () => SettingsScreen({ title: "Settings", items });
+  for (const [hash, id] of [
+    ["#llm", "llm"],
+    ["#google", "google"],
+    ["#brain", "brain"],
+    ["#historyDays", "workflow"],
+  ] as const) {
+    hooks.slots = [];
+    hooks.deps = [];
+    hooks.params = new URLSearchParams();
+    page.hash = hash;
+    expect(shown(render(screen))).toEqual([id]);
+    // Closing the form drops the hash, which Next reports as a URL change.
+    page.hash = "";
+    hooks.params = new URLSearchParams();
+    expect(shown(render(screen))).toEqual([id]);
+  }
+});
+
 it("leaves the URL alone when a form closes that the hash did not name", () => {
-  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", icon: null, connected: false });
+  const card = llmCard;
   render(card);
   page.hash = "#llm";
   hooks.params = new URLSearchParams("tab=workflow");

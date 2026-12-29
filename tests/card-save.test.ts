@@ -44,6 +44,11 @@ const mocks = vi.hoisted(() => ({
   removeToken: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
+// Called by hand, there is no context to read the words from.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 vi.mock("@/app/settings/actions", () => ({
   saveGithubConnection: mocks.saveGithubConnection,
   saveJiraConnection: mocks.saveJiraConnection,

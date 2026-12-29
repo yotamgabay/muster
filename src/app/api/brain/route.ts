@@ -15,7 +15,7 @@ async function save(mode: Mode, typed: unknown, confirmed: boolean): Promise<Ans
   const { githubHost: host, githubAuth: auth } = getSettings(mode);
   const repo = typeof typed === "string" ? normalizeRepo(typed, host) : null;
   if (!repo) return fail("Enter the repository as owner/repo.");
-  if (auth === "token" && !hasSecret("githubToken", mode)) return fail("Save a GitHub token on the GitHub card first.");
+  if (auth === "token" && !hasSecret("githubToken", mode)) return fail("Save a GitHub token under GitHub first.");
   const seen = await visibility(mode, repo);
   if (seen === "public") return fail("This repository is public. Choose a private one.");
   if (seen === "internal" && !confirmed)

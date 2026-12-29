@@ -122,53 +122,38 @@ describe("Dialog", () => {
 });
 
 describe("ConnectionCard", () => {
-  const render = (props: { connected: boolean; last?: { ok: boolean; at: string; message: string } | null }) =>
+  const labels = { connect: "Connect", disconnect: "Disconnect", manage: "Manage" };
+  const render = (connected: boolean) =>
     renderToStaticMarkup(
-      createElement(ConnectionCard, { name: "Jira", icon: null, ...props }, createElement("p", null, "FORM-INSIDE")),
+      createElement(
+        ConnectionCard,
+        {
+          name: "Jira",
+          who: "Project TRP",
+          summary: "SUMMARY",
+          connected,
+          labels,
+          disconnect: createElement("button", { type: "button" }, "OFF-HERE"),
+        },
+        createElement("p", null, "FORM-INSIDE"),
+      ),
     );
 
-  it("shows Not connected and a set-up button, named by its aria-label", () => {
-    const html = render({ connected: false });
-    expect(html).toContain("Not connected");
-    expect(html).toMatch(/<button[^>]*aria-label="Set up Jira"[^>]*>Set up<\/button>/);
-    expect(html).not.toContain("Last sync");
+  it("offers one primary Connect when not connected, with the form kept in the closed dialog", () => {
+    const html = render(false);
+    expect(html).toMatch(/<h1[^>]*>Jira<\/h1>/);
+    expect(html).toContain("Project TRP");
+    expect(html).toContain("SUMMARY");
+    expect(html).toMatch(/<button[^>]*>Connect<\/button>/);
+    expect(html).not.toContain("OFF-HERE");
     // The form stays mounted inside the closed dialog, so a sync still running survives closing it.
     expect(html).toMatch(/<dialog[^>]*>[\s\S]*FORM-INSIDE[\s\S]*<\/dialog>/);
   });
 
-  it("shows Connected and Not synced yet before any sync", () => {
-    const html = render({ connected: true, last: null });
-    expect(html).toContain("Connected");
-    expect(html).not.toContain("Not connected");
-    expect(html).toContain("Not synced yet.");
-    expect(html).toMatch(/<button[^>]*aria-label="Manage Jira"[^>]*>Manage<\/button>/);
-  });
-
-  it("shows the last sync time", () => {
-    const html = render({ connected: true, last: { ok: true, at: "5 Jan, 10:00", message: "42 issues" } });
-    expect(html).toContain("Last sync 5 Jan, 10:00");
-    expect(html).not.toContain("failed.");
-  });
-
-  it("shows a failed sync in words", () => {
-    const html = render({ connected: true, last: { ok: false, at: "5 Jan, 10:00", message: "Bad token" } });
-    expect(html).toContain("failed.");
-    expect(html).toContain("text-accent");
-  });
-
-  it("leaves out the sync line for a connection that does not sync", () => {
-    const html = renderToStaticMarkup(
-      createElement(ConnectionCard, { name: "LiteLLM", icon: null, connected: true }, createElement("p", null, "x")),
-    );
-    expect(html).not.toContain("Last sync");
-    expect(html).not.toContain("Not synced yet.");
-  });
-
-  it("is one row of the list, its button at the end and the row free to wrap on a phone", () => {
-    const html = renderToStaticMarkup(createElement(ConnectionCard, { name: "LiteLLM", icon: null, connected: false }));
-    expect(html).toMatch(/^<li[^>]*class="[^"]*\bflex\b[^"]*\bflex-wrap\b[^"]*"/);
-    expect(html).not.toContain("<section");
-    expect(html).toMatch(/<button[^>]*class="[^"]*\bms-auto\b[^"]*"[^>]*>Set up<\/button>/);
+  it("offers Disconnect and then Manage when connected", () => {
+    const html = render(true);
+    expect(html).not.toContain(">Connect</button>");
+    expect(html).toMatch(/OFF-HERE<\/button><button[^>]*>Manage<\/button>/);
   });
 });
 
@@ -374,15 +359,17 @@ describe("Initials", () => {
 });
 
 describe("settings and shell source", () => {
-  it("splits Settings into the four tabs and keeps every form and panel", () => {
+  it("lists the Settings items and keeps every form and panel", () => {
     const src = read("../src/app/settings/page.tsx");
-    for (const id of ["connections", "meetings", "workflow", "data"]) {
+    for (const id of ["meetings", "workflow", "data"]) {
       expect(src).toContain(`id: "${id}"`);
     }
+    expect(src).not.toContain("<Tabs");
     for (const name of [
       "JiraForm",
       "GithubForm",
-      "LanguageModel",
+      "BrainForm",
+      "GoogleForm",
       "WordsPanel",
       "DataPanel",
       "StagesForm",
@@ -484,9 +471,9 @@ describe("settings and shell source", () => {
     const src = read("../src/app/settings/page.tsx");
     expect(src).not.toContain('title="Data"');
     expect(src).not.toContain("kept apart");
-    expect(src).toContain('["demo", "Sample team"]');
-    expect(src).toContain('["live", "My own data"]');
+    expect(src).toContain('["demo", t.data.demo]');
+    expect(src).toContain('["live", t.data.live]');
     expect(src).toContain("aria-pressed={mode === m}");
-    expect(src).toContain('<legend className="sr-only">Data shown</legend>');
+    expect(src).toContain('<legend className="sr-only">{t.data.legend}</legend>');
   });
 });

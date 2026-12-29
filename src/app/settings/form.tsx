@@ -2,10 +2,10 @@
 import { useRouter } from "next/navigation";
 import { type ComponentProps, type FormEvent, type ReactNode, useRef, useState, useTransition } from "react";
 import { Explain } from "@/components/explain";
+import { useStrings } from "@/components/strings";
 import { Button } from "@/components/ui";
 import type { Result } from "./actions";
-
-const FAILED = "Something went wrong. Reload the page and try again.";
+import { said } from "./said";
 
 /**
  * Runs one server action at a time. Forms use onSubmit so typed values survive a rejected save.
@@ -14,6 +14,7 @@ const FAILED = "Something went wrong. Reload the page and try again.";
  */
 export function useAction() {
   const router = useRouter();
+  const failed = useStrings().settings.failedAction;
   const [pending, start] = useTransition();
   const [waiting, setWaiting] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -30,7 +31,7 @@ export function useAction() {
       try {
         r = await action();
       } catch {
-        r = { ok: false, message: FAILED };
+        r = { ok: false, message: failed };
       }
       if (mine === latest.current) setResult(r);
       after?.(r);
@@ -45,7 +46,7 @@ export function useAction() {
     try {
       r = await action();
     } catch {
-      r = { ok: false, message: FAILED };
+      r = { ok: false, message: failed };
     }
     if (mine === latest.current) {
       setResult(r);
@@ -83,12 +84,14 @@ export async function requestCheck(what: "github" | "llm" | "llm-model", fields 
 }
 
 export function Status({ result }: { result: Result | null }) {
+  const t = useStrings().settings;
   return (
     <div
       role="status"
+      dir="auto"
       className={`text-sm break-words ${result ? "mt-3" : ""} ${result && !result.ok ? "font-medium text-accent" : "text-dim"}`}
     >
-      {result && <Explain text={result.message} />}
+      {result && <Explain text={said(result.message, t)} />}
     </div>
   );
 }
@@ -100,7 +103,7 @@ export function Status({ result }: { result: Result | null }) {
 export function SaveForm({
   action,
   children,
-  label = "Save",
+  label,
   className = "",
   reset = false,
   check = false,
@@ -116,6 +119,7 @@ export function SaveForm({
   inline?: boolean;
 }) {
   const { result, run, runSync, busy } = useAction();
+  const t = useStrings().settings;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -139,7 +143,7 @@ export function SaveForm({
     };
     void saveAndCheck();
   };
-  const status = <Status result={busy("check") ? { ok: true, message: "Saved. Checking the server…" } : result} />;
+  const status = <Status result={busy("check") ? { ok: true, message: t.checkingServer } : result} />;
   return (
     <form
       onSubmit={submit}
@@ -148,7 +152,7 @@ export function SaveForm({
     >
       {children}
       <Button type="submit" kind="primary" disabled={busy("save")} className={inline ? undefined : "mt-4"}>
-        {busy("save") ? "Saving…" : label}
+        {busy("save") ? t.saving : (label ?? t.save)}
       </Button>
       {inline ? <div className="col-span-full">{status}</div> : status}
     </form>
@@ -162,6 +166,7 @@ export function ActionButton({
   ...p
 }: ComponentProps<typeof Button> & { action: () => Promise<Result>; pendingLabel: string }) {
   const { pending, result, run } = useAction();
+  const t = useStrings().settings;
   return (
     <>
       <Button {...p} disabled={pending} onClick={() => run("go", action)}>
@@ -169,7 +174,7 @@ export function ActionButton({
       </Button>
       {result && !result.ok && (
         <span role="alert" className="text-sm font-medium text-accent">
-          {result.message}
+          {said(result.message, t)}
         </span>
       )}
     </>
