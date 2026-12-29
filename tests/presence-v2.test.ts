@@ -26,7 +26,6 @@ let dates: typeof import("@/lib/dates");
 let cells: typeof import("@/app/presence/cells");
 let ana: number;
 let ben: number;
-let cara: number;
 
 /** Wednesday 7 January 2026, mid-morning: a working day. */
 const NOW = new Date(2026, 0, 7, 10);
@@ -64,7 +63,7 @@ beforeAll(async () => {
     });
   ana = member("Ana");
   ben = member("Ben");
-  cara = member("Cara");
+  member("Cara");
 });
 beforeEach(() => {
   env.lang = "en";

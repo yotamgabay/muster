@@ -12,6 +12,7 @@ import { RangeForm } from "@/app/presence/range-form";
 import { Totals } from "@/app/presence/totals";
 import { ConnectionCard } from "@/app/settings/card";
 import { Dialog } from "@/components/dialog";
+import { en } from "@/strings/en";
 
 const env = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({
@@ -35,6 +36,8 @@ vi.mock("@/app/meetings/recorder", () => ({
 vi.mock("@/app/presence/actions", () => ({ bookRange: vi.fn(), markOfficeToday: vi.fn(), paint: vi.fn() }));
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+/** The page's English words, as the page passes them in. */
+const i18n = { words: en.presencePage, presence: en.presence, notMarked: en.notMarked, locale: "en-GB" };
 const count = (html: string, s: string) => html.split(s).length - 1;
 
 function meeting(over: Partial<Row> & Pick<Row, "id">): Row {
@@ -256,6 +259,7 @@ describe("Board", () => {
         entries: [],
         year: [],
         today: "2026-12-10",
+        ...i18n,
       }),
     );
     expect(count(out, "<header")).toBe(1);
@@ -277,6 +281,7 @@ describe("Board", () => {
         entries: [],
         year: [],
         today: "2026-12-10",
+        ...i18n,
       }),
     );
     expect(out).not.toContain("Shaded columns");
@@ -300,6 +305,7 @@ describe("Board", () => {
         entries: [],
         year: [],
         today: "2026-12-10",
+        ...i18n,
       }),
     );
     expect(out).not.toContain("Pick a brush");
@@ -315,7 +321,9 @@ describe("Board", () => {
 
 describe("RangeForm and Totals", () => {
   it("has the person, status, dates and the booking button", () => {
-    const out = renderToStaticMarkup(createElement(RangeForm, { members, today: "2026-12-10", onBook: () => {} }));
+    const out = renderToStaticMarkup(
+      createElement(RangeForm, { members, today: "2026-12-10", onBook: () => {}, ...i18n }),
+    );
     for (const label of ["Person", "Status", "From", "To", "Book days"]) {
       expect(out).toContain(label);
     }
@@ -323,7 +331,15 @@ describe("RangeForm and Totals", () => {
 
   it("lists every member with unmarked days and the twelve-month line", () => {
     const out = renderToStaticMarkup(
-      createElement(Totals, { month: "December 2026", days, members, cells: {}, year: [], today: "2026-12-10" }),
+      createElement(Totals, {
+        month: "December 2026",
+        days,
+        members,
+        cells: {},
+        year: [],
+        today: "2026-12-10",
+        ...i18n,
+      }),
     );
     expect(out).toContain("Dana Cohen");
     expect(out).toContain("Omer Levi");
