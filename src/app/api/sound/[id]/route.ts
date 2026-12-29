@@ -45,7 +45,7 @@ export async function POST(req: Request, c: Context) {
   setQuiet(id, new URL(req.url).searchParams.get("quiet") === "1" || battery, RECORDED);
   // The answer carries the last words made out, for the recording screen.
   const words = lastWords(id, RECORDED);
-  const headers = battery ? { "x-on-battery": "1" } : {};
+  const headers: Record<string, string> = battery ? { "x-on-battery": "1" } : {};
   return words ? Response.json({ words }, { headers }) : new Response(null, { status: 204, headers });
 }
 
