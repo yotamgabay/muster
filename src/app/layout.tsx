@@ -60,7 +60,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       settings.githubSyncedDays ?? settings.historyDays,
     ),
   };
-  // Today's team for the sidebar: active people, each with today's status. The sample team shows none.
+  // Today's team for the sidebar: active people, each with today's status. Demo mode lists nobody.
   const now = today();
   const mode = getMode();
   const status = new Map(listPresence(now, now).map((p) => [p.memberId, p.status]));
