@@ -56,12 +56,12 @@ function render<T>(component: () => T): T {
   }
 }
 
-type Rendered = { props: { children: { type: unknown; props: { open: boolean; onClose: () => void } }[] } };
+type Rendered = { props: { children: ({ type: unknown; props: { open: boolean; onClose: () => void } } | null)[] } };
 
 /** The props of the dialog a card renders. Found by its type, since the icon and name come before it in the row. */
 function dialogOf(element: unknown) {
-  const dialog = (element as Rendered).props.children.find((child) => child.type === Dialog);
-  if (dialog === undefined) throw new Error("no dialog rendered");
+  const dialog = (element as Rendered).props.children.find((child) => child?.type === Dialog);
+  if (!dialog) throw new Error("no dialog rendered");
   return dialog.props;
 }
 
