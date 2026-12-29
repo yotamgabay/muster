@@ -236,9 +236,7 @@ describe("FollowUp", () => {
 
 describe("NewMeetingButton", () => {
   it("shows the button and the Record form while live", () => {
-    const out = renderToStaticMarkup(
-      createElement(NewMeetingButton, { live: true, today: "2026-12-10", members }),
-    );
+    const out = renderToStaticMarkup(createElement(NewMeetingButton, { live: true, today: "2026-12-10", members }));
     expect(out).toContain("New meeting");
     expect(out).toContain("Record");
     expect(out).toContain("Choose a file");
@@ -246,9 +244,7 @@ describe("NewMeetingButton", () => {
   });
 
   it("asks for your own data instead of the form while on sample data", () => {
-    const out = renderToStaticMarkup(
-      createElement(NewMeetingButton, { live: false, today: "2026-12-10", members }),
-    );
+    const out = renderToStaticMarkup(createElement(NewMeetingButton, { live: false, today: "2026-12-10", members }));
     expect(out).toContain("New meeting");
     expect(out).toContain("Switch to your own data");
     expect(out).not.toContain("Choose a file");
