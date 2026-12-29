@@ -10,6 +10,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { flushSync } from "react-dom";
 import { useTeam } from "@/components/shell-context";
 import { useStrings } from "@/components/strings";
 import { inputClass } from "@/components/ui";
@@ -38,6 +39,11 @@ export interface Line {
 const rows = () => document.querySelectorAll<HTMLElement>("#transcript > li[data-voice]");
 /** Tells the timeline who the transcript now shows, "" for everyone. */
 const tell = (who: string) => window.dispatchEvent(new CustomEvent("troop:picked", { detail: who }));
+/** Moves the transcript list, never the page, so line n sits near the list's top. */
+function scrollList(list: HTMLOListElement | null, n: number) {
+  const line = n ? document.getElementById(`l${n}`) : null;
+  if (list && line && !line.hidden) list.scrollTop = line.offsetTop - 90;
+}
 
 /** Which lines the search and the person leave, and the topic title to write above each. */
 export function arrange(lines: Line[], topics: Topic[], words: string, who: string) {
@@ -299,8 +305,6 @@ export function Transcript({
   const [current, setCurrent] = useState(0);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
-  // Counts each moment picked, so picking the line that is already current still moves the list.
-  const [asked, setAsked] = useState(0);
   const [busy, start] = useTransition();
   const list = useRef<HTMLOListElement>(null);
   const held = useRef(0);
@@ -344,11 +348,9 @@ export function Transcript({
     if (lines) mark(picked || sought ? sought : "");
   }, [sought, picked, lines]);
 
-  // Only the list moves, never the page.
   useEffect(() => {
-    const line = current ? document.getElementById(`l${current}`) : null;
-    if (list.current && line && !line.hidden) list.current.scrollTop = line.offsetTop - 90;
-  }, [current, asked]);
+    scrollList(list.current, current);
+  }, [current]);
 
   useEffect(() => {
     const time = (e: Event) => {
@@ -398,9 +400,13 @@ export function Transcript({
     };
     const stopMoments = onMoment((m) => {
       if (!m.id || m.line === null) return;
-      reset();
-      choose(m.line);
-      setAsked((n) => n + 1);
+      const n = m.line;
+      // Drawn at once, so the list can move even when this line is already current.
+      flushSync(() => {
+        reset();
+        choose(n);
+      });
+      scrollList(list.current, n);
     });
     window.addEventListener("troop:who", asked);
     document.addEventListener("click", click);
