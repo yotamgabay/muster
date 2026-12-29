@@ -84,8 +84,7 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
         if (r.ok) {
           focusTab();
           setDone(null);
-        }
-        else setError(r.message);
+        } else setError(r.message);
       } catch {
         setError(FAILED);
       }
