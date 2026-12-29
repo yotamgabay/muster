@@ -31,7 +31,7 @@ const render = () =>
 const label = (html: string, name: string) => {
   const match = html.match(new RegExp(`<p class="([^"]*)"><bdi class="([^"]*)" title="${name}">`));
   if (!match) throw new Error(`no label for ${name}`);
-  return { para: match[1].split(" "), name: match[2].split(" ") };
+  return { para: (match[1] ?? "").split(" "), name: (match[2] ?? "").split(" ") };
 };
 
 describe("Replay lane names", () => {
