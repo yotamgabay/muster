@@ -8,3 +8,4 @@ release-out
 desktop/src-tauri/target
 desktop/src-tauri/icons
 desktop/src-tauri/gen
+desktop/src-tauri/payload

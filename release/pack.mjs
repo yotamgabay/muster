@@ -4,7 +4,7 @@
  *   node release/pack.mjs <build number>
  *
  * Writes release-out/muster-<linux|win>-x64.tar.gz and a .sha256 beside it. The archive holds the muster folder:
- * launcher, start scripts, current.json and one versions/<build> folder with the server and the transcription worker.
+ * launcher, setup, start scripts, current.json and one versions/<build> folder with the server and the transcription worker.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -74,6 +74,7 @@ try {
   copy(join(root, "release", "launcher.mjs"), join(muster, "launcher.mjs"));
   copy(join(root, "release", "start.sh"), join(muster, "start.sh"));
   copy(join(root, "release", "start.cmd"), join(muster, "start.cmd"));
+  copy(join(root, "release", "setup.mjs"), join(muster, "setup.mjs"));
   chmodSync(join(muster, "start.sh"), 0o755);
   // The same three files travel inside the version too: an update that unpacks it refreshes the install folder from them.
   for (const file of ["launcher.mjs", "start.sh", "start.cmd"])
