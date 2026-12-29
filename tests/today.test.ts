@@ -308,4 +308,3 @@ it("gives the review time with how many reviews it rests on, and nothing with no
   expect(stat!.n).toBe(2);
   expect(stat!.now).toBe(2);
 });
-

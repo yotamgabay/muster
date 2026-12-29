@@ -199,10 +199,7 @@ function LastSaid({ said, t }: { said: Said; t: Words }) {
         <p dir="auto" className="text-lg leading-[1.55] [overflow-wrap:anywhere]">
           {shown(said.text)}
         </p>
-        <Link
-          href={`/meetings/${said.meetingId}#l${said.n}`}
-          className="mt-2.5 block min-h-7 text-sm text-brand"
-        >
+        <Link href={`/meetings/${said.meetingId}#l${said.n}`} className="mt-2.5 block min-h-7 text-sm text-brand">
           <bdi>{said.speaker}</bdi>, <bdi>{said.meeting}</bdi>
           {said.at !== null && (
             <>

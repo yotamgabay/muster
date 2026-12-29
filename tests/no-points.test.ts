@@ -342,9 +342,7 @@ describe("wording without points", () => {
       unassigned: 0,
       others: 0,
     };
-    expect(sprintLine("S1", sprint, 0, "days")).toBe(
-      "S1 is running. 3 estimated days left and no working days to go.",
-    );
+    expect(sprintLine("S1", sprint, 0, "days")).toBe("S1 is running. 3 estimated days left and no working days to go.");
     expect(sprintLine("S1", sprint, 0)).toBe("S1 is running. 3 tickets left and no working days to go.");
   });
 });

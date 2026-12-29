@@ -6,7 +6,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Attention, todayText } from "@/lib/brief";
 import { doingNow, newestMention, sprintPace, stageDays, type TodayMeeting, todayItems } from "@/lib/today";
-import type { Issue, MeetingPoint, Member, PullActivity, PullRequest, Snapshot, SprintPlan, Transition } from "@/lib/types";
+import type {
+  Issue,
+  MeetingPoint,
+  Member,
+  PullActivity,
+  PullRequest,
+  Snapshot,
+  SprintPlan,
+  Transition,
+} from "@/lib/types";
 import { en } from "@/strings/en";
 import { he } from "@/strings/he";
 
@@ -423,7 +432,17 @@ describe("the Today page", () => {
 
   it("draws the sprint's fill and today's marker, 40 of 60 on day 8 of 10, as 67% and 80%", async () => {
     const { TodayList } = await import("@/app/today");
-    const pace = { name: "S", unit: "tickets" as const, total: 60, done: 40, day: 8, days: 10, behind: 8, end: day(16), ended: false };
+    const pace = {
+      name: "S",
+      unit: "tickets" as const,
+      total: 60,
+      done: 40,
+      day: 8,
+      days: 10,
+      behind: 8,
+      end: day(16),
+      ended: false,
+    };
     const html = renderToStaticMarkup(
       createElement(TodayList, {
         t: en.today,
@@ -466,8 +485,24 @@ describe("the Today page", () => {
   });
 
   it("shows a pull request in both languages: why, author and reviewer, checks, approvals, size and its link", async () => {
-    db.saveMember({ name: "עומר לוי", role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: "omer", active: true });
-    db.saveMember({ name: "רחל בן דוד", role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: "rachel", active: true });
+    db.saveMember({
+      name: "עומר לוי",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: "omer",
+      active: true,
+    });
+    db.saveMember({
+      name: "רחל בן דוד",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: "rachel",
+      active: true,
+    });
     const pr = (n: number, over: Partial<PullRequest>): PullRequest => ({
       id: `acme/web#${n}`,
       repo: "acme/web",
@@ -517,7 +552,14 @@ describe("the Today page", () => {
 
     env.lang = "he";
     const readyHe = await render("pull:acme/web#7");
-    for (const words of ["מאושר ומוכן למיזוג", "עומר לוי → רחל בן דוד", "עברו", "2 אישורים", "+40  −10", "פתיחה ב-GitHub"])
+    for (const words of [
+      "מאושר ומוכן למיזוג",
+      "עומר לוי → רחל בן דוד",
+      "עברו",
+      "2 אישורים",
+      "+40  −10",
+      "פתיחה ב-GitHub",
+    ])
       expect(readyHe).toContain(words);
     const failingHe = await render("pull:acme/web#8");
     expect(titles(failingHe)[0]).toContain("Add cache");
