@@ -146,6 +146,34 @@ it("after Add member, Delete, Cancel the delete and Cancel the form, the last fo
   expect(log[log.length - 1]).toBe("add");
 });
 
+/** The member form drawn on its own, with the given pending state. */
+function formWith(pending: boolean): ReactElement {
+  hooks.slots = [];
+  hooks.cursor = 0;
+  return MemberForm({ directory: [], groups: [], pending, error: null, onSave: vi.fn(), onCancel: vi.fn() });
+}
+
+it("while saving, Save stays focusable so focus is not dropped", () => {
+  const save = find(formWith(true), (el) => el.props.type === "submit");
+  expect(save.props.disabled).toBeFalsy();
+  expect(save.props["aria-disabled"]).toBe(true);
+});
+
+it("while saving, submitting the form does not save again", () => {
+  const onSave = vi.fn();
+  hooks.slots = [];
+  hooks.cursor = 0;
+  const busy = MemberForm({ directory: [], groups: [], pending: true, error: null, onSave, onCancel: vi.fn() });
+  busy.props.onSubmit({ preventDefault: vi.fn() });
+  expect(onSave).not.toHaveBeenCalled();
+
+  hooks.slots = [];
+  hooks.cursor = 0;
+  const idle = MemberForm({ directory: [], groups: [], pending: false, error: null, onSave, onCancel: vi.fn() });
+  idle.props.onSubmit({ preventDefault: vi.fn() });
+  expect(onSave).toHaveBeenCalledTimes(1);
+});
+
 it("after confirming Delete, focus goes to Add member", async () => {
   hooks.slots = [];
   const focus = vi.fn();
