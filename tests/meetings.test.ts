@@ -506,7 +506,7 @@ describe("warning before a task's owner is lost", () => {
     store.addPoint(id, "todo", "Three", voice(id, "S1").id);
     const two = store.ownerWarning(id);
     expect(two).toContain("3 tasks");
-    expect(two).toContain(": S1, S2.");
+    expect(two).toContain(": S1 · S2.");
     expect(two).toContain("these voices");
     store.deleteMeeting(id);
   });

@@ -479,6 +479,56 @@ describe("a suggested namesake in Who said this", () => {
   });
 });
 
+describe("the people line under the title", () => {
+  it("puts a dot between a confirmed and a suggested name, and keeps a comma in a name apart", async () => {
+    const cohen = db.saveMember({
+      name: "Cohen, Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const noor = db.saveMember({
+      name: "Noor",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
+      {
+        voices: ["Speaker 1", "Speaker 2"],
+        lines: [
+          { voice: 0, at: 0, text: "Ship the build on Friday." },
+          { voice: 1, at: 5, text: "Agreed." },
+        ],
+        seconds: 10,
+      },
+    );
+    const [voice1, voice2] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === cohen)! });
+    store.nameVoice(voice2!.id, { member: db.listMembers().find((m) => m.id === noor)! });
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice2!.id);
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const article = found(page, (el) => el.type === "article")!;
+    const line = elements(article.props.children).find(
+      (el) => el.type === "p" && elements(el.props.children).some((c) => c.type === "bdi"),
+    )!;
+    expect(renderToStaticMarkup(line)).toContain("<bdi>Cohen, Dana</bdi> · <bdi>Noor, not checked</bdi>");
+
+    store.deleteMeeting(id);
+    db.deleteMember(cohen);
+    db.deleteMember(noor);
+  });
+});
+
 describe("the summary document", () => {
   it("is copied and downloaded without the transcript", async () => {
     const id = store.addMeeting(about, {
