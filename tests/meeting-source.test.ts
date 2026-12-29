@@ -3,9 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TaskData } from "@/app/meetings/[id]/review";
 import { ShellProvider } from "@/components/shell-context";
+
+// The meeting page reads the language cookie; these tests call it by hand, outside a request, with no cookie set.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
 const dir = mkdtempSync(join(tmpdir(), "muster-meeting-source-"));
 let db: typeof import("@/lib/db");

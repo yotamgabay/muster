@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 import type { Transcript } from "@/lib/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
