@@ -114,6 +114,8 @@ describe("tokens", () => {
     expect(marks("בודקים the Pull  request", true, ["pull request"])).toEqual(["the"]);
     expect(marks("we moved to Argo CD", false, ["Argo CD"])).toEqual([]);
     expect(marks("רק pull אחד", true, ["pull request"])).toEqual(["pull"]);
+    // As drawn: shown() puts a word joiner after the hyphen.
+    expect(marks("עברנו אל GPT-\u20604 Turbo", true, ["GPT-4 Turbo"])).toEqual([]);
   });
 });
 

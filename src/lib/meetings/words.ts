@@ -12,11 +12,11 @@ const BEFORE = `(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\p{L}['’׳״"])(?<![A-Za-z0-9][
 const AFTER = `(?![\\p{L}\\p{M}\\p{N}_])(?!['’](?!s(?!\\p{L}))\\p{L})(?![׳״"]\\p{L})(?![.-][A-Za-z0-9])`;
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
 
-/** Whole-word matches of these spellings, longest first. A space in a spelling matches any run of spaces. Null when there are none. */
+/** Whole-word matches of these spellings, longest first. A space in a spelling matches any run of spaces, and a hyphen may carry the word joiner that shown() adds. Null when there are none. */
 function phraseRe(spellings: string[]): RegExp | null {
   const alts = [...new Set(spellings.map((s) => norm(s.trim())).filter(Boolean))]
     .sort((a, b) => b.length - a.length)
-    .map((h) => h.split(" ").map(escapeRe).join("\\s+"));
+    .map((h) => h.split(" ").map(escapeRe).join("\\s+").replace(/-/g, "-\\u2060?"));
   return alts.length ? new RegExp(`${BEFORE}(?:${alts.join("|")})${AFTER}`, "giu") : null;
 }
 
