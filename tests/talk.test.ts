@@ -248,7 +248,7 @@ describe("the Hold to talk button", () => {
     expect(html).toContain('role="status"');
   });
 
-  it("puts the text box it is given beside Shlomi, with the microphone button inside its right edge", async () => {
+  it("puts the text box it is given in the row, with the microphone button inside its right edge", async () => {
     const { TalkButton } = await import("@/components/talk-button");
     const html = renderToStaticMarkup(
       createElement(
@@ -262,6 +262,6 @@ describe("the Hold to talk button", () => {
     expect(html).toMatch(
       /<button[^>]*aria-label="Hold to talk"[^>]*title="Hold to talk"|<button[^>]*title="Hold to talk"/,
     );
-    expect(html.indexOf("monkey idle")).toBeLessThan(html.indexOf('aria-label="Ask Shlomi"'));
+    expect(html).not.toContain("monkey");
   });
 });

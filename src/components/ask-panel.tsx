@@ -844,7 +844,7 @@ export function AskScreen({
                 className={`${toggleClass} justify-self-start`}
                 onClick={() => {
                   const next = said.unheard?.suggestion ?? "";
-                  setText(t.suggestion(next));
+                  setText("");
                   runText(next, before, chips, t.suggestion(next));
                 }}
               >
