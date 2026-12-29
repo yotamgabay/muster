@@ -334,6 +334,81 @@ describe("a task given to a suggested name", () => {
   });
 });
 
+describe("a suggested name in a Hebrew meeting", () => {
+  const pageTabs = async (id: number) => {
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    return elements(page).find((el) => el.type === Tabs)!.props.tabs as { id: string; content: unknown }[];
+  };
+  const transcriptHtml = (tabs: { id: string; content: unknown }[]) =>
+    renderToStaticMarkup(
+      elements(tabs.find((t) => t.id === "transcript")!.content).find(
+        (el) => typeof el.type === "function" && el.type.name === "TranscriptLines",
+      )!,
+    );
+  const replayHtml = (tabs: { id: string; content: unknown }[]) =>
+    renderToStaticMarkup(
+      createElement(ShellProvider, { demo: false, team: [] }, tabs.find((t) => t.id === "replay")!.content as never),
+    );
+  const danaVoice = (id: number) => {
+    const dana = db.saveMember({
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const [voice1] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === dana)! });
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice1!.id);
+    return dana;
+  };
+
+  it("says לא נבדק in the transcript and in Replay, as the copied document does", async () => {
+    const id = store.addMeeting(
+      { title: "תכנון", day: "2026-01-06", kind: "planning" as const },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "לכתוב את המסמכים" }], seconds: 10 },
+    );
+    const dana = danaVoice(id);
+    const [voice1] = store.listVoices(id);
+    store.addPoint(id, "todo", "לכתוב את המסמכים", voice1!.id);
+    db.db().prepare("UPDATE meeting_point SET line=? WHERE meetingId=? AND text=?").run(1, id, "לכתוב את המסמכים");
+
+    const tabs = await pageTabs(id);
+    const transcript = transcriptHtml(tabs);
+    expect(transcript).toContain('aria-label="Dana, לא נבדק: Change who said line 1"');
+    expect(transcript).toContain(">לא נבדק</span>");
+    expect(transcript).not.toContain("not checked");
+    const replay = replayHtml(tabs);
+    expect(replay).toContain('lane, לא נבדק"');
+    expect(replay).toContain(">לא נבדק</span>");
+    expect(replay).toContain("<bdi>Dana, לא נבדק</bdi>");
+    expect(replay).not.toContain("not checked");
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+  });
+
+  it("says לא נבדק when the title is English and only the transcript is Hebrew", async () => {
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "לכתוב את המסמכים" }], seconds: 10 },
+    );
+    const dana = danaVoice(id);
+
+    const tabs = await pageTabs(id);
+    expect(transcriptHtml(tabs)).toContain(">לא נבדק</span>");
+    expect(transcriptHtml(tabs)).not.toContain("not checked");
+    expect(replayHtml(tabs)).toContain(">לא נבדק</span>");
+    expect(replayHtml(tabs)).not.toContain("not checked");
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+  });
+});
+
 describe("a suggested namesake in Who said this", () => {
   it("offers the suggested voice of a confirmed name as not checked, next to the confirmed voice", async () => {
     const dana = db.saveMember({

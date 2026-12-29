@@ -110,6 +110,7 @@ function TranscriptLines({
   lines,
   names,
   unchecked,
+  word,
   points,
   sound,
   fixable,
@@ -119,6 +120,8 @@ function TranscriptLines({
   names: Map<number, string>;
   /** The voices whose names are only suggested, so each of their lines is marked. */
   unchecked: Set<number>;
+  /** "not checked" in the meeting's language. */
+  word: string;
   points: MeetingPoint[];
   sound: boolean;
   /** Each name opens the dialog that changes who said the line; see fix.tsx. */
@@ -159,7 +162,7 @@ function TranscriptLines({
                 <button
                   type="button"
                   data-fix={l.n}
-                  aria-label={`${who}${mark ? ", not checked" : ""}: Change who said line ${l.n}`}
+                  aria-label={`${who}${mark ? `, ${word}` : ""}: Change who said line ${l.n}`}
                   className="max-w-full truncate text-start hover:underline"
                 >
                   <bdi>{who}</bdi>
@@ -171,7 +174,7 @@ function TranscriptLines({
                 <span
                   className={`text-sm font-normal text-dim ${same ? "hidden group-data-found/lines:block" : "block"}`}
                 >
-                  not checked
+                  {word}
                 </span>
               )}
             </span>
@@ -387,7 +390,9 @@ export default async function MeetingPage({ params }: Props) {
   // A failed or stopped transcribing again keeps the old lines, and they still play.
   const kept = rec?.state === "failed" && lines.length > 0;
   const sound = (rec?.state === "done" || kept) && bytes > 0;
-  const dir = dirOf([m.summary, ...points.map((p) => p.text)].join(" ") || m.title);
+  const dir = dirOf(
+    [m.summary, ...points.map((p) => p.text)].join(" ") || lines.map((l) => l.text).join(" ") || m.title,
+  );
   // The document follows the meeting's direction: a Hebrew meeting has Hebrew headings and date.
   const lang: Lang = dir === "rtl" ? "he" : "en";
   const oneOnOne = m.kind === "oneonone";
@@ -512,7 +517,7 @@ export default async function MeetingPage({ params }: Props) {
   // Replay: who spoke when, and the decisions and tasks on that timeline.
   const timeline = lanes(lines, names, m.seconds, unchecked);
   const pointWho = new Map(points.map((p) => [p.id, who(p)]));
-  const marks = markers(points, lines, timeline.end).map((mk) => ({ ...mk, who: pointWho.get(mk.id) ?? "" }));
+  const marks = markers(points, lines, timeline.end).map((mk) => ({ ...mk, who: named(pointWho.get(mk.id) ?? "", L) }));
   const hasReplay = lines.some((l) => l.at !== null) && voices.length > 0;
   const replayLines = lines.map((l) => ({
     n: l.n,
@@ -644,6 +649,7 @@ export default async function MeetingPage({ params }: Props) {
         lines={lines}
         names={names}
         unchecked={unchecked}
+        word={L.unchecked}
         points={points}
         sound={sound}
         fixable={!writing}
