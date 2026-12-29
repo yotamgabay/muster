@@ -29,17 +29,15 @@ const POINTS: [string, string, number | null, number][] = [
 
 /** One short retro for the sample team. One voice is left without a name, to try naming it. */
 export function seedMeeting(d: DatabaseSync) {
-  const meeting = d
-    .prepare("INSERT INTO meeting (title, day, kind, seconds, summary, time) VALUES (?,?,?,?,?,?)")
-    .run(
-      "Sprint retro",
-      addDays(today(), -3),
-      "retro",
-      118,
-      "Reviews were the biggest delay: pull requests waited for days on the same two people. Staging also failed twice without anyone noticing. The team agreed on named reviewers and shared out two tasks to make staging easier to run.",
-      // Sample data: a fixed time, so nothing is made up about a real meeting.
-      "10:00",
-    ).lastInsertRowid;
+  const meeting = d.prepare("INSERT INTO meeting (title, day, kind, seconds, summary, time) VALUES (?,?,?,?,?,?)").run(
+    "Sprint retro",
+    addDays(today(), -3),
+    "retro",
+    118,
+    "Reviews were the biggest delay: pull requests waited for days on the same two people. Staging also failed twice without anyone noticing. The team agreed on named reviewers and shared out two tasks to make staging easier to run.",
+    // Sample data: a fixed time, so nothing is made up about a real meeting.
+    "10:00",
+  ).lastInsertRowid;
   const member = d.prepare("SELECT id FROM member WHERE name=?");
   const voice = d.prepare("INSERT INTO voice (meetingId, label, memberId, name) VALUES (?,?,?,?)");
   const ids = VOICES.map((name, i) => {
