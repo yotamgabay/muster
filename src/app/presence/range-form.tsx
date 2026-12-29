@@ -1,16 +1,21 @@
 import { useState } from "react";
-import { Button, Field, inputClass, PRESENCE_META } from "@/components/ui";
+import { Button, Field, inputClass } from "@/components/ui";
 import { PRESENCE, type PresenceStatus } from "@/lib/types";
 import type { Brush, Person } from "./cells";
+import type { Words } from "./board";
 
 export function RangeForm({
   members,
   today,
   onBook,
+  words: w,
+  presence,
 }: {
   members: Person[];
   today: string;
   onBook: (memberId: number, from: string, to: string, status: Brush) => void;
+  words: Words;
+  presence: Record<PresenceStatus, string>;
 }) {
   const [picked, setPerson] = useState<number>();
   // Falls back to the first person, also when the picked one has left the team.
@@ -27,8 +32,8 @@ export function RangeForm({
         onBook(person.id, from, to, status === "clear" ? null : status);
       }}
     >
-      <p className="text-sm text-dim sm:col-span-2">Fills working days only.</p>
-      <Field label="Person" htmlFor="range-person">
+      <p className="text-sm text-dim sm:col-span-2">{w.fillsWorkingDays}</p>
+      <Field label={w.bookPerson} htmlFor="range-person">
         <select
           id="range-person"
           className={inputClass}
@@ -42,7 +47,7 @@ export function RangeForm({
           ))}
         </select>
       </Field>
-      <Field label="Status" htmlFor="range-status">
+      <Field label={w.bookStatus} htmlFor="range-status">
         <select
           id="range-status"
           className={inputClass}
@@ -51,13 +56,13 @@ export function RangeForm({
         >
           {PRESENCE.map((s) => (
             <option key={s} value={s}>
-              {PRESENCE_META[s].label}
+              {presence[s]}
             </option>
           ))}
-          <option value="clear">Clear</option>
+          <option value="clear">{w.clear}</option>
         </select>
       </Field>
-      <Field label="From" htmlFor="range-from">
+      <Field label={w.bookFrom} htmlFor="range-from">
         <input
           id="range-from"
           type="date"
@@ -70,7 +75,7 @@ export function RangeForm({
           }}
         />
       </Field>
-      <Field label="To" htmlFor="range-to">
+      <Field label={w.bookTo} htmlFor="range-to">
         <input
           id="range-to"
           type="date"
@@ -82,7 +87,7 @@ export function RangeForm({
         />
       </Field>
       <Button type="submit" kind="primary" className="sm:col-span-2">
-        Book days
+        {w.bookDays}
       </Button>
     </form>
   );

@@ -7,7 +7,14 @@ const TABS = [
 ] as const;
 
 /** The three views of the team: the team list, delivery times and presence. Each page shows it above its content. */
-export function TeamTabs({ current }: { current: "list" | "delivery" | "presence" }) {
+export function TeamTabs({
+  current,
+  labels,
+}: {
+  current: "list" | "delivery" | "presence";
+  /** The tab names in the page's language; English when not given. */
+  labels?: Partial<Record<"list" | "delivery" | "presence", string>>;
+}) {
   return (
     <nav aria-label="Team views" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
       {TABS.map(([id, label, href]) => {
@@ -19,7 +26,7 @@ export function TeamTabs({ current }: { current: "list" | "delivery" | "presence
             aria-current={on ? "page" : undefined}
             className={`-outline-offset-2 flex min-h-11 shrink-0 items-center border-b-[3px] px-3 ${on ? "border-brand font-semibold text-ink" : "border-transparent text-dim hover:text-ink"}`}
           >
-            {label}
+            {labels?.[id] || label}
           </Link>
         );
       })}
