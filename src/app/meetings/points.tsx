@@ -167,7 +167,7 @@ function TickBox({
         onTick(e.target.checked);
       }}
       onBlur={onBlur}
-      className="mt-0.5 size-5 shrink-0 accent-brand aria-disabled:opacity-50"
+      className="mt-0.5 size-5 shrink-0 accent-brand aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     />
   );
 }
@@ -198,7 +198,7 @@ function ClaimButton({
         onClaim();
       }}
       onBlur={onBlur}
-      className="underline underline-offset-2 hover:text-ink aria-disabled:opacity-50"
+      className="underline underline-offset-2 hover:text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       <bdi dir="ltr">{mine ? "Not mine" : "Mine"}</bdi>
     </button>
