@@ -1255,12 +1255,9 @@ export function undoWordFix(meetingId: number, token: string): boolean {
     if (undo.token !== token) return false;
     for (const c of undo.changes) {
       if (c.table === "meeting")
-        d.prepare("UPDATE meeting SET summary=?, summaryEdited=COALESCE(?, summaryEdited) WHERE id=? AND summary=?").run(
-          c.before,
-          undo.edited ?? null,
-          meetingId,
-          c.after,
-        );
+        d.prepare(
+          "UPDATE meeting SET summary=?, summaryEdited=COALESCE(?, summaryEdited) WHERE id=? AND summary=?",
+        ).run(c.before, undo.edited ?? null, meetingId, c.after);
       else if (c.table === "meeting_point") {
         const back = d.prepare("UPDATE meeting_point SET text=? WHERE id=? AND text=?").run(c.before, c.key, c.after);
         if (Number(back.changes)) clearOriginal(d, c.key, c.before);
