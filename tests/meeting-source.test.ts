@@ -61,9 +61,9 @@ function holds(node: unknown, type: unknown): boolean {
 }
 
 /** The rows of the Action items section, which is in the Summary tab: the lead's, then unassigned, then others'. */
-function actionRows(tabs: { id: string; content: unknown }[]): Row[] {
+function actionRows(tabs: { id: string; content: unknown }[], title = "Action items"): Row[] {
   const summary = elements(tabs.find((t) => t.id === "summary")!.content);
-  const section = summary.find((el) => el.props.title === "Action items")!;
+  const section = summary.find((el) => el.props.title === title)!;
   return elements(section.props.children)
     .filter((el) => el.type === Points)
     .flatMap((el) => el.props.rows as Row[]);
@@ -288,6 +288,44 @@ describe("a task given to a suggested name", () => {
     expect(rows.map((r) => r.who)).toEqual(["Dana, not checked"]);
     const copy = found(page, (el) => el.props.markdown !== undefined)!;
     expect(String(copy.props.markdown)).toContain("Dana, not checked");
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+  });
+
+  it("shows the name as not checked in the document's language, in a Hebrew meeting", async () => {
+    const dana = db.saveMember({
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const id = store.addMeeting(
+      { title: "תכנון", day: "2026-01-06", kind: "planning" as const },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Write the docs." }], seconds: 10 },
+    );
+    const [voice1] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === dana)! });
+    store.addPoint(id, "todo", "לכתוב את המסמכים", voice1!.id);
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice1!.id);
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    // The section's heading is in the meeting's language too.
+    expect(actionRows(tabs, "משימות").map((r) => r.who)).toEqual(["Dana, לא נבדק"]);
+    const article = found(page, (el) => el.type === "article")!;
+    const bdis = elements(article.props.children)
+      .filter((el) => el.type === "bdi")
+      .map((el) => String(el.props.children));
+    expect(bdis).toContain("Dana, לא נבדק");
+    expect(bdis).not.toContain("Dana, not checked");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);

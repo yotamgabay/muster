@@ -26,7 +26,7 @@ import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { findWhen } from "@/lib/when";
 import { Check } from "../bar";
-import { type Doc, fileName, type Lang, labelsFor, localeOf, longDay, toHtml, toMarkdown } from "../document";
+import { type Doc, fileName, type Lang, labelsFor, localeOf, longDay, named, toHtml, toMarkdown } from "../document";
 import { FollowUp } from "../follow-up";
 import { Marked } from "../marked";
 import { AddPoint, Points, type Row } from "../points";
@@ -310,7 +310,7 @@ export default async function MeetingPage({ params }: Props) {
     return {
       id: p.id,
       text: p.text,
-      who: who(p),
+      who: named(who(p), L),
       done: p.done,
       source:
         time === undefined || p.line === null ? null : { href: `#l${p.line}`, time: time === null ? "" : stamp(time) },
@@ -576,7 +576,7 @@ export default async function MeetingPage({ params }: Props) {
           {doc.people.map((p, i) => (
             <Fragment key={p}>
               {i > 0 && ", "}
-              <bdi>{p}</bdi>
+              <bdi>{named(p, L)}</bdi>
             </Fragment>
           ))}
         </p>
