@@ -173,7 +173,7 @@ export interface Settings {
   llmModel: string;
   /** Which model writes the words of a meeting transcript. */
   wordsModel: WordsModel;
-  /** "live": the words are written while a meeting is recorded. "after": only when Stop is pressed. Missing = "live". */
+  /** "live": the words are written while a meeting is recorded. "after": only after the recording. Missing = "live". */
   liveWords?: "live" | "after";
   /** The Jira custom field the team writes its estimate in. Null = none. */
   estimateField?: { id: string; name: string } | null;
