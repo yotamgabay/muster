@@ -68,7 +68,9 @@ export function TrendChart({
 
   return (
     <figure>
+      {/* Time runs left to right on every language, so the plot stays LTR. */}
       <div
+        dir="ltr"
         role="slider"
         tabIndex={0}
         aria-label={daily ? `${label}, day by day` : `${label}, week by week`}

@@ -9,6 +9,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { MICROPHONE_DENIED, NO_MICROPHONE, useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
+import { useStrings } from "@/components/strings";
 import { supported as browserSupports, type Gate, mayListen } from "@/lib/knowledge/gate";
 import { join } from "@/lib/talk";
 
@@ -254,6 +255,8 @@ function openOverlay() {
       win.document.documentElement.className = document.documentElement.className;
       const theme = document.documentElement.getAttribute("data-theme");
       if (theme) win.document.documentElement.setAttribute("data-theme", theme);
+      win.document.documentElement.lang = document.documentElement.lang;
+      win.document.documentElement.dir = document.documentElement.dir;
       // Closing the window ends the listening: no overlay, no listening.
       win.addEventListener("pagehide", () => set({ pip: null }));
       set({ pip: win, problem: "" });
@@ -292,29 +295,24 @@ const ICON = {
   lock: "M7 11h10v9H7zM9 11V8a3 3 0 0 1 6 0v3",
   away: "M12 3a9 9 0 1 0 .01 0M12 7v5l3 2",
 } as const;
-const WHY = { plug: "Not charging", lock: "Locked", away: "Away" } as const;
-
 /** The state as a dot, a word, and the reason when it is not listening. `dark` is for the sidebar. */
 function Mark({ s, dark = false }: { s: Listen; dark?: boolean }) {
+  const t = useStrings();
   const reason = !s.charging ? "plug" : s.locked ? "lock" : s.idle ? "away" : null;
+  const why = reason && { plug: t.listening.notCharging, lock: t.listening.locked, away: t.listening.away }[reason];
   const [tone, label] = s.paused
-    ? [dark ? "bg-side-dim" : "bg-dim", "Paused"]
+    ? [dark ? "bg-side-dim" : "bg-dim", t.listening.paused]
     : s.recording
-      ? [dark ? "bg-side-ink" : "bg-ink", "Recording"]
+      ? [dark ? "bg-side-ink" : "bg-ink", t.listening.recording]
       : s.running
-        ? ["bg-spark", "Listening"]
-        : [dark ? "bg-side-dim" : "bg-dim", "Not listening"];
+        ? ["bg-spark", t.listening.listening]
+        : [dark ? "bg-side-dim" : "bg-dim", t.listening.notListening];
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
       <span aria-hidden className={`size-2.5 rounded-full ${tone}`} />
-      {reason && !s.running && (
-        <svg
-          role="img"
-          aria-label={WHY[reason]}
-          viewBox="0 0 24 24"
-          className="size-3.5 fill-none stroke-current stroke-2"
-        >
-          <title>{WHY[reason]}</title>
+      {reason && why && !s.running && (
+        <svg role="img" aria-label={why} viewBox="0 0 24 24" className="size-3.5 fill-none stroke-current stroke-2">
+          <title>{why}</title>
           <path d={ICON[reason]} strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
@@ -329,6 +327,7 @@ function Mark({ s, dark = false }: { s: Listen; dark?: boolean }) {
  */
 function Overlay({ s }: { s: Listen }) {
   const router = useRouter();
+  const t = useStrings();
   const button = "min-h-8 flex-1 rounded-md border border-line bg-panel text-sm hover:border-ink";
   const pct = Math.round(s.report.share * 100);
   return (
@@ -336,7 +335,7 @@ function Overlay({ s }: { s: Listen }) {
       <Mark s={s} />
       <div className="flex gap-2">
         <button type="button" className={button} onClick={() => setPaused(!s.paused)}>
-          {s.paused ? "Resume" : "Pause"}
+          {s.paused ? t.listening.resume : t.listening.pause}
         </button>
         <button
           type="button"
@@ -347,7 +346,7 @@ function Overlay({ s }: { s: Listen }) {
             });
           }}
         >
-          Forget the last part
+          {t.listening.forgetLast}
         </button>
       </div>
       {s.problem && (
@@ -364,7 +363,7 @@ function Overlay({ s }: { s: Listen }) {
         s.report.share < 1 && (
           <div
             role="progressbar"
-            aria-label="Getting the speech model"
+            aria-label={t.listening.gettingModel}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
@@ -453,6 +452,7 @@ export function ListenSwitch() {
  */
 export function Listening({ demo }: { demo: boolean }) {
   const s = useListen();
+  const t = useStrings();
   const rec = useRecorder("status");
   const recording = rec.status !== "idle";
 
@@ -526,7 +526,7 @@ export function Listening({ demo }: { demo: boolean }) {
           onClick={openOverlay}
           className="inline-flex h-8 items-center rounded-md border border-side-raised px-2.5 text-sm text-side-ink hover:bg-side-raised"
         >
-          Start listening
+          {t.listening.start}
         </button>
       )}
       {s.problem && (

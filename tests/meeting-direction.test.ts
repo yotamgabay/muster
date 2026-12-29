@@ -158,7 +158,7 @@ describe("meeting direction", () => {
     const page = read("../src/app/meetings/[id]/page.tsx");
     expect(page).not.toContain("<div dir={dir}");
     expect(page).toMatch(/<Points[^>]*dir=\{dir\}/);
-    expect(page).toContain("rtl:ml-auto rtl:mr-0");
+    expect(page).toContain("rtl:me-auto rtl:ms-0");
   });
 
   it("draws the summary and the transcript through shown()", () => {

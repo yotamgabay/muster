@@ -41,10 +41,10 @@ describe("Troop look: section labels and figures", () => {
   });
 
   it("gives Today, Meetings, Reviews people and finished tickets the shared label header", () => {
-    expect(read("../src/app/today.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-left`\}>/);
+    expect(read("../src/app/today.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-start`\}>/);
     expect(read("../src/app/meetings/meeting-table.tsx")).toMatch(/<thead className=\{labelClass\}>/);
     expect(read("../src/app/reviews/page.tsx")).toMatch(/<thead className=\{labelClass\}>/);
-    expect(read("../src/components/charts.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-left`\}>/);
+    expect(read("../src/components/charts.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-start`\}>/);
   });
 
   it("keeps the who-reviews-whom person headers out of uppercase", () => {
@@ -52,7 +52,7 @@ describe("Troop look: section labels and figures", () => {
     const head = src.match(/const head = "([^"]*)";/);
     expect(head).not.toBeNull();
     expect(head?.[1]).not.toContain("uppercase");
-    expect(src).toMatch(/className=\{`whitespace-nowrap py-2 pr-3 text-left align-bottom \$\{labelClass\}`\}/);
+    expect(src).toMatch(/className=\{`whitespace-nowrap py-2 pe-3 text-start align-bottom \$\{labelClass\}`\}/);
   });
 
   it("renders a big figure extrabold", () => {

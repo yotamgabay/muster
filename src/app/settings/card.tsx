@@ -63,7 +63,7 @@ export function ConnectionCard({
         )}
       </span>
       <Button
-        className="ml-auto"
+        className="ms-auto"
         aria-label={`${connected ? "Manage" : "Set up"} ${name}`}
         onClick={() => setOpen(true)}
       >

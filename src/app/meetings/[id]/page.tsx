@@ -616,7 +616,7 @@ export default async function MeetingPage({ params }: Props) {
           <Section title={L.summary}>
             <p
               dir={dirOf(m.summary)}
-              className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
+              className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:me-auto rtl:ms-0"
             >
               {fixable ? (
                 <Marked text={m.summary} known={fixable} />

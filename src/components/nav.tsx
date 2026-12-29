@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
+import { useStrings } from "@/components/strings";
 
 // The nav icons: 20 x 20 paths, drawn with a 1.6 stroke (docs/v2/design-source.txt).
 const ICON = {
@@ -14,13 +15,13 @@ const ICON = {
   knowledge: "M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5zM4 14.5A1.5 1.5 0 0 1 5.5 13H16M8 6.5h4.5",
   settings: "M3 6h8M15 6h2M3 14h2M9 14h8M11 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
 } as const;
-const LINKS: readonly [string, string, keyof typeof ICON][] = [
-  ["/", "Today", "today"],
-  ["/meetings", "Meetings", "meetings"],
-  ["/reviews", "Reviews", "reviews"],
-  ["/team", "Team", "team"],
-  ["/knowledge", "Knowledge", "knowledge"],
-  ["/settings", "Settings", "settings"],
+const LINKS: readonly [string, keyof typeof ICON][] = [
+  ["/", "today"],
+  ["/meetings", "meetings"],
+  ["/reviews", "reviews"],
+  ["/team", "team"],
+  ["/knowledge", "knowledge"],
+  ["/settings", "settings"],
 ];
 // Pages that light a tab without being under its own address. Presence and people live under Team.
 const UNDER: Record<string, string[]> = { "/": ["/standup"], "/team": ["/people", "/flow", "/presence"] };
@@ -31,9 +32,11 @@ const UNDER: Record<string, string[]> = { "/": ["/standup"], "/team": ["/people"
  */
 export function Nav({ badge, ask }: { badge?: ReactNode; ask?: ReactNode }) {
   const path = usePathname();
+  const t = useStrings();
   return (
-    <nav aria-label="Main" className="flex flex-col gap-0.5 max-[900px]:flex-row max-[900px]:flex-wrap">
-      {LINKS.map(([href, label, icon]) => {
+    <nav aria-label={t.nav.main} className="flex flex-col gap-0.5 max-[900px]:flex-row max-[900px]:flex-wrap">
+      {LINKS.map(([href, icon]) => {
+        const label = t.nav[icon];
         const on =
           (href === "/" ? path === "/" : path.startsWith(href)) || !!UNDER[href]?.some((x) => path.startsWith(x));
         // On Delivery times and Presence, Team stays lit as a section, not as the page.

@@ -1,8 +1,8 @@
 "use client";
 import { type ReactNode, useState } from "react";
+import { useStrings } from "@/components/strings";
 import { THEME_COOKIE, THEMES, type Theme } from "@/lib/theme";
 
-const LABEL: Record<Theme, string> = { light: "Light", dark: "Dark", system: "Auto" };
 // Each icon draws on a 24 x 24 grid: a sun, a moon, and a circle half filled for Auto.
 const ICON: Record<Theme, ReactNode> = {
   light: (
@@ -18,6 +18,7 @@ const ICON: Record<Theme, ReactNode> = {
 };
 
 export function ThemeSwitch({ initial }: { initial: Theme }) {
+  const t = useStrings();
   const [theme, setTheme] = useState(initial);
   const choose = (next: Theme) => {
     setTheme(next);
@@ -29,19 +30,19 @@ export function ThemeSwitch({ initial }: { initial: Theme }) {
   };
   return (
     <fieldset className="flex w-fit gap-1 rounded-md bg-side-raised p-1">
-      <legend className="sr-only">Colours</legend>
-      {THEMES.map((t) => (
+      <legend className="sr-only">{t.colours}</legend>
+      {THEMES.map((k) => (
         <label
-          key={t}
-          title={LABEL[t]}
+          key={k}
+          title={t.themes[k]}
           className="grid size-9 cursor-pointer place-items-center rounded text-side-dim has-checked:bg-side-ink has-checked:text-side has-focus-visible:outline-2 has-focus-visible:outline-side-ink"
         >
           <input
             type="radio"
             name="theme"
-            value={t}
-            checked={theme === t}
-            onChange={() => choose(t)}
+            value={k}
+            checked={theme === k}
+            onChange={() => choose(k)}
             className="sr-only"
           />
           <svg
@@ -51,9 +52,9 @@ export function ThemeSwitch({ initial }: { initial: Theme }) {
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            {ICON[t]}
+            {ICON[k]}
           </svg>
-          <span className="sr-only">{LABEL[t]}</span>
+          <span className="sr-only">{t.themes[k]}</span>
         </label>
       ))}
     </fieldset>

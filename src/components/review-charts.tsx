@@ -30,7 +30,7 @@ export function WeekColumns({
   const max = Math.max(0, ...weeks.map((w) => w.d.median ?? 0));
   const every = Math.ceil(weeks.length / 6);
   return (
-    <ol className="flex items-stretch gap-0.5 sm:gap-1">
+    <ol dir="ltr" className="flex items-stretch gap-0.5 sm:gap-1">
       {weeks.map((w, i) => {
         const d = w.d;
         const text = `Week of ${formatDay(w.weekStart)}: ${
@@ -90,7 +90,7 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
       <table className="w-full min-w-[32rem] text-sm">
         <thead className="text-dim">
           <tr className="border-b border-line">
-            <th scope="col" className={`whitespace-nowrap py-2 pr-3 text-left align-bottom ${labelClass}`}>
+            <th scope="col" className={`whitespace-nowrap py-2 pe-3 text-start align-bottom ${labelClass}`}>
               Author
             </th>
             {grid.reviewers.map((r) => (
@@ -106,7 +106,7 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
                 Outside the team
               </th>
             )}
-            <th scope="col" className={`py-2 pl-3 text-right align-bottom ${labelClass}`}>
+            <th scope="col" className={`py-2 ps-3 text-end align-bottom ${labelClass}`}>
               PRs
             </th>
           </tr>
@@ -120,7 +120,7 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
             const aloneText = alone === null ? "" : `Only ${soleName} reviews ${a.name}’s work.`;
             return (
               <tr key={a.memberId} className="border-b border-line last:border-0">
-                <th scope="row" className="whitespace-nowrap py-2 pr-3 text-left font-medium">
+                <th scope="row" className="whitespace-nowrap py-2 pe-3 text-start font-medium">
                   <span className="flex items-center gap-2">
                     <Initials name={a.name} />
                     <Link href={`/people/${a.memberId}`} className="hover:underline">
@@ -143,7 +143,7 @@ export function ReviewGridTable({ grid }: { grid: ReviewGrid }) {
                   );
                 })}
                 {outside && <td className="px-2 py-2 text-center tabular-nums">{grid.others[i] || "–"}</td>}
-                <td className="py-2 pl-3 text-right font-medium tabular-nums">{total}</td>
+                <td className="py-2 ps-3 text-end font-medium tabular-nums">{total}</td>
               </tr>
             );
           })}

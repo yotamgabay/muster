@@ -339,7 +339,7 @@ export function ReviewPanel({
                   <dd className={`text-2xl ${figureClass}`}>
                     {formatDays(days)}
                     {dayArrow(days, earlierDays) && (
-                      <span aria-hidden className="ml-2 text-lg text-dim">
+                      <span aria-hidden className="ms-2 text-lg text-dim">
                         {dayArrow(days, earlierDays)}
                       </span>
                     )}
