@@ -154,8 +154,12 @@ describe("Settings: the tabs", () => {
   });
 });
 
-/** The Meetings tab as markup: from its first section to the Workflow tab. */
-const meetings = (html: string) => html.slice(html.indexOf("Transcript:"), html.indexOf("Workflow stages:"));
+/**
+ * The Meetings tab as markup: from its first section to the Workflow tab. The first "Transcript:" is the text of
+ * the first summary, so the window starts at the <details> that holds it, not at the text.
+ */
+const meetings = (html: string) =>
+  html.slice(html.lastIndexOf("<details", html.indexOf("Transcript:")), html.indexOf("Workflow stages:"));
 /** The text of each summary row in the Meetings tab, in page order. */
 const summaries = (html: string) =>
   [...meetings(html).matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((m) => (m[1] ?? "").replace(/<[^>]+>/g, ""));
