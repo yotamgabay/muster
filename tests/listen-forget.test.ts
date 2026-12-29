@@ -89,7 +89,10 @@ beforeEach(async () => {
       }
     },
   });
-  vi.stubGlobal("document", { querySelectorAll: () => [], documentElement: { className: "", getAttribute: () => null } });
+  vi.stubGlobal("document", {
+    querySelectorAll: () => [],
+    documentElement: { className: "", getAttribute: () => null },
+  });
   vi.stubGlobal(
     "AudioContext",
     class {
