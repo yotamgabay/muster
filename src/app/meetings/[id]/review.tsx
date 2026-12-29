@@ -109,7 +109,11 @@ function useAction() {
         setFailed(true);
       }
     });
-  const alert = failed && <p role="alert" className="mt-2 font-medium text-accent">{t.notSaved}</p>;
+  const alert = failed && (
+    <p role="alert" className="mt-2 font-medium text-accent">
+      {t.notSaved}
+    </p>
+  );
   return { busy, run, alert };
 }
 
@@ -430,7 +434,11 @@ function Editor({
       <Chips items={whos} value={who} onPick={setWho} />
       <Chips items={offered} value={due} onPick={setDue} />
       <div className="flex flex-wrap gap-[10px]">
-        <Button kind="primary" disabled={busy || !who || !text.trim()} onClick={() => onSave(text, who === task.who ? "keep" : who, due)}>
+        <Button
+          kind="primary"
+          disabled={busy || !who || !text.trim()}
+          onClick={() => onSave(text, who === task.who ? "keep" : who, due)}
+        >
           {t.saveTask}
         </Button>
         <Button disabled={busy} onClick={onDrop}>
@@ -483,7 +491,10 @@ export function Tasks({
   const [adding, setAdding] = useState<TaskData | null>(null);
   const focus = useRef(0);
   const { busy, run, alert } = useAction();
-  const color = useColors(voices, tasks.map((k) => k.owner));
+  const color = useColors(
+    voices,
+    tasks.map((k) => k.owner),
+  );
   // Focus moves once the buttons work again.
   useEffect(() => {
     if (busy || !focus.current) return;
@@ -629,7 +640,11 @@ export function Tasks({
               )}
             </div>
             {k.quote && (!k.checked || on) && (
-              <button type="button" onClick={() => pick(k, true)} className="mt-[7px] block w-full ps-[47px] text-start">
+              <button
+                type="button"
+                onClick={() => pick(k, true)}
+                className="mt-[7px] block w-full ps-[47px] text-start"
+              >
                 <SaidBy quote={k.quote} />
                 <span dir={dirOf(k.quote.text)} className="block text-base leading-normal [overflow-wrap:anywhere]">
                   {shown(k.quote.text)}
@@ -732,7 +747,10 @@ export function Sections({
   const selected = useSelected();
   const [adding, setAdding] = useState<PointData | null>(null);
   const { busy, run, alert } = useAction();
-  const color = useColors(voices, sections.flatMap((s) => s.rows.map((r) => r.quote?.name ?? "")));
+  const color = useColors(
+    voices,
+    sections.flatMap((s) => s.rows.map((r) => r.quote?.name ?? "")),
+  );
   const name = {
     decision: oneOnOne ? t.agreed : t.decisions,
     question: oneOnOne ? t.followUps : t.questions,
@@ -862,7 +880,12 @@ export function Sections({
         </section>
       ))}
       {removed > 0 && (
-        <button type="button" disabled={busy} onClick={() => run(() => restorePoints(meetingId, from))} className={QUIET}>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run(() => restorePoints(meetingId, from))}
+          className={QUIET}
+        >
           {t.bringBack(removed)}
         </button>
       )}

@@ -33,15 +33,7 @@ import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { findWhen } from "@/lib/when";
 import { Check } from "../bar";
-import {
-  BETWEEN,
-  type Doc,
-  fileName,
-  type Lang,
-  labelsFor,
-  toHtml,
-  toMarkdown,
-} from "../document";
+import { BETWEEN, type Doc, fileName, type Lang, labelsFor, toHtml, toMarkdown } from "../document";
 import { FollowUp } from "../follow-up";
 import { Marked } from "../marked";
 import { AddPoint, type Row } from "../points";
@@ -498,7 +490,8 @@ export default async function MeetingPage({ params }: Props) {
     // A day the words name stands in until the lead has checked or changed the task.
     const due = p.due ?? (p.original || checked ? null : findWhen(p.text, m.day).day || null);
     const twin = points.find((x) => x.id === p.duplicateOf);
-    const flag = p.flag === "no_owner" && !owned ? "owner" : p.flag === "possible_duplicate" && twin ? "duplicate" : null;
+    const flag =
+      p.flag === "no_owner" && !owned ? "owner" : p.flag === "possible_duplicate" && twin ? "duplicate" : null;
     return {
       ...pointData(p),
       owner: ownerUnchecked ? label.slice(0, -UNCHECKED.length) : label,
@@ -752,7 +745,9 @@ export default async function MeetingPage({ params }: Props) {
         seconds={m.seconds}
         withName={oneOnOne ? withName : ""}
         tasks={
-          lines.length ? tasks.map((k) => ({ id: k.id, line: k.line, at: k.quote?.at ?? null, checked: k.checked })) : []
+          lines.length
+            ? tasks.map((k) => ({ id: k.id, line: k.line, at: k.quote?.at ?? null, checked: k.checked }))
+            : []
         }
       >
         {(m.summary || points.length > 0) && (

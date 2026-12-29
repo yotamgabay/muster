@@ -751,7 +751,9 @@ export function saveDecision(id: number, on: boolean): boolean {
   let noteId: number | null = null;
   if (on) noteId = addNote(getMeeting(p.meetingId)?.title ?? "", p.text);
   else if (saved && p.noteId) deleteNote(p.noteId);
-  db().prepare("UPDATE meeting_point SET noteId=?, state=? WHERE id=?").run(noteId, on ? "checked" : "suggested", id);
+  db()
+    .prepare("UPDATE meeting_point SET noteId=?, state=? WHERE id=?")
+    .run(noteId, on ? "checked" : "suggested", id);
   return true;
 }
 
