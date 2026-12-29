@@ -128,10 +128,12 @@ export function toMarkdown(doc: Doc): string {
 
   const summary = doc.summary.trim();
   // Each line of the summary finds its own direction, while on screen the whole summary has one.
+  // Each line is its own paragraph: a single line break would be joined into one paragraph in Markdown.
   const summaryBody = copied(summary)
     .split("\n")
+    .filter((l) => l.trim())
     .map((l) => lead(l, dirOf(summary)))
-    .join("\n");
+    .join("\n\n");
   const followUps = (["change", "question"] as const)
     .map((kind) => ({ title: L[kind], body: list(kind) }))
     .filter((s) => s.body)

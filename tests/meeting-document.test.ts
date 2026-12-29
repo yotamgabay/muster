@@ -39,14 +39,21 @@ describe("the summary as Markdown, in English", () => {
     expect(blocks[0]).toBe("# Sprint retro");
     expect(blocks[1]).toContain("5 January 2026");
     expect(blocks[2]).toBe("People: Dana · Noor, not checked");
-    expect(blocks[3]).toBe("## Summary\nWe shipped.\nTwo left.");
-    expect(blocks[4]).toBe("## Decisions\n- Use the new pipeline");
-    expect(blocks[5]).toBe("## Action items\n- Ship the build (Dana, 9 Jan)\n- Write the docs (done)");
+    // Each line of the summary is its own paragraph, so a Markdown viewer shows the break.
+    expect(blocks[3]).toBe("## Summary\nWe shipped.");
+    expect(blocks[4]).toBe("Two left.");
+    expect(blocks[5]).toBe("## Decisions\n- Use the new pipeline");
+    expect(blocks[6]).toBe("## Action items\n- Ship the build (Dana, 9 Jan)\n- Write the docs (done)");
     // Each heading and each list is its own block, separated by a blank line.
-    expect(blocks[6]).toBe("## Follow-ups");
-    expect(blocks[7]).toBe("### What to change\n- Slow reviews");
-    expect(blocks[8]).toBe("### Open questions\n- Who owns rollback?");
-    expect(blocks).toHaveLength(9);
+    expect(blocks[7]).toBe("## Follow-ups");
+    expect(blocks[8]).toBe("### What to change\n- Slow reviews");
+    expect(blocks[9]).toBe("### Open questions\n- Who owns rollback?");
+    expect(blocks).toHaveLength(10);
+  });
+
+  it("makes each summary line its own paragraph, and skips blank lines", () => {
+    const md = toMarkdown({ ...english, summary: "We shipped.\n\n  \nTwo left." });
+    expect(md).toContain("## Summary\nWe shipped.\n\nTwo left.");
   });
 
   it("keeps a name with a comma apart from the next person", () => {
