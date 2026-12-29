@@ -5,7 +5,9 @@ import { DemoNotice } from "./shell-context";
 export { Initials } from "./shell-context";
 
 /** Section labels and table headers. */
-export const labelClass = "text-[11px] font-semibold uppercase tracking-wider text-dim";
+export const labelClass = "text-[13px] font-medium text-dim";
+/** Panel titles. */
+export const headingClass = "text-lg font-semibold";
 /** Big figures. */
 export const figureClass = "font-extrabold tracking-tight tabular-nums";
 /** A small status chip. */
@@ -31,7 +33,7 @@ export function PageHead({
     <>
       <header className="-order-2 mb-4 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 pt-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-          <h1 className="text-xl font-bold tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight">
             <bdi>{title}</bdi>
             {mark}
           </h1>
@@ -63,11 +65,11 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 shadow-card sm:p-5 ${className}`}>
+    <section className={`min-w-0 rounded-[10px] border border-line ${tone} p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            {title && <h2 className={labelClass}>{title}</h2>}
+            {title && <h2 className={headingClass}>{title}</h2>}
             {note && <p className="text-sm text-dim">{note}</p>}
           </div>
           {actions}
@@ -105,7 +107,7 @@ export function Fold({
   className?: string;
 }) {
   return (
-    <details className={`group min-w-0 rounded-[10px] border border-line bg-panel shadow-card ${className}`}>
+    <details className={`group min-w-0 rounded-[10px] border border-line bg-panel ${className}`}>
       <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
         <Chevron className="group-open:rotate-90" />
         <span className="min-w-0">
@@ -117,10 +119,10 @@ export function Fold({
     </details>
   );
 }
-const BTN = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors";
+const BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 font-medium transition-colors";
 export const buttonClass = {
-  primary: `${BTN} bg-brand text-on-brand hover:brightness-110`,
-  plain: `${BTN} border border-line bg-panel hover:border-ink`,
+  primary: `${BTN} border-brand bg-brand text-on-brand`,
+  plain: `${BTN} border-line bg-panel hover:border-brand`,
 };
 export function Button({
   kind = "plain",
@@ -181,7 +183,7 @@ export function Info({ label = "How this is measured", children }: { label?: str
       <span
         id={id}
         popover="auto"
-        className="hidden open:block m-auto max-w-sm rounded-[10px] border border-line bg-panel p-4 text-left text-sm font-normal normal-case tracking-normal text-ink shadow-card"
+        className="hidden open:block m-auto max-w-sm rounded-[10px] border border-line bg-panel p-4 text-left text-sm font-normal normal-case tracking-normal text-ink"
       >
         {children}
       </span>

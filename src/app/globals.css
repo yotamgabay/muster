@@ -14,33 +14,24 @@
 
 :root {
   color-scheme: light dark;
-  --c-ground: light-dark(#f6f5f9, #120d1f);
-  --c-panel: light-dark(#ffffff, #1b1530);
-  --c-sunk: light-dark(#f0eff4, #251e3d);
-  --c-line: light-dark(#e7e4ef, #332b4f);
-  --c-ink: light-dark(#17131f, #eeebf6);
-  --c-dim: light-dark(#6b647d, #a59dbd);
-  --c-brand: light-dark(#5b3cc4, #a48cf5);
-  --c-on-brand: light-dark(#ffffff, #1a0f3a);
-  --c-accent: light-dark(#b4500f, #ff9d5c);
-  --c-review: light-dark(#24124f, #d9d0f5);
-  --c-good-soft: light-dark(#d3efe3, #16382f);
-  --c-warn-soft: light-dark(#fbe9b7, #3d3312);
-  --c-bad-soft: light-dark(#fddccb, #472413);
-  --c-side: light-dark(#24124f, #1c0e3e);
-  --c-side-raised: light-dark(#382566, #2e1d5c);
-  --c-side-ink: #ffffff;
-  --c-side-dim: #bfb3dd;
-  --c-spark: #ff8a3d;
-  --c-on-spark: #2a1200;
-  --c-blocked-soft: light-dark(#fff3ea, #35220f);
+  --bg: light-dark(#ffffff, #1a1723);
+  --side: light-dark(#f4f2f9, #13101b);
+  --ink: light-dark(#1b1726, #efecf6);
+  --mut: light-dark(#625c73, #a9a2bb);
+  --line: light-dark(#e5e1ee, #302a3e);
+  --acc: light-dark(#6235d9, #ab8fff);
+  --on: light-dark(#ffffff, #17131f);
+  --sel: light-dark(#eee8fd, #2e254a);
+  --warn: light-dark(#a84300, #ffb07a);
+  --wbg: light-dark(#fdeee2, #3b2618);
+  --ok: light-dark(#0c6b6b, #72d3c8);
+  --track: light-dark(#e5e1ee, #383148);
+  --chap: light-dark(#e9e5f2, #252031);
   --c-office: light-dark(#1f7a4d, #3fae78);
   --c-remote: light-dark(#2b62c9, #6c9bf5);
   --c-vacation: light-dark(#e0a100, #f0bb35);
   --c-sick: light-dark(#c2255c, #f06595);
   --c-other: light-dark(#7a4fb5, #a988dd);
-  --c-shadow: light-dark(rgb(36 18 79 / 0.06), rgb(0 0 0 / 0.4));
-  --c-shadow-deep: light-dark(rgb(36 18 79 / 0.45), rgb(0 0 0 / 0.7));
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -50,42 +41,49 @@
 }
 @theme inline {
   --color-*: initial;
-  --color-ground: var(--c-ground);
-  --color-panel: var(--c-panel);
-  --color-sunk: var(--c-sunk);
-  --color-line: var(--c-line);
-  --color-ink: var(--c-ink);
-  --color-dim: var(--c-dim);
-  --color-accent: var(--c-accent);
-  --color-brand: var(--c-brand);
-  --color-on-brand: var(--c-on-brand);
-  --color-review: var(--c-review);
-  --color-good-soft: var(--c-good-soft);
-  --color-warn-soft: var(--c-warn-soft);
-  --color-bad-soft: var(--c-bad-soft);
-  --color-side: var(--c-side);
-  --color-side-raised: var(--c-side-raised);
-  --color-side-ink: var(--c-side-ink);
-  --color-side-dim: var(--c-side-dim);
+  --color-ground: var(--bg);
+  --color-panel: var(--bg);
+  --color-sunk: var(--side);
+  --color-side: var(--side);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-review: var(--ink);
+  --color-side-ink: var(--ink);
+  --color-dim: var(--mut);
+  --color-side-dim: var(--mut);
+  --color-brand: var(--acc);
+  --color-on-brand: var(--on);
+  --color-on-spark: var(--bg);
+  --color-accent: var(--warn);
+  --color-spark: var(--warn);
+  --color-side-raised: var(--sel);
+  --color-warn-soft: var(--wbg);
+  --color-bad-soft: var(--wbg);
+  --color-blocked-soft: var(--wbg);
+  --color-good-soft: color-mix(in srgb, var(--ok) 14%, var(--bg));
+  --color-sel: var(--sel);
+  --color-ok: var(--ok);
+  --color-track: var(--track);
+  --color-chap: var(--chap);
   --color-office: var(--c-office);
   --color-remote: var(--c-remote);
   --color-vacation: var(--c-vacation);
   --color-sick: var(--c-sick);
   --color-other: var(--c-other);
-  --color-spark: var(--c-spark);
-  --color-on-spark: var(--c-on-spark);
-  --color-blocked-soft: var(--c-blocked-soft);
   --color-transparent: transparent;
   --color-current: currentColor;
-  --shadow-card: 0 1px 2px var(--c-shadow), 0 8px 24px -18px var(--c-shadow-deep);
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-sans: var(--font-plex), var(--font-plex-he), system-ui, sans-serif;
 }
 @layer base {
   body {
-    background: var(--c-ground);
-    color: var(--c-ink);
-    font-family: var(--font-geist-sans), system-ui, sans-serif;
-    font-size: 13.5px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
@@ -100,17 +98,17 @@
     opacity: 0.5;
   }
   :focus-visible {
-    outline: 2px solid var(--c-brand);
+    outline: 2px solid var(--acc);
     outline-offset: 2px;
   }
   [data-topbar] :focus-visible {
-    outline-color: var(--c-side-ink);
+    outline-color: var(--ink);
   }
   [data-topbar] dialog :focus-visible {
-    outline-color: var(--c-brand);
+    outline-color: var(--acc);
   }
   [data-topbar] [data-note] :focus-visible {
-    outline-color: var(--c-brand);
+    outline-color: var(--acc);
   }
   h1,
   h2,
@@ -133,8 +131,8 @@ main > :not(dialog, [data-shlomi]) {
 }
 /* Words found in a transcript; see meetings/[id]/find.tsx. */
 ::highlight(found) {
-  background-color: var(--c-warn-soft);
-  text-decoration: underline 2px var(--c-accent);
+  background-color: var(--wbg);
+  text-decoration: underline 2px var(--warn);
 }
 
 /* Dialogs fade in; the drawer variant slides in from the right (see components/dialog.tsx). */
@@ -240,10 +238,10 @@ main > :not(dialog, [data-shlomi]) {
   place-items: center;
   width: 24px;
   height: 24px;
-  border: 2px solid #fff;
+  border: 2px solid var(--bg);
   border-radius: 50%;
   background: var(--color-accent);
-  color: #fff;
+  color: var(--bg);
   font-weight: 800;
   line-height: 1;
 }

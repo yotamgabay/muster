@@ -213,7 +213,7 @@ export function TodayTable({
   const usual = people.some((p) => p.rows.some((r) => r.usual !== null));
   return (
     <section className="min-w-0">
-      <div className="overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
+      <div className="overflow-x-auto rounded-[10px] border border-line bg-panel">
         <table className={`w-full text-sm ${work ? "min-w-[760px]" : ""}`}>
           <thead className={`${labelClass} text-left`}>
             <tr className="border-b border-line">

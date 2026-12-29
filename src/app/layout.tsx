@@ -1,5 +1,5 @@
-import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Sans, IBM_Plex_Sans_Hebrew } from "next/font/google";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -19,6 +19,17 @@ import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { findTickets } from "@/lib/tickets";
 import "./globals.css";
 import { RecorderBadge } from "./meetings/recorder-badge";
+
+const plex = IBM_Plex_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex",
+});
+const plexHebrew = IBM_Plex_Sans_Hebrew({
+  subsets: ["hebrew"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-he",
+});
 
 export const metadata: Metadata = {
   title: { default: "Troop", template: "%s · Troop" },
@@ -45,7 +56,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     ),
   };
   return (
-    <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
+    <html lang="en" className={`${plex.variable} ${plexHebrew.variable}`} data-theme={theme === "system" ? undefined : theme}>
       <body>
         <MonkeyProvider cheer={cheerFor(listSprints(), new Date())}>
           <ShellProvider demo={getMode() === "demo"} team={team}>
@@ -56,9 +67,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <Link
                   href="/"
                   aria-label="troop, Today"
-                  className="py-2 text-[19px] font-extrabold tracking-tight text-side-ink lg:py-0"
+                  className="py-2 text-[22px] font-semibold tracking-tight text-side-ink lg:py-0"
                 >
-                  troop<span className="text-spark">.</span>
+                  troop<span>.</span>
                 </Link>
                 <Nav />
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 sm:gap-x-3">

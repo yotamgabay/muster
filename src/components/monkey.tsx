@@ -449,7 +449,7 @@ export function HeadsUpBubble({
     <div
       role="status"
       data-note=""
-      className="pointer-events-auto absolute left-0 top-full z-40 mt-2 max-h-[60vh] w-64 max-w-[calc(100vw-2rem)] overflow-auto break-words rounded-[10px] border border-line bg-panel p-3 text-left text-sm text-ink shadow-card"
+      className="pointer-events-auto absolute left-0 top-full z-40 mt-2 max-h-[60vh] w-64 max-w-[calc(100vw-2rem)] overflow-auto break-words rounded-[10px] border border-line bg-panel p-3 text-left text-sm text-ink"
     >
       <p>{item.text}</p>
       {/* Keyed by item, so a clicked link keeps its own address when the tour moves on. The rest stays in place, so

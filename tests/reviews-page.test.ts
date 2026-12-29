@@ -836,13 +836,12 @@ describe("Reviews page with sample data", () => {
     expect(html).toMatch(/[▲▼＝]/);
   });
 
-  it("gives the blocks a card shadow, defined in the styles and written up in the design notes", async () => {
+  it("gives the blocks no card shadow, as the v2 look has none", async () => {
     const root = process.cwd();
-    expect(readFileSync(join(root, "src/app/globals.css"), "utf8")).toContain("--shadow-card:");
-    expect(readFileSync(join(root, "DESIGN.md"), "utf8")).toContain("shadow-card");
+    expect(readFileSync(join(root, "src/app/globals.css"), "utf8")).not.toContain("--shadow-card");
     const sections = (await render("90")).split("<section").slice(1);
     expect(sections.length).toBeGreaterThan(0);
-    for (const s of sections) expect(s.slice(0, s.indexOf(">"))).toContain("shadow-card");
+    for (const s of sections) expect(s.slice(0, s.indexOf(">"))).not.toContain("shadow-card");
   });
 
   it("lists people in name order with one line each, and a dash for an unknown check, never zero", async () => {

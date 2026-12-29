@@ -29,7 +29,7 @@ export function Nav() {
             key={href}
             href={href}
             aria-current={on ? current : undefined}
-            className={`flex h-14 shrink-0 items-center px-3 font-medium text-side-dim hover:text-side-ink max-sm:px-1.5 max-sm:text-[13px] max-lg:h-11 max-lg:flex-auto max-lg:justify-center ${on ? "font-semibold text-side-ink shadow-[inset_0_-3px_var(--color-spark)]" : ""}`}
+            className={`flex h-14 shrink-0 items-center px-3 font-medium text-side-dim hover:text-side-ink max-sm:px-1.5 max-sm:text-[13px] max-lg:h-11 max-lg:flex-auto max-lg:justify-center ${on ? "font-semibold text-side-ink shadow-[inset_0_-3px_var(--color-brand)]" : ""}`}
           >
             {label}
           </Link>
