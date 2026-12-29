@@ -365,7 +365,12 @@ describe("runTool reads tickets, pulls and reviews", () => {
   it("places finished work by the day it finished, and other work by the day it started or finished", () => {
     expect(keys({ state: "finished" })).toEqual(["ORB-2", "ORB-3"]);
     expect(keys({ state: "finished", from: "2026-03-02", to: "2026-03-06" })).toEqual(["ORB-2"]);
-    expect(keys({ from: "2026-03-02", to: "2026-03-06" })).toEqual(["ORB-1", "ORB-2", "ORB-3", "ORB-5"]);
+    expect(keys({ from: "2026-03-02", to: "2026-03-06" })).toEqual(["ORB-1", "ORB-2", "ORB-3", "ORB-5", "ORB-6"]);
+  });
+
+  it("places review-only work by the day it went to review", () => {
+    expect(keys({ from: "2026-03-04", to: "2026-03-04" })).toEqual(["ORB-2", "ORB-6"]);
+    expect(rowsOf(tools.runTool("tickets", { key: "ORB-6" }, data, now))[0]?.started).toBe("2026-03-04");
   });
 
   it("gives the working days to one decimal, and keeps null", () => {

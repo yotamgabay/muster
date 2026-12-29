@@ -461,6 +461,7 @@ it("gives the review time with how many reviews it rests on, and nothing with no
     memberId: 1,
     pull: null,
     devStartedAt: null,
+    startedAt: null,
     blockedSince: null,
     doneAt,
     devDays: null,

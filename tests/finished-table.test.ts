@@ -14,6 +14,7 @@ const flow = (over: Partial<Omit<Done, "issue">> & { estimate?: number | null; k
     memberId: 1,
     pull: null,
     devStartedAt: null,
+    startedAt: null,
     blockedSince: null,
     doneAt: null,
     devDays: null,

@@ -292,6 +292,7 @@ describe("a sprint without points", () => {
       memberId: 1,
       pull: null,
       devStartedAt: null,
+      startedAt: null,
       blockedSince: null,
       doneAt: at(6, 12),
       devDays: 1,

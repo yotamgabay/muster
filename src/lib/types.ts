@@ -338,6 +338,8 @@ export interface IssueFlow {
   memberId: number | null;
   pull: PullRequest | null;
   devStartedAt: string | null;
+  /** Development started, else review started. */
+  startedAt: string | null;
   doneAt: string | null;
   /** dev status -> first linked PR ready for review (or review status when no PR is linked) */
   devDays: number | null;
