@@ -82,8 +82,7 @@ export function knowledgeRows(): Row[] {
     const p = found?.text === n.text ? found : undefined;
     if (p?.kind === "oneonone") return [];
     const row = { key: `k${n.id}`, id: n.id, type: "kept" as const, day: n.day, old: "", error: "" };
-    if (!p)
-      return [{ ...row, title: n.topic, sub: null, who: null, quote: n.text, at: null, meeting: "", href: null }];
+    if (!p) return [{ ...row, title: n.topic, sub: null, who: null, quote: n.text, at: null, meeting: "", href: null }];
     const line = p.quote === null ? null : p.line;
     const who = line === null ? "" : shownSpeaker("live", { speaker: null, line, at: p.at, meetingId: p.meetingId });
     return [

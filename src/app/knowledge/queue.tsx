@@ -199,7 +199,9 @@ export function Knowledge({
                       <span className="font-medium leading-[1.35]">
                         <span dir="auto">{r.title}</span>
                       </span>
-                      <span className={`text-sm ${r.type === "failed" || r.type === "run" ? "text-accent" : "text-dim"}`}>
+                      <span
+                        className={`text-sm ${r.type === "failed" || r.type === "run" ? "text-accent" : "text-dim"}`}
+                      >
                         <span dir="auto">{sub(r)}</span>
                       </span>
                     </span>
