@@ -68,7 +68,7 @@ export function Notes({ notes }: { notes: Note[] }) {
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            className="h-9 rounded-md border border-line px-4 text-sm"
+            className="h-11 rounded-lg border border-line px-4 text-sm"
             onClick={() => setAsking(null)}
           >
             Keep

@@ -368,7 +368,7 @@ function Overlay({ s }: { s: Listen }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
-            className="h-1 w-full overflow-hidden rounded-full bg-sunk"
+            className="h-1 w-full overflow-hidden rounded-full bg-track"
           >
             <div className="h-full bg-spark" style={{ width: `${pct}%` }} />
           </div>

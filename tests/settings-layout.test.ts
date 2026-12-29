@@ -200,7 +200,7 @@ describe("Settings: the Meetings tab", () => {
       expect(form).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]");
       expect(form).not.toContain("sm:grid-cols-2");
       const button = form.match(/<button[^>]*class="([^"]*)"[^>]*>(Save|Add)<\/button>/);
-      expect(button?.[1]).toContain("min-h-10");
+      expect(button?.[1]).toContain("min-h-11");
       expect(button?.[1]).not.toContain("mt-4");
     }
   });

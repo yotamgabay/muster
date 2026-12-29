@@ -24,6 +24,7 @@ const plex = IBM_Plex_Sans({
   subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600"],
   variable: "--font-plex",
+  adjustFontFallback: false,
 });
 const plexHebrew = IBM_Plex_Sans_Hebrew({
   subsets: ["hebrew"],

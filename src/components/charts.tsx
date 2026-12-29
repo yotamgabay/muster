@@ -33,7 +33,7 @@ export function Bar({
   className?: string;
 }) {
   return (
-    <div role="img" aria-label={label} className={`flex overflow-hidden rounded-sm bg-sunk ${className}`}>
+    <div role="img" aria-label={label} className={`flex overflow-hidden rounded-sm bg-track ${className}`}>
       {segments.map(
         (s) =>
           s.value > 0 && (

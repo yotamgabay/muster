@@ -147,7 +147,7 @@ export function SaveForm({
       noValidate
     >
       {children}
-      <Button type="submit" kind="primary" disabled={busy("save")} className={inline ? "min-h-10" : "mt-4"}>
+      <Button type="submit" kind="primary" disabled={busy("save")} className={inline ? undefined : "mt-4"}>
         {busy("save") ? "Saving…" : label}
       </Button>
       {inline ? <div className="col-span-full">{status}</div> : status}

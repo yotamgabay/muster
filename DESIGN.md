@@ -27,7 +27,7 @@ Colours change with `light-dark()`, so a chosen theme and the computer's setting
 ## Type
 
 - Font: IBM Plex Sans, with IBM Plex Sans Hebrew for Hebrew (`--font-plex`, `--font-plex-he`). Weights 400, 500 and 600 only; `font-bold` and `font-extrabold` both resolve to 600.
-- Sizes: item title 30px; meeting title 24px; page title 20px, semibold, tight; panel title 18px, semibold (`headingClass`); section heading 18px, semibold; body 15px with 1.5 line height; secondary text 14px; labels and table headers 13px, medium, dim (`labelClass`). The smallest text is 13px.
+- Sizes: item title 30px; meeting title 24px; page title 20px, semibold, tight; panel title and section heading 18px, semibold (`headingClass`); body 15px with 1.5 line height; secondary text 14px; labels and table headers 13px, medium, dim (`labelClass`). The smallest text is 13px.
 - Big figures are semibold (`figureClass`). Names and user words keep their case; labels are not uppercased.
 - `tabular-nums` everywhere so numbers line up.
 - Active in-page tab: 3px `brand` underline, semibold ink.
@@ -47,7 +47,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - Today is one table, grouped by person in name order: Person, Ticket, Status and Days. Each person's rows follow, blocked first. A blocked row is tinted `wbg`, with no side stripe. Presence is a small badge on the avatar. Today has no number cards.
 - Days is a bar of five segments with the figure beside it. Slow is a word in the flag column, not a colour alone.
 - Today's right column (290px on large screens) holds the sprint's days left with its burndown, then Away.
-- On a phone Today is one column, and the table scrolls inside its own box if it must. 44px buttons may wrap in flex rows; that is accepted.
+- On a phone Today is one column, and the table scrolls inside its own box if it must.
 
 ## Show, do not tell
 
@@ -60,7 +60,7 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 
 - Top bar: 56px tall from 1024px, full width, background `side`, sticky on large screens. It is the only navigation.
 - Order from left to right: the `troop.` wordmark (22px, semibold), the five tabs (Today, Presence, Reviews, Meetings, Team), then at the right: the recording pill (only while recording), the update notice (only when one is out), the Ask Shlomi box, the Settings gear and the theme switch.
-- Tabs are text only. The active tab is white with a 3px `brand` line under it.
+- Tabs are text only. The active tab is `ink`, with a 3px `brand` line under it.
 - Below 1024px the tabs drop to their own row under the wordmark and share the width; the tab row scrolls sideways if it must.
 - Settings is a gear icon (36px); the theme switch is three icons: sun, moon, and a half-filled circle for Auto.
 - Main area: content is centred and at most 1392px wide. The demo notice sits below the page title, 16px above and below.

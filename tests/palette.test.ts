@@ -409,6 +409,7 @@ describe("design tokens and DESIGN.md", () => {
     const layout = read("../src/app/layout.tsx");
     expect(layout).toContain('import { IBM_Plex_Sans, IBM_Plex_Sans_Hebrew } from "next/font/google";');
     expect(layout.match(/weight: \["400", "500", "600"\]/g)?.length).toBe(2);
+    expect(layout).toMatch(/IBM_Plex_Sans\(\{[^}]*adjustFontFallback: false/);
     const root = process.cwd();
     const sources = readdirSync(join(root, "src"), { recursive: true, encoding: "utf8" }).filter((f) =>
       /\.(tsx?|css)$/.test(f),

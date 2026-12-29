@@ -15,7 +15,7 @@ interface Target {
   last: number;
 }
 const BUTTON =
-  "min-h-10 rounded-lg border border-line bg-panel px-3 text-sm font-medium hover:border-ink disabled:opacity-50";
+  "min-h-11 rounded-lg border border-line bg-panel px-3 text-sm font-medium hover:border-ink disabled:opacity-50";
 
 /**
  * Changes who said a line, or a run of lines, in one click. The transcript's name buttons (data-fix) open it; one

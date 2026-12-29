@@ -133,7 +133,7 @@ export function Button({
   return <button type="button" {...p} className={`${buttonClass[kind]} ${className}`} />;
 }
 export const inputClass =
-  "min-h-10 w-full rounded-md border border-line bg-panel px-3 text-base text-ink placeholder:text-dim";
+  "min-h-11 w-full rounded-lg border border-line bg-panel px-3 text-base text-ink placeholder:text-dim";
 export function Field({
   label,
   info,

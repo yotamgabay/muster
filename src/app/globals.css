@@ -242,7 +242,7 @@ main > :not(dialog, [data-shlomi]) {
   border-radius: 50%;
   background: var(--color-accent);
   color: var(--bg);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
 }
 /* What a pointer can hit: his middle and the '!', so the transparent corners let clicks through. Only the bubble's

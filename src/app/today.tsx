@@ -34,7 +34,7 @@ function DaysBar({ row }: { row: TodayRow }) {
     <div className="flex items-center gap-2 whitespace-nowrap">
       <span role="img" aria-label={label} title={label} className="flex gap-0.5">
         {[0, 1, 2, 3, 4].map((i) => (
-          <span key={i} className={`h-2 w-3 rounded-sm ${i < filled ? fill : "bg-sunk"}`} />
+          <span key={i} className={`h-2 w-3 rounded-sm ${i < filled ? fill : "bg-track"}`} />
         ))}
       </span>
       <span className="w-9 text-right tabular-nums">{short(days)}</span>

@@ -176,7 +176,7 @@ function Merge({ voice, others, from, word }: { voice: VoiceRow; others: VoiceRo
               type="button"
               disabled={busy}
               onClick={merge}
-              className="min-h-9 rounded-md border border-line px-3 text-sm font-medium hover:border-ink disabled:opacity-50"
+              className="min-h-11 rounded-lg border border-line px-3 text-sm font-medium hover:border-ink disabled:opacity-50"
             >
               Merge
             </button>
