@@ -1,318 +1,345 @@
 import Link from "next/link";
-import { Fragment } from "react";
-import { SourceMark } from "@/components/source";
+import type { ReactNode } from "react";
 import { TicketText } from "@/components/ticket-text";
-import { buttonClass, Info, Initials, labelClass, Panel, PRESENCE_META, statusClass } from "@/components/ui";
-import { type Attention, type Away, inDays, type TeamGroup, type TodayPerson, type TodayRow, upTo } from "@/lib/brief";
-import { addDays, formatDay } from "@/lib/dates";
-import { type PresenceStatus, WORKING_STATUSES } from "@/lib/types";
-import { LETTER } from "./presence/cells";
+import { Button, buttonClass, Initials } from "@/components/ui";
+import { formatDay } from "@/lib/dates";
+import type { Doing, Pace, PullItem, Stages, TaskItem, TodayItem } from "@/lib/today";
+import type { en } from "@/strings/en";
+import { mmss, shown } from "./meetings/shared";
+import { snooze } from "./today-actions";
 
-const STATE: Record<TodayRow["state"], { label: string; tone: string }> = {
-  blocked: { label: "Blocked", tone: "bg-spark text-on-spark" },
-  review: { label: "In review", tone: "bg-review text-panel" },
-  progress: { label: "In progress", tone: "bg-brand/10 text-brand" },
-  done: { label: "Done", tone: "bg-sunk text-dim" },
-};
+type Words = typeof en.today;
 
-/** Days on a short line: under a day says so, otherwise whole days. */
-const short = (n: number) => (n < 0.75 ? "<1d" : `${Math.round(n)}d`);
+export type Tone = "warn" | "ok" | "mut";
+const SUB: Record<Tone, string> = { warn: "text-accent", ok: "text-ok", mut: "text-dim" };
 
-/** Five segments, one per day. Under three quarters of a day fills none. The words behind it sit in the title. */
-function DaysBar({ row }: { row: TodayRow }) {
-  const { days, state, over, usual } = row;
-  if (days === null) return null;
-  const filled = days < 0.75 ? 0 : Math.min(5, Math.round(days));
-  const fill = state === "blocked" ? "bg-spark" : state === "done" ? "bg-dim/50" : over ? "bg-accent" : "bg-brand";
-  const label =
-    state === "blocked"
-      ? `Blocked for ${inDays(days)}`
-      : usual === null
-        ? inDays(days)
-        : `${inDays(days)}; similar work usually takes ${upTo(usual)} (${row.n} timed)`;
-  return (
-    <div className="flex items-center gap-2 whitespace-nowrap">
-      <span role="img" aria-label={label} title={label} className="flex gap-0.5">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span key={i} className={`h-2 w-3 rounded-sm ${i < filled ? fill : "bg-track"}`} />
-        ))}
-      </span>
-      <span className="w-9 text-end tabular-nums">{short(days)}</span>
-    </div>
-  );
+export interface ListRow {
+  item: TodayItem;
+  title: string;
+  sub: string;
+  tone: Tone;
+  /** Who the avatar is for; null draws the dashed "?" of nobody. */
+  who: string | null;
 }
 
-/** Where someone is today, as a small badge on their avatar. An empty ring when not marked. */
-function PresenceBadge({ status }: { status: PresenceStatus | null }) {
-  const label = status ? PRESENCE_META[status].label : "Not marked";
+/** A round avatar at the given size; a dashed question mark for nobody. */
+function Avatar({ name, small = false }: { name: string | null; small?: boolean }) {
+  const size = small ? "[&>span]:size-7 [&>span]:text-xs" : "[&>span]:size-[34px]";
   return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className={`absolute -bottom-0.5 -end-0.5 grid size-4 place-items-center rounded-full text-xs font-semibold leading-none ${
-        status ? `border-2 border-panel ${PRESENCE_META[status].bg} ${LETTER[status]}` : "border border-dim bg-panel"
-      }`}
-    >
-      {status && PRESENCE_META[status].letter}
+    <span className={`shrink-0 ${size}`}>
+      {name === null ? (
+        <span
+          aria-hidden
+          className={`grid place-items-center rounded-full border-[1.5px] border-dashed border-accent text-accent ${small ? "size-7" : "size-[34px]"}`}
+        >
+          ?
+        </span>
+      ) : (
+        <Initials name={name} />
+      )}
     </span>
   );
 }
 
-function PersonCell({ person, where }: { person: TodayPerson; where: boolean }) {
-  const { member, status } = person;
-  if (!member) return <span className="font-medium text-dim">No owner</span>;
+function SprintBlock({ pace, t, locale }: { pace: Pace; t: Words; locale: string }) {
+  const { name, total, done, day, days, behind, end, ended, unit } = pace;
+  const fill = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   return (
-    <Link href={`/people/${member.id}`} className="flex items-center gap-2 font-medium hover:underline">
-      <span className="relative shrink-0">
-        <Initials name={member.name} />
-        {where && <PresenceBadge status={status} />}
-      </span>
-      <bdi>{member.name}</bdi>
-      {where && status && !WORKING_STATUSES.includes(status) && (
-        <span className="text-xs font-normal text-dim">{PRESENCE_META[status].label}</span>
-      )}
-    </Link>
-  );
-}
-
-function RowCells({ row, links }: { row: TodayRow; links?: Record<string, string> }) {
-  const done = row.state === "done";
-  const chip = STATE[row.state];
-  return (
-    <>
-      <td className="whitespace-nowrap py-2 pe-3 align-middle">
-        {row.ticket && (
-          <a
-            href={row.href}
-            target="_blank"
-            rel="noreferrer"
-            className={`font-medium underline underline-offset-2 ${done ? "text-dim" : ""}`}
-          >
-            {row.ticket}
-          </a>
-        )}
-      </td>
-      <td className="w-full max-w-0 py-2 pe-3 align-middle">
-        <div className="flex min-w-0 items-center gap-2">
-          <bdi title={row.title} className={`min-w-0 truncate ${done ? "text-dim" : ""}`}>
-            <TicketText text={row.title} links={links} />
-          </bdi>
-          {!row.ticket && (
-            <>
-              <a
-                href={row.href}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Open pull request"
-                title="Open pull request"
-                className="shrink-0 text-base leading-none"
-              >
-                →
-              </a>
-              <SourceMark from="github" />
-            </>
-          )}
-        </div>
-      </td>
-      <td className="whitespace-nowrap py-2 pe-3 align-middle">
-        <span className={`${statusClass} ${chip.tone}`}>{chip.label}</span>
-      </td>
-      <td className="whitespace-nowrap py-2 pe-3 align-middle">
-        <DaysBar row={row} />
-      </td>
-      <td className="whitespace-nowrap py-2 pe-4 align-middle">
-        <div className="flex items-center gap-3">
-          {row.over && <span className="text-accent">Slow</span>}
-          {row.wait && (
-            <a
-              href={row.wait.href}
-              target="_blank"
-              rel="noreferrer"
-              title="Open pull request"
-              className="flex items-center gap-1 underline underline-offset-2"
-            >
-              {`Review ${short(row.wait.days)}`}
-              <SourceMark from="github" />
-            </a>
-          )}
-        </div>
-      </td>
-    </>
-  );
-}
-
-/** One person's rows. The first row carries the avatar and name; a blocked row is tinted. */
-function PersonRows({
-  person,
-  index,
-  work,
-  where,
-  links,
-}: {
-  person: TodayPerson;
-  /** Place in the table: everyone after the first gets a rule above them. */
-  index: number;
-  work: boolean;
-  where: boolean;
-  links?: Record<string, string>;
-}) {
-  const rows: (TodayRow | null)[] = work && person.rows.length ? person.rows : [null];
-  const name = person.member?.name ?? "No owner";
-  return (
-    <>
-      {rows.map((row, i) => (
-        <tr
-          key={row?.id ?? "none"}
-          className={`${work ? "h-12" : ""} ${row?.state === "blocked" ? "bg-blocked-soft" : ""} ${i === 0 && index > 0 ? "border-t border-line" : ""}`}
-        >
-          <td className="whitespace-nowrap py-2 ps-4 pe-3 align-middle">
-            {i === 0 ? <PersonCell person={person} where={where} /> : <span className="sr-only">{name}</span>}
-          </td>
-          {work &&
-            (row ? (
-              <RowCells row={row} links={links} />
-            ) : (
-              <td colSpan={5} className="py-2 pe-4 text-dim">
-                {person.member && !person.member.jiraAccountId ? "Jira not linked" : "No ticket"}
-              </td>
-            ))}
-        </tr>
-      ))}
-    </>
-  );
-}
-
-/**
- * Who is on the team and what each person has under way or waiting, in one table. Without Jira and waiting pull
- * requests only the Person column shows. `where` is off on a day off with nobody marked, so no badge says "Not marked".
- */
-export function TodayTable({
-  people,
-  groups = [],
-  work,
-  where = true,
-  links,
-}: {
-  people: TodayPerson[];
-  groups?: TeamGroup[];
-  work: boolean;
-  where?: boolean;
-  /** Jira keys to link, from ticketLinks. */
-  links?: Record<string, string>;
-}) {
-  const cols = work ? 6 : 1;
-  const byGroup = groups.map((g) => {
-    const ids = new Set(g.members.map((m) => m.id));
-    return { key: g.name, title: g.title, list: people.filter((p) => p.member !== null && ids.has(p.member.id)) };
-  });
-  const all: { key: string; title: string | null; list: TodayPerson[] }[] = groups.length
-    ? [...byGroup, { key: "No owner", title: null, list: people.filter((p) => p.member === null) }]
-    : [{ key: "all", title: null, list: people }];
-  const sections = all.filter((sec) => sec.list.length > 0);
-  const usual = people.some((p) => p.rows.some((r) => r.usual !== null));
-  return (
-    <section className="min-w-0">
-      <div className="overflow-x-auto rounded-[10px] border border-line bg-panel">
-        <table className={`w-full text-sm ${work ? "min-w-[760px]" : ""}`}>
-          <thead className={`${labelClass} text-start`}>
-            <tr className="border-b border-line">
-              <th className="py-2 ps-4 pe-3 text-start">Person</th>
-              {work && (
-                <>
-                  <th colSpan={2} className="whitespace-nowrap py-2 pe-3 text-start">
-                    Ticket
-                    <SourceMark from="jira" />
-                  </th>
-                  <th className="py-2 pe-3 text-start">Status</th>
-                  <th className="whitespace-nowrap py-2 pe-3 text-start">
-                    <span className="inline-flex items-center gap-2">
-                      Days
-                      {usual && <Info>Slow: longer than 85% of similar finished work took.</Info>}
-                    </span>
-                  </th>
-                  <th className="py-2 pe-4 text-start">
-                    <span className="sr-only">Flags</span>
-                  </th>
-                </>
-              )}
-            </tr>
-          </thead>
-          {sections.map((sec) => (
-            <Fragment key={sec.key}>
-              {sec.title && (
-                <tbody>
-                  <tr className="bg-sunk">
-                    <th colSpan={cols} className={`py-1.5 ps-4 pe-4 text-start ${labelClass}`}>
-                      {sec.title}
-                    </th>
-                  </tr>
-                </tbody>
-              )}
-              {sec.list.map((p) => (
-                <tbody key={p.member?.id ?? "none"}>
-                  <PersonRows person={p} index={people.indexOf(p)} work={work} where={where} links={links} />
-                </tbody>
-              ))}
-            </Fragment>
-          ))}
-        </table>
+    <div className="mx-5 mb-3.5 border-b border-line pb-[18px]">
+      <div className="flex flex-wrap justify-between gap-x-3 text-sm">
+        <span className="[overflow-wrap:anywhere]">
+          <bdi>{name}</bdi>
+          {days > 0 && t.dayOf(day, days)}
+        </span>
+        <span className="text-dim">{(unit === "days" ? t.estimated : t.tickets)(done, total)}</span>
       </div>
+      <div className="relative mt-2.5 h-2 rounded bg-track">
+        <div data-fill className="absolute inset-y-0 start-0 rounded bg-brand" style={{ width: `${fill}%` }} />
+        {days > 0 && (
+          <div
+            data-marker
+            className="absolute -inset-y-1 w-0.5 bg-ink"
+            style={{ insetInlineStart: `${Math.round((day / days) * 100)}%` }}
+          />
+        )}
+      </div>
+      <p className="mt-2 text-[13px] text-dim">
+        {ended
+          ? t.ended(formatDay(end, { day: "numeric", month: "short" }, locale))
+          : `${
+              days > 0 && total > 0
+                ? `${behind ? (unit === "days" ? t.behindDays : t.behindTickets)(behind) : t.onPace} `
+                : ""
+            }${t.ends(formatDay(end, { weekday: "long" }, locale))}`}
+      </p>
+    </div>
+  );
+}
+
+/** The middle column: the count, the sprint, what needs the lead, and what each person is doing. */
+export function TodayList({
+  t,
+  locale,
+  presence,
+  actions,
+  notice,
+  pace,
+  empty,
+  rows,
+  selected,
+  people,
+}: {
+  t: Words;
+  locale: string;
+  presence: typeof en.presence;
+  actions: ReactNode;
+  /** The sync line and the sample team notice, under the header. */
+  notice: ReactNode;
+  pace: Pace | null;
+  /** Shown in place of the sprint when there is none. */
+  empty: ReactNode;
+  rows: ListRow[];
+  selected: string | null;
+  people: Doing[];
+}) {
+  return (
+    <section className="flex w-[372px] shrink-0 flex-col border-e border-line max-[900px]:w-full max-[900px]:border-0">
+      <header className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3.5">
+        <h2 className="text-xl font-semibold tracking-tight">{t.listTitle(rows.length)}</h2>
+        <div className="flex flex-wrap gap-2">{actions}</div>
+      </header>
+      {notice}
+      {pace ? <SprintBlock pace={pace} t={t} locale={locale} /> : empty}
+      <div className="flex flex-col gap-0.5 px-2.5 pb-5">
+        {rows.map(({ item, title, sub, tone, who }) => {
+          const on = item.id === selected;
+          return (
+            <Link
+              key={item.id}
+              href={
+                item.kind === "meeting"
+                  ? `/meetings/${item.meetingId}${item.line === null ? "" : `#l${item.line}`}`
+                  : `/?item=${encodeURIComponent(item.id)}`
+              }
+              aria-current={on ? "true" : undefined}
+              className={`flex items-start gap-3 rounded-[10px] px-2.5 py-[13px] ${on ? "bg-sel" : "hover:bg-sel/55"}`}
+            >
+              <Avatar name={who} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere]">
+                <span className="font-medium leading-[1.35]">
+                  <span dir="auto">{title}</span>
+                </span>
+                <span className={`text-sm ${SUB[tone]}`}>
+                  <span dir="auto">{sub}</span>
+                </span>
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+      {people.length > 0 && (
+        <div className="mx-5 mb-5 border-t border-line pt-[18px]">
+          <h2 className="mb-1.5 text-[15px] font-semibold">{t.now}</h2>
+          {people.map((p) => (
+            <Link key={p.member.id} href={`/people/${p.member.id}`} className="flex gap-3 py-1.5 text-sm hover:underline">
+              <span className="w-[52px] shrink-0 truncate text-dim">
+                <bdi>{p.name}</bdi>
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                <span dir="auto">
+                  {p.away ? presence[p.away] : (p.title ?? (p.member.jiraAccountId ? t.noTicket : t.notLinked))}
+                </span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-const dayName = (d: string) => formatDay(d, { weekday: "short" });
-const dayMonth = (d: string) => formatDay(d, { day: "numeric", month: "short" });
-
-/** "Thu", "Thu–Fri", or dates once the run reaches a week on. */
-function awayRange(a: Away, day: string): string {
-  if (a.to >= addDays(day, 7)) return `${dayMonth(a.from)}–${dayMonth(a.to)}`;
-  return a.from === a.to ? dayName(a.from) : `${dayName(a.from)}–${dayName(a.to)}`;
+function Why({ tone, children }: { tone: Tone; children: ReactNode }) {
+  const look = tone === "warn" ? "bg-warn-soft text-accent" : tone === "ok" ? "bg-sel text-ok" : "bg-sel text-brand";
+  return <p className={`self-start rounded-md px-2.5 py-1 text-sm font-medium ${look}`}>{children}</p>;
 }
 
-/** Who is away in the coming week, and when. `thin` is the thin day to link; `mark` offers the presence page. */
-export function AwayCard({
-  away,
-  day,
-  thin,
-  mark = false,
-}: {
-  away: Away[];
-  day: string;
-  thin?: Attention;
-  mark?: boolean;
-}) {
+function Title({ text, links }: { text: string; links: Record<string, string> }) {
   return (
-    <Panel
-      title="Away"
-      actions={
-        mark ? (
-          <Link href="/presence" className={buttonClass.plain}>
-            Mark today
-          </Link>
-        ) : null
-      }
-    >
-      {thin && (
-        <Link href={thin.href} className="mb-3 block truncate rounded-lg bg-sunk px-3 py-2 text-sm hover:underline">
-          {thin.title}
+    <h1 className="text-[30px] font-semibold leading-[1.2] tracking-tight [overflow-wrap:anywhere]">
+      <span dir="auto">
+        <TicketText text={text} links={links} />
+      </span>
+    </h1>
+  );
+}
+
+const heading = "mb-3 text-[15px] font-semibold";
+
+export interface Said {
+  meetingId: number;
+  n: number;
+  at: number | null;
+  text: string;
+  speaker: string;
+  meeting: string;
+}
+
+/** The newest thing said about the ticket in a meeting. */
+function LastSaid({ said, t }: { said: Said; t: Words }) {
+  return (
+    <div>
+      <h2 className={heading}>{t.lastSaid}</h2>
+      <div className="rounded-xl bg-side px-[22px] py-5">
+        <p dir="auto" className="text-lg leading-[1.55] [overflow-wrap:anywhere]">
+          {shown(said.text)}
+        </p>
+        <Link
+          href={`/meetings/${said.meetingId}#l${said.n}`}
+          className="mt-2.5 inline-flex min-h-7 flex-wrap items-center gap-x-1 text-sm text-brand"
+        >
+          <bdi>{said.speaker}</bdi>, <bdi>{said.meeting}</bdi>
+          {said.at !== null && (
+            <>
+              , <bdi dir="ltr">{mmss(said.at)}</bdi>
+            </>
+          )}
         </Link>
+      </div>
+    </div>
+  );
+}
+
+function Actions({ href, label, id, t }: { href: string; label: string; id: string; t: Words }) {
+  return (
+    <div className="flex flex-wrap gap-2.5">
+      {href && (
+        <a href={href} target="_blank" rel="noreferrer" className={buttonClass.primary}>
+          {label}
+        </a>
       )}
-      {away.length === 0 ? (
-        <p className="text-dim">Nobody</p>
-      ) : (
-        <ul className="divide-y divide-line">
-          {away.map((a) => (
-            <li key={a.member.id} className="flex min-w-0 items-center justify-between gap-3 py-2">
-              <Link href={`/people/${a.member.id}`} className="min-w-0 truncate font-medium hover:underline">
-                <bdi>{a.member.name}</bdi>
-              </Link>
-              <span className="shrink-0 text-sm tabular-nums text-dim">{awayRange(a, day)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
+      <form action={snooze.bind(null, id)}>
+        <Button type="submit">{t.snooze}</Button>
+      </form>
+    </div>
+  );
+}
+
+export function TaskDetail({
+  item,
+  t,
+  who,
+  stages,
+  said,
+  links,
+}: {
+  item: TaskItem;
+  t: Words;
+  who: string;
+  stages: Stages;
+  said: Said | null;
+  links: Record<string, string>;
+}) {
+  const time = t.duration(item.days);
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <Why tone="warn">{item.kind === "blocked" ? t.noProgress(time) : t.slow(time)}</Why>
+        <Title text={item.issue.summary} links={links} />
+        <p className="text-dim">
+          <bdi dir="ltr">{item.issue.key}</bdi>, <bdi>{who}</bdi>
+        </p>
+      </div>
+      <div>
+        <h2 className={heading}>{t.path}</h2>
+        <div className="flex gap-1">
+          {t.stages.map((name, i) => {
+            const days = stages.days[i] ?? null;
+            // Both kinds of task item are stuck, so the current stage is in the warning colour.
+            const bar = i === stages.current ? "bg-spark" : i < stages.current ? "bg-dim" : "bg-track";
+            return (
+              <div key={name} className="min-w-0" style={{ flex: `${Math.max(1.3, days ?? 0)} 1 0` }}>
+                <div className={`h-3 rounded-[3px] ${bar}`} />
+                <p className="mt-2 text-sm font-medium">{name}</p>
+                <p className="text-[13px] text-dim">{days === null ? t.notYet : t.duration(days)}</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {said && <LastSaid said={said} t={t} />}
+      <Actions href={item.issue.url} label={t.jira} id={item.id} t={t} />
+    </>
+  );
+}
+
+export function PullDetail({
+  item,
+  t,
+  why,
+  tone,
+  author,
+  reviewer,
+  checks,
+  approvers,
+  said,
+  links,
+}: {
+  item: PullItem;
+  t: Words;
+  why: string;
+  tone: Tone;
+  author: string;
+  reviewer: string | null;
+  checks: "passed" | "failed" | null;
+  approvers: string[];
+  said: Said | null;
+  links: Record<string, string>;
+}) {
+  const { pull } = item;
+  const lines = pull.additions + pull.deletions;
+  const added = lines ? Math.round((pull.additions / lines) * 100) : 0;
+  const block = checks === "passed" ? "bg-brand" : checks === "failed" ? "bg-spark" : "bg-track";
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <Why tone={tone}>{why}</Why>
+        <Title text={pull.title} links={links} />
+        <p className="text-dim">
+          <bdi dir="ltr">#{pull.number}</bdi>, <bdi>{reviewer ? `${author} → ${reviewer}` : author}</bdi>
+        </p>
+      </div>
+      <div className="grid grid-cols-3 gap-7 max-[900px]:grid-cols-1">
+        <div>
+          <h2 className={heading}>{t.checks}</h2>
+          <div className={`h-7 rounded ${block}`} />
+          <p className="mt-2.5 text-sm text-dim">
+            {checks === "passed" ? t.passed : checks === "failed" ? t.failed : t.noChecks}
+          </p>
+        </div>
+        <div>
+          <h2 className={heading}>{t.approvals}</h2>
+          <div className="flex min-h-7 flex-wrap gap-1.5">
+            {approvers.map((name) => (
+              <span key={name} title={name}>
+                <Avatar name={name} small />
+              </span>
+            ))}
+          </div>
+          <p className="mt-2.5 text-sm text-dim">{t.approved(approvers.length)}</p>
+        </div>
+        <div>
+          <h2 className={heading}>{t.size}</h2>
+          <div className="flex h-7 items-center gap-0.5">
+            {pull.additions > 0 && <span className="h-3 rounded-[3px] bg-brand" style={{ width: `${added}%` }} />}
+            {pull.deletions > 0 && <span className="h-3 rounded-[3px] bg-dim" style={{ width: `${100 - added}%` }} />}
+          </div>
+          <p className="mt-2.5 text-sm text-dim">
+            <bdi dir="ltr">{`+${pull.additions}  −${pull.deletions}`}</bdi>
+          </p>
+        </div>
+      </div>
+      {said && <LastSaid said={said} t={t} />}
+      <Actions href={pull.url} label={t.github} id={item.id} t={t} />
+    </>
   );
 }

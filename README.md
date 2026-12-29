@@ -8,7 +8,7 @@ Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHu
 
 | Page | Answers |
 | --- | --- |
-| **Today** | What is each person on, what is blocked or waiting for review, and who is away? Copies as text for an update. |
+| **Today** | What needs you (blocked, late review, slow, ready to merge, meeting tasks to check), is the sprint on pace, and what is each person on? Copies as text for an update. |
 | **Standup** | What did each person finish, and what are they on now? Copies as text for chat. |
 | **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
 | **Reviews** | How fast is code review from GitHub, where does the time wait, who reviews whose work, and what took longest? |
@@ -86,7 +86,7 @@ When both are connected, choose **Sync now** to bring in the work. After that, *
 
 In **Team**, choose **Manage team** to add people and link each one to their Jira and GitHub accounts. Troop suggests matches by name.
 
-Give people a group if you lead more than one team, and Today shows a count for each.
+Give people a group if you lead more than one team, and the text Today copies has a count for each.
 
 Work is matched when a pull request's branch, title or description contains the Jira key, such as `ORB-412`.
 

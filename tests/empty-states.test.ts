@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PullActivity, PullRequest } from "@/lib/types";
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},
@@ -46,7 +47,7 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const today = () => renderToStaticMarkup(TodayPage());
+const today = async () => renderToStaticMarkup(await TodayPage({}));
 const standup = () => renderToStaticMarkup(StandupPage());
 const flow = async () => renderToStaticMarkup(await FlowPage({ searchParams: Promise.resolve({}) }));
 const presence = async () => renderToStaticMarkup(await PresencePage({ searchParams: Promise.resolve({}) }));
@@ -100,8 +101,8 @@ const pull = (number: number, author: string): PullRequest => ({
 });
 
 describe("empty states on Today, Standup, Delivery times and person pages", () => {
-  it("Today with no active members: title and two links, no sentence", () => {
-    const html = today();
+  it("Today with no active members: title and two links, no sentence", async () => {
+    const html = await today();
     expect(html).toContain("Start with the people you lead");
     expect(html).toContain('href="/settings"');
     expect(html).toContain("Connect Jira</a>");
@@ -143,8 +144,8 @@ describe("empty states on Today, Standup, Delivery times and person pages", () =
       db.saveJira({ issues: [], transitions: [], sprints: [], users: [], historyDays: 90 });
     });
 
-    it("Today: no Jira data panel with a Settings link, no explaining sentences", () => {
-      const html = today();
+    it("Today: no Jira data panel with a Settings link, no explaining sentences", async () => {
+      const html = await today();
       expect(html).toContain("No Jira data synced yet");
       expect(html).toContain("Connect Jira in Settings</a>");
       expect(html).toContain('href="/settings"');

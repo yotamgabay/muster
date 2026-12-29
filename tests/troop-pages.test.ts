@@ -40,8 +40,7 @@ describe("Troop look: section labels and figures", () => {
     expect(thead).not.toContain("bg-sunk");
   });
 
-  it("gives Today, Reviews people and finished tickets the shared label header", () => {
-    expect(read("../src/app/today.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-start`\}>/);
+  it("gives Reviews people and finished tickets the shared label header", () => {
     expect(read("../src/app/reviews/page.tsx")).toMatch(/<thead className=\{labelClass\}>/);
     expect(read("../src/components/charts.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-start`\}>/);
   });

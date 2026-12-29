@@ -16,19 +16,8 @@ describe("phone layout", () => {
     expect(nav).not.toContain("overflow-x-auto");
   });
 
-  it("puts the right column beside the main one from xl", () => {
-    expect(read("../src/app/page.tsx")).toContain("xl:grid-cols-[");
-  });
-
-  it("lets the Today table scroll inside its own box, and orders the table before the sprint and the Away card", () => {
-    const page = read("../src/app/page.tsx");
-    const today = read("../src/app/today.tsx");
-    expect(today).toContain("overflow-x-auto");
-    const table = page.indexOf("<TodayTable");
-    const sprint = page.indexOf("No sprint is running");
-    const away = page.indexOf("<AwayCard");
-    expect(table).toBeGreaterThan(-1);
-    expect(table).toBeLessThan(sprint);
-    expect(sprint).toBeLessThan(away);
+  it("stacks Today's list above the open item below 900px, with no side border", () => {
+    expect(read("../src/app/page.tsx")).toContain("max-[900px]:flex-col");
+    expect(read("../src/app/today.tsx")).toContain("max-[900px]:w-full max-[900px]:border-0");
   });
 });

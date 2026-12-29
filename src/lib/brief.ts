@@ -58,7 +58,7 @@ export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; d
 const taskKey = (key: string) => key.toUpperCase();
 
 /** Unfinished work in any blocked status, longest blocked first. Aged from the move into the blocked status. */
-function blockedTasks(
+export function blockedTasks(
   s: Snapshot,
   flows: IssueFlow[],
   now: Date,
@@ -79,7 +79,7 @@ function blockedTasks(
 }
 
 /** Keeps the first item for each task. Items without a task are always kept. */
-function firstPerTask<T>(items: T[], task: (x: T) => string | null, shown: Set<string>): T[] {
+export function firstPerTask<T>(items: T[], task: (x: T) => string | null, shown: Set<string>): T[] {
   return items.filter((x) => {
     const key = task(x);
     if (key === null) return true;
