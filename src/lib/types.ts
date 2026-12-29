@@ -227,6 +227,8 @@ export interface Settings {
   brainHost?: string;
   /** The lead confirmed a repository that everyone in the company can see. */
   brainInternal?: boolean;
+  /** Today items snoozed: item id -> the day it was snoozed. It is hidden on that day only. */
+  todaySnooze?: Record<string, string>;
 }
 export type SecretName = "jiraToken" | "githubToken" | "llmKey" | "googleSecret" | "googleRefresh" | "googleAccess";
 

@@ -4,16 +4,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
-/** When set, `sprintHealth` returns this instead of working it out. */
-let forceHealth: string | null = null;
-vi.mock("@/lib/brief", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/brief")>();
-  return {
-    ...actual,
-    sprintHealth: (plan: import("@/lib/types").SprintPlan) =>
-      (forceHealth ?? actual.sprintHealth(plan)) as ReturnType<typeof actual.sprintHealth>,
-  };
-});
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},
@@ -32,6 +23,7 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   TodayPage = (await import("@/app/page")).default;
   db.setMode("live");
+  db.saveSettings({ workWeek: [1, 2, 3, 4, 5] });
   db.saveMember({
     name: "Ana",
     role: "",
@@ -44,7 +36,6 @@ beforeAll(async () => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  forceHealth = null;
 });
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
@@ -87,29 +78,22 @@ function sprintEnding(end: Date) {
   });
 }
 
-it("says 0 days left for a sprint that ended yesterday, not 1 day left", () => {
+const render = async () => renderToStaticMarkup(await TodayPage({})).replace(/<!-- -->/g, "");
+
+it("says a sprint that ended yesterday has ended", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   sprintEnding(new Date(2026, 0, 6, 17));
-  const html = renderToStaticMarkup(TodayPage());
+  const html = await render();
   expect(html).toContain("Sprint 1");
-  expect(html).toMatch(/>0<\/span><span[^>]*>days left</);
-  expect(html).not.toContain(">day left<");
+  expect(html).toContain("Ended 6 Jan");
 });
 
-it("says 1 day left on the sprint's last day", () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(NOW);
-  sprintEnding(new Date(2026, 0, 7, 17));
-  const html = renderToStaticMarkup(TodayPage());
-  expect(html).toMatch(/>1<\/span><span[^>]*>day left</);
-});
-
-it("shows a tight sprint in the warning colour, not the review colour", () => {
-  forceHealth = "tight";
+it("names the weekday a running sprint ends", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   sprintEnding(new Date(2026, 0, 9, 17));
-  const html = renderToStaticMarkup(TodayPage());
-  expect(html).toMatch(/<span class="[^"]*text-accent[^"]*">Tight<\/span>/);
+  const html = await render();
+  expect(html).toContain("Ends Friday.");
+  expect(html).toContain("Nothing needs you");
 });

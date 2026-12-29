@@ -1,11 +1,10 @@
 /** What a lead should notice today. Pure: Snapshot in, short sentences out. */
 import { type From, reviewFrom } from "@/components/source";
-import { addDays, dayRange, formatDay, toDay } from "./dates";
+import { en } from "@/strings/en";
+import { addDays, formatDay, toDay } from "./dates";
 import {
-  amount,
   dist,
   isAuthor,
-  isDoneIssue,
   isReviewIssue,
   issueFlows,
   isUnderWay,
@@ -20,27 +19,24 @@ import {
   workingDaysBetween,
 } from "./metrics";
 import { type Change, change, trend } from "./trends";
-import type { Issue, IssueFlow, Member, PresenceStatus, PullRequest, Snapshot, Sprint, SprintPlan } from "./types";
+import type { Issue, IssueFlow, Member, PresenceStatus, PullRequest, Snapshot, SprintPlan } from "./types";
 import { WORKING_STATUSES } from "./types";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Durations in words: "3 hours" would mislead for working time, so under a day is just that. */
 export const inDays = (n: number) => (n < 0.75 ? "less than a day" : plural(Math.round(n), "day"));
 
-/** A usual time after "takes": one that would print as 0.0 is under a day. */
-export const upTo = (n: number) => (n < 0.05 ? "less than a day" : `up to ${n.toFixed(1)} days`);
-const firstName = (m: Member) => m.name.split(" ", 1).join("");
-
 export interface Attention {
-  kind: "blocked" | "review" | "slow" | "thin" | "unmarked";
+  kind: "blocked" | "review" | "slow";
   title: string;
-  detail: string;
   href: string;
   external?: boolean;
   /** The active member the item is with, by full name. */
   who?: string;
   /** Working days the item has waited, for blocked, review and slow items. */
   days?: number;
+  /** For slow items: how long similar finished work usually takes, in days. */
+  usual?: number;
 }
 
 /** Open pull requests nobody has reviewed after a full working day. */
@@ -58,7 +54,7 @@ export function waitingForReview(s: Snapshot, now: Date): { pull: PullRequest; d
 const taskKey = (key: string) => key.toUpperCase();
 
 /** Unfinished work in any blocked status, longest blocked first. Aged from the move into the blocked status. */
-function blockedTasks(
+export function blockedTasks(
   s: Snapshot,
   flows: IssueFlow[],
   now: Date,
@@ -79,7 +75,7 @@ function blockedTasks(
 }
 
 /** Keeps the first item for each task. Items without a task are always kept. */
-function firstPerTask<T>(items: T[], task: (x: T) => string | null, shown: Set<string>): T[] {
+export function firstPerTask<T>(items: T[], task: (x: T) => string | null, shown: Set<string>): T[] {
   return items.filter((x) => {
     const key = task(x);
     if (key === null) return true;
@@ -93,7 +89,6 @@ function blockedItems(tasks: ReturnType<typeof blockedTasks>, names: Map<number,
   return tasks.map(({ issue, days, memberId }) => ({
     kind: "blocked",
     title: `${issue.key} ${issue.summary}`,
-    detail: `Blocked for ${inDays(days)}.`,
     href: issue.url,
     external: true,
     who: memberId === null ? undefined : names.get(memberId),
@@ -105,7 +100,6 @@ function reviewItems(waiting: ReturnType<typeof waitingForReview>, logins: Map<s
   return waiting.map((w) => ({
     kind: "review",
     title: w.pull.title,
-    detail: `Pull request waiting ${inDays(w.days)} for a reviewer.`,
     href: w.pull.url,
     external: true,
     who: logins.get(loginKey(w.pull.author)),
@@ -117,44 +111,12 @@ function slowItems(slow: ReturnType<typeof overdue>, names: Map<number, string>)
   return slow.map(({ flow, usual }) => ({
     kind: "slow",
     title: `${flow.issue.key} ${flow.issue.summary}`,
-    detail: `Under way for ${inDays(flow.ageDays)}. Similar work takes ${upTo(usual)}.`,
     href: flow.issue.url,
     external: true,
     who: names.get(flow.memberId),
     days: flow.ageDays,
+    usual,
   }));
-}
-
-function thinDayItems(s: Snapshot, teamSize: number, day: string): Attention[] {
-  const thin = thinDays(s, day, addDays(day, 14));
-  const [soonest] = thin;
-  if (!soonest) return [];
-  const date = formatDay(soonest.day, { weekday: "short", day: "numeric", month: "short" });
-  return [
-    {
-      kind: "thin",
-      title: `Only ${soonest.present} of ${teamSize} in on ${date}`,
-      detail:
-        thin.length > 1
-          ? `${plural(thin.length, "thin day")} in the next two weeks.`
-          : "The only thin day in the next two weeks.",
-      href: `/presence?month=${soonest.day.slice(0, 7)}`,
-    },
-  ];
-}
-
-function unmarkedItems(s: Snapshot, members: Member[], day: string): Attention[] {
-  if (!isWorkingDay(s, null, day)) return [];
-  const unmarked = members.filter((m) => !statusOn(s, m.id, day));
-  if (!unmarked.length) return [];
-  return [
-    {
-      kind: "unmarked",
-      title: `${plural(unmarked.length, "person", "people")} not marked today`,
-      detail: unmarked.map(firstName).join(", "),
-      href: "/presence",
-    },
-  ];
 }
 
 /** The work to look at: blocked, then waiting for review, then slow. Each task appears once. */
@@ -173,48 +135,12 @@ export function workItems(s: Snapshot, now: Date = new Date()): Attention[] {
   return [...blockedItems(blocked, names), ...reviewItems(review, logins), ...slowItems(slow, names)];
 }
 
-/** Most urgent first. */
-export function needsYou(s: Snapshot, now: Date = new Date()): Attention[] {
-  const day = toDay(now);
-  const members = s.members.filter((m) => m.active);
-  return [...workItems(s, now), ...thinDayItems(s, members.length, day), ...unmarkedItems(s, members, day)];
-}
-
-/** Working days when at most half the team is available, today excluded. */
-export function thinDays(s: Snapshot, from: string, to: string): { day: string; present: number }[] {
-  const members = s.members.filter((m) => m.active);
-  if (members.length < 3) return [];
-  return dayRange(addDays(from, 1), to)
-    .filter((d) => isWorkingDay(s, null, d))
-    .map((day) => ({ day, present: members.filter((m) => isWorkingDay(s, m.id, day)).length }))
-    .filter((x) => x.present <= members.length / 2);
-}
-
 export type Health = "good" | "tight" | "over" | "unknown";
 /** Open work against what the team usually finishes in the days left. */
 export function sprintHealth(plan: SprintPlan): Health {
   const load = plan.assigned + plan.unassigned;
   if (plan.members.every((m) => m.basis === "none")) return "unknown";
   return load > plan.high ? "over" : load > plan.likely ? "tight" : "good";
-}
-const SAYS: Record<Health, string> = {
-  good: "is on track",
-  tight: "is tight",
-  over: "has too much in it",
-  unknown: "",
-};
-/** The sprint in words: a title and how much is left. */
-export function sprintWords(
-  name: string,
-  plan: SprintPlan,
-  left: number,
-  unit: Unit = "tickets",
-): { title: string; left: string } {
-  const health = sprintHealth(plan);
-  return {
-    title: health === "unknown" ? `${name} is running` : `${name} ${SAYS[health]}`,
-    left: `${amount(plan.assigned + plan.unassigned, unit)} left and ${left ? plural(left, "working day") : "no working days"} to go.`,
-  };
 }
 
 export interface Headcount {
@@ -223,6 +149,8 @@ export interface Headcount {
   away: number;
   unmarked: number;
   title: string;
+  /** The name of the holiday when the day is off with nobody marked, else null. */
+  holiday: string | null;
 }
 /** Active members on a day: in, away and not marked add up to the total. */
 export function headcount(s: Snapshot, day: string): Headcount {
@@ -232,13 +160,13 @@ export function headcount(s: Snapshot, day: string): Headcount {
   const here = statuses.filter((x) => x !== null && WORKING_STATUSES.includes(x)).length;
   const unmarked = statuses.filter((x) => x === null).length;
   const holiday = s.holidays.find((h) => h.day === day);
-  const title =
-    !isWorkingDay(s, null, day) && unmarked === total
-      ? holiday
-        ? `Today is ${holiday.name}`
-        : "Nobody is due in today"
-      : `${here} of ${total} in today`;
-  return { total, here, away: total - here - unmarked, unmarked, title };
+  const off = !isWorkingDay(s, null, day) && unmarked === total;
+  const title = off
+    ? holiday
+      ? `Today is ${holiday.name}`
+      : "Nobody is due in today"
+    : `${here} of ${total} in today`;
+  return { total, here, away: total - here - unmarked, unmarked, title, holiday: off ? (holiday?.name ?? null) : null };
 }
 export const isCount = (c: Headcount) => c.title === `${c.here} of ${c.total} in today`;
 
@@ -247,7 +175,6 @@ export interface TeamGroup {
   members: Member[];
   here: number;
   total: number;
-  title: string;
 }
 /**
  * One entry per group of active people, in name order, with "No group" last. Nothing when fewer than
@@ -267,16 +194,9 @@ export function teamGroups(s: Snapshot, day: string): TeamGroup[] {
   const ordered = named.map(([, b]) => b).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const none = buckets.get("");
   if (none) ordered.push(none);
-  const whole = isCount(headcount(s, day));
   return ordered.map(({ name, members }) => {
     const c = headcount({ ...s, members }, day);
-    return {
-      name,
-      members,
-      here: c.here,
-      total: c.total,
-      title: whole ? `${name}: ${c.here} of ${c.total} in` : `${name}: ${plural(c.total, "person", "people")}`,
-    };
+    return { name, members, here: c.here, total: c.total };
   });
 }
 
@@ -411,79 +331,6 @@ export function todayPeople(s: Snapshot, now: Date = new Date()): TodayPerson[] 
   return people;
 }
 
-export interface Away {
-  member: Member;
-  /** The first and last day of the run, both on the team's working days. */
-  from: string;
-  to: string;
-}
-
-const isAway = (s: Snapshot, memberId: number, day: string) => {
-  const status = statusOn(s, memberId, day);
-  return status !== null && !WORKING_STATUSES.includes(status);
-};
-
-/**
- * Each active person's first run of days away that starts in the coming week, in name order. The run goes on over
- * the team's working days while the person stays away, for 30 days at most.
- */
-export function awayAhead(s: Snapshot, day: string): Away[] {
-  return [...s.members.filter((m) => m.active)]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((member) => {
-      const from = dayRange(day, addDays(day, 6)).find((d) => isWorkingDay(s, null, d) && isAway(s, member.id, d));
-      if (!from) return [];
-      let to = from;
-      for (const d of dayRange(addDays(from, 1), addDays(from, 30))) {
-        if (!isWorkingDay(s, null, d)) continue;
-        if (!isAway(s, member.id, d)) break;
-        to = d;
-      }
-      return [{ member, from, to }];
-    });
-}
-
-export interface Burndown {
-  total: number;
-  days: string[];
-  /** One value per point in time: the start, then the end of each day in `days`. */
-  ideal: number[];
-  actual: number[];
-}
-
-/** Work left in a sprint day by day: the straight line to zero on working days, and what is really done. */
-export function burndown(s: Snapshot, sprint: Sprint, now: Date = new Date()): Burndown | null {
-  if (!sprint.startAt || !sprint.endAt) return null;
-  const issues = s.issues.filter((x) => x.sprintId === sprint.id);
-  const sz = sizing(s);
-  const total = issues.reduce((n, x) => n + (sz.of(x) ?? 0), 0);
-  if (!total) return null;
-  const day = toDay(now);
-  const start = toDay(new Date(sprint.startAt));
-  const end = toDay(new Date(sprint.endAt));
-  // Day strings compare correctly as text. The range runs to the sprint's end, or to today when it is overrunning.
-  const days = end > day ? dayRange(start, end) : dayRange(start, day);
-  const working = dayRange(start, end).filter((d) => isWorkingDay(s, null, d));
-  const flows = new Map(issueFlows(s, now).map((f) => [f.issue.key, f]));
-  // When each finished issue left the sprint. One with no date is treated as gone from the start.
-  const leaves = issues
-    .filter((x) => isDoneIssue(s, x))
-    .map((x) => {
-      const at = flows.get(x.key)?.doneAt ?? x.resolvedAt;
-      return { points: sz.of(x) ?? 0, day: at ? toDay(new Date(at)) : start };
-    });
-  const ideal = [
-    total,
-    ...days.map((d) => (d >= end ? 0 : total * (1 - working.filter((w) => w <= d).length / (working.length || 1)))),
-  ];
-  const actual = [total];
-  for (const d of days) {
-    if (d > day) break;
-    actual.push(total - leaves.filter((x) => x.day <= d).reduce((n, x) => n + x.points, 0));
-  }
-  return { total, days, ideal, actual };
-}
-
 export interface StandupRow {
   member: Member;
   finished: IssueFlow[];
@@ -566,25 +413,48 @@ export function standupText(st: Standup, day: string): string {
   return lines.join("\n");
 }
 
-/** Plain text for an update: no names, no reasons for absence. Numbers come from the same functions as the page. */
+/**
+ * Plain text for an update: no names, no reasons for absence. Numbers come from the same functions as the page.
+ * The words are in the given language, and the date is formatted in its locale.
+ */
 export function todayText(
   day: string,
   count: Headcount,
-  sprint: { title: string; left: string } | null,
+  sprint: { name: string; plan: SprintPlan; left: number; unit: Unit } | null,
   work: Attention[],
   groups: TeamGroup[] = [],
+  words: typeof en.today.text = en.today.text,
+  locale = "en-GB",
+  duration: (n: number) => string = en.today.duration,
 ): string {
   const { total, here, away, unmarked } = count;
-  const lines = [formatDay(day, { weekday: "long", day: "numeric", month: "long" }), ""];
-  lines.push(isCount(count) ? `${here} of ${total} in, ${away} away, ${unmarked} not marked.` : `${count.title}.`);
-  if (isCount(count)) for (const g of groups) lines.push(`- ${g.title}`);
-  if (sprint) lines.push(`${sprint.title}. ${sprint.left}`);
+  const lines = [formatDay(day, { weekday: "long", day: "numeric", month: "long" }, locale), ""];
+  if (isCount(count)) {
+    lines.push(words.count(here, total, away, unmarked));
+    for (const g of groups) {
+      const name = g.name === "No group" ? words.noGroup : g.name;
+      lines.push(`- ${words.groupCount(name, g.here, g.total)}`);
+    }
+  } else lines.push(count.holiday === null ? words.nobody : words.holiday(count.holiday));
+  if (sprint) {
+    const load = Math.round((sprint.plan.assigned + sprint.plan.unassigned) * 10) / 10;
+    const amount = sprint.unit === "days" ? words.estimated(load) : words.tickets(load);
+    lines.push(`${words.health[sprintHealth(sprint.plan)](sprint.name)}. ${words.left(amount, sprint.left)}`);
+  }
   if (work.length) {
-    lines.push("", "Needs attention:");
-    for (const w of work.slice(0, 5)) lines.push(`- ${w.title}: ${w.detail}`);
-    if (work.length > 5) lines.push(`- And ${work.length - 5} more`);
+    lines.push("", words.attention);
+    for (const w of work.slice(0, 5)) lines.push(`- ${w.title}: ${workDetail(w, words, duration)}`);
+    if (work.length > 5) lines.push(`- ${words.more(work.length - 5)}`);
   }
   return lines.join("\n");
+}
+
+/** What a work item says about its wait, in the given words. */
+function workDetail(w: Attention, words: typeof en.today.text, duration: (n: number) => string): string {
+  const time = duration(w.days ?? 0);
+  if (w.kind === "blocked") return words.blocked(time);
+  if (w.kind === "review") return words.review(time);
+  return words.slow(time, words.usual(w.usual ?? 0, duration));
 }
 
 /** Conversation starters for a 1:1: something to thank them for first, then things to ask about. */

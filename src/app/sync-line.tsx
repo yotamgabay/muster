@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
+import { useStrings } from "@/components/strings";
 import { requestSync, useAction } from "./settings/form";
 
 /** One quiet line on Today: how old the data is, and one button that syncs everything connected. */
 export function SyncLine({ updated, failed }: { updated: string; failed: string | null }) {
   const { syncing, result, runSync } = useAction();
+  const t = useStrings().today.sync;
   // A failure from this press is shown once, even before the page reloads with the same news.
   const problem = failed ?? (result && !result.ok ? result.message : null);
   return (
@@ -12,13 +14,13 @@ export function SyncLine({ updated, failed }: { updated: string; failed: string 
       <p role="status">
         {updated}.
         {syncing
-          ? " This can take a few minutes."
+          ? ` ${t.slow}`
           : problem && (
               <>
                 {" "}
                 <span className="font-medium text-accent">{problem}</span>{" "}
                 <Link href="/settings" className="underline underline-offset-2">
-                  See why
+                  {t.why}
                 </Link>
               </>
             )}
@@ -29,7 +31,7 @@ export function SyncLine({ updated, failed }: { updated: string; failed: string 
         onClick={() => runSync("sync", () => requestSync("all"))}
         className="min-h-8 font-medium text-ink underline underline-offset-2"
       >
-        {syncing ? "Syncing…" : "Sync now"}
+        {syncing ? t.syncing : t.now}
       </button>
     </div>
   );

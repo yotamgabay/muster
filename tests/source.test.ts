@@ -1,11 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { TodayTable } from "@/app/today";
 import { FinishedTable } from "@/components/charts";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { Trends } from "@/components/trends";
-import { type TodayPerson, type TodayRow, talkingPoints } from "@/lib/brief";
+import { talkingPoints } from "@/lib/brief";
 import { type ActiveFlow, issueFlows } from "@/lib/metrics";
 import { type TrendPoint, trend } from "@/lib/trends";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
@@ -93,21 +92,6 @@ const flow = (over: Partial<ActiveFlow> = {}): ActiveFlow => ({
   ageDays: 6,
   ...over,
 });
-const todayRow = (over: Partial<TodayRow> = {}): TodayRow => ({
-  id: "A-1",
-  ticket: "A-1",
-  title: "Thing",
-  href: "u/A-1",
-  state: "progress",
-  days: 6,
-  usual: null,
-  n: 0,
-  over: false,
-  wait: null,
-  ...over,
-});
-const people = (rows: TodayRow[]): TodayPerson[] => [{ member: member(1, "Ana Lee"), status: "office", rows }];
-
 it("draws one mark per source, with a matching label and title", () => {
   const jira = renderToStaticMarkup(createElement(SourceMark, { from: "jira" }));
   expect(count(jira, "<svg")).toBe(1);
@@ -136,40 +120,6 @@ it("takes review figures from GitHub only where a linked pull request gave that 
   expect(reviewFrom([flow({ devDays: 1 })], "devDays", "reviewDays")).toBe("jira");
   expect(reviewFrom([flow({ pull, devDays: 1 })], "reviewDays")).toBe("jira");
   expect(reviewFrom([flow({ pull, devDays: 1 })], "devDays")).toBe("both");
-});
-
-it("marks the Today table's ticket column once, with the Ticket header", () => {
-  const html = renderToStaticMarkup(
-    createElement(TodayTable, { people: people([todayRow({ usual: 2, n: 5 })]), work: true }),
-  );
-  expect(jiraMarks(html)).toBe(1);
-  expect(html).toContain("Ticket");
-  expect(html).not.toContain(">Task<");
-  expect(githubMarks(html)).toBe(0);
-  const plain = renderToStaticMarkup(createElement(TodayTable, { people: people([todayRow()]), work: false }));
-  expect(jiraMarks(plain)).toBe(0);
-});
-
-it("marks a waiting pull request from GitHub, and blocked rows from Jira, and shows neither without work", () => {
-  const waiting = todayRow({
-    id: "pull:1",
-    ticket: null,
-    title: "Add login",
-    href: "u/pr1",
-    state: "review",
-    wait: null,
-  });
-  const html = renderToStaticMarkup(createElement(TodayTable, { people: people([waiting]), work: true }));
-  expect(githubMarks(html)).toBe(1);
-  expect(jiraMarks(html)).toBe(1);
-  const blocked = renderToStaticMarkup(
-    createElement(TodayTable, { people: people([todayRow({ state: "blocked" })]), work: true }),
-  );
-  expect(githubMarks(blocked)).toBe(0);
-  expect(jiraMarks(blocked)).toBe(1);
-  const none = renderToStaticMarkup(createElement(TodayTable, { people: people([waiting]), work: false }));
-  expect(jiraMarks(none)).toBe(0);
-  expect(githubMarks(none)).toBe(0);
 });
 
 it("writes Ticket, and marks Dev and Review from GitHub only when a linked pull request gave them a number", () => {

@@ -1,20 +1,6 @@
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { AwayCard, TodayTable } from "@/app/today";
-import { Burndown } from "@/components/charts";
-import {
-  type Attention,
-  awayAhead,
-  burndown,
-  needsYou,
-  plural,
-  reviewStat,
-  teamGroups,
-  todayPeople,
-  workItems,
-} from "@/lib/brief";
+import { headcount, plural, reviewStat, todayPeople, todayText, workItems } from "@/lib/brief";
 import { issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
 
@@ -139,34 +125,17 @@ it("marks each attention item with its kind, and counts a blocked-and-slow task 
       { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
     ],
   });
-  const items = needsYou(s, now);
+  const items = workItems(s, now);
   expect(items.map((i) => [i.kind, i.title])).toEqual([["blocked", "A-1 Thing"]]);
-  const lone = base({ members: [member(1, "Ana Lee"), member(2, "Bo Ek"), member(3, "Cy Fox")], presence: [] });
-  expect(needsYou(lone, now).map((i) => i.kind)).toEqual(["unmarked"]);
 });
 
-it("lists each active person once in name order, and says No ticket for one with nothing under way", () => {
+it("lists each active person once in name order", () => {
   const s = base({
     members: [member(3, "Cy Fox"), member(1, "Ana Lee"), { ...member(2, "Bo Ek"), active: false }, member(4, "Di Gu")],
     presence: [],
   });
   const people = todayPeople(s, now);
   expect(people.map((p) => p.member?.id)).toEqual([1, 3, 4]);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
-  expect(html.split("No ticket").length - 1).toBe(3);
-  expect(html.split('href="/people/1"').length - 1).toBe(1);
-  expect(html.indexOf("Ana Lee")).toBeLessThan(html.indexOf("Cy Fox"));
-});
-
-it("says Jira not linked, not No ticket, for a person with no Jira account and nothing waiting", () => {
-  const s = base({
-    members: [{ ...member(1, "Ana Lee"), jiraAccountId: null }, member(2, "Bo Ek")],
-    presence: [],
-  });
-  const people = todayPeople(s, now);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
-  expect(html).toContain("Jira not linked");
-  expect(html.split("No ticket").length - 1).toBe(1);
 });
 
 it("gives every under-way ticket its own row, blocked then in review, in progress and done, and only the done work since the last working day", () => {
@@ -198,13 +167,9 @@ it("gives every under-way ticket its own row, blocked then in review, in progres
     ["A-1", "progress"],
     ["A-4", "done"],
   ]);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people: [ana], work: true }));
-  for (const key of ["A-1", "A-2", "A-3", "A-4"]) expect(html).toContain(`>${key}</a>`);
-  expect(html).not.toContain(">A-5<");
-  expect(html).not.toContain("more</summary>");
 });
 
-it("tints a blocked row and says Blocked with its days, and puts blocked work with no active owner under No owner", () => {
+it("puts blocked work with no active owner under no member", () => {
   const s = base({
     members: [member(1, "Ana Lee"), member(2, "Bo Ek"), { ...member(3, "Cy Fox"), active: false }],
     issues: [
@@ -224,16 +189,9 @@ it("tints a blocked row and says Blocked with its days, and puts blocked work wi
   const people = todayPeople(s, now);
   expect(people.map((p) => p.member?.name ?? null)).toEqual(["Ana Lee", "Bo Ek", null]);
   expect(people[2]!.rows.map((r) => r.ticket)).toEqual(["A-3", "A-4"]);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
-  expect(html).toContain("No owner");
-  expect(html.split("bg-blocked-soft").length - 1).toBe(3);
-  expect(html).toContain("Blocked for 2 days");
-  const rowOf = (key: string) => html.split("<tr").find((r) => r.includes(`>${key}</a>`)) ?? "";
-  expect(rowOf("A-1")).not.toContain("bg-blocked-soft");
-  expect(rowOf("A-2")).toContain("bg-blocked-soft");
 });
 
-it("marks a slow row Slow with its usual time, and links a waiting pull request from its ticket row or gives it a row under its author", () => {
+it("marks a slow row, and puts a waiting pull request on its ticket row or on a row under its author", () => {
   const s = base({
     issues: [...usual(), issue("A-1", { url: "u/A-1" })],
     transitions: [...usualMoves, { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" }],
@@ -246,15 +204,6 @@ it("marks a slow row Slow with its usual time, and links a waiting pull request 
   expect(bo.rows).toEqual([
     expect.objectContaining({ ticket: null, title: "Add logout", state: "review", wait: null }),
   ]);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
-  expect(html).toContain("Slow");
-  expect(html).toContain("similar work usually takes up to");
-  expect(html).toContain('href="u/pr1"');
-  expect(html).toContain("Review 2d");
-  // A pull request with no ticket is linked once, by its arrow, and says its wait only once.
-  expect(html.split('href="u/pr2"').length - 1).toBe(1);
-  expect(html.split("Review 2d").length - 1).toBe(1);
-  expect(html).toContain('aria-label="Open pull request"');
 });
 
 it("says similar work takes less than a day, not 0.0 days, when it takes only minutes", () => {
@@ -270,42 +219,12 @@ it("says similar work takes less than a day, not 0.0 days, when it takes only mi
     issues: [...quick, issue("A-1", { url: "u/A-1" })],
     transitions: [...quickMoves, { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" }],
   });
-  const slow = needsYou(s, now).find((i) => i.kind === "slow");
-  expect(slow?.detail).toContain("Similar work takes less than a day.");
-  const people = todayPeople(s, now);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
-  expect(html).toContain("similar work usually takes less than a day (3 timed)");
-  expect(html).not.toContain("0.0 days");
+  expect(todayText(day(7), headcount(s, day(7)), null, workItems(s, now))).toMatch(
+    /- A-1 Thing: Under way for [^\n]+\. Similar work takes less than a day\./,
+  );
 });
 
-it("groups people under their team's title in name order, puts No owner last, and lists each person once", () => {
-  const s = base({
-    members: [
-      { ...member(1, "Ana Lee"), groupName: "Core" },
-      { ...member(2, "Bo Ek"), groupName: "Web" },
-      { ...member(3, "Cy Fox"), groupName: "Core" },
-    ],
-    issues: [issue("A-1", { url: "u/A-1" }), issue("A-2", { status: "Blocked", assigneeId: null, url: "u/A-2" })],
-    transitions: [
-      { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" },
-      { issueKey: "A-2", at: at(5), from: "In Progress", to: "Blocked" },
-    ],
-  });
-  const groups = teamGroups(s, day(7));
-  expect(groups).toHaveLength(2);
-  const people = todayPeople(s, now);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, groups, work: true }));
-  for (const g of groups) expect(html).toContain(g.title);
-  expect(html.split('colSpan="6"').length - 1).toBe(groups.length);
-  expect(html).toContain("No owner");
-  expect(html.indexOf("Ana Lee")).toBeLessThan(html.indexOf("Cy Fox"));
-  for (const id of [1, 2, 3]) expect(html.split(`href="/people/${id}"`).length - 1).toBe(1);
-  const flat = renderToStaticMarkup(createElement(TodayTable, { people, groups, work: false }));
-  expect(flat.split('colSpan="1"').length - 1).toBe(groups.length);
-  expect(flat).not.toContain('colSpan="6"');
-});
-
-it("shows a waiting pull request from an unmatched author under No owner", () => {
+it("puts a waiting pull request from an unmatched author under no member", () => {
   const s = base({
     members: [
       member(1, "Ana Lee"),
@@ -332,10 +251,6 @@ it("shows a waiting pull request from an unmatched author under No owner", () =>
   const item = workItems(s, now).find((w) => w.title === "Outsider change");
   expect(item).toMatchObject({ kind: "review" });
   expect(item?.who).toBeUndefined();
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
-  expect(html).toContain("No owner");
-  expect(html).toContain("Outsider change");
-  expect(html).toContain('href="u/pr1"');
 });
 
 it("marks the ticket row for an outsider's pull request without adding a No owner entry", () => {
@@ -362,108 +277,6 @@ it("leaves out an outsider's draft, reviewed, merged, closed and fresh pull requ
   });
   expect(todayPeople(s, now).some((p) => p.member === null)).toBe(false);
   expect(workItems(s, now)).toEqual([]);
-});
-
-it("puts a waiting pull request from an unmatched author under No owner in grouped Today too", () => {
-  const s = base({
-    members: [
-      { ...member(1, "Ana Lee"), groupName: "Core" },
-      { ...member(2, "Bo Ek"), groupName: "Web" },
-      member(3, "Cy Fox"),
-    ],
-    pulls: [pull(1, { author: "outsider", title: "Outsider change" })],
-  });
-  const groups = teamGroups(s, day(7));
-  expect(groups).toHaveLength(3);
-  const people = todayPeople(s, now);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, groups, work: true }));
-  expect(html).toContain("No owner");
-  expect(html).toContain("Outsider change");
-});
-
-it("shows each person's presence on the avatar and a leave label beside the name, and nothing when where is off", () => {
-  const s = base({
-    presence: [
-      { memberId: 1, day: day(7), status: "office" },
-      { memberId: 2, day: day(7), status: "vacation" },
-    ],
-  });
-  const people = todayPeople(s, now);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: false, where: true }));
-  expect(html).toContain('aria-label="Office"');
-  expect(html).toContain(">Vacation</span>");
-  expect(html).toContain('aria-label="Vacation"');
-  expect(html).toContain('aria-label="Not marked"');
-  const hidden = renderToStaticMarkup(createElement(TodayTable, { people, work: false, where: false }));
-  expect(hidden).not.toContain('aria-label="Office"');
-  expect(hidden).not.toContain("Vacation");
-  expect(hidden).not.toContain("Not marked");
-});
-
-it("lists who is away in the coming week by their days, never the office or remote, and offers Mark today only when asked", () => {
-  const s = base({
-    presence: [
-      { memberId: 1, day: day(8), status: "vacation" },
-      { memberId: 1, day: day(9), status: "vacation" },
-      { memberId: 2, day: day(7), status: "sick" },
-      { memberId: 3, day: day(7), status: "office" },
-      ...Array.from({ length: 12 }, (_, i) => ({ memberId: 3, day: day(12 + i), status: "other" as const })),
-    ],
-  });
-  const away = awayAhead(s, day(7));
-  expect(away.map((a) => [a.member.name, a.from, a.to])).toEqual([
-    ["Ana Lee", day(8), day(9)],
-    ["Bo Ek", day(7), day(7)],
-    ["Cy Fox", day(12), day(23)],
-  ]);
-  const html = renderToStaticMarkup(createElement(AwayCard, { away, day: day(7) }));
-  expect(html).toContain("Thu–Fri");
-  expect(html).toContain("Wed");
-  expect(html).toContain("12 Jan–23 Jan");
-  expect(html).not.toContain("Mark today");
-  expect(renderToStaticMarkup(createElement(AwayCard, { away, day: day(7), mark: true }))).toContain("Mark today");
-  expect(renderToStaticMarkup(createElement(AwayCard, { away: [], day: day(7) }))).toContain("Nobody");
-  const thin: Attention = {
-    kind: "thin",
-    title: "Only 1 of 3 in on Fri 9 Jan",
-    detail: "",
-    href: "/presence?month=2026-01",
-  };
-  const withThin = renderToStaticMarkup(createElement(AwayCard, { away: [], day: day(7), thin }));
-  expect(withThin).toContain('href="/presence?month=2026-01"');
-  expect(withThin).toContain("Only 1 of 3 in on Fri 9 Jan");
-});
-
-it("shows only the Person column without Jira and without waiting pull requests", () => {
-  const people = todayPeople(base(), now);
-  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: false }));
-  expect(html).toContain("Person</th>");
-  expect(html).not.toContain("Ticket");
-  expect(html).not.toContain("Status</th>");
-  expect(html).not.toContain("No ticket");
-  // One header row and one row per person.
-  expect(html.split("<tr").length - 1).toBe(4);
-});
-
-it("keeps the Today page's actions, sprint panel and Away card in its source, with no folded burndown", () => {
-  const source = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
-  for (const text of ["Record meeting", "/meetings?new=1", "Start standup", "CopyButton", "Burndown"]) {
-    expect(source).toContain(text);
-  }
-  expect(source).not.toContain("<details");
-  expect(source).not.toContain("Needs attention");
-  expect(source).not.toContain("Away soon");
-  expect(source).not.toContain("Typical ticket");
-  expect(source).toContain("needsYou(s)");
-  expect(source).toContain("<AwayCard");
-});
-
-it("counts Today's sprint card without story points", () => {
-  const source = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
-  expect(source).toContain("planSprint(s,");
-  expect(source).toContain("sizing(s)");
-  expect(source).toContain("burndown(s,");
-  expect(source).not.toContain("withoutPoints");
 });
 
 it("says what the Team page's review median counts, in words that match the number", () => {
@@ -494,42 +307,4 @@ it("gives the review time with how many reviews it rests on, and nothing with no
   expect(stat).not.toBeNull();
   expect(stat!.n).toBe(2);
   expect(stat!.now).toBe(2);
-});
-
-it("draws the burndown from the sprint's dates, with the ideal line reaching zero at the end", () => {
-  const sprint = {
-    id: 1,
-    name: "S1",
-    state: "active" as const,
-    startAt: new Date(2026, 0, 5).toISOString(),
-    endAt: new Date(2026, 0, 9, 17).toISOString(),
-  };
-  const s = base({
-    sprints: [sprint],
-    issues: [
-      issue("A-1", { estimate: 3, sprintId: 1, status: "Done", statusCategory: "done" }),
-      issue("A-2", { estimate: 2, sprintId: 1 }),
-    ],
-    transitions: [
-      { issueKey: "A-1", at: at(5, 9), from: "To Do", to: "In Progress" },
-      { issueKey: "A-1", at: at(6, 10), from: "In Progress", to: "Done" },
-    ],
-  });
-  const chart = burndown(s, sprint, now);
-  expect(chart).not.toBeNull();
-  expect(chart!.total).toBe(5);
-  expect(chart!.actual[0]).toBe(5);
-  expect(chart!.actual).toEqual([5, 5, 2, 2]);
-  expect(chart!.ideal.at(-1)).toBe(0);
-  expect(chart!.ideal).toHaveLength(chart!.days.length + 1);
-  expect(burndown(s, { ...sprint, startAt: null }, now)).toBeNull();
-  expect(burndown(base({ sprints: [sprint] }), sprint, now)).toBeNull();
-});
-
-it("shows the burndown without a projected carry-over paragraph", () => {
-  const html = renderToStaticMarkup(
-    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3, unit: "tickets" }),
-  );
-  expect(html).not.toContain("Projected carry-over:");
-  expect(html).toContain("projected carry-over 3");
 });

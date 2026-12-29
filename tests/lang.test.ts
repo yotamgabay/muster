@@ -71,7 +71,7 @@ describe("LanguageSwitch", () => {
 
   it("writes the cookie, updates lang and dir on the root, and refreshes instead of reloading", () => {
     const src = read("../src/components/lang-switch.tsx");
-    expect(src).toContain("`${LANG_COOKIE}=${other}; path=/;");
+    expect(src).toContain(`\`\${LANG_COOKIE}=\${other}; path=/;`);
     expect(src).toContain("document.documentElement.lang = other");
     expect(src).toContain("document.documentElement.dir = langDir(other)");
     expect(src).toContain("router.refresh()");

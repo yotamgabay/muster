@@ -5,7 +5,7 @@ import { useProgress } from "@/app/meetings/use-progress";
 const hook = vi.hoisted(() => ({ refresh: vi.fn(), cleanup: undefined as undefined | (() => void) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: hook.refresh }) }));
 vi.mock("react", () => ({
-  useEffect: (effect: () => (() => void) | void) => {
+  useEffect: (effect: () => (() => void) | undefined) => {
     hook.cleanup = effect() ?? undefined;
   },
 }));

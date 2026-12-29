@@ -1,21 +1,23 @@
+import { en } from "../strings/en";
 import { addDays, formatDay, toDay } from "./dates";
 import type { SyncRun } from "./types";
 
 type Source = SyncRun["source"];
+type Words = typeof en.today.fresh;
 const NAME: Record<Source, string> = { jira: "Jira", github: "GitHub" };
 
-export function syncFailed(sources: Source[]): string {
-  return `${sources.map((s) => NAME[s]).join(" and ")} sync failed.`;
+export function syncFailed(sources: Source[], words: Words = en.today.fresh): string {
+  return words.failed(sources.map((s) => NAME[s]));
 }
 
-function when(at: Date, now: Date): string {
+function when(at: Date, now: Date, words: Words): string {
   const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const day = toDay(at);
   const today = toDay(now);
-  if (day === today) return `today at ${time}`;
-  if (day === addDays(today, -1)) return `yesterday at ${time}`;
+  if (day === today) return words.today(time);
+  if (day === addDays(today, -1)) return words.yesterday(time);
   const year = at.getFullYear() === now.getFullYear() ? undefined : "numeric";
-  return `on ${formatDay(day, { day: "numeric", month: "short", year })} at ${time}`;
+  return words.on(formatDay(day, { day: "numeric", month: "short", year }, words.locale), time);
 }
 
 /**
@@ -27,6 +29,7 @@ export function freshness(
   last: SyncRun[],
   good: SyncRun[],
   now = new Date(),
+  words: Words = en.today.fresh,
 ): { updated: string; failed: string | null } | null {
   if (!connected.length) return null;
   const synced = connected.flatMap((s) => {
@@ -35,15 +38,15 @@ export function freshness(
   });
   const missing = connected.filter((s) => !synced.some((x) => x.s === s));
   let updated: string;
-  if (!synced.length) updated = "Not synced yet";
+  if (!synced.length) updated = words.notYet;
   else if (!missing.length) {
     const oldest = synced.reduce((a, b) => (b.at.getTime() < a.at.getTime() ? b : a));
-    updated = `Updated ${when(oldest.at, now)}`;
+    updated = words.updated(when(oldest.at, now, words));
   } else {
     // Only one of two has ever synced: name each side.
-    updated = synced.map((x) => `${NAME[x.s]} updated ${when(x.at, now)}`).join(", ");
-    updated += `, ${missing.map((s) => `${NAME[s]} not synced yet`).join(", ")}`;
+    updated = synced.map((x) => words.sourceUpdated(NAME[x.s], when(x.at, now, words))).join(", ");
+    updated += `, ${missing.map((s) => words.sourceNotYet(NAME[s])).join(", ")}`;
   }
   const failedSources = connected.filter((s) => last.find((r) => r.source === s)?.ok === false);
-  return { updated, failed: failedSources.length ? syncFailed(failedSources) : null };
+  return { updated, failed: failedSources.length ? syncFailed(failedSources, words) : null };
 }

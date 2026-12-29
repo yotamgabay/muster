@@ -2,14 +2,11 @@ import { expect, it } from "vitest";
 import {
   headcount,
   isCount,
-  needsYou,
-  sprintWords,
   standup,
   standupNote,
   standupText,
   talkingPoints,
   teamGroups,
-  thinDays,
   todayPeople,
   todayText,
   workItems,
@@ -101,36 +98,23 @@ const base = (over: Partial<Snapshot> = {}): Snapshot => ({
 });
 const now = new Date(2026, 0, 7, 10);
 
-it("asks for nothing when all is well", () => expect(needsYou(base(), now)).toEqual([]));
+/** The copy text of the work items on a day, for the words of a wait. */
+const copied = (s: Snapshot, items = workItems(s, now)) => todayText(day(7), headcount(s, day(7)), null, items);
+
+it("asks for nothing when all is well", () => expect(workItems(base(), now)).toEqual([]));
 
 it("flags unreviewed pull requests after a working day, not drafts, reviewed or fresh ones", () => {
-  const items = needsYou(
-    base({
-      pulls: [
-        pull(1),
-        pull(2, { draft: true }),
-        pull(3, { firstReviewAt: at(6) }),
-        pull(4, { createdAt: at(7, 8) }),
-        pull(5, { closedAt: at(6) }),
-      ],
-    }),
-    now,
-  );
-  expect(items.map((i) => i.title)).toEqual(["PR 1"]);
-  expect(items[0]!.detail).toBe("Pull request waiting 2 days for a reviewer.");
-});
-
-it("flags unmarked people and thin days", () => {
   const s = base({
-    presence: [
-      { memberId: 1, day: day(7), status: "office" },
-      { memberId: 2, day: day(9), status: "vacation" },
-      { memberId: 3, day: day(9), status: "sick" },
+    pulls: [
+      pull(1),
+      pull(2, { draft: true }),
+      pull(3, { firstReviewAt: at(6) }),
+      pull(4, { createdAt: at(7, 8) }),
+      pull(5, { closedAt: at(6) }),
     ],
   });
-  expect(thinDays(s, day(7), day(14))).toEqual([{ day: day(9), present: 1 }]);
-  const items = needsYou(s, now);
-  expect(items.map((i) => i.title)).toEqual(["Only 1 of 3 in on Fri 9 Jan", "2 people not marked today"]);
+  expect(workItems(s, now).map((i) => i.title)).toEqual(["PR 1"]);
+  expect(copied(s)).toContain("- PR 1: Pull request waiting 2 days for a reviewer.");
 });
 
 it("lists blocked work in the running sprint first, by task, however it is assigned", () => {
@@ -149,10 +133,12 @@ it("lists blocked work in the running sprint first, by task, however it is assig
     transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "BLOCKED" }],
     pulls: [pull(1)],
   });
-  const items = needsYou(s, now);
+  const items = workItems(s, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing", "A-5 Thing", "PR 1"]);
-  expect(items[0]!.detail).toBe("Blocked for 2 days.");
-  expect(items[1]!.detail).toBe("Blocked for 1 day.");
+  // Days are working time, a fraction of a day included; the page and copy round them to whole days.
+  expect(items[0]!.days).toBeCloseTo(2, 0);
+  expect(items[1]!.days).toBeCloseTo(1, 0);
+  expect(copied(s)).toContain("- A-1 Thing: Blocked for 2 days.\n- A-5 Thing: Blocked for 1 day.");
 });
 
 it("keeps a ticket in a waiting status on every screen, aged from the move into the first blocked status", () => {
@@ -172,9 +158,9 @@ it("keeps a ticket in a waiting status on every screen, aged from the move into 
       { issueKey: "A-1", at: at(6), from: "Blocked", to: "On hold" },
     ],
   });
-  const items = needsYou(s, now);
+  const items = workItems(s, now);
   expect(items).toContainEqual(
-    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: expect.closeTo(2, 0) }),
   );
   expect(items).toContainEqual(expect.objectContaining({ kind: "slow", title: "A-0 Thing" }));
 
@@ -199,9 +185,8 @@ it("ages a blocked ticket from its latest move when that status was renamed sinc
     issues: [issue("A-1", { status: "Blocked", sprintId: 1, createdAt: at(1) })],
     transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "Impediment" }],
   });
-  const items = needsYou(s, now);
-  expect(items).toEqual([
-    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
+  expect(workItems(s, now)).toEqual([
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: expect.closeTo(2, 0) }),
   ]);
 });
 
@@ -211,8 +196,8 @@ it("lists a sprint ticket moved straight to Blocked, never in development, the s
     issues: [issue("A-1", { status: "Blocked", assigneeId: "j2", sprintId: 1 })],
     transitions: [{ issueKey: "A-1", at: at(5), from: "To Do", to: "Blocked" }],
   });
-  expect(needsYou(s, now)).toEqual([
-    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", detail: "Blocked for 2 days." }),
+  expect(workItems(s, now)).toEqual([
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: expect.closeTo(2, 0) }),
   ]);
   expect(standupText(standup(s, now), day(7))).toContain("Bo Ek\n- Blocked: A-1 Thing");
 });
@@ -241,9 +226,13 @@ it("lists each slow task on its own, longest first", () => {
       { issueKey: "A-2", at: at(2), from: "To Do", to: "In Progress" },
     ],
   });
-  const items = needsYou(s, now);
+  const items = workItems(s, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing", "A-2 Thing"]);
   expect(items[0]!.href).toBe("u/A-1");
+  expect(items[0]!.usual).toEqual(expect.any(Number));
+  expect(copied(s)).toMatch(
+    /- A-1 Thing: Under way for [^\n]+\. Similar work takes (up to \d\.\d days|less than a day)\./,
+  );
 });
 
 it("shows a task once, as blocked, even when it is also slow and waiting for review", () => {
@@ -258,18 +247,18 @@ it("shows a task once, as blocked, even when it is also slow and waiting for rev
     ],
     pulls: [pull(1, { issueKey: "A-1" })],
   });
-  const items = needsYou(s, now);
+  const items = workItems(s, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing"]);
-  expect(items[0]!.detail).toBe("Blocked for 2 days.");
+  expect(items[0]!.days).toBeCloseTo(2, 0);
 });
 
 it("keeps the longest waiting pull request for each task", () => {
   const s = base({
     pulls: [pull(1, { issueKey: "A-2" }), pull(2, { issueKey: "A-2", createdAt: at(1) }), pull(3)],
   });
-  const items = needsYou(s, now);
+  const items = workItems(s, now);
   expect(items.map((i) => i.title)).toEqual(["PR 2", "PR 3"]);
-  expect(items[0]!.detail).toBe("Pull request waiting 4 days for a reviewer.");
+  expect(copied(s)).toContain("- PR 2: Pull request waiting 4 days for a reviewer.");
 });
 
 it("never names a person in work items", () => {
@@ -287,10 +276,9 @@ it("never names a person in work items", () => {
     ],
     pulls: [pull(1)],
   });
-  const items = needsYou(s, now);
-  // The sprint-load line was removed, so the blocked, waiting-for-review and slow items are what remain.
+  const items = workItems(s, now);
   expect(items.length).toBe(3);
-  for (const i of items) expect(`${i.title} ${i.detail}`).not.toMatch(/\b(Ana|Lee|Bo|Ek|Cy|Fox)\b/);
+  expect(copied(s)).not.toMatch(/\b(Ana|Lee|Bo|Ek|Cy|Fox)\b/);
 });
 
 it("builds standup from the previous working day and lists who is away", () => {
@@ -361,7 +349,7 @@ it("shows on Standup the same blocked time as Today, not the days under way", ()
     presence: [...base().presence, { memberId: 1, day: day(6), status: "vacation" }],
   });
   expect(standupNote(standup(s, now).rows[0]!.now[0]!)).toBe("A-1, blocked for 2 days");
-  expect(needsYou(s, now)).toContainEqual(expect.objectContaining({ detail: "Blocked for 2 days." }));
+  expect(workItems(s, now)).toContainEqual(expect.objectContaining({ kind: "blocked", days: expect.closeTo(2, 0) }));
 });
 
 it("suggests a break only with 90 days of records and no vacation booked", () => {
@@ -388,7 +376,8 @@ it("copies the date, headcount, sprint and work as plain text", () => {
     high: 20,
     members: [{ basis: "own" }],
   } as unknown as SprintPlan;
-  expect(todayText(day(7), headcount(s, day(7)), sprintWords("S1", plan, 3), workItems(s, now))).toBe(
+  const sprint = { name: "S1", plan, left: 3, unit: "tickets" as const };
+  expect(todayText(day(7), headcount(s, day(7)), sprint, workItems(s, now))).toBe(
     [
       dateLine(7),
       "",
@@ -417,7 +406,14 @@ it("counts in, away and not marked for active people only, with no names or reas
       { memberId: 4, day: day(7), status: "office" },
     ],
   });
-  expect(headcount(s, day(7))).toEqual({ total: 3, here: 1, away: 1, unmarked: 1, title: "1 of 3 in today" });
+  expect(headcount(s, day(7))).toEqual({
+    total: 3,
+    here: 1,
+    away: 1,
+    unmarked: 1,
+    title: "1 of 3 in today",
+    holiday: null,
+  });
   const text = todayText(day(7), headcount(s, day(7)), null, workItems(s, now));
   expect(text).toContain("1 of 3 in, 1 away, 1 not marked.");
   expect(text).not.toMatch(/\b(Ana|Lee|Bo|Ek|Cy|Fox|Dan|Gil)\b|sick|vacation/i);
@@ -425,7 +421,7 @@ it("counts in, away and not marked for active people only, with no names or reas
 
 it("caps the work lines at five and says how many more there are", () => {
   const s = base({ pulls: [1, 2, 3, 4, 5, 6, 7].map((n) => pull(n)) });
-  const text = todayText(day(7), headcount(s, day(7)), null, workItems(s, now));
+  const text = copied(s);
   expect(text.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(6);
   expect(text).toContain("- PR 5: Pull request waiting 2 days for a reviewer.\n- And 2 more");
   expect(text).not.toContain("PR 6");
@@ -466,9 +462,22 @@ it("words the sprint line for a plan with no basis, and for no working days left
     high: 5,
     members: [{ basis: "none" }],
   } as unknown as SprintPlan;
-  expect(sprintWords("S1", none, 4).title).toBe("S1 is running");
   const one = { assigned: 1, unassigned: 0, likely: 4, high: 5, members: [{ basis: "own" }] } as unknown as SprintPlan;
-  expect(sprintWords("S1", one, 0).left).toBe("1 ticket left and no working days to go.");
+  const s = base();
+  const line = (sprint: { name: string; plan: SprintPlan; left: number; unit: "tickets" | "days" }) =>
+    todayText(day(7), headcount(s, day(7)), sprint, []).split("\n")[3];
+  expect(line({ name: "S1", plan: none, left: 4, unit: "tickets" })).toBe(
+    "S1 is running. 1 ticket left and 4 working days to go.",
+  );
+  expect(line({ name: "S1", plan: one, left: 0, unit: "tickets" })).toBe(
+    "S1 is on track. 1 ticket left and no working days to go.",
+  );
+  expect(line({ name: "S1", plan: one, left: 1, unit: "tickets" })).toBe(
+    "S1 is on track. 1 ticket left and 1 working day to go.",
+  );
+  expect(line({ name: "S1", plan: one, left: 0, unit: "days" })).toBe(
+    "S1 is on track. 1 estimated day left and no working days to go.",
+  );
 });
 
 const grouped = (id: number, name: string, groupName: string, over: Partial<Member> = {}): Member => ({
@@ -497,12 +506,12 @@ it("gives one count per group in name order, with people without a group last", 
     ],
   });
   const groups = teamGroups(s, day(7));
-  expect(groups.map((g) => g.title)).toEqual([
-    "East: 1 of 1 in",
-    "North: 1 of 2 in",
-    "South: 1 of 1 in",
-    "West: 0 of 1 in",
-    "No group: 0 of 1 in",
+  expect(groups.map((g) => [g.name, g.here, g.total])).toEqual([
+    ["East", 1, 1],
+    ["North", 1, 2],
+    ["South", 1, 1],
+    ["West", 0, 1],
+    ["No group", 0, 1],
   ]);
   const head = headcount(s, day(7));
   expect(groups.reduce((n, g) => n + g.here, 0)).toBe(head.here);
@@ -571,12 +580,15 @@ it("lists group counts under the headcount line, with no names and no percentage
   expect(text).not.toMatch(/%|\b(Ana|Lee|Bo|Ek|Cy|Fox|Di|Gu|Ed|Hu|Fi|Ita)\b/);
 });
 
-it("says group size instead of a count on a day off with nobody marked", () => {
+it("gives no group counts on a day off with nobody marked", () => {
   const s = base({
     members: [grouped(1, "Ana Lee", "North"), grouped(2, "Bo Ek", "North"), grouped(3, "Cy Fox", "South")],
     presence: [],
   });
-  expect(teamGroups(s, day(10)).map((g) => g.title)).toEqual(["North: 2 people", "South: 1 person"]);
+  expect(teamGroups(s, day(10)).map((g) => [g.name, g.total])).toEqual([
+    ["North", 2],
+    ["South", 1],
+  ]);
   expect(todayText(day(10), headcount(s, day(10)), null, [], teamGroups(s, day(10)))).toBe(
     [dateLine(10), "", "Nobody is due in today."].join("\n"),
   );
