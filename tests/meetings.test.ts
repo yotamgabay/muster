@@ -1487,7 +1487,8 @@ describe("LiteLLM", () => {
     await settled(id);
     expect(asked.map((a) => a.text.slice(0, 6))).toEqual(["Notes:"]);
     expect(store.getMeeting(id)?.summary).toBe("All in all, reviews.");
-  });
+    // About 4 s of work on long lines: the default 5 s is too tight on a busy CI runner.
+  }, 30_000);
   it("Go on with a local model after a LiteLLM run asks only for what has no notes", async () => {
     db.setSecret("llmKey", "secret-key");
     db.saveSettings({ llmUrl: server() });
