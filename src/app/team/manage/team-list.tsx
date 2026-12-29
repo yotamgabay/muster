@@ -269,7 +269,9 @@ function MemberSummary({
         <dd className="tabular-nums">{m.focus}%</dd>
       </dl>
       <div className="flex flex-wrap gap-2 md:justify-end">
-        <Button autoFocus={focusEdit} onClick={onEdit}>Edit</Button>
+        <Button autoFocus={focusEdit} onClick={onEdit}>
+          Edit
+        </Button>
         <Button disabled={pending} onClick={onToggleActive}>
           {m.active ? "Deactivate" : "Reactivate"}
         </Button>
