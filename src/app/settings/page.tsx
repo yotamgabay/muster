@@ -281,9 +281,9 @@ function RememberedVoices({ mode }: { mode: Mode }) {
   const stored = hasPrints();
   const info = (
     <Info label="About remembered voices">
-      Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and
-      remembers the person when you name it as a team member or a guest. Delete all also deletes the prints of voices
-      with no name, which otherwise stay until their meeting is deleted.
+      Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and remembers
+      the person when you name it as a team member or a guest. Delete all also deletes the prints of voices with no
+      name, which otherwise stay until their meeting is deleted.
     </Info>
   );
   return (
