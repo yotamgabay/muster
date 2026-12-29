@@ -33,7 +33,8 @@ vi.mock("react", async (original) => ({
     hooks.effects.push(effect);
   },
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: () => {} }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push }) }));
 vi.mock("@/app/meetings/recorder", () => ({ useRecorder: () => ({ id: 0 }) }));
 
 const item = (id: string): HeadsUp => ({
@@ -162,9 +163,8 @@ it("focus stays where it is when a page change closes the card and focus was out
   expect(after).toBeNull();
 });
 
-it("focus moves to the box before Ask Shlomi from a heads-up opens the panel", () => {
-  const dispatch = vi.fn();
-  vi.stubGlobal("window", { dispatchEvent: dispatch });
+it("focus moves to the box before Ask Shlomi from a heads-up goes to the Ask screen", () => {
+  push.mockClear();
   const talk = { kind: "heads", item: item("a") };
   context({ headsUp: item("a") });
   // The root is the wrapper: its second child is the card, whose Ask Shlomi button calls onAsk.
@@ -173,7 +173,8 @@ it("focus moves to the box before Ask Shlomi from a heads-up opens the panel", (
   card.props.onAsk();
   expect(focus).toHaveBeenCalledTimes(1);
   const focusedAt = focus.mock.invocationCallOrder[0];
-  const askedAt = dispatch.mock.invocationCallOrder[0];
+  expect(push).toHaveBeenCalledWith("/ask");
+  const askedAt = push.mock.invocationCallOrder[0];
   if (focusedAt === undefined || askedAt === undefined) throw new Error("focus or Ask Shlomi not called");
   expect(focusedAt).toBeLessThan(askedAt);
   expect(hooks.slots[0]).toBeNull();
