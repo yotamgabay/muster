@@ -87,21 +87,21 @@ function fake(parts: Partial<Fake> = {}): Fake {
   };
 }
 
-/** Forget is pressed on the row "Middle", with its neighbours and the Guests heading around it. */
+/** Forget is pressed on the row "Middle", with its neighbours and the Guests section around it. */
 function scene({ next, prev }: { next: boolean; prev: boolean }) {
   const nextForget = fake();
   const prevForget = fake();
-  const heading = fake();
-  const section = fake({ querySelector: (sel) => (sel === "h2" ? heading : null) });
+  const summary = fake();
+  const details = fake({ querySelector: (sel) => (sel === "summary" ? summary : null) });
   const li = fake({
     nextElementSibling: next ? fake({ querySelector: (sel) => (sel === "[data-forget]" ? nextForget : null) }) : null,
     previousElementSibling: prev
       ? fake({ querySelector: (sel) => (sel === "[data-forget]" ? prevForget : null) })
       : null,
-    closest: (sel) => (sel === "section" ? section : null),
+    closest: (sel) => (sel === "details" ? details : null),
   });
-  const target = fake({ closest: (sel) => (sel === "li" ? li : sel === "section" ? section : null) });
-  return { target, nextForget, prevForget, heading };
+  const target = fake({ closest: (sel) => (sel === "li" ? li : sel === "details" ? details : null) });
+  return { target, nextForget, prevForget, summary };
 }
 
 const guest = (id: number, name: string): Guest => ({ id, name, meetings: 1, voice: false });
@@ -202,16 +202,16 @@ it("with no row below, focus goes to the Forget button of the row above", async 
   unmount(effects);
   await Promise.resolve();
   expect(s.prevForget.focus).toHaveBeenCalledTimes(1);
-  expect(s.heading.focus).not.toHaveBeenCalled();
+  expect(s.summary.focus).not.toHaveBeenCalled();
 });
 
-it("with no other row, focus goes to the Guests heading", async () => {
+it("with no other row, focus goes to the Guests summary", async () => {
   const s = scene({ next: false, prev: false });
   const { out, effects } = renderRow([guest(2, "Middle")], "Middle", { asking: true });
   onClickOf(forgetOf(out))({ currentTarget: s.target });
   unmount(effects);
   await Promise.resolve();
-  expect(s.heading.focus).toHaveBeenCalledTimes(1);
+  expect(s.summary.focus).toHaveBeenCalledTimes(1);
 });
 
 it("does not move focus when the action is refused, so a later change of the row leaves it alone", async () => {

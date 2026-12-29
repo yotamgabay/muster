@@ -5,14 +5,13 @@ import type { Mode } from "@/lib/db";
 import type { Guest } from "@/lib/meetings/store";
 import { forgetGuest, mergeGuests, type Result, renameGuest } from "./actions";
 import { Status, useAction } from "./form";
-import { Group } from "./group";
 
 function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode: Mode }) {
   const { pending, result, run } = useAction();
   const [name, setName] = useState(guest.name);
   const [into, setInto] = useState("");
   const [asking, setAsking] = useState(false);
-  // Where focus goes once the row is gone: the next row's Forget, then the previous one's, then the group heading.
+  // Where focus goes once the row is gone: the next row's Forget, then the previous one's, then the section's row.
   const next = useRef<(HTMLElement | null | undefined)[]>([]);
   useLayoutEffect(
     () => () => {
@@ -36,7 +35,7 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
     next.current = [
       row?.nextElementSibling?.querySelector<HTMLElement>("[data-forget]"),
       row?.previousElementSibling?.querySelector<HTMLElement>("[data-forget]"),
-      button.closest("section")?.querySelector<HTMLElement>("h2"),
+      button.closest("details")?.querySelector<HTMLElement>("summary"),
     ];
   };
   // A guest merged into or forgotten elsewhere is no longer a choice.
@@ -123,18 +122,14 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
 
 /** People outside the team whose names were typed in meetings. */
 export function Guests({ guests, mode }: { guests: Guest[]; mode: Mode }) {
-  return (
-    <Group title="Guests">
-      {guests.length > 0 ? (
-        <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">
-          {guests.map((g) => (
-            // Keyed by the saved name, so the box shows what was stored after a rename.
-            <GuestRow key={`${g.id}-${g.name}`} guest={g} others={guests.filter((o) => o.id !== g.id)} mode={mode} />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-dim">No guests yet</p>
-      )}
-    </Group>
+  return guests.length > 0 ? (
+    <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">
+      {guests.map((g) => (
+        // Keyed by the saved name, so the box shows what was stored after a rename.
+        <GuestRow key={`${g.id}-${g.name}`} guest={g} others={guests.filter((o) => o.id !== g.id)} mode={mode} />
+      ))}
+    </ul>
+  ) : (
+    <p className="text-dim">No guests yet</p>
   );
 }

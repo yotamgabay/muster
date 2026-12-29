@@ -3,7 +3,6 @@ import type { Mode } from "@/lib/db";
 import type { TeamWord } from "@/lib/meetings/words";
 import { removeTeamWord, saveTeamWord } from "./actions";
 import { ActionButton, SaveForm } from "./form";
-import { Group } from "./group";
 
 /** The two inputs. The visible labels show only with `labels`; a list has its own header. */
 const fields = (heard: string, word: string, labels: boolean) => (
@@ -37,13 +36,16 @@ const fields = (heard: string, word: string, labels: boolean) => (
 export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
   const listed = words.length > 0;
   return (
-    <Group title="Team words">
+    <div className="max-w-2xl">
       {listed && (
         // The same columns as a row: a hidden copy of its button holds the width.
         <div aria-hidden="true" className="flex gap-x-3 text-sm text-dim">
-          <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-2">
             <span>Heard as</span>
             <span>Correct</span>
+            <div className="invisible h-0 overflow-hidden">
+              <Button disabled>Save</Button>
+            </div>
           </div>
           <div className="invisible h-0 overflow-hidden">
             <Button disabled>Remove</Button>
@@ -55,11 +57,8 @@ export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
           <ul className="divide-y divide-line">
             {words.map((w) => (
               // Keyed by the saved values, so a row shows what was stored after a save.
-              <li key={`${w.id}-${w.heard}-${w.word}`} className="flex flex-wrap items-start gap-x-3">
-                <SaveForm
-                  action={saveTeamWord.bind(null, mode, w.id)}
-                  className="grid min-w-0 flex-1 gap-2 py-2 sm:grid-cols-2"
-                >
+              <li key={`${w.id}-${w.heard}-${w.word}`} className="flex items-start gap-x-3">
+                <SaveForm inline action={saveTeamWord.bind(null, mode, w.id)} className="min-w-0 flex-1 py-2">
                   {fields(w.heard, w.word, false)}
                 </SaveForm>
                 <div className="py-2">
@@ -72,16 +71,16 @@ export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
           </ul>
         </div>
       )}
-      <div className={listed ? "mt-4" : undefined}>
-        <SaveForm
-          action={saveTeamWord.bind(null, mode, null)}
-          label="Add"
-          reset
-          className="grid min-w-0 gap-2 sm:grid-cols-2"
-        >
+      <div className={listed ? "mt-4 flex items-start gap-x-3" : undefined}>
+        <SaveForm inline action={saveTeamWord.bind(null, mode, null)} label="Add" reset className="min-w-0 flex-1">
           {fields("", "", !listed)}
         </SaveForm>
+        {listed && (
+          <div className="invisible h-0 overflow-hidden">
+            <Button disabled>Remove</Button>
+          </div>
+        )}
       </div>
-    </Group>
+    </div>
   );
 }

@@ -1,17 +1,22 @@
 import type { ReactNode } from "react";
-import { labelClass } from "@/components/ui";
 
-/** One settings group: a small heading over its controls, with a rule below. No box and no shadow. */
-export function Group({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+/**
+ * A closed settings section. Its summary row shows the current value; the body opens on click.
+ * With no value, the row shows the title alone.
+ */
+export function Section({ title, value, children }: { title: string; value?: ReactNode; children: ReactNode }) {
   return (
-    <section className="min-w-0 border-b border-line py-4 first:pt-0 last:border-0">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className={labelClass} tabIndex={-1}>
-          {title}
-        </h2>
-        {actions}
-      </div>
-      {children}
-    </section>
+    <details className="min-w-0 border-b border-line">
+      <summary className="py-3 break-words">
+        {value === undefined ? (
+          <span className="font-semibold">{title}</span>
+        ) : (
+          <>
+            <span className="font-semibold">{title}:</span> <span className="text-dim">{value}</span>
+          </>
+        )}
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
   );
 }
