@@ -234,7 +234,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
   return (
     <div className="min-w-0">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="mb-2 font-medium">Words</legend>
+        <legend className="sr-only">Words</legend>
         {(
           [
             ["fast", "Fast"],
@@ -253,7 +253,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
         ))}
       </fieldset>
       <fieldset className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="mb-2 font-medium">Write</legend>
+        <legend className="sr-only">Write</legend>
         {(
           [
             ["live", "While recording"],
