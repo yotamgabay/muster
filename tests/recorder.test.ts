@@ -239,14 +239,40 @@ describe("recorder", () => {
 
   it("on a shown page, the meter and timer are drawn at most twice a second, with the loudest peak of each step", async () => {
     await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    // Each block is a quarter second; the meter is drawn only after every second block, so the state is read after each one.
     const levels: number[] = [];
     let last = useRecorder();
-    for (const peak of [0.1, 0.4, 0.2, 0.3, 0.05, 0.02, 0.6, 0.1]) {
-      worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak } });
-      const now = useRecorder();
-      if (now !== last) levels.push(now.level);
-      last = now;
-    }
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.1 } });
+    let now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.4 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.2 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.3 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.05 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.02 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.6 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.1 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
     expect(levels).toEqual([0.4, 0.3, 0.05, 0.6]);
 
     const stopping = stop();
