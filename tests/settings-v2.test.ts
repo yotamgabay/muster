@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
@@ -46,6 +46,9 @@ const page = async () =>
   renderToStaticMarkup(
     createElement(StringsProvider, { lang: env.lang === "he" ? "he" : "en" }, await SettingsPage()),
   ).replace(/<!-- -->/g, "");
+
+/** Fixed sentences that stay in English, with the reason: the update check's own failure text, which the Updates block shows as written. */
+const NOT_TRANSLATED = ["Could not check for updates. Check the internet connection, then try again."];
 
 const IDS = ["jira", "github", "llm", "google", "brain", "meetings", "workflow", "data"] as const;
 /** One item's pane, without the forms in its dialog. */
@@ -116,11 +119,36 @@ describe("Settings v2", () => {
     expect(pane(html, "llm")).toContain("חיבור");
   });
 
-  it("has Hebrew words for every fixed message, keyed by the English", () => {
+  it("has a Hebrew line for every fixed message the actions, checks and brain route can answer", () => {
     expect(Object.keys(en.settings.messages)).toEqual([]);
     for (const [english, hebrew] of Object.entries(he.settings.messages)) {
       expect(hebrew, english).toMatch(/[א-ת]/);
     }
+    // Every plain English sentence in these files is read here, so a new fixed message cannot miss its Hebrew line.
+    const sources = ["../src/app/settings/actions.ts", "../src/app/settings/check.ts", "../src/app/api/brain/route.ts"];
+    const sentences = sources.flatMap((file) =>
+      [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/"([A-Z][^"\n]*[.…?])"/g)].map((m) => m[1] ?? ""),
+    );
+    const fixed = [...new Set(sentences)].filter((s) => !NOT_TRANSLATED.includes(s));
+    expect(fixed.length).toBeGreaterThan(50);
+    for (const message of fixed) expect(Object.hasOwn(he.settings.messages, message), message).toBe(true);
+  });
+
+  it("turns Knowledge off when GitHub is disconnected, since it needs that sign-in", async () => {
+    connect();
+    db.saveSettings({ githubHost: "github.com", brainRepo: "o/brain", brainHost: "github.com" });
+    expect(list(await page())).toMatch(/>Knowledge<\/span><span[^>]*>Connected</);
+    expect((await actions.disconnect("github")).ok).toBe(true);
+    expect(list(await page())).toMatch(/>Knowledge<\/span><span[^>]*>Not connected</);
+  });
+
+  it("sets the headings and the status line the way the design does", async () => {
+    const html = await page();
+    expect(pane(html, "jira")).toContain("tracking-[-0.015em]");
+    expect(pane(html, "meetings")).toContain("tracking-[-0.015em]");
+    const statuses = [...html.matchAll(/<div role="status"[^>]*>/g)].map((m) => m[0]);
+    expect(statuses.length).toBeGreaterThan(0);
+    for (const tag of statuses) expect(tag).toContain('dir="auto"');
   });
 
   it("disconnects a synced source and keeps its repositories and site", async () => {

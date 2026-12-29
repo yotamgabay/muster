@@ -124,7 +124,7 @@ function lastSync(runs: SyncRun[], source: SyncRun["source"], lang: Lang): LastS
 function Pane({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-[30px]">
-      <h1 className="text-[30px] font-semibold leading-[1.2]">{title}</h1>
+      <h1 className="text-[30px] font-semibold leading-[1.2] tracking-[-0.015em]">{title}</h1>
       <div>{children}</div>
     </div>
   );
@@ -140,7 +140,7 @@ function connections(mode: Mode, s: Settings, t: Words, lang: Lang): SettingsIte
       warn: true,
       content: (
         <div className="flex flex-col gap-[30px]">
-          <h1 className="text-[30px] font-semibold leading-[1.2]">{t.names[id]}</h1>
+          <h1 className="text-[30px] font-semibold leading-[1.2] tracking-[-0.015em]">{t.names[id]}</h1>
           <p className="max-w-[60ch] text-[17px]">{t.summary[id]}</p>
           <div className="flex flex-wrap items-center gap-2.5">
             <ActionButton
@@ -178,7 +178,7 @@ function connections(mode: Mode, s: Settings, t: Words, lang: Lang): SettingsIte
   const jiraSynced = good.find((r) => r.source === "jira");
   const google = !!s.googleClientId && hasSecret("googleRefresh", "live");
   const expired = !!s.googleClientId && !google && !!s.googleExpired;
-  const brain = !!s.brainRepo && s.brainHost === s.githubHost;
+  const brain = !!s.brainRepo && s.brainHost === s.githubHost && (s.githubAuth === "cli" || hasSecret("githubToken"));
 
   return [
     item(

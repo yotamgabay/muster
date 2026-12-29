@@ -88,6 +88,7 @@ export function Status({ result }: { result: Result | null }) {
   return (
     <div
       role="status"
+      dir="auto"
       className={`text-sm break-words ${result ? "mt-3" : ""} ${result && !result.ok ? "font-medium text-accent" : "text-dim"}`}
     >
       {result && <Explain text={said(result.message, t)} />}

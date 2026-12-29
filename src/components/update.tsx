@@ -242,9 +242,7 @@ function Close({ onClose, label }: { onClose: () => void; label: string }) {
  */
 function Install({ tone, bar = false, offer = true }: { tone: string; bar?: boolean; offer?: boolean }) {
   const recorder = useRecorder("status");
-  // The sidebar's version follows the language; Settings is not translated yet, so it stays English.
-  const t = useStrings();
-  const u = bar ? t : en;
+  const u = useStrings();
   const TR = u.update;
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState<UpdateStatus>({ running: false });
@@ -388,12 +386,14 @@ export function UpdatePanel() {
     }
   }
 
-  const heading = <h2 className={`${labelClass} mb-3`}>Updates</h2>;
+  const t = useStrings();
+  const TR = t.update;
+  const heading = <h2 className={`${labelClass} mb-3`}>{TR.title}</h2>;
   if (!info)
     return problem ? (
       <div className="mt-6 border-t border-line pt-4">
         {heading}
-        <p className="text-dim">{problem}</p>
+        <p className="text-dim">{problem === REQUEST_FAILED ? t.requestFailed : problem}</p>
         <div className="max-w-xs" aria-live="polite">
           <Install tone="text-dim" offer={false} />
         </div>
@@ -404,29 +404,29 @@ export function UpdatePanel() {
     return (
       <div className="mt-6 border-t border-line pt-4">
         {heading}
-        <p className="text-dim">Running from source</p>
+        <p className="text-dim">{TR.fromSource}</p>
       </div>
     );
   const offer = !error && latest !== null && latest > build && latest !== failed;
   return (
     <div className="mt-6 border-t border-line pt-4">
       {heading}
-      <p className="mb-4">Version {build}</p>
+      <p className="mb-4">{TR.version(build)}</p>
       <Button onClick={check} disabled={checking}>
-        {checking ? "Checking…" : "Check for updates"}
+        {checking ? TR.checkingNow : TR.check}
       </Button>
       <div className="mt-3 space-y-2" aria-live="polite">
-        {problem && <p className="text-dim">{problem}</p>}
+        {problem && <p className="text-dim">{problem === REQUEST_FAILED ? t.requestFailed : problem}</p>}
         {error && <p className="text-dim">{error}</p>}
         {failed !== null && failed !== build && (
           <div>
-            {why ? <Note label={`Version ${failed} failed`}>{why}</Note> : <Chip>{`Version ${failed} failed`}</Chip>}
+            {why ? <Note label={TR.versionFailed(failed)}>{why}</Note> : <Chip>{TR.versionFailed(failed)}</Chip>}
           </div>
         )}
-        {offer && <p>Version {latest} is ready.</p>}
+        {offer && <p>{TR.ready(latest)}</p>}
         {!error && latest !== null && latest <= build && (
           <div>
-            <Chip>Latest</Chip>
+            <Chip>{TR.latest}</Chip>
           </div>
         )}
         <div className="max-w-xs">

@@ -46,7 +46,7 @@ export function ConnectionCard({
   return (
     <div id={id} className="flex scroll-mt-8 flex-col gap-[30px]">
       <div>
-        <h1 className="text-[30px] font-semibold leading-[1.2]">{name}</h1>
+        <h1 className="text-[30px] font-semibold leading-[1.2] tracking-[-0.015em]">{name}</h1>
         {who && <div className="mt-1.5 text-dim [overflow-wrap:anywhere]">{who}</div>}
       </div>
       <p className="max-w-[60ch] text-[17px]">{summary}</p>
