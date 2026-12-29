@@ -99,10 +99,11 @@ export function editMeeting(
       const saved = d.prepare("SELECT noteId FROM meeting_point WHERE meetingId=? AND noteId IS NOT NULL").all(id) as {
         noteId: number;
       }[];
-      for (const { noteId } of saved) deleteNote(noteId);
+      // Reset the points first: deleting a note clears its `noteId`, and they could no longer be found.
       d.prepare("UPDATE meeting_point SET noteId=NULL, state='suggested' WHERE meetingId=? AND noteId IS NOT NULL").run(
         id,
       );
+      for (const { noteId } of saved) deleteNote(noteId);
     }
     d.prepare("UPDATE meeting SET title=?, kind=?, withId=?, withName=? WHERE id=?").run(
       title,

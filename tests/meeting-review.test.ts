@@ -168,6 +168,19 @@ describe("a 1:1 and Knowledge", () => {
     expect(await noteTexts()).not.toContain("Private plan zs2");
     expect(state(private_)).toBe("suggested");
   });
+
+  it("keeps a newer note that got the id of a deleted decision note", async () => {
+    const noa = member("Noa Two");
+    const retro = meeting();
+    const decision = added(retro, "decision", "Rotate weekly zs3", 2);
+    expect((await actions.saveDecision(decision, true, "live")).ok).toBe(true);
+    const noteId = store.pointById(decision)!.noteId!;
+    notes.deleteNote(noteId);
+    expect(notes.addNote("Other", "Unrelated note zs3")).toBe(noteId);
+
+    expect((await actions.editMeeting(retro, "1:1 with Noa", "oneonone", "live", noa)).ok).toBe(true);
+    expect(await noteTexts()).toContain("Unrelated note zs3");
+  });
 });
 
 describe("a draft of one task", () => {

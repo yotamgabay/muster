@@ -196,6 +196,10 @@ function addMomentColumns(d: DatabaseSync) {
     if (!has(meetings, "tasksUnread")) d.exec("ALTER TABLE meeting ADD COLUMN tasksUnread INTEGER NOT NULL DEFAULT 0");
     const lines = d.prepare("PRAGMA table_info(meeting_line)").all();
     if (!has(lines, "originalText")) d.exec("ALTER TABLE meeting_line ADD COLUMN originalText TEXT");
+    // SQLite gives a deleted note's id out again, so no point may keep naming it.
+    d.exec(
+      "CREATE TRIGGER IF NOT EXISTS knowledge_gone AFTER DELETE ON knowledge BEGIN UPDATE meeting_point SET noteId = NULL WHERE noteId = OLD.id; END",
+    );
   });
 }
 
