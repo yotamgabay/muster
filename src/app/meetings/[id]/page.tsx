@@ -346,8 +346,8 @@ export default async function MeetingPage({ params }: Props) {
   const onlySuggested = people.filter((p) => voices.every((v) => v.suggested || names.get(v.id) !== p));
   const rec = getRecording(m.id);
   const writing = rec?.state === "working";
-  // Words are underlined only where a click on them can open Fix word, which is not mounted while the transcript is written.
-  const fixable = writing ? undefined : known;
+  // Words are underlined only where a click on them can open Fix word, which is not mounted while the transcript or a summary is written.
+  const fixable = writing || running ? undefined : known;
   // Before the first transcript is there, its words are shown while the names are worked out.
   const draft = writing && !lines.length ? draftOf(m.id) : undefined;
   // A suggested name is offered marked, under a key of its own, so it neither hides a confirmed voice of its member
@@ -618,10 +618,10 @@ export default async function MeetingPage({ params }: Props) {
               dir={dirOf(m.summary)}
               className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
             >
-              {writing ? (
-                <bdi dir={dirOf(m.summary)}>{shown(m.summary)}</bdi>
+              {fixable ? (
+                <Marked text={m.summary} known={fixable} />
               ) : (
-                <Marked text={m.summary} known={known} />
+                <bdi dir={dirOf(m.summary)}>{shown(m.summary)}</bdi>
               )}
             </p>
             <p dir="ltr" className="mt-3 text-sm text-dim">
