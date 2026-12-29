@@ -665,10 +665,7 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   // A model on this computer answers one at a time; a server takes several at once.
   const notes = await inLanes(parts, isRemote(m.model) ? LANES : 1, (lines) => readPartOf(job, lines));
   const good = notes.filter((p) => p !== null);
-  if (!good.length)
-    throw new ModelError(
-      "The tasks could not be read from this meeting. Try another model.",
-    );
+  if (!good.length) throw new ModelError("The tasks could not be read from this meeting. Try another model.");
   const { summary, results, unwritten } = await conclude(job, good);
   checkRun(job);
   const voices = new Map(m.lines.map((l) => [l.who, l.voiceId]));
