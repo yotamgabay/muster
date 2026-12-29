@@ -125,8 +125,10 @@ export function db(mode: Mode = getMode()): DatabaseSync {
       const conn: DatabaseSync = d;
       seedIfEmpty(conn);
       if (!hadMeetings) addSampleMeeting(conn);
-      // Sample files made before review activity existed get it too: seed whenever none is stored.
-      if (!conn.prepare("SELECT 1 FROM pull_activity LIMIT 1").get()) tx(conn, () => seedReviewActivity(conn));
+      // Sample files made before review activity existed, or before its files and check counts were kept, get it
+      // again: seed unless some stored activity already has files. Seeding overwrites the stored activity.
+      if (!conn.prepare(`SELECT 1 FROM pull_activity WHERE data LIKE '%"files":%' LIMIT 1`).get())
+        tx(conn, () => seedReviewActivity(conn));
       if (!conn.prepare("SELECT 1 FROM epic LIMIT 1").get()) tx(conn, () => seedEpics(conn));
     }
   }

@@ -4,12 +4,12 @@ import type { PropsWithChildren } from "react";
 
 /**
  * The page's main area. Screens that are not translated yet are still English, so they stay left to right until each is
- * rebuilt with its own strings. Today and the meetings library are rebuilt: they follow the page's language and have
- * their own spacing.
+ * rebuilt with its own strings. Today, the meetings library and Reviews are rebuilt: they follow the page's language
+ * and have their own spacing. The review figures, under /reviews/figures, are not yet.
  */
 export function MainFrame({ children }: PropsWithChildren) {
   const path = usePathname();
-  const rebuilt = path === "/meetings" || path === "/";
+  const rebuilt = path === "/meetings" || path === "/" || path === "/reviews";
   return (
     <main
       className={`flex min-w-0 flex-1 flex-col${rebuilt ? "" : " px-4 pb-10 sm:px-6"}`}

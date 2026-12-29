@@ -317,6 +317,31 @@ export const he: typeof en = {
       more: (n) => `ועוד ${n}`,
     },
   },
+  reviews: {
+    figures: "נתוני סקירה",
+    who: (author, reviewer) => `${author} → ${reviewer}`,
+    age: (days) => {
+      if (days < 1) {
+        const hours = Math.floor(days * 24);
+        return hours < 1 ? "פחות משעה" : hours === 1 ? "שעה" : hours === 2 ? "שעתיים" : `${hours} שעות`;
+      }
+      const n = Math.round(days);
+      return n === 1 ? "יום" : n === 2 ? "יומיים" : `${n} ימים`;
+    },
+    failing: (n) => (n === 1 ? "בדיקה אחת נכשלת" : n === 2 ? "שתי בדיקות נכשלות" : `${n} בדיקות נכשלות`),
+    changes: (reviewer) => `${reviewer}: התבקשו שינויים`,
+    unread: "אין נתוני סקירה",
+    passedFailed: (passed, failed) => `${passed} עברו, ${failed} נכשלו`,
+    passedRunning: (passed, running) => `${passed} עברו, ${running} רצות`,
+    allPassed: (n) => (n === 1 ? "עבר 1" : `כל ה-${n} עברו`),
+    approvalsOf: (approved, need) => `${approved} מתוך ${need}`,
+    noneAsked: "לא התבקשו",
+    files: "הקבצים שהשתנו הכי הרבה",
+    noFiles: "סנכרון GitHub יציג את הקבצים",
+    noPulls: "אין PRs פתוחים",
+    connect: "חיבור GitHub בהגדרות",
+    unknown: "–",
+  },
   library: {
     title: "פגישות",
     searchPh: "חיפוש בכל מה שנאמר",

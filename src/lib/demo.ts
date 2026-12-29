@@ -298,6 +298,16 @@ export function seedDemo(d: DatabaseSync) {
   upsert(d, "pull", ["id"], pulls);
 }
 
+const SAMPLE_FILES = [
+  "src/billing/invoice.ts",
+  "src/billing/payment-provider.ts",
+  "src/search/query.ts",
+  "src/search/index.ts",
+  "src/mobile/onboarding.tsx",
+  "src/api/routes.ts",
+  "tests/checkout.test.ts",
+];
+
 /**
  * Review activity for the sample pull requests, read from their pull rows so older sample files get it too.
  * Its own generator: seedDemo's random calls and the pull rows stay as they were. The first review is at
@@ -307,15 +317,19 @@ export function seedReviewActivity(d: DatabaseSync) {
   const { rnd, pick } = generator(20262);
   const nowMs = Date.now();
   const rows = d
-    .prepare("SELECT id, author, createdAt, firstReviewAt, mergedAt FROM pull ORDER BY createdAt, id")
+    .prepare(
+      "SELECT id, author, createdAt, firstReviewAt, mergedAt, additions, deletions FROM pull ORDER BY createdAt, id",
+    )
     .all() as unknown as {
     id: string;
     author: string;
     createdAt: string;
     firstReviewAt: string | null;
     mergedAt: string | null;
+    additions: number;
+    deletions: number;
   }[];
-  const out: PullActivity[] = rows.map((p) => {
+  const out: PullActivity[] = rows.map((p, i) => {
     const others = PEOPLE.map((x) => x[2]).filter((l) => l.toLowerCase() !== p.author.toLowerCase());
     const first = pick(others as [string, ...string[]]);
     const second = pick(others.filter((l) => l !== first) as [string, ...string[]]);
@@ -378,7 +392,18 @@ export function seedReviewActivity(d: DatabaseSync) {
       requests,
       reviews,
       comments,
-      commits: commits.sort((a, b) => a.at.localeCompare(b.at)),
+      // Six checks on each commit, one or two of them failing where the commit failed.
+      commits: commits
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .map((c) => {
+          const failed = c.checks === "failed" ? 1 + (i % 2) : 0;
+          return { ...c, runs: { passed: 6 - failed, failed, running: 0 } };
+        }),
+      // Three files that share the pull request's lines, largest first.
+      files: [0.5, 0.3, 0.2].map((part, k) => ({
+        path: SAMPLE_FILES[(i + k) % SAMPLE_FILES.length]!,
+        lines: Math.floor((p.additions + p.deletions) * part),
+      })),
     };
   });
   upsert(

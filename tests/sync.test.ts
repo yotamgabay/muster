@@ -665,7 +665,14 @@ describe("github", () => {
           { author: "bo", at: "2026-12-05T00:00:00.000Z", kind: "issue" },
           { author: "cy", at: "2026-12-07T00:00:00.000Z", kind: "review" },
         ],
-        commits: [{ at: "2026-12-02T12:00:00.000Z", checks: "failed", checkedAt: "2026-12-02T12:30:00.000Z" }],
+        commits: [
+          {
+            at: "2026-12-02T12:00:00.000Z",
+            checks: "failed",
+            checkedAt: "2026-12-02T12:30:00.000Z",
+            runs: { passed: 1, failed: 1, running: 0 },
+          },
+        ],
       },
     ]);
   });
@@ -706,7 +713,12 @@ describe("github", () => {
     });
     const [a] = (await fetchGithub(gh, net, NOW)).activity;
     expect(a!.commits).toEqual([
-      { at: "2026-12-02T12:00:00.000Z", checks: "failed", checkedAt: "2026-12-02T12:30:00.000Z" },
+      {
+        at: "2026-12-02T12:00:00.000Z",
+        checks: "failed",
+        checkedAt: "2026-12-02T12:30:00.000Z",
+        runs: { passed: 1, failed: 1, running: 0 },
+      },
     ]);
     expect(calls.some((c) => c.body.query.includes("page: contexts"))).toBe(true);
   });
@@ -757,6 +769,56 @@ describe("github", () => {
       "2026-12-09T00:00:00.000Z",
     ]);
     expect(a!.commits.map((c) => c.at)).toEqual(["2026-12-02T12:00:00.000Z", "2026-12-03T00:00:00.000Z"]);
+  });
+
+  it("counts the checks of a commit by how each ended, running ones included", () => {
+    const run = (conclusion: string | null) => ({ __typename: "CheckRun", conclusion, completedAt: null });
+    const status = (state: string) => ({ __typename: "StatusContext", state, createdAt: null });
+    const contexts = conn([
+      run("SUCCESS"),
+      run("SKIPPED"),
+      run("TIMED_OUT"),
+      run(null),
+      status("SUCCESS"),
+      status("ERROR"),
+      status("PENDING"),
+      status("EXPECTED"),
+    ]);
+    const a = toActivity(
+      "acme/web#9",
+      detail("PR_9", {
+        commits: conn([commitNode("2026-12-02T12:00:00Z", { state: "PENDING", contexts })]),
+      }) as unknown as RawDetail,
+      [],
+    );
+    expect(a.commits[0]!.runs).toEqual({ passed: 3, failed: 2, running: 3 });
+    expect(a.files).toBeUndefined();
+  });
+
+  it("keeps the three most changed files, over every page, also without check results", async () => {
+    const file = (path: string, additions: number, deletions = 0) => ({ path, additions, deletions });
+    const { net } = fake((_u, body) => {
+      const q = body.query;
+      if (q.includes("page: files")) return json({ data: { node: { page: conn([file("d.ts", 30, 30)]) } } });
+      if (q.includes("nodes(ids")) {
+        if (q.includes("statusCheckRollup"))
+          return json({ data: null, errors: [{ type: "FORBIDDEN", message: "Resource not accessible" }] });
+        return json({
+          data: {
+            nodes: [detail("PR_1", { files: conn([file("a.ts", 1), file("b.ts", 20, 5), file("c.ts", 9)], true) })],
+          },
+        });
+      }
+      return json({
+        data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes: [pull(1)] } } },
+      });
+    });
+    const [a] = (await fetchGithub(gh, net, NOW)).activity;
+    expect(a!.files).toEqual([
+      { path: "d.ts", lines: 60 },
+      { path: "b.ts", lines: 25 },
+      { path: "c.ts", lines: 9 },
+    ]);
   });
 
   it("reads the activity without check results when the token cannot read them", async () => {

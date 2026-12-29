@@ -11,7 +11,7 @@ Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHu
 | **Today** | What needs you (blocked, late review, slow, ready to merge, meeting tasks to check), is the sprint on pace, and what is each person on? Copies as text for an update. |
 | **Standup** | What did each person finish, and what are they on now? Copies as text for chat. |
 | **Presence** | Who is in the office, remote, on vacation or sick? Paint days on a monthly board. |
-| **Reviews** | How fast is code review from GitHub, where does the time wait, who reviews whose work, and what took longest? |
+| **Reviews** | Which pull requests are open, what is each waiting for? Review figures: how fast is review, who reviews whose work? |
 | **Meetings** | Who said what, what was agreed, and what should change? |
 | **Team** | Is the team getting faster or slower? Trends for work finished (your estimate field, or ticket counts), ticket time and review time. |
 | **A person's page** | How are they doing against their own past, and what should we talk about in our 1:1? |

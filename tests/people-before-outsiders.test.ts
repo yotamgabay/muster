@@ -16,12 +16,12 @@ vi.mock("next/navigation", () => ({
 
 const dir = mkdtempSync(join(tmpdir(), "muster-people-before-"));
 let db: typeof import("@/lib/db");
-let ReviewsPage: typeof import("@/app/reviews/page").default;
+let ReviewsPage: typeof import("@/app/reviews/figures/page").default;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
-  ReviewsPage = (await import("@/app/reviews/page")).default;
+  ReviewsPage = (await import("@/app/reviews/figures/page")).default;
   db.setMode("live");
   db.saveMember({
     name: "Ana",

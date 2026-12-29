@@ -120,7 +120,15 @@ export interface PullActivity {
   requests: { reviewer: string; at: string; removedAt: string | null }[];
   reviews: { author: string; state: ReviewState; at: string }[];
   comments: { author: string; at: string; kind: "review" | "issue" }[];
-  commits: { at: string; checks: "passed" | "failed" | null; checkedAt: string | null }[];
+  commits: {
+    at: string;
+    checks: "passed" | "failed" | null;
+    checkedAt: string | null;
+    /** How many checks ended each way. Absent with no check results, and in activity stored before this field. */
+    runs?: { passed: number; failed: number; running: number };
+  }[];
+  /** The most changed files, largest first. Absent when not read. */
+  files?: { path: string; lines: number }[];
 }
 
 export interface Sprint {

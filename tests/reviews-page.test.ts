@@ -440,14 +440,14 @@ describe("reviewPage: slowest", () => {
 
 const dir = mkdtempSync(join(tmpdir(), "muster-reviews-page-"));
 let db: typeof import("@/lib/db");
-let ReviewsPage: typeof import("@/app/reviews/page").default;
+let ReviewsPage: typeof import("@/app/reviews/figures/page").default;
 let FlowPage: typeof import("@/app/flow/page").default;
 let PersonPage: typeof import("@/app/people/[id]/page").default;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
-  ReviewsPage = (await import("@/app/reviews/page")).default;
+  ReviewsPage = (await import("@/app/reviews/figures/page")).default;
   FlowPage = (await import("@/app/flow/page")).default;
   PersonPage = (await import("@/app/people/[id]/page")).default;
   db.setMode("live");
