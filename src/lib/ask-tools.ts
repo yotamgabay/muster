@@ -111,12 +111,15 @@ type Args = Record<string, unknown>;
 export function loadData(): ToolData {
   const githubOff = !(getMode() === "demo" || connectedSources().includes("github"));
   const snapshot = loadSnapshot();
+  // 1:1s are private: their voices, points and text never reach Ask Shlomi.
+  const meetings = meetingRows().filter((m) => m.kind !== "oneonone");
+  const kept = new Set(meetings.map((m) => m.id));
   return {
     snapshot: githubOff ? { ...snapshot, pulls: [] } : snapshot,
     activity: githubOff ? [] : listPullActivity(),
-    meetings: meetingRows(),
-    voices: listAllVoices(),
-    points: listAllPoints(),
+    meetings,
+    voices: listAllVoices().filter((v) => kept.has(v.meetingId)),
+    points: listAllPoints().filter((p) => kept.has(p.meetingId)),
     words: listTeamWords(),
     notes: listKnowledge(),
   };
@@ -428,7 +431,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
         const words = text(a, "text");
         if (words === "") throw new Error("text is needed: the words to find in the transcripts.");
         return result(
-          searchLines(words, MAX_LINES).map((h) =>
+          searchLines(words, MAX_LINES, data.meetings.map((m) => m.id)).map((h) =>
             row(`line:${h.meetingId}:${h.n}`, `/meetings/${h.meetingId}#l${h.n}`, `${h.title} · ${h.who}`, {
               meeting: h.title,
               day: h.day,

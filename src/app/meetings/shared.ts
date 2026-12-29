@@ -3,6 +3,7 @@ import type { MeetingKind } from "@/lib/types";
 export const KIND_LABEL: Record<MeetingKind, string> = {
   retro: "Retro",
   planning: "Planning",
+  oneonone: "1:1",
   outside: "With other teams",
   other: "Meeting",
 };

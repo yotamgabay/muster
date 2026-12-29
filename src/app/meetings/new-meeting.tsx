@@ -22,14 +22,19 @@ const MAX_SOUND = 1_900_000_000;
  */
 export function NewMeeting({
   today,
+  members,
   focusKey = "",
   onError,
 }: {
   today: string;
+  /** Who a 1:1 can be with: the active team members. */
+  members: { id: number; name: string }[];
   focusKey?: string;
   onError?: () => void;
 }) {
   const router = useRouter();
+  // The kind decides whether a 1:1 asks who it is with.
+  const [chosen, setChosen] = useState<string>(MEETING_KINDS[0]);
   const recorder = useRecorder();
   const form = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -54,10 +59,13 @@ export function NewMeeting({
     const f = new FormData(form.current ?? undefined);
     const kind = String(f.get("kind")) as keyof typeof KIND_LABEL;
     const named = file?.name.replace(/(\.[a-z]\w{1,9})+$/i, "").replace(/[_-]+/g, " ");
+    const withId = kind === "oneonone" ? Number(f.get("with")) || null : null;
+    const who = members.find((m) => m.id === withId);
     return {
-      title: String(f.get("title")).trim() || named || KIND_LABEL[kind],
+      title: String(f.get("title")).trim() || named || (who ? `1:1 with ${who.name}` : KIND_LABEL[kind]),
       day: file ? toDay(new Date(file.lastModified)) : today,
       kind,
+      withId,
       people: Number(f.get("people")),
     };
   };
@@ -122,7 +130,7 @@ export function NewMeeting({
           </Field>
         </div>
         <Field label="Kind" htmlFor="kind">
-          <select id="kind" name="kind" className={inputClass}>
+          <select id="kind" name="kind" value={chosen} onChange={(e) => setChosen(e.target.value)} className={inputClass}>
             {MEETING_KINDS.map((k) => (
               <option key={k} value={k}>
                 {KIND_LABEL[k]}
@@ -130,6 +138,19 @@ export function NewMeeting({
             ))}
           </select>
         </Field>
+        {chosen === "oneonone" && (
+          // Not `required`: with no active member the select stays empty, and the server's message says why.
+          <Field label="With" htmlFor="with">
+            <select id="with" name="with" defaultValue="" className={inputClass}>
+              <option value="">Choose</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="People talking" htmlFor="people">
           <PeopleSelect id="people" />
         </Field>

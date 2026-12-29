@@ -143,6 +143,8 @@ export interface About {
   title: string;
   day: string;
   kind: string;
+  /** The team member a 1:1 is with. The server checks it again. */
+  withId?: number | null;
 }
 /** Resolves with the new meeting's id, or with what went wrong. */
 export async function record(about: About, people: number): Promise<number | string> {

@@ -160,6 +160,8 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
   const mode = getMode();
   const m = getMeeting(meetingId, mode);
   if (!m) return fail("That meeting no longer exists.");
+  // A 1:1 is never sent anywhere but its summary: refused before any model is asked.
+  if (m.kind === "oneonone") return fail("1:1 meetings are not sent for Jira drafts.");
   const s = getSettings(mode);
   const points = listPoints(meetingId);
   if (mode === "demo") return sampleDrafts(m, s, points);
