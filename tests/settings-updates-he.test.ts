@@ -82,8 +82,7 @@ it.each([
   ["GitHub is limiting requests until 14:05.", "GitHub מגביל בקשות עד 14:05."],
 ])("shows a failed check's reason %j in Hebrew", async (english, hebrew) => {
   fetched.mockImplementation(async (url: string) => {
-    if (url === "/api/check")
-      return Response.json({ build: 37, latest: null, failed: null, error: english });
+    if (url === "/api/check") return Response.json({ build: 37, latest: null, failed: null, error: english });
     throw new Error("Troop is not running");
   });
   const slots: unknown[] = [];
