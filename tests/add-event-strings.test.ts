@@ -9,7 +9,7 @@ import { he } from "@/strings/he";
 vi.mock("@/app/meetings/calendar-actions", () => ({ addToCalendar: vi.fn(), calendarDay: vi.fn() }));
 
 // A server render does not run the effect that reads the calendar, so the dialog shows its first state.
-const render = (lang: "en" | "he") =>
+const render = (lang: "en" | "he", from: "live" | "demo" = "live") =>
   renderToStaticMarkup(
     createElement(
       StringsProvider,
@@ -18,7 +18,7 @@ const render = (lang: "en" | "he") =>
         pointId: 1,
         text: "",
         meetingDay: "2026-12-29",
-        from: "live",
+        from,
         onClose: () => {},
       }),
     ),
@@ -36,10 +36,15 @@ describe("the add-to-calendar dialog", () => {
       en.library.eventLength,
       en.library.hourHalf,
       en.library.saveEvent,
-      en.library.sampleNotSent,
     ]) {
       expect(out).toContain(s);
     }
+  });
+
+  it("says that sample data is never sent, and only on a demo screen", () => {
+    expect(render("en", "demo")).toContain(en.library.sampleNotSent);
+    expect(render("en", "live")).not.toContain(en.library.sampleNotSent);
+    expect(render("he", "demo")).toContain(he.library.sampleNotSent);
   });
 
   it("has no English words on a Hebrew screen, and is not forced left to right", () => {
