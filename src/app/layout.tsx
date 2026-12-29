@@ -11,7 +11,7 @@ import { Nav } from "@/components/nav";
 import { Palette } from "@/components/palette";
 import { SampleLinkDialog } from "@/components/sample-link";
 import { ShellProvider } from "@/components/shell-context";
-import { SidebarTeam, shortNames } from "@/components/sidebar-team";
+import { SidebarTeam } from "@/components/sidebar-team";
 import { StringsProvider } from "@/components/strings";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { UpdateNotice } from "@/components/update";
@@ -21,6 +21,7 @@ import { LANG_COOKIE, langDir, parseLang } from "@/lib/lang";
 import { listMeetings } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
 import { cheerFor } from "@/lib/monkey";
+import { shortNames } from "@/lib/names";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { findTickets } from "@/lib/tickets";
 import { en } from "@/strings/en";
@@ -123,7 +124,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                     </div>
                   </div>
                 </aside>
-                <main className="flex min-w-0 flex-1 flex-col px-4 pb-10 sm:px-6">{children}</main>
+                {/* Screens are still English: they stay left to right until each is rebuilt with its own strings. */}
+                <main className="flex min-w-0 flex-1 flex-col px-4 pb-10 sm:px-6" dir="ltr" lang="en">
+                  {children}
+                </main>
               </div>
             </ShellProvider>
           </MonkeyProvider>

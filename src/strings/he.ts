@@ -12,7 +12,7 @@ export const he: typeof en = {
     knowledge: "ידע",
     settings: "הגדרות",
   },
-  askShlomi: "שאל את שלומי",
+  askShlomi: "שלומי",
   onTeam: "הצוות",
   notMarked: "לא סומן",
   presence: {

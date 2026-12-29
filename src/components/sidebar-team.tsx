@@ -1,17 +1,9 @@
+"use client";
 import Link from "next/link";
 import { useStrings } from "@/components/strings";
 import type { PresenceStatus } from "@/lib/types";
 
 export type SidebarPerson = { id: number; name: string; short: string; status: PresenceStatus | null };
-
-/** The first word of each name, where no other name has it too; else the whole name (namesakes stay apart). */
-export function shortNames(names: string[]): string[] {
-  const firsts = names.map((n) => n.trim().split(/\s+/)[0] ?? n);
-  return names.map((n, i) => {
-    const first = firsts[i] ?? n;
-    return firsts.filter((f) => f === first).length > 1 ? n : first;
-  });
-}
 
 /** Today's team under the nav: a dot and a word per person. Nothing when there is nobody. */
 export function SidebarTeam({ people }: { people: SidebarPerson[] }) {
