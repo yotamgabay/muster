@@ -109,6 +109,8 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 
 **Choose a file** takes a recording from your phone, or a finished transcript as JSON, SRT, VTT or TXT.
 
+**Brain**: under **Settings > Connections > Brain**, name a private GitHub repository of your own. After a LiteLLM summary (not for a 1:1), the model proposes short notes on what was decided and learned, each with its quoted line. They wait under **Knowledge > Proposed**, and only a note you **Approve** is written to the repository, as a Markdown file. Pay, sick days, leave, performance, keys and passwords are refused. With a pasted token, it needs **Contents: read and write** on that repository.
+
 **Team words**: click a word the summary or a point gets wrong and type the right one. It is fixed in that meeting, and later meetings use the same spelling. The list is under **Settings > Meetings**.
 
 | What | Where it goes |
@@ -118,6 +120,7 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 | Team words | Stay on your computer until you ask for a summary. Then the correct spellings go to the LiteLLM server you connected. |
 | Drafting Jira tasks | When you ask, the meeting's title and summary, its open items, your instructions, project names and the titles of open tickets go to your language model. |
 | Creating Jira tasks | Only the drafts you press Create on go to Jira. |
+| Brain (off until you name a repository) | After a LiteLLM summary, the transcript, team words and recorded notes go to the LiteLLM server you connected. Only the notes you approve, with their quoted line, speaker and meeting title, go to your GitHub repository. |
 | Asking Shlomi a typed question | When you ask, the question, your recent turns, today's date, your team's names and the data needed to answer go to the LiteLLM server you connected. That data can include tickets, pull requests, presence, meeting summaries, transcript lines and Knowledge notes. Recordings, keys, private 1:1 notes and 1:1 meetings are never sent. |
 | Talking to Shlomi (hold the microphone button) | Transcribed on your computer with the meeting transcript's model, made for Hebrew with English terms. The sound is never saved, and the words only go into the box. |
 | Listening (Knowledge page, off until you turn it on) | Heard on your computer, only while charging, unlocked and not idle, with a floating window open. No sound is kept. Only passages that name your team's words, projects, repos or tickets and give a decision or reason are kept, as text. Listening sends nothing; a kept note goes to your LiteLLM server only when a question you ask Shlomi needs it. |

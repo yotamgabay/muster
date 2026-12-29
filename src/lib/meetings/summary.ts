@@ -1,4 +1,5 @@
 /** Summarises a long meeting with a small local model: notes on each part first, then one summary of the notes. */
+import { prepare } from "../brain/run";
 import { getMode, type Mode } from "../db";
 import { foldName } from "../names";
 import { SyncError } from "../sync/http";
@@ -637,6 +638,14 @@ export async function summarise(m: Input, fresh: boolean): Promise<void> {
   const job = { mode, m, ask: asker(m.model), stop, signal: stop.signal, saved };
   try {
     await work(job, correct, fixes, parts, kept);
+    // The summary is saved. The notes come after it, and are no longer tied to the job's watch.
+    clearInterval(watch);
+    const notesToStore = await prepare(mode, m.meetingId, m.model, job.ask, m.terms ?? [], stop.signal);
+    try {
+      notesToStore?.();
+    } catch {
+      // The summary is saved; notes that could not be stored do not undo it.
+    }
   } catch (e) {
     const known = e instanceof ModelError || e instanceof SyncError;
     if (!stop.signal.aborted && stillRunning(mode, m.meetingId))

@@ -37,6 +37,7 @@ import {
   saveWorkWeek,
   switchMode,
 } from "./actions";
+import { BrainForm } from "./brain-form";
 import { ConnectionCard } from "./card";
 import { GithubForm, JiraForm, type LastSync } from "./connections";
 import { EstimateFieldForm } from "./estimate-field";
@@ -128,6 +129,12 @@ const CalendarIcon = () => (
   </svg>
 );
 
+const BrainIcon = () => (
+  <svg aria-hidden viewBox="0 0 16 16" className={iconClass}>
+    <path d="M3 2.5h8a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2zM3 11.500a2 2 0 0 1 2-2h8" strokeLinejoin="round" />
+  </svg>
+);
+
 function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) {
   if (mode === "demo") {
     return (
@@ -179,6 +186,14 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
       </ConnectionCard>
       <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} failed={!!s.llmFailed} />
       <GoogleCard clientId={s.googleClientId} ended={!!s.googleExpired} />
+      <ConnectionCard
+        id="brain"
+        name="Brain"
+        icon={<BrainIcon />}
+        connected={!!s.brainRepo && s.brainHost === s.githubHost}
+      >
+        <BrainForm repo={s.brainRepo ?? ""} />
+      </ConnectionCard>
     </ul>
   );
 }
