@@ -30,6 +30,12 @@ const WINDOW: &str = "main";
 const NOT_MUSTER: &str = "Put this program in the muster folder.";
 const NOT_STARTED: &str = "Troop could not start. Run start.sh / start.cmd to see why.";
 const IN_USE: &str = "Port 4747 is in use.";
+const STOPPED: &str = "Troop stopped.";
+const STOPPED_OWN: &str = "Troop stopped. Quit and start it again.";
+#[cfg(windows)]
+const SPLASH_URL: &str = "http://tauri.localhost/index.html";
+#[cfg(not(windows))]
+const SPLASH_URL: &str = "tauri://localhost/index.html";
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(windows)]
@@ -156,28 +162,77 @@ fn spawn_server(root: &Path) -> Result<Child, &'static str> {
     command.spawn().map_err(|_| NOT_STARTED)
 }
 
-/// Waits until Troop answers, then shows it. Says so in the splash if the started server ends first.
+/// Shows Troop once it answers, then keeps watching. The splash says so if the server stops.
 fn follow(app: AppHandle, shared: Arc<Shared>) {
-    thread::spawn(move || loop {
-        if shared.quitting.load(Ordering::SeqCst) {
-            return;
-        }
-        if probe() == Port::Troop {
-            if let (Some(window), Ok(url)) = (app.get_webview_window(WINDOW), Url::parse(TROOP_URL)) {
-                let _ = window.navigate(url);
+    thread::spawn(move || {
+        let mut up = false;
+        let mut on_troop = false;
+        let mut told = false;
+        let mut free_since: Option<Instant> = None;
+        let mut other = false;
+        loop {
+            if shared.quitting.load(Ordering::SeqCst) {
+                return;
             }
-            return;
+            let port = probe();
+            if port == Port::Troop {
+                up = true;
+                told = false;
+                free_since = None;
+                if !on_troop {
+                    navigate(&app, TROOP_URL);
+                    on_troop = true;
+                }
+            }
+            let (owned, exited) = {
+                let Ok(mut guard) = shared.child.lock() else { return };
+                match guard.as_mut() {
+                    Some(child) => (true, !matches!(child.try_wait(), Ok(None))),
+                    None => (false, false),
+                }
+            };
+            other |= exited && port == Port::Troop;
+            if owned && !other {
+                // Our own server: only its exit counts. An in-app update frees the port but keeps the launcher alive. If another Troop answers after ours exited, watch it as one we did not start.
+                if exited && (!up || port == Port::Free) {
+                    if shared.quitting.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    if up {
+                        navigate(&app, SPLASH_URL);
+                        show_problem(&app, STOPPED_OWN);
+                    } else {
+                        show_problem(&app, NOT_STARTED);
+                    }
+                    return;
+                }
+            } else if port == Port::Free {
+                // Attached to a Troop we did not start: about 10 s with nothing answering counts as stopped.
+                let since = *free_since.get_or_insert_with(Instant::now);
+                if !told && since.elapsed() >= Duration::from_secs(10) {
+                    if shared.quitting.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    if on_troop {
+                        navigate(&app, SPLASH_URL);
+                        on_troop = false;
+                    }
+                    show_problem(&app, STOPPED);
+                    told = true;
+                }
+            } else {
+                free_since = None;
+            }
+            thread::sleep(if up { Duration::from_secs(2) } else { Duration::from_millis(300) });
         }
-        let died = {
-            let Ok(mut guard) = shared.child.lock() else { return };
-            let Some(child) = guard.as_mut() else { return };
-            !matches!(child.try_wait(), Ok(None))
-        };
-        if died {
-            return show_problem(&app, NOT_STARTED);
-        }
-        thread::sleep(Duration::from_millis(300));
     });
+}
+
+/// Opens a page of Troop's window, if the window is there.
+fn navigate(app: &AppHandle, url: &str) {
+    if let (Some(window), Ok(url)) = (app.get_webview_window(WINDOW), Url::parse(url)) {
+        let _ = window.navigate(url);
+    }
 }
 
 /// Fills the splash's #problem line. Waits a moment so the splash has loaded.
