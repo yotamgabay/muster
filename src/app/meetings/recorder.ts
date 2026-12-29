@@ -48,15 +48,27 @@ export const MICROPHONE_DENIED =
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The meeting was deleted, or is as long as it may be. Sending again would not help. */
 class Refused extends Error {}
-/** Resolves with the last words said, when Troop writes them down as the meeting goes. `quiet` tells Troop not to. */
+/**
+ * Resolves with the last words said, when Troop writes them down as the meeting goes. `quiet` tells Troop not to.
+ * `askPower` asks Troop whether the computer is on battery; the answer comes back as `onBattery`.
+ */
 async function send(
   id: number,
   at: number,
   bytes: Blob | Int16Array<ArrayBuffer>,
   quiet = false,
-): Promise<string[] | null> {
-  const res = await fetch(`/api/sound/${id}?at=${at}${quiet ? "&quiet=1" : ""}`, { method: "POST", body: bytes });
-  if (res.ok) return res.status === 204 ? null : ((await res.json()) as { words: string[] }).words;
+  askPower = false,
+): Promise<{ words: string[] | null; onBattery: boolean }> {
+  const res = await fetch(`/api/sound/${id}?at=${at}${quiet ? "&quiet=1" : ""}`, {
+    method: "POST",
+    body: bytes,
+    headers: askPower ? { "x-ask-power": "1" } : undefined,
+  });
+  if (res.ok)
+    return {
+      words: res.status === 204 ? null : ((await res.json()) as { words: string[] }).words,
+      onBattery: res.headers.get("x-on-battery") === "1",
+    };
   if (res.status === 404 || res.status === 413) throw new Refused();
   throw new Error(`Troop answered ${res.status}`);
 }
@@ -112,10 +124,16 @@ function flush(s: Session): Promise<void> {
       while (s.waiting.length) {
         const count = Math.min(s.waiting.length, 400);
         const body = new Blob(s.waiting.slice(0, count));
-        const words = await send(s.id, s.sent, body, s.quiet);
+        const answer = await send(s.id, s.sent, body, s.quiet, s.battery === null);
         s.waiting.splice(0, count);
         s.sent += body.size;
-        set({ saved: s.sent / 2 / RATE, words: s.charging ? words : null });
+        // Without the browser's battery, Troop says whether the computer is on battery, before the words are shown.
+        // Not after stop() has cleared the timer: pace would start a new one.
+        if (s.battery === null && state.status !== "saving") {
+          s.charging = !answer.onBattery;
+          pace(s);
+        }
+        set({ saved: s.sent / 2 / RATE, words: s.charging ? answer.words : null });
       }
       if (state.problem) set({ problem: "" });
     } catch (e) {

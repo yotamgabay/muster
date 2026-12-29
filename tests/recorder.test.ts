@@ -181,6 +181,40 @@ describe("recorder", () => {
     await vi.advanceTimersByTimeAsync(1000);
     await stopping;
   });
+
+  it("without getBattery, asks Troop for the power and goes quiet when it is on battery", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204, headers: { "x-on-battery": "1" } }));
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+
+    pushSound(4000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/sound/1?at=0",
+      expect.objectContaining({ headers: { "x-ask-power": "1" } }),
+    );
+
+    pushSound(4000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/sound/1?at=8000&quiet=1", expect.anything());
+
+    // The answer without the header says the computer is on mains again: one-second sends are back.
+    pushSound(4000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/sound/1?at=16000",
+      expect.objectContaining({ headers: { "x-ask-power": "1" } }),
+    );
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+  });
 });
 
 describe("recorder worklet", () => {
