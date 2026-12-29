@@ -199,10 +199,7 @@ function Face() {
       <circle cx="7" cy="23" r="6" fill="var(--acc)" />
       <circle cx="41" cy="23" r="6" fill="var(--acc)" />
       <circle cx="24" cy="23" r="18" fill="var(--acc)" />
-      <path
-        d="M24 17c-3-5-12-3-12 4 0 3 1 4 1 7 0 6 5 9 11 9s11-3 11-9c0-3 1-4 1-7 0-7-9-9-12-4z"
-        fill="var(--sel)"
-      />
+      <path d="M24 17c-3-5-12-3-12 4 0 3 1 4 1 7 0 6 5 9 11 9s11-3 11-9c0-3 1-4 1-7 0-7-9-9-12-4z" fill="var(--sel)" />
       <circle cx="18.5" cy="22" r="1.9" fill="var(--ink)" />
       <circle cx="29.5" cy="22" r="1.9" fill="var(--ink)" />
       <path d="M20 30q4 2.5 8 0" stroke="var(--ink)" strokeWidth="1.7" fill="none" strokeLinecap="round" />

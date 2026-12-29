@@ -99,7 +99,13 @@ function store(room = Number.POSITIVE_INFINITY) {
   return kept;
 }
 
-const chipsEntry = (n: number): Recent => ({ id: `${n}`, thread: "t", q: `q${n}`, kind: "chips", chips: DEFAULT_CHIPS });
+const chipsEntry = (n: number): Recent => ({
+  id: `${n}`,
+  thread: "t",
+  q: `q${n}`,
+  kind: "chips",
+  chips: DEFAULT_CHIPS,
+});
 
 describe("recent questions", () => {
   it("keeps the newest 20, first, and live apart from demo", () => {
