@@ -38,9 +38,10 @@ export function formatDay(
 ): string {
   return fromDay(day).toLocaleDateString(locale, opts);
 }
-/** "26 Dec", or "26 Dec to 28 Dec". */
-export function formatSpan(start: string, end: string): string {
-  return start === end ? formatDay(start) : `${formatDay(start)} to ${formatDay(end)}`;
+/** "26 Dec", or "26 Dec to 28 Dec". The locale and the word for "to" are the page's own; left out, English. */
+export function formatSpan(start: string, end: string, locale = "en-GB", to = " to "): string {
+  const from = formatDay(start, undefined, locale);
+  return start === end ? from : `${from}${to}${formatDay(end, undefined, locale)}`;
 }
 /** "0.4 days", "12 days", "–" */
 export function formatDays(n: number | null): string {

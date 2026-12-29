@@ -687,6 +687,8 @@ export const en = {
       soFar: (v: string) => `${v} so far`,
       blockedFor: (v: string) => `Blocked for ${v}`,
       range: (from: string, to: string) => `${from} to ${to}`,
+      dayCount: (n: number) => `${n} ${n === 1 ? "day" : "days"}`,
+      lessThanDay: "less than a day",
     },
     empty: {
       noJira: "No Jira data synced yet",
@@ -712,6 +714,78 @@ export const en = {
         `Their tickets wait in review ${theirs} days, the team’s usual is ${usual}. Are reviewers hard to find?`,
       busy: (n: number) => `${n} tickets in progress at once. Can some wait?`,
       vacation: "No vacation in the last 90 days, and none booked. Do they need a break?",
+    },
+    /** The cycle time by estimate chart on the person page. */
+    sizes: {
+      median: "Median",
+      p85: "85th percentile",
+      day: "d",
+      noData: "No data",
+      line: (amount: string, median: string, p85: string) => `${amount}: median ${median}, 85% within ${p85}`,
+      detail: (median: string, p85: string) => `Median ${median}, 85% within ${p85}`,
+      timed: (n: number) => (n < 5 ? `(only ${n} timed)` : `(${n} timed)`),
+      amount: (n: number, unit: "days" | "tickets") => {
+        const v = Math.round(n * 10) / 10;
+        if (unit === "days") return `${v} estimated ${v === 1 ? "day" : "days"}`;
+        return `${v} ${v === 1 ? "ticket" : "tickets"}`;
+      },
+    },
+    /** The GitHub review panel on the person page. */
+    review: {
+      title: "Reviews",
+      measure: "How this is measured",
+      partial: "Partial data",
+      noComparison: "No comparison",
+      partialText:
+        "These figures are partial: this period starts before the history kept in Settings, so there is no comparison either.",
+      partialResync:
+        "These figures are partial: the last GitHub sync did not reach this far back, so there is no comparison either. Sync GitHub again.",
+      noComparisonText: "Not enough history to compare with the earlier period.",
+      noComparisonResync:
+        "Not enough history to compare with the earlier period: the last GitHub sync did not reach that far back. Sync GitHub again.",
+      noEarlierData: "No review data for the earlier period.",
+      workingTime: "Working time: weekends, holidays and days off are left out.",
+      unread: (n: number, all: string) => `No review data for ${n} of ${all}`,
+      noData: "No review data",
+      tooFew: (n: number) => `Only ${n}, too few to judge`,
+      tooFewChip: "Too few",
+      pulls: (n: number) => `${n} pull request${n === 1 ? "" : "s"}`,
+      prs: (n: number) => `${n} PR${n === 1 ? "" : "s"}`,
+      to: " to ",
+      lastDays: (dates: string) => `Last 30 days, ${dates}`,
+      sprint: (name: string) => `Sprint ${name}`,
+      sprintBefore: "Sprint before",
+      dayBefore: (n: number) => `${n} day${n === 1 ? "" : "s"} before`,
+      hours: { under: "under 1 hour", one: "1 hour", many: (n: number) => `${n} hours` },
+      noneClosed: "None closed",
+      noPullsClosed: "No pull requests closed",
+      closedFrom: (pulls: string) => `From ready to merged or closed, ${pulls}`,
+      checksKnown: (known: number, of: number) => `Check results known for ${known} of ${of}`,
+      timeText: (reviewer: string, author: string, checks: string, from: string) =>
+        `reviewer ${reviewer}, author ${author}, checks ${checks}, from ${from}`,
+      noValue: "no data",
+      reviewsGiven: "Reviews given",
+      reviewsGivenWhat: "Other people’s pull requests reviewed",
+      reviewsGivenTeam: "Pull requests reviewed, counted once for each reviewer",
+      response: "Response time (median)",
+      noneAnswered: "None answered",
+      answered: (n: number) => `${n} answered`,
+      noRequests: "No requests answered",
+      responseWhat: (n: number) => `From a review request to the first review, ${n} answered`,
+      comments: "Comments",
+      onOthers: "On other people’s pull requests",
+      commentsGiven: "Comments given",
+      commentsReceived: "Comments received",
+      receivedWhat: "From others, on their own pull requests",
+      neverAnswered: "Never answered",
+      neverWhat: "Requests in this period with no review, on pull requests now merged or closed",
+      timeToClose: "Time to close (average)",
+      waitReviewer: "Waiting for reviewer",
+      waitAuthor: "Waiting for author",
+      failingChecks: "Failing checks",
+      rounds: "Rounds of changes requested",
+      roundsWhat: (withChanges: number, closed: number) =>
+        `On ${withChanges} of ${closed} closed pull request${closed === 1 ? "" : "s"}. A new round needs a new commit in between`,
     },
   },
   /** The Team screen. It shares some words with Today. */

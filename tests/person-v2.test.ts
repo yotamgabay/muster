@@ -1,9 +1,13 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Issue } from "@/lib/types";
+import { dayText } from "@/app/flow/shared";
+import { ReviewPanel } from "@/components/reviews";
+import type { ReviewPeriods } from "@/lib/reviews";
+import type { Issue, ReviewTotals } from "@/lib/types";
 import { en } from "@/strings/en";
 import { he } from "@/strings/he";
 
@@ -155,5 +159,68 @@ describe("person page in the v2 look", () => {
     env.lang = "en";
     const html = await page();
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Add<\/button>/);
+  });
+
+  it("in Hebrew: the page's own words and dates, none of the English ones", async () => {
+    env.lang = "he";
+    const html = await page();
+    for (const english of ["Time taken", "Output", "Presence", "In progress now", "Team median", "Whole team", "Jan"]) {
+      expect(html, english).not.toContain(english);
+    }
+    expect(html).toContain(he.person.sections.timeTaken);
+    expect(html).toContain(he.person.actions.wholeTeam);
+    env.lang = "en";
+  });
+});
+
+describe("the GitHub review panel in Hebrew", () => {
+  it("shows its words in the page's language, with no English labels left", () => {
+    const totals = {
+      reviewsGiven: 3,
+      response: { n: 2, median: 5, p85: 8 },
+      commentsGiven: 4,
+      commentsReceived: 1,
+      unanswered: 0,
+      closed: 2,
+      hours: { reviewer: 30, author: 20, checks: 4 },
+      checksKnown: 2,
+      rounds: 1,
+      pullsWithChanges: 1,
+    } as unknown as ReviewTotals;
+    const period = {
+      sprint: null,
+      start: "2026-01-01",
+      end: "2026-01-07",
+      before: { start: "2025-12-02", end: "2025-12-31", sprint: null },
+      comparable: true,
+      partial: false,
+    } as ReviewPeriods;
+    const html = renderToStaticMarkup(
+      createElement(ReviewPanel, {
+        now: totals,
+        before: null,
+        period,
+        t: he.person.review,
+        src: he.source,
+        locale: "he-IL",
+        day: (n: number | null) => dayText(n, he.delivery),
+      }),
+    );
+    expect(html).toContain(he.person.review.title);
+    expect(html).toContain(he.person.review.reviewsGiven);
+    expect(html).toMatch(/[\u0590-\u05FF]/);
+    for (const english of [
+      "Reviews given",
+      "Time to close",
+      "Response time",
+      "How this is measured",
+      "Working time",
+      "Too few",
+      "Last 30 days",
+      "Waiting for reviewer",
+      " days",
+    ]) {
+      expect(html, english).not.toContain(english);
+    }
   });
 });

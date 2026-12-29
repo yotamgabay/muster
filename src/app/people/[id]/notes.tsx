@@ -48,7 +48,9 @@ function DeleteNote({ busy, label, onDelete }: { busy: boolean; label: string; o
 }
 
 export function Notes({ memberId, notes, mode }: { memberId: number; notes: Note[]; mode: Mode }) {
-  const t = useStrings().person;
+  const strings = useStrings();
+  const t = strings.person;
+  const locale = strings.today.fresh.locale;
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
@@ -113,7 +115,7 @@ export function Notes({ memberId, notes, mode }: { memberId: number; notes: Note
             >
               {shown(n.text)}
             </label>
-            <span className="whitespace-nowrap text-sm text-dim">{formatDay(n.day)}</span>
+            <span className="whitespace-nowrap text-sm text-dim">{formatDay(n.day, undefined, locale)}</span>
             {n.done && (
               <DeleteNote busy={busy} label={t.notes.delete} onDelete={() => run(() => removeNote(n.id, mode))} />
             )}
