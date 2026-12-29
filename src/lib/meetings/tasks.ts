@@ -3,6 +3,7 @@ import { dirOf } from "@/app/meetings/shared";
 import { formatDay, isDay } from "../dates";
 import { getMode, getSettings, listDirectory, listIssues, listMembers, type Mode } from "../db";
 import { memberName } from "../member-name";
+import { assigneeOf, bucketOf, isMe } from "./mine";
 import { type Net, SyncError } from "../sync/http";
 import { jiraAccess, noPermission, type ProjectMeta, readProject } from "../sync/jira-create";
 import { type DraftAnswer, type DraftCard, fill, similar } from "../tasks";
@@ -72,7 +73,16 @@ function owners(meetingId: number) {
   const members = listMembers();
   const voices = listVoices(meetingId);
   const known = new Set(listDirectory().flatMap((u) => (u.source === "jira" ? [u.id] : [])));
+  const me = getSettings().me ?? null;
   return (p: MeetingPoint) => {
+    // A task the lead claimed is theirs; one they gave back has no owner from them.
+    const a = assigneeOf(p, voices.find((v) => v.id === p.voiceId));
+    if (bucketOf(p, a, me) === "mine" && me) {
+      const mine = members.find((m) => m.id === me.memberId);
+      const id = mine?.jiraAccountId ?? "";
+      return { name: me.name, assignee: known.has(id) ? id : "" };
+    }
+    if (p.mine === false && isMe(a, me)) return { name: "", assignee: "" };
     // The point's own member, or else the member of its voice when the point names no one.
     const voice = p.memberId === null && p.owner === "" ? voices.find((v) => v.id === p.voiceId) : undefined;
     const confirmed = voice && !voice.suggested ? voice : undefined;

@@ -1,7 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
-import { getMode, getSettings, listMembers } from "@/lib/db";
+import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
+import { memberName } from "@/lib/member-name";
+import { foldName, tidyName } from "@/lib/names";
 import { deleteSound, follow, RECORDED, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
 import {
@@ -258,6 +260,31 @@ export async function removePoint(id: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
   if (!isId(id)) return fail("That no longer exists.");
   return store.deletePoint(id) ? done() : fail("That point no longer exists.");
+}
+/** The lead's claim on a task: true = mine, false = not mine. */
+export async function claimPoint(id: unknown, mine: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(id) || typeof mine !== "boolean") return fail("That no longer exists.");
+  return store.claimPoint(id, mine) ? done() : fail("That point no longer exists.");
+}
+/**
+ * Who the lead is. A typed name is matched to one active team member when exactly one has it; else the name stays
+ * typed. "" clears it.
+ */
+export async function saveMe(name: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (typeof name !== "string" || name.trim().length > 80) return fail("Give your name of up to 80 characters.");
+  const typed = name.trim();
+  if (!typed) {
+    saveSettings({ me: null });
+    return done();
+  }
+  const members = listMembers();
+  const key = foldName(typed);
+  const matches = members.filter((m) => m.active && (foldName(m.name) === key || foldName(memberName(m, members)) === key));
+  const member = matches.length === 1 ? matches[0] : null;
+  saveSettings({ me: { memberId: member?.id ?? null, name: member ? member.name : tidyName(typed) } });
+  return done();
 }
 
 /** A word of 1 to 60 characters on one line, with a letter or digit in it. "" when it is not. */

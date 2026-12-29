@@ -15,6 +15,7 @@ import {
   meetingRows,
   searchLines,
 } from "./meetings/store";
+import { assigneeOf, bucketOf, isMe } from "./meetings/mine";
 import type { TeamWord } from "./meetings/words";
 import { memberName } from "./member-name";
 import { isAuthor, isDoneIssue, issueFlows, isUnderWay, statusOn } from "./metrics";
@@ -200,8 +201,16 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
     const names = new Map(snapshot.members.map((m) => [m.id, memberName(m, snapshot.members)]));
     const nameOf = (id: number | null) => (id === null ? "" : (names.get(id) ?? ""));
     const voices = new Map(data.voices.map((v) => [v.id, v]));
-    // The owner of a to-do: its own member, else the member of its confirmed voice. Suggested voices own nothing.
+    // The owner of a to-do: the lead's own claim first (see meetings/mine.ts), else its own member, else the member of
+    // its confirmed voice. Suggested voices own nothing.
+    const me = snapshot.settings.me ?? null;
+    const assigneeOfTask = (p: MeetingPoint) => {
+      const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
+      return assigneeOf(p, voice && { memberId: voice.memberId, name: voice.name, suggested: !!voice.suggested });
+    };
     const ownerOf = (p: MeetingPoint): number | null => {
+      if (bucketOf(p, assigneeOfTask(p), me) === "mine") return me?.memberId ?? null;
+      if (p.mine === false && isMe(assigneeOfTask(p), me)) return null;
       const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
       return p.memberId ?? (voice && !voice.suggested ? voice.memberId : null);
     };
@@ -395,7 +404,12 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
             row(`point:${p.id}`, p.line ? `/meetings/${id}#l${p.line}` : `/meetings/${id}`, `${p.kind}: ${p.text}`, {
               kind: p.kind,
               text: p.text,
-              owner: p.owner || nameOf(ownerOf(p)),
+              owner:
+                bucketOf(p, assigneeOfTask(p), me) === "mine"
+                  ? (me?.name ?? "")
+                  : p.mine === false && isMe(assigneeOfTask(p), me)
+                    ? ""
+                    : p.owner || nameOf(ownerOf(p)),
               done: p.done,
             }),
           );

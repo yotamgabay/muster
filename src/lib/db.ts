@@ -5,6 +5,7 @@ import { seedDemo, seedReviewActivity } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
 import { seedMeeting } from "./meetings/sample";
 import { memberName } from "./member-name";
+import { foldName, tidyName } from "./names";
 import { reviewClock } from "./metrics";
 import { SAMPLE_HREF } from "./sample-link";
 import type {
@@ -135,6 +136,8 @@ function addPointOwnerColumns(d: DatabaseSync) {
       d.exec("ALTER TABLE meeting_point ADD COLUMN memberId INTEGER REFERENCES member(id) ON DELETE SET NULL");
     if (!cols.some((c) => c.name === "owner"))
       d.exec("ALTER TABLE meeting_point ADD COLUMN owner TEXT NOT NULL DEFAULT ''");
+    // The lead's own claim: 1 mine, 0 not mine, NULL automatic. Points made before claims existed stay automatic.
+    if (!cols.some((c) => c.name === "mine")) d.exec("ALTER TABLE meeting_point ADD COLUMN mine INTEGER");
   });
 }
 
@@ -199,10 +202,7 @@ function addVoiceSuggestedColumn(d: DatabaseSync) {
   });
 }
 
-/** A typed name, tidied: outer and doubled spaces go. What the lead typed is kept otherwise. */
-export const tidyName = (name: string) => name.trim().replace(/\s+/g, " ");
-/** Names are the same when they differ only in case or spacing. Lower-cased in JS, so Hebrew and other scripts work too. */
-export const foldName = (name: string) => tidyName(name).toLocaleLowerCase();
+export { foldName, tidyName };
 /** Folded names of the active team, namesakes' long names included. */
 export function teamNames(d: DatabaseSync): Set<string> {
   const rows = d.prepare("SELECT id, name, role, active FROM member").all();

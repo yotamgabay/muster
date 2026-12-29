@@ -41,6 +41,13 @@ export async function startSummary(id: unknown, model: unknown, fresh: unknown, 
   const team = store.listTeamWords(mode);
   const terms = team.map((w) => w.word);
   const pairs = team.map(({ heard, word }) => ({ heard, word }));
-  void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines, fix, terms, pairs }, fresh === true);
+  // Who a task may name: the active team, the guests, and the lead.
+  const me = getSettings().me ?? null;
+  const people = [
+    ...members.filter((x) => x.active).map((x) => ({ memberId: x.id, name: x.name })),
+    ...store.listGuests().map((g) => ({ memberId: null, name: g.name })),
+    ...(me ? [{ memberId: me.memberId, name: me.name }] : []),
+  ];
+  void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines, fix, terms, pairs, people }, fresh === true);
   return done();
 }

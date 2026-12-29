@@ -191,6 +191,8 @@ export interface Settings {
   taskBody: string;
   /** Default Jira project key for new drafts. "" = the first configured project. */
   taskProject: string;
+  /** Who the lead is, set once. Only tasks assigned to them get a checkbox. null/missing = not set yet. */
+  me?: { memberId: number | null; name: string } | null;
   /** Default Jira issue type name for new drafts. */
   taskType: string;
   /** Language of drafted tasks: the meeting's own, Hebrew or English. */
@@ -260,6 +262,8 @@ export interface MeetingPoint {
   /** Written by the model, so a new summary replaces it. */
   auto: boolean;
   done: boolean;
+  /** The lead's own claim: true = mine, false = not mine, null = automatic (decided by the owner field). */
+  mine?: boolean | null;
 }
 /** The sound of a meeting. It stays on this computer; see meetings/recording.ts. */
 export interface Recording {

@@ -6,7 +6,17 @@ import { Field, Info, inputClass, PageHead } from "@/components/ui";
 import { UpdatePanel } from "@/components/update";
 import { plural } from "@/lib/brief";
 import { formatDay } from "@/lib/dates";
-import { connectedSources, getMode, hasSecret, lastSyncs, listHolidays, loadSnapshot, type Mode } from "@/lib/db";
+import {
+  connectedSources,
+  getMode,
+  hasSecret,
+  lastSyncs,
+  listHolidays,
+  listMembers,
+  loadSnapshot,
+  type Mode,
+} from "@/lib/db";
+import { memberName } from "@/lib/member-name";
 import { hasPrints, listGuests, listTeamWords, rememberedVoices } from "@/lib/meetings/store";
 import { unlistedStatuses } from "@/lib/metrics";
 import type { Holiday, Issue, Settings, SyncRun, WordsModel } from "@/lib/types";
@@ -31,6 +41,7 @@ import { EstimateFieldForm } from "./estimate-field";
 import { fieldLabels } from "./field-labels";
 import { ActionButton, SaveForm } from "./form";
 import { GoogleForm } from "./google-form";
+import { WhoAmI } from "../meetings/who-am-i";
 import { Group } from "./group";
 import { Guests } from "./guests";
 import { LlmForm } from "./llm-form";
@@ -446,6 +457,14 @@ function HistoryWindow({ days, mode }: { days: number; mode: Mode }) {
   );
 }
 
+/** Names the lead can pick as themselves: active team members and guests. */
+function pickNames(): string[] {
+  const members = listMembers();
+  return [
+    ...new Set([...members.filter((x) => x.active).map((x) => memberName(x, members)), ...listGuests().map((g) => g.name)]),
+  ];
+}
+
 export default function Page() {
   const mode = getMode();
   const snapshot = loadSnapshot();
@@ -480,6 +499,9 @@ export default function Page() {
                   projects={s.jiraProjects}
                   action={saveTaskSettings.bind(null, mode)}
                 />
+                <Group title="You">
+                  <WhoAmI from={mode} names={pickNames()} current={s.me?.name ?? ""} label="Your name" />
+                </Group>
                 <Guests guests={listGuests()} mode={mode} />
                 <RememberedVoices mode={mode} />
               </div>

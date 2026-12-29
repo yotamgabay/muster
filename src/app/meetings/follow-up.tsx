@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/app/standup/copy";
 import { Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
-import { getMode, type Mode } from "@/lib/db";
-import { type OpenPoint, openChanges, openQuestions, openTodos } from "@/lib/meetings/store";
+import { getMode, getSettings, listMembers, type Mode } from "@/lib/db";
+import { type OpenPoint, openChanges, openQuestions, listGuests, openTodos } from "@/lib/meetings/store";
 import { Points } from "./points";
 import { copied, dirOf, lead, shown } from "./shared";
+import { WhoAmI } from "./who-am-i";
 
 /** More than this would hide what the last meeting left behind. */
 const SHOWN = 8;
@@ -27,7 +28,14 @@ function ByMeeting({ points, dirs, from }: { points: OpenPoint[]; dirs: Map<numb
           remove={false}
           dir={dir}
           from={from}
-          rows={rows.map((p) => ({ id: p.id, text: p.text, who: p.who, done: false, source: null }))}
+          rows={rows.map((p) => ({
+            id: p.id,
+            text: p.text,
+            who: p.who,
+            done: false,
+            source: null,
+            mine: p.bucket === "mine",
+          }))}
         />
       </div>
     );
@@ -40,6 +48,38 @@ const line = (p: OpenPoint) => {
 };
 const asText = (title: string, points: OpenPoint[]) =>
   points.length ? [`${title}\n${points.map(line).join("\n")}`] : [];
+
+/** A heading and its points, the first `SHOWN` in view and the rest behind "N more". */
+function Group({
+  title,
+  points,
+  dirs,
+  from,
+  quiet = false,
+}: {
+  title: string;
+  points: OpenPoint[];
+  dirs: Map<number, "rtl" | "ltr">;
+  from: Mode;
+  /** Quieter text, for the lists that are not the lead's own. */
+  quiet?: boolean;
+}) {
+  const older = points.slice(SHOWN);
+  return (
+    <section>
+      <h3 className={quiet ? "mb-2 text-sm text-dim" : "mb-2 font-medium"}>{title}</h3>
+      <ByMeeting points={points.slice(0, SHOWN)} dirs={dirs} from={from} />
+      {older.length > 0 && (
+        <details className="mt-3">
+          <summary className="text-sm font-medium">{older.length} more</summary>
+          <div className="mt-3">
+            <ByMeeting points={older} dirs={dirs} from={from} />
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}
 
 /** What to come back to in the next meeting. Nothing when earlier meetings left nothing open, or `empty` when given. */
 export function FollowUp({
@@ -58,12 +98,15 @@ export function FollowUp({
   const fits = (p: OpenPoint) => outside === undefined || (p.meetingKind === "outside") === outside;
   const from = getMode();
   const todos = openTodos().filter(fits);
+  const mine = todos.filter((p) => p.bucket === "mine");
+  const unassigned = todos.filter((p) => p.bucket === "unassigned");
+  const others = todos.filter((p) => p.bucket === "others");
   const lists = [
     { title: "Open questions", points: openQuestions().filter(fits) },
     { title: "What to change", points: openChanges().filter(fits) },
   ].filter((l) => l.points.length);
   if (!todos.length && !lists.length) return empty ?? null;
-  const older = todos.slice(SHOWN);
+  const me = getSettings().me ?? null;
   // One direction per meeting, from all its open points, so a meeting reads the same under every heading.
   const all = [...todos, ...lists.flatMap((l) => l.points)];
   const dirs = new Map(
@@ -71,29 +114,40 @@ export function FollowUp({
       ([id, rows]) => [id, dirOf(rows.map((p) => p.text).join(" "))] as const,
     ),
   );
+  const names = [
+    ...new Set([
+      ...listMembers()
+        .filter((m) => m.active)
+        .map((m) => m.name),
+      ...listGuests().map((g) => g.name),
+    ]),
+  ];
   return (
     <div className={className}>
       <Panel
         title={title}
         actions={
           <CopyButton
-            text={[...asText("To do", todos), ...lists.flatMap((l) => asText(l.title, l.points))].join("\n\n")}
+            text={[
+              ...asText("To do", mine),
+              ...asText("Unassigned", unassigned),
+              ...asText("Others", others),
+              ...lists.flatMap((l) => asText(l.title, l.points)),
+            ].join("\n\n")}
           />
         }
       >
-        {todos.length > 0 && (
-          <section>
-            <h3 className="mb-2 font-medium">Still to do</h3>
-            <ByMeeting points={todos.slice(0, SHOWN)} dirs={dirs} from={from} />
-            {older.length > 0 && (
-              <details className="mt-3">
-                <summary className="text-sm font-medium">{older.length} more</summary>
-                <div className="mt-3">
-                  <ByMeeting points={older} dirs={dirs} from={from} />
-                </div>
-              </details>
-            )}
-          </section>
+        {!me && todos.length > 0 && <WhoAmI from={from} names={names} />}
+        {mine.length > 0 && <Group title="My to-dos" points={mine} dirs={dirs} from={from} />}
+        {unassigned.length > 0 && (
+          <div className="mt-5 border-t border-line pt-5 first:mt-0 first:border-0 first:pt-0">
+            <Group title="Unassigned" points={unassigned} dirs={dirs} from={from} quiet />
+          </div>
+        )}
+        {others.length > 0 && (
+          <div className="mt-5 border-t border-line pt-5 first:mt-0 first:border-0 first:pt-0">
+            <Group title="Others" points={others} dirs={dirs} from={from} quiet />
+          </div>
         )}
         {lists.map((l) => (
           <section key={l.title} className="mt-5 border-t border-line pt-5 first:mt-0 first:border-0 first:pt-0">

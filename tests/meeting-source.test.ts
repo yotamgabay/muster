@@ -59,11 +59,13 @@ function holds(node: unknown, type: unknown): boolean {
   return typeof node === "object" && node !== null && Object.values(node).some((v) => holds(v, type));
 }
 
-/** The rows of the Action items section, which is in the Summary tab. */
+/** The rows of the Action items section, which is in the Summary tab: the lead's, then unassigned, then others'. */
 function actionRows(tabs: { id: string; content: unknown }[]): Row[] {
   const summary = elements(tabs.find((t) => t.id === "summary")!.content);
   const section = summary.find((el) => el.props.title === "Action items")!;
-  return elements(section.props.children).find((el) => el.type === Points)!.props.rows as Row[];
+  return elements(section.props.children)
+    .filter((el) => el.type === Points)
+    .flatMap((el) => el.props.rows as Row[]);
 }
 
 describe("naming while the transcript is written again", () => {

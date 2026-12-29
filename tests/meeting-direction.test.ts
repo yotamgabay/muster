@@ -10,8 +10,19 @@ import { lead } from "@/app/meetings/shared";
 import { Notes } from "@/app/people/[id]/notes";
 import type { OpenPoint } from "@/lib/meetings/store";
 
-const store = vi.hoisted(() => ({ openTodos: vi.fn(), openQuestions: vi.fn(), openChanges: vi.fn() }));
+const store = vi.hoisted(() => ({
+  openTodos: vi.fn(),
+  openQuestions: vi.fn(),
+  openChanges: vi.fn(),
+  listGuests: vi.fn(() => []),
+}));
 vi.mock("@/lib/meetings/store", () => store);
+// No lead is set and no member is listed, so the "Who are you?" line shows with no names to pick from.
+vi.mock("@/lib/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db")>()),
+  getSettings: () => ({ me: null }),
+  listMembers: () => [],
+}));
 vi.mock("@/app/meetings/actions", () => ({ createPoint: vi.fn(), removePoint: vi.fn(), tickPoint: vi.fn() }));
 vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
 const copies = vi.hoisted(() => [] as string[]);
@@ -56,6 +67,8 @@ function point(o: Partial<OpenPoint> & Pick<OpenPoint, "id" | "meetingId" | "tex
     day: "2026-12-01",
     meetingKind: "retro",
     who: "",
+    mine: null,
+    bucket: "mine",
     ...o,
   };
 }
@@ -100,7 +113,7 @@ describe("meeting direction", () => {
   it("leaves panel and headings left to right, and only the meeting's lines follow Hebrew", () => {
     open({ todos: [point({ id: 1, meetingId: 1, text: HEBREW })] });
     const html = render();
-    expect(html).toContain("Still to do");
+    expect(html).toContain("My to-dos");
     // Only the meeting link line and the list of points may carry the direction; a wrapper, heading or button may not.
     const tags = [...html.matchAll(/<(\w+) dir="rtl"/g)].map((m) => m[1]);
     expect(tags).toContain("p");
@@ -194,7 +207,7 @@ describe("meeting direction", () => {
     expect(md).toContain("- בדקנו את ה-\u2060staging.\u200f pull requests חיכו");
   });
 
-  it("keeps a Hebrew prefix on the line with its English term in a meeting's title under Still to do", () => {
+  it("keeps a Hebrew prefix on the line with its English term in a meeting's title under My to-dos", () => {
     open({ todos: [point({ id: 1, meetingId: 1, text: HEBREW, title: "סיכום ה-billing ב-API" })] });
     const html = render();
     expect(html).toContain("ה-\u2060billing ב-\u2060API");

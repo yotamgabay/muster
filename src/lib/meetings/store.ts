@@ -1,7 +1,20 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { all, allIn, db, foldName, getMode, listMembers, type Mode, teamNames, tidyName, tx, upsert } from "../db";
+import {
+  all,
+  allIn,
+  db,
+  getMode,
+  getSettings,
+  listMembers,
+  type Mode,
+  saveSettings,
+  teamNames,
+  tx,
+  upsert,
+} from "../db";
+import { foldName, tidyName } from "../names";
 import { memberName } from "../member-name";
 import type {
   Issue,
@@ -15,6 +28,7 @@ import type {
   Transcript,
   Voice,
 } from "../types";
+import { assigneeOf, type Bucket, bucketOf, isMe } from "./mine";
 import { MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints";
 import { replaceWords, type TeamWord } from "./words";
 
@@ -75,43 +89,85 @@ export const listVoices = (meetingId: number) =>
 export const listLines = (meetingId: number) =>
   all<MeetingLine>("SELECT n, voiceId, at, text FROM meeting_line WHERE meetingId=? ORDER BY n", meetingId);
 
-const point = (p: MeetingPoint): MeetingPoint => ({ ...p, auto: !!p.auto, done: !!p.done });
+/** `mine` is stored as 1, 0 or NULL; read as true, false or null. */
+const mineOf = (v: unknown): boolean | null => (v === null || v === undefined ? null : !!v);
+const point = (p: MeetingPoint): MeetingPoint => ({
+  ...p,
+  auto: !!p.auto,
+  done: !!p.done,
+  mine: mineOf(p.mine),
+});
 export const listPoints = (meetingId: number) =>
   all<MeetingPoint>("SELECT * FROM meeting_point WHERE meetingId=? ORDER BY done, id", meetingId).map(point);
 /** Every voice and every to-do point, for Ask Shlomi. Read only. */
 export const listAllVoices = () => all<Voice>("SELECT * FROM voice ORDER BY id");
 export const listAllPoints = () => all<MeetingPoint>("SELECT * FROM meeting_point ORDER BY id").map(point);
 
-export type OpenPoint = MeetingPoint & { title: string; day: string; meetingKind: MeetingKind; who: string };
+export type OpenPoint = MeetingPoint & {
+  title: string;
+  day: string;
+  meetingKind: MeetingKind;
+  who: string;
+  /** Mine, someone else's, or nobody's. See mine.ts. */
+  bucket: Bucket;
+};
+/** The lead's name as shown for their own tasks. */
+const whoIsMe = (me: { name: string } | null) => me?.name ?? "";
 /** What meetings left to do and nobody has ticked off yet, from the newest meeting back. */
-const open = (kind: PointKind) => {
+const open = (kind: PointKind): OpenPoint[] => {
   const members = listMembers();
-  return all<OpenPoint & { voiceMember: number | null; suggested: number }>(
-    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, v.memberId AS voiceMember, v.suggested,
+  const me = getSettings().me ?? null;
+  return all<
+    Omit<OpenPoint, "mine" | "bucket"> & {
+      mine: number | null;
+      voiceMember: number | null;
+      voiceName: string | null;
+      suggested: number | null;
+    }
+  >(
+    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, v.memberId AS voiceMember, v.name AS voiceName, v.suggested,
        COALESCE(pm.name, NULLIF(p.owner, ''), CASE WHEN v.suggested = 1 THEN COALESCE(mb.name, NULLIF(v.name, '')) || ', not checked' ELSE COALESCE(mb.name, NULLIF(v.name, '')) END, CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      LEFT JOIN member pm ON pm.id = p.memberId
      WHERE p.kind = ? AND p.done = 0 ORDER BY m.day DESC, m.id DESC, p.id`,
     kind,
-  ).map(({ voiceMember, suggested, ...p }) => {
+  ).map(({ voiceMember, voiceName, suggested, mine, ...p }) => {
     // The point's own member, or else the member of its voice when the point names no one.
     const fromVoice = p.memberId === null && p.owner === "";
     const member = members.find((m) => m.id === (fromVoice ? voiceMember : p.memberId));
-    const who = member ? memberName(member, members) + (fromVoice && suggested ? ", not checked" : "") : p.who;
-    return { ...p, who };
+    let who = member ? memberName(member, members) + (fromVoice && suggested ? ", not checked" : "") : p.who;
+    const voice =
+      suggested === null ? undefined : { memberId: voiceMember, name: voiceName ?? "", suggested: !!suggested };
+    // Questions have no assignee: only a claim makes one the lead's.
+    const a = kind === "todo" ? assigneeOf({ memberId: p.memberId, owner: p.owner }, voice) : null;
+    const bucket = bucketOf({ ...p, mine: mineOf(mine) }, a, me);
+    // A claimed task names the lead; one the lead gave back names nobody they are.
+    if (bucket === "mine") who = whoIsMe(me);
+    else if (mineOf(mine) === false && isMe(a, me)) who = "";
+    return { ...p, mine: mineOf(mine), done: false, auto: !!p.auto, who, bucket };
   });
 };
 export const openTodos = () => open("todo");
 export const openQuestions = () => open("question");
 /** What the last meeting that suggested changes wanted to change, without what is ticked off. */
-export const openChanges = () =>
-  all<OpenPoint>(
+export const openChanges = (): OpenPoint[] => {
+  const me = getSettings().me ?? null;
+  return all<Omit<OpenPoint, "mine" | "bucket"> & { mine: number | null }>(
     `SELECT p.*, m.title, m.day, m.kind AS meetingKind, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
      WHERE p.kind = 'change' AND p.done = 0 AND m.id = (
        SELECT x.id FROM meeting x JOIN meeting_point c ON c.meetingId = x.id AND c.kind = 'change'
        ORDER BY x.day DESC, x.id DESC LIMIT 1)
      ORDER BY p.id`,
-  );
+  ).map(({ mine, ...p }) => {
+    // Changes and questions have no assignee: mine when claimed, otherwise unassigned.
+    const bucket = bucketOf({ ...p, mine: mineOf(mine) }, null, me);
+    return { ...p, mine: mineOf(mine), auto: !!p.auto, done: false, bucket, who: bucket === "mine" ? whoIsMe(me) : "" };
+  });
+};
+/** Lead's claim on a point: true = mine, false = not mine. False when no point has that id. */
+export function claimPoint(id: number, mine: boolean): boolean {
+  return Number(db().prepare("UPDATE meeting_point SET mine=? WHERE id=?").run(Number(mine), id).changes) > 0;
+}
 
 export type Hit = Pick<MeetingLine, "n" | "at" | "text"> & {
   meetingId: number;
@@ -321,6 +377,11 @@ export function listGuests(): Guest[] {
     MIN_SECONDS,
   ).map((g) => ({ ...g, voice: !!g.voice }));
 }
+/** The lead typed as a guest-like name: when that person is renamed or merged, the lead's name follows. */
+function followMe(old: string, name: string) {
+  const me = getSettings().me;
+  if (me && me.memberId === null && foldName(me.name) === foldName(old)) saveSettings({ me: { memberId: null, name } });
+}
 /** A guest named like another guest or a team member is refused. A change of case alone is allowed. False when refused or no guest has the id. */
 export function renameGuest(id: number, typed: string): boolean {
   const d = db();
@@ -338,6 +399,7 @@ export function renameGuest(id: number, typed: string): boolean {
     d.prepare("UPDATE guest SET name=? WHERE id=?").run(name, id);
     d.prepare("UPDATE voice SET name=? WHERE guestId=?").run(name, id);
     d.prepare("UPDATE meeting_point SET owner=? WHERE memberId IS NULL AND owner=?").run(name, old);
+    followMe(old, name);
     dropNotesOf(d, id, name);
     return true;
   });
@@ -352,6 +414,7 @@ export function mergeGuests(fromId: number, intoId: number): boolean {
     const intoName = String(into.name);
     d.prepare("UPDATE voice SET guestId=?, name=? WHERE guestId=?").run(intoId, intoName, fromId);
     d.prepare("UPDATE meeting_point SET owner=? WHERE memberId IS NULL AND owner=?").run(intoName, String(from.name));
+    followMe(String(from.name), intoName);
     dropNotesOf(d, intoId, intoName);
     // The prints of both stay on the voices, so the merged person is recognised from either.
     d.prepare("DELETE FROM guest WHERE id=?").run(fromId);
@@ -657,7 +720,7 @@ export function finishJob(
     summary: string;
     missed: number;
     unwritten?: Meeting["unwritten"];
-    points: Pick<MeetingPoint, "kind" | "text" | "voiceId" | "line">[];
+    points: (Pick<MeetingPoint, "kind" | "text" | "voiceId" | "line"> & Partial<Pick<MeetingPoint, "memberId" | "owner">>)[];
   },
 ) {
   const d = db(mode);
@@ -668,23 +731,23 @@ export function finishJob(
       result.unwritten ?? "",
       meetingId,
     );
-    // A point sent to the calendar or to Jira stays with its mark, as a ticked one does.
-    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0 AND id NOT IN (${SENT})`).run(
-      meetingId,
-    );
+    // A point sent to the calendar or to Jira stays with its mark, as a ticked one does. So does one the lead claimed.
+    d.prepare(
+      `DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0 AND mine IS NULL AND id NOT IN (${SENT})`,
+    ).run(meetingId);
     const has = new Set(
       d
-        .prepare(`SELECT kind, text FROM meeting_point WHERE meetingId=? AND id IN (${SENT})`)
+        .prepare(`SELECT kind, text FROM meeting_point WHERE meetingId=? AND (id IN (${SENT}) OR mine IS NOT NULL)`)
         .all(meetingId)
         .map((r) => `${r.kind}\n${r.text}`),
     );
     const add = d.prepare(
-      "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, auto) VALUES (?,?,?,?,?,1)",
+      "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, memberId, owner, auto) VALUES (?,?,?,?,?,?,?,1)",
     );
     for (const p of result.points) {
       // Same kind and text as a kept point: that one stands, so its mark is not lost to a copy.
       if (has.has(`${p.kind}\n${p.text}`)) continue;
-      add.run(meetingId, p.kind, p.text, p.voiceId, p.line);
+      add.run(meetingId, p.kind, p.text, p.voiceId, p.line, p.memberId ?? null, p.owner ?? "");
     }
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
