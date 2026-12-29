@@ -76,32 +76,36 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
   );
 
   // The board stays mounted when the month changes, so keyboard focus stays on Previous or Next.
-  return members.length ? (
-    <Board
-      key={mode}
-      mode={mode}
-      title={title}
-      nav={nav}
-      tabs={tabs}
-      days={days}
-      members={members}
-      entries={listPresence(first, last)}
-      year={year}
-      today={now}
-      words={w}
-      presence={strings.presence}
-      notMarked={strings.notMarked}
-      locale={locale}
-    />
-  ) : (
-    <>
-      <PageHead title={w.title} sub={title} actions={nav} />
-      {tabs}
-      <Panel>
-        <Empty title={w.emptyTitle}>
-          <TextLink href="/team/manage">{w.addPeople}</TextLink>
-        </Empty>
-      </Panel>
-    </>
+  return (
+    <div className="w-full max-w-[1180px] px-11 pt-7 pb-12 max-[900px]:px-4">
+      {members.length ? (
+        <Board
+          key={mode}
+          mode={mode}
+          title={title}
+          nav={nav}
+          tabs={tabs}
+          days={days}
+          members={members}
+          entries={listPresence(first, last)}
+          year={year}
+          today={now}
+          words={w}
+          presence={strings.presence}
+          notMarked={strings.notMarked}
+          locale={locale}
+        />
+      ) : (
+        <>
+          <PageHead title={w.title} sub={title} actions={nav} />
+          {tabs}
+          <Panel>
+            <Empty title={w.emptyTitle}>
+              <TextLink href="/team/manage">{w.addPeople}</TextLink>
+            </Empty>
+          </Panel>
+        </>
+      )}
+    </div>
   );
 }
