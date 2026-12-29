@@ -98,5 +98,5 @@ it("shows the sample team's GitHub login and Jira name as plain text, not links"
   expect(page).toContain("const mode = getMode();");
   expect(page).toContain('const sample = mode === "demo";');
   expect(page).toContain("site && !sample ? (");
-  expect(page).toContain(") : sample ? (\n                member.githubLogin");
+  expect(page).toContain(") : sample ? (\n                  member.githubLogin");
 });

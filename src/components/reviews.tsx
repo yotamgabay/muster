@@ -4,46 +4,57 @@ import { Chip, figureClass, Info, Note, Panel } from "@/components/ui";
 import { dayRange, formatDays, formatSpan } from "@/lib/dates";
 import { allUnread, type Coverage, type ReviewPeriods } from "@/lib/reviews";
 import type { ReviewTotals } from "@/lib/types";
+import { en } from "@/strings/en";
+
+/** The panel's words, in the page's language. Left out, English. */
+type Words = typeof en.person.review;
+type Hours = Words["hours"];
+type Src = { jira: string; github: string };
 
 /** Fewer answers than this, and a figure says it is too few to judge. */
 const FEW = 5;
-export const PARTIAL =
-  "These figures are partial: this period starts before the history kept in Settings, so there is no comparison either.";
+export const PARTIAL = en.person.review.partialText;
 /** When the last GitHub sync reached less far back than Settings now asks for. */
-export const PARTIAL_RESYNC =
-  "These figures are partial: the last GitHub sync did not reach this far back, so there is no comparison either. Sync GitHub again.";
-export const NO_COMPARISON = "Not enough history to compare with the earlier period.";
-export const NO_COMPARISON_RESYNC =
-  "Not enough history to compare with the earlier period: the last GitHub sync did not reach that far back. Sync GitHub again.";
+export const PARTIAL_RESYNC = en.person.review.partialResync;
+export const NO_COMPARISON = en.person.review.noComparisonText;
+export const NO_COMPARISON_RESYNC = en.person.review.noComparisonResync;
 /** History is there, but its pull requests have no activity stored: nothing to compare with. */
-export const NO_EARLIER_DATA = "No review data for the earlier period.";
+export const NO_EARLIER_DATA = en.person.review.noEarlierData;
 /** Outsiders' pull requests were read in the earlier period, but every team pull request was not. */
 export const NO_EARLIER_TEAM_DATA = "No review data for earlier team pull requests.";
 
 /** Hours as words: "under 1 hour", "3 hours", "1 hour", or days from 24 hours up. */
-export function formatHours(h: number | null): string {
+export function formatHours(
+  h: number | null,
+  t: Hours = en.person.review.hours,
+  day: (n: number | null) => string = formatDays,
+): string {
   if (h === null) return "–";
-  if (h < 1) return "under 1 hour";
+  if (h < 1) return t.under;
   if (h < 24) {
     const n = Math.round(h);
-    return n === 1 ? "1 hour" : `${n} hours`;
+    return n === 1 ? t.one : t.many(n);
   }
-  return formatDays(h / 24);
+  return day(h / 24);
 }
 
-const few = (n: number) => (n > 0 && n < FEW ? `Only ${n}, too few to judge` : undefined);
-const pulls = (n: number) => `${n} pull request${n === 1 ? "" : "s"}`;
+const few = (n: number, t: Words) => (n > 0 && n < FEW ? t.tooFew(n) : undefined);
 /** Average working days per closed pull request: hours in total over the count, then over 24. */
 const perPull = (hours: number, closed: number) => (closed === 0 ? null : hours / closed / 24);
 /** Failing checks per pull request; null when no check result is known, so it is not shown as zero. */
 const checksPerPull = (r: ReviewTotals) => (r.checksKnown === 0 ? null : perPull(r.hours.checks, r.closed));
 /** The three averages in words, for the earlier period. */
-const timeText = (r: ReviewTotals) =>
-  `reviewer ${formatDays(perPull(r.hours.reviewer, r.closed))}, author ${formatDays(perPull(r.hours.author, r.closed))}, checks ${formatDays(checksPerPull(r))}, from ${pulls(r.closed)}`;
+const timeText = (r: ReviewTotals, t: Words, day: (n: number | null) => string) =>
+  t.timeText(
+    day(perPull(r.hours.reviewer, r.closed)),
+    day(perPull(r.hours.author, r.closed)),
+    day(checksPerPull(r)),
+    t.pulls(r.closed),
+  );
 /** Time to close says what is missing from it: the check results not known. */
-function closeExtra(now: ReviewTotals): string | undefined {
+function closeExtra(now: ReviewTotals, t: Words): string | undefined {
   if (now.closed === 0 || now.checksKnown >= now.closed) return undefined;
-  return `Check results known for ${now.checksKnown} of ${now.closed}`;
+  return t.checksKnown(now.checksKnown, now.closed);
 }
 /** The arrow for one part in days, compared to one decimal; null when either side is missing. */
 function dayArrow(now: number | null, before: number | null): string | null {
@@ -51,18 +62,16 @@ function dayArrow(now: number | null, before: number | null): string | null {
   const diff = Math.round(now * 10) - Math.round(before * 10);
   return diff > 0 ? "▲" : diff < 0 ? "▼" : "＝";
 }
-const prs = (n: number) => `${n} PR${n === 1 ? "" : "s"}`;
 
-function earlierLabel(p: ReviewPeriods): string {
-  if (p.before.sprint) return "Sprint before";
-  const n = dayRange(p.before.start, p.before.end).length;
-  return `${n} day${n === 1 ? "" : "s"} before`;
+function earlierLabel(p: ReviewPeriods, t: Words): string {
+  if (p.before.sprint) return t.sprintBefore;
+  return t.dayBefore(dayRange(p.before.start, p.before.end).length);
 }
 
-function periodNote(p: ReviewPeriods): string {
-  const dates = formatSpan(p.start, p.end);
-  if (!p.sprint) return `Last 30 days, ${dates}`;
-  const name = /sprint/i.test(p.sprint) ? p.sprint : `Sprint ${p.sprint}`;
+function periodNote(p: ReviewPeriods, t: Words, locale: string): string {
+  const dates = formatSpan(p.start, p.end, locale, t.to);
+  if (!p.sprint) return t.lastDays(dates);
+  const name = /sprint/i.test(p.sprint) ? p.sprint : t.sprint(p.sprint);
   return `${name}, ${dates}`;
 }
 
@@ -71,6 +80,7 @@ function periodNote(p: ReviewPeriods): string {
  * When every pull request behind it is unread and nothing was counted, the figure is replaced by "No review data".
  */
 function Row({
+  t,
   label,
   value,
   sample,
@@ -83,6 +93,7 @@ function Row({
   wide = false,
   children,
 }: {
+  t: Words;
   label: string;
   value?: string;
   /** The sample in words, under the figure. */
@@ -106,14 +117,14 @@ function Row({
   const step = now === null || before === null ? null : Math.sign(now - before);
   const shownValue = missing ? undefined : value;
   const shownEarlier = missing ? null : earlier;
-  const shownSample = missing ? "No review data" : sample;
+  const shownSample = missing ? t.noData : sample;
   const shownThin = missing ? undefined : thin;
   return (
     <li className={`grid content-start gap-1 rounded-lg bg-sunk p-3 ${wide ? "sm:col-span-2 xl:col-span-3" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm text-dim">{label}</span>
         {/* The words behind the mark can state a count, such as "No pull requests closed": not known when unread. */}
-        {!missing && <Info>{what}</Info>}
+        {!missing && <Info label={t.measure}>{what}</Info>}
       </div>
       {(shownValue !== undefined || shownEarlier) && (
         <div className="flex flex-wrap items-baseline gap-x-2">
@@ -129,7 +140,7 @@ function Row({
       {(shownSample || shownThin) && (
         <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
           {shownSample}
-          {shownThin && <Chip title={shownThin}>Too few</Chip>}
+          {shownThin && <Chip title={shownThin}>{t.tooFewChip}</Chip>}
         </p>
       )}
       {!missing && children}
@@ -140,13 +151,14 @@ function Row({
 /**
  * GitHub review figures for one period, against the earlier one. `team` gives one comments row instead of two.
  * `before` is null when the earlier period is older than the history kept.
+ * The words are English unless `t` gives the page's own; `src` names the GitHub mark, `locale` the dates, `day` the days.
  */
 export function ReviewPanel({
   now,
   before,
   period,
   team = false,
-  title = "Reviews",
+  title,
   actions,
   mine,
   mineClosed,
@@ -154,6 +166,10 @@ export function ReviewPanel({
   earlierMine,
   earlierMineClosed,
   earlierOthers,
+  t = en.person.review,
+  src = en.source,
+  locale = "en-GB",
+  day = formatDays,
 }: {
   now: ReviewTotals;
   before: ReviewTotals | null;
@@ -171,8 +187,13 @@ export function ReviewPanel({
   earlierMine?: Coverage;
   earlierMineClosed?: Coverage;
   earlierOthers?: Coverage;
+  t?: Words;
+  src?: Src;
+  locale?: string;
+  day?: (n: number | null) => string;
 }) {
-  const label = earlierLabel(period);
+  const label = earlierLabel(period, t);
+  const hrs = (h: number | null) => formatHours(h, t.hours, day);
   // An earlier group with all its pull requests unread would compare against false zeros, so its rows get no comparison,
   // unless the earlier period still counted that figure (a review on a pull request closed before the period).
   const usable = (c?: Coverage) => c === undefined || !allUnread(c);
@@ -201,24 +222,21 @@ export function ReviewPanel({
   const closed = now.closed;
   const unreadPulls = [mine, others].reduce((n, c) => n + (c?.unread ?? 0), 0);
   const allPulls = [mine, others].reduce((n, c) => n + (c?.total ?? 0), 0);
-  const closeWhat = [
-    closed === 0 ? "No pull requests closed" : `From ready to merged or closed, ${pulls(closed)}`,
-    closeExtra(now),
-  ]
+  const closeWhat = [closed === 0 ? t.noPullsClosed : t.closedFrom(t.pulls(closed)), closeExtra(now, t)]
     .filter(Boolean)
     .join(". ");
   const parts = [
     [
-      "Waiting for reviewer",
+      t.waitReviewer,
       perPull(now.hours.reviewer, closed),
       beforeMineClosed && perPull(beforeMineClosed.hours.reviewer, beforeMineClosed.closed),
     ],
     [
-      "Waiting for author",
+      t.waitAuthor,
       perPull(now.hours.author, closed),
       beforeMineClosed && perPull(beforeMineClosed.hours.author, beforeMineClosed.closed),
     ],
-    ["Failing checks", checksPerPull(now), beforeMineClosed && checksPerPull(beforeMineClosed)],
+    [t.failingChecks, checksPerPull(now), beforeMineClosed && checksPerPull(beforeMineClosed)],
   ] as const;
   // Hours to the earlier period's median: a figure that rounds the same to words reads as "＝".
   const responseMedian = pair(beforeResponse, (r) => r.response.median);
@@ -226,66 +244,69 @@ export function ReviewPanel({
     responseMedian !== null &&
     responseMedian[0] !== null &&
     responseMedian[1] !== null &&
-    formatHours(responseMedian[0]) === formatHours(responseMedian[1]);
+    formatHours(responseMedian[0], t.hours, day) === formatHours(responseMedian[1], t.hours, day);
 
   return (
     <Panel
       title={
         <>
-          {title}
-          <SourceMark from="github" />
+          {title ?? t.title}
+          <SourceMark from="github" labels={src} />
         </>
       }
-      note={periodNote(period)}
+      note={periodNote(period, t, locale)}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {period.partial ? (
-            <Note label="Partial data">{period.resync ? PARTIAL_RESYNC : PARTIAL}</Note>
+            <Note label={t.partial}>{period.resync ? t.partialResync : t.partialText}</Note>
           ) : (
             !earlierUsable && (
-              <Note label="No comparison">
-                {before && period.comparable ? NO_EARLIER_DATA : period.resync ? NO_COMPARISON_RESYNC : NO_COMPARISON}
+              <Note label={t.noComparison}>
+                {before && period.comparable
+                  ? t.noEarlierData
+                  : period.resync
+                    ? t.noComparisonResync
+                    : t.noComparisonText}
               </Note>
             )
           )}
-          {unreadPulls > 0 && <Chip>{`No review data for ${unreadPulls} of ${prs(allPulls)}`}</Chip>}
-          <Info>Working time: weekends, holidays and days off are left out.</Info>
+          {unreadPulls > 0 && <Chip>{t.unread(unreadPulls, t.prs(allPulls))}</Chip>}
+          <Info label={t.measure}>{t.workingTime}</Info>
           {actions}
         </div>
       }
     >
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Row
-          label="Reviews given"
+          t={t}
+          label={t.reviewsGiven}
           value={String(now.reviewsGiven)}
-          what={
-            team ? "Pull requests reviewed, counted once for each reviewer" : "Other people’s pull requests reviewed"
-          }
+          what={team ? t.reviewsGivenTeam : t.reviewsGivenWhat}
           trend={pair(beforeReviews, (r) => r.reviewsGiven)}
           earlier={e(beforeReviews, (r) => String(r.reviewsGiven))}
           coverage={others}
           counted={now.reviewsGiven}
         />
         <Row
-          label="Response time (median)"
-          value={formatHours(now.response.median)}
-          sample={answered === 0 ? "None answered" : `${answered} answered`}
-          thin={few(answered)}
-          what={
-            answered === 0 ? "No requests answered" : `From a review request to the first review, ${answered} answered`
-          }
+          t={t}
+          label={t.response}
+          value={hrs(now.response.median)}
+          sample={answered === 0 ? t.noneAnswered : t.answered(answered)}
+          thin={few(answered, t)}
+          what={answered === 0 ? t.noRequests : t.responseWhat(answered)}
           trend={sameHours ? [0, 0] : responseMedian}
           earlier={e(beforeResponse, (r) =>
-            r.response.n === 0 ? "no data" : `${formatHours(r.response.median)}, ${r.response.n} answered`,
+            r.response.n === 0 ? t.noValue : `${hrs(r.response.median)}, ${t.answered(r.response.n)}`,
           )}
           coverage={others}
           counted={now.response.n}
         />
         {team ? (
           <Row
-            label="Comments"
+            t={t}
+            label={t.comments}
             value={String(now.commentsGiven)}
-            what="On other people’s pull requests"
+            what={t.onOthers}
             trend={pair(beforeComments, (r) => r.commentsGiven)}
             earlier={e(beforeComments, (r) => String(r.commentsGiven))}
             coverage={others}
@@ -294,18 +315,20 @@ export function ReviewPanel({
         ) : (
           <>
             <Row
-              label="Comments given"
+              t={t}
+              label={t.commentsGiven}
               value={String(now.commentsGiven)}
-              what="On other people’s pull requests"
+              what={t.onOthers}
               trend={pair(beforeComments, (r) => r.commentsGiven)}
               earlier={e(beforeComments, (r) => String(r.commentsGiven))}
               coverage={others}
               counted={now.commentsGiven}
             />
             <Row
-              label="Comments received"
+              t={t}
+              label={t.commentsReceived}
               value={String(now.commentsReceived)}
-              what="From others, on their own pull requests"
+              what={t.receivedWhat}
               trend={pair(beforeReceived, (r) => r.commentsReceived)}
               earlier={e(beforeReceived, (r) => String(r.commentsReceived))}
               coverage={mine}
@@ -314,20 +337,22 @@ export function ReviewPanel({
           </>
         )}
         <Row
-          label="Never answered"
+          t={t}
+          label={t.neverAnswered}
           value={String(now.unanswered)}
-          what="Requests in this period with no review, on pull requests now merged or closed"
+          what={t.neverWhat}
           trend={pair(beforeUnanswered, (r) => r.unanswered)}
           earlier={e(beforeUnanswered, (r) => String(r.unanswered))}
           coverage={others}
           counted={now.unanswered}
         />
         <Row
-          label="Time to close (average)"
-          sample={closed === 0 ? "None closed" : prs(closed)}
-          thin={few(closed)}
+          t={t}
+          label={t.timeToClose}
+          sample={closed === 0 ? t.noneClosed : t.prs(closed)}
+          thin={few(closed, t)}
           what={closeWhat}
-          earlier={e(beforeMineClosed, (r) => (r.closed === 0 ? "no data" : timeText(r)))}
+          earlier={e(beforeMineClosed, (r) => (r.closed === 0 ? t.noValue : timeText(r, t, day)))}
           coverage={mineClosed}
           wide
         >
@@ -337,7 +362,7 @@ export function ReviewPanel({
                 <div key={name}>
                   <dt className="text-sm text-dim">{name}</dt>
                   <dd className={`text-2xl ${figureClass}`}>
-                    {formatDays(days)}
+                    {day(days)}
                     {dayArrow(days, earlierDays) && (
                       <span aria-hidden className="ms-2 text-lg text-dim">
                         {dayArrow(days, earlierDays)}
@@ -350,15 +375,12 @@ export function ReviewPanel({
           )}
         </Row>
         <Row
-          label="Rounds of changes requested"
+          t={t}
+          label={t.rounds}
           value={String(now.rounds)}
-          sample={closed === 0 ? "None closed" : prs(closed)}
-          thin={few(closed)}
-          what={
-            closed === 0
-              ? "No pull requests closed"
-              : `On ${now.pullsWithChanges} of ${closed} closed pull request${closed === 1 ? "" : "s"}. A new round needs a new commit in between`
-          }
+          sample={closed === 0 ? t.noneClosed : t.prs(closed)}
+          thin={few(closed, t)}
+          what={closed === 0 ? t.noPullsClosed : t.roundsWhat(now.pullsWithChanges, closed)}
           trend={pair(beforeMineClosed, (r) => r.rounds)}
           earlier={e(beforeMineClosed, (r) => String(r.rounds))}
           coverage={mineClosed}

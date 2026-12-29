@@ -381,35 +381,49 @@ export function standup(s: Snapshot, now: Date = new Date()): Standup {
 }
 
 /** The note after a Standup line: time blocked for a blocked ticket, otherwise time under way. */
-export function standupNote(f: StandupRow["now"][number]): string {
-  if (f.blockedDays !== null) return `${f.issue.key}, blocked for ${inDays(f.blockedDays)}`;
-  const review = f.late && f.inReview ? ", in review" : "";
-  const age = f.ageDays === null ? "" : `, ${inDays(f.ageDays)}`;
-  return `${f.issue.key}${review}${age}${f.late ? " so far" : ""}`;
+export function standupNote(
+  f: StandupRow["now"][number],
+  words: typeof en.standup.text = en.standup.text,
+  duration: (n: number) => string = en.today.duration,
+): string {
+  if (f.blockedDays !== null) return `${f.issue.key}, ${duration(f.blockedDays)}`;
+  const review = f.late && f.inReview ? `, ${words.inReview}` : "";
+  const age = f.ageDays === null ? "" : `, ${duration(f.ageDays)}`;
+  return `${f.issue.key}${review}${age}${f.late ? ` ${words.soFar}` : ""}`;
 }
 
 /** The line for what a Standup row cannot show: without a Jira account its tickets are unknown, not none. */
-export function standupGap(r: StandupRow): string | null {
-  if (!r.member.jiraAccountId) return "Jira not linked";
-  return r.finished.length || r.opened.length || r.now.length ? null : "No tracked work";
+export function standupGap(
+  r: StandupRow,
+  words: typeof en.standup = en.standup,
+  notLinked: string = en.today.notLinked,
+): string | null {
+  if (!r.member.jiraAccountId) return notLinked;
+  return r.finished.length || r.opened.length || r.now.length ? null : words.noTracked;
 }
 
-/** Plain text for pasting into a chat. */
-export function standupText(st: Standup, day: string): string {
+/** Plain text for pasting into a chat. The words and the date are in the given language. */
+export function standupText(
+  st: Standup,
+  day: string,
+  words: typeof en.standup = en.standup,
+  locale = "en-GB",
+  notLinked: string = en.today.notLinked,
+): string {
   const issue = (f: IssueFlow) => `${f.issue.key} ${f.issue.summary}`;
-  const lines = [`Standup, ${formatDay(day, { weekday: "long", day: "numeric", month: "long" })}`];
+  const lines = [words.text.header(formatDay(day, { weekday: "long", day: "numeric", month: "long" }, locale))];
   for (const r of st.rows) {
     lines.push("", r.member.name);
-    for (const f of r.finished) lines.push(`- Finished: ${issue(f)}`);
-    for (const p of r.opened) lines.push(`- Opened pull request: ${p.title}`);
-    for (const f of r.now)
-      lines.push(
-        `- ${f.blockedSince ? "Blocked" : f.inReview ? "In review" : "In progress"}: ${issue(f)}${f.late ? " (longer than usual)" : ""}`,
-      );
-    const gap = standupGap(r);
+    for (const f of r.finished) lines.push(`- ${words.tags.finished}: ${issue(f)}`);
+    for (const p of r.opened) lines.push(`- ${words.text.openedPr}: ${p.title}`);
+    for (const f of r.now) {
+      const tag = f.blockedSince ? words.tags.blocked : f.inReview ? words.tags.inReview : words.text.inProgress;
+      lines.push(`- ${tag}: ${issue(f)}${f.late ? ` ${words.text.longer}` : ""}`);
+    }
+    const gap = standupGap(r, words, notLinked);
     if (gap) lines.push(`- ${gap}`);
   }
-  if (st.away.length) lines.push("", `Away: ${st.away.map((a) => a.member.name).join(", ")}`);
+  if (st.away.length) lines.push("", words.text.away(st.away.map((a) => a.member.name).join(", ")));
   return lines.join("\n");
 }
 
@@ -462,7 +476,9 @@ export function talkingPoints(
   s: Snapshot,
   memberId: number,
   now: Date = new Date(),
+  strings: typeof en = en,
 ): { text: string; from: From | null }[] {
+  const words = strings.person.talk;
   const out: { text: string; from: From | null }[] = [];
   const day = toDay(now),
     from = addDays(day, -29);
@@ -472,14 +488,11 @@ export function talkingPoints(
   );
   const sz = sizing(s);
   const best = [...recent].sort((a, b) => (sz.of(b.issue) ?? 0) - (sz.of(a.issue) ?? 0))[0];
-  if (best) out.push({ text: `Finished ${best.issue.key}, ${best.issue.summary}. Worth a mention.`, from: "jira" });
+  if (best) out.push({ text: words.finished(best.issue.key, best.issue.summary), from: "jira" });
   for (const { flow } of overdue(s, flows, day)
     .filter((x) => x.flow.memberId === memberId)
     .slice(0, 2)) {
-    out.push({
-      text: `${flow.issue.key}, ${flow.issue.summary}, is taking longer than usual. What is in the way?`,
-      from: "jira",
-    });
+    out.push({ text: words.overdue(flow.issue.key, flow.issue.summary), from: "jira" });
   }
   const stats = memberStats(s, from, day, now);
   const mine = stats.find((x) => x.memberId === memberId);
@@ -497,17 +510,13 @@ export function talkingPoints(
         toDay(new Date(f.doneAt)) <= day,
     );
     const source = reviewFrom(finishedTeam, "reviewDays");
-    out.push({
-      text: `Their tickets wait in review ${theirs.toFixed(1)} days, the team’s usual is ${usual.toFixed(1)}. Are reviewers hard to find?`,
-      from: source,
-    });
+    out.push({ text: words.inReview(theirs.toFixed(1), usual.toFixed(1)), from: source });
   }
   const doing = mine ? mine.inProgress.filter((f) => f.blockedSince === null) : [];
-  if (doing.length >= 4)
-    out.push({ text: `${doing.length} tickets in progress at once. Can some wait?`, from: "jira" });
+  if (doing.length >= 4) out.push({ text: words.busy(doing.length), from: "jira" });
   const marks = s.presence.filter((p) => p.memberId === memberId).sort((a, b) => a.day.localeCompare(b.day));
   const cutoff = addDays(day, -90);
   if (marks[0] && marks[0].day <= cutoff && !marks.some((p) => p.status === "vacation" && p.day > cutoff))
-    out.push({ text: "No vacation in the last 90 days, and none booked. Do they need a break?", from: null });
+    out.push({ text: words.vacation, from: null });
   return out;
 }

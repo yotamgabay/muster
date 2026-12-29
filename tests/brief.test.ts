@@ -348,7 +348,7 @@ it("shows on Standup the same blocked time as Today, not the days under way", ()
     ],
     presence: [...base().presence, { memberId: 1, day: day(6), status: "vacation" }],
   });
-  expect(standupNote(standup(s, now).rows[0]!.now[0]!)).toBe("A-1, blocked for 2 days");
+  expect(standupNote(standup(s, now).rows[0]!.now[0]!)).toBe("A-1, 2 days");
   expect(workItems(s, now)).toContainEqual(expect.objectContaining({ kind: "blocked", days: expect.closeTo(2, 0) }));
 });
 

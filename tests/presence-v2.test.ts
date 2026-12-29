@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { StringsProvider } from "@/components/strings";
 import { he } from "@/strings/he";
 
 const env = vi.hoisted(() => ({ lang: "en", path: "/presence" }));
@@ -33,8 +34,15 @@ const DAY = "2026-01-07";
 /** Words that may stay in English on the Hebrew page: member names and the product name. */
 const ALLOWED = /\b(Ana|Ben|Cara|Troop|troop)\b/g;
 
+// The layout provides the words to client components, so the test provides them too.
 const render = async () =>
-  renderToStaticMarkup(await PresencePage({ searchParams: Promise.resolve({}) })).replace(/<!-- -->/g, "");
+  renderToStaticMarkup(
+    createElement(
+      StringsProvider,
+      { lang: env.lang as "en" | "he" } as Parameters<typeof StringsProvider>[0],
+      await PresencePage({ searchParams: Promise.resolve({}) }),
+    ),
+  ).replace(/<!-- -->/g, "");
 /** The page's visible words, without tags and attributes. */
 const words = (html: string) => html.replace(/<[^>]*>/g, " ");
 const longDay = (locale: string) => dates.formatDay(DAY, { weekday: "long", day: "numeric", month: "long" }, locale);

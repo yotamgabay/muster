@@ -36,8 +36,8 @@ vi.mock("@/app/meetings/recorder", () => ({
 vi.mock("@/app/presence/actions", () => ({ bookRange: vi.fn(), markOfficeToday: vi.fn(), paint: vi.fn() }));
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-/** The page's English words, as the page passes them in. */
-const i18n = { words: en.presencePage, presence: en.presence, notMarked: en.notMarked, locale: "en-GB" };
+/** What the page passes to the board in English. */
+const i18n = { presence: en.presence, notMarked: en.notMarked, locale: "en-GB" };
 const count = (html: string, s: string) => html.split(s).length - 1;
 
 function meeting(over: Partial<Row> & Pick<Row, "id">): Row {
@@ -322,7 +322,7 @@ describe("Board", () => {
 describe("RangeForm and Totals", () => {
   it("has the person, status, dates and the booking button", () => {
     const out = renderToStaticMarkup(
-      createElement(RangeForm, { members, today: "2026-12-10", onBook: () => {}, ...i18n }),
+      createElement(RangeForm, { members, today: "2026-12-10", onBook: () => {}, ...i18n, words: en.presencePage }),
     );
     for (const label of ["Person", "Status", "From", "To", "Book days"]) {
       expect(out).toContain(label);
@@ -339,6 +339,7 @@ describe("RangeForm and Totals", () => {
         year: [],
         today: "2026-12-10",
         ...i18n,
+        words: en.presencePage,
       }),
     );
     expect(out).toContain("Dana Cohen");

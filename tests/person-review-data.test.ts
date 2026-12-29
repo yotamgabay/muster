@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/people/1",
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
 // The First review row sits inside the "All statistics" dialog, which renders nothing while closed.
 vi.mock("@/components/dialog-button", () => ({ DialogButton: ({ children }: { children: ReactNode }) => children }));
@@ -135,7 +136,8 @@ describe("person page: first review when pull requests are unread", () => {
     const reviewed = { ...read(1), reviews: [{ author: "ben", state: "commented" as const, at: at(13) }] };
     db.saveGithub({ pulls: [pull(1, "ana"), pull(3, "ana")], users: [], activity: [reviewed] });
     const html = await render(ana);
-    expect(html).toContain(">only 1 reviewed, no review data for 1 of 2</strong>");
+    expect(html).toContain(">only 1 reviewed</strong>");
+    expect(html).toContain("No review data for 1 of 2");
   });
 
   it("shows only a dash for First review when this member has no GitHub login, even though others were reviewed", async () => {
@@ -316,7 +318,9 @@ describe("person page: Time taken says timed for tickets with a time", () => {
       sprints: [],
       users: [],
     });
-    const cycle = row(await render(ana), "Cycle time");
+    // The Time taken row, not the "Cycle time, days" chart in All statistics, which also says "Cycle time".
+    const timeTaken = (await render(ana)).split('<li class="grid grid-cols-[minmax(0,1fr)_auto]');
+    const cycle = (timeTaken.find((x) => x.includes('font-medium">Cycle time<')) ?? "").split("</li>")[0];
     expect(cycle).toContain("only 2 timed");
     expect(cycle).not.toContain("finished");
   });

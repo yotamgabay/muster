@@ -1,6 +1,7 @@
 "use client";
 import { type ReactNode, useMemo, useOptimistic, useState, useTransition } from "react";
 import { Dialog } from "@/components/dialog";
+import { useStrings } from "@/components/strings";
 import { Button, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { Mode } from "@/lib/db";
@@ -86,7 +87,6 @@ export function Board({
   entries,
   year,
   today,
-  words: w,
   presence,
   notMarked,
   locale,
@@ -103,12 +103,12 @@ export function Board({
   entries: PresenceEntry[];
   year: PresenceCount[];
   today: string;
-  words: Words;
   /** The status names, in the page's language. */
   presence: Record<PresenceStatus, string>;
   notMarked: string;
   locale: string;
 }) {
+  const w = useStrings().presencePage;
   // The first day names the month, so a notice from another month is not shown here.
   const month = days[0]?.day ?? "";
   const marks = useMarks(entries, month, mode, w);

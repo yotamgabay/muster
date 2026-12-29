@@ -10,26 +10,24 @@ const done = (): Result => {
 };
 const fail = (message: string): Result => ({ ok: false, message });
 const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
-const STALE = "Troop now shows other data than this page. Reload the page.";
-
+// Messages are codes; notes.tsx shows them in the page's language (strings: person.err).
 export async function createNote(memberId: unknown, text: unknown, page: unknown): Promise<Result> {
-  if (page !== getMode()) return fail(STALE);
-  if (!isId(memberId) || !listMembers().some((m) => m.id === memberId))
-    return fail("That person is no longer on the team.");
+  if (page !== getMode()) return fail("stale");
+  if (!isId(memberId) || !listMembers().some((m) => m.id === memberId)) return fail("noPerson");
   const clean = typeof text === "string" ? text.trim() : "";
-  if (!clean || clean.length > 1000) return fail("Write a note of up to 1000 characters.");
+  if (!clean || clean.length > 1000) return fail("noteLength");
   addNote(memberId, today(), clean);
   return done();
 }
 export async function tickNote(id: unknown, ticked: unknown, page: unknown): Promise<Result> {
-  if (page !== getMode()) return fail(STALE);
-  if (!isId(id) || typeof ticked !== "boolean") return fail("That note no longer exists.");
-  if (!setNoteDone(id, ticked)) return fail("That note no longer exists.");
+  if (page !== getMode()) return fail("stale");
+  if (!isId(id) || typeof ticked !== "boolean") return fail("noNote");
+  if (!setNoteDone(id, ticked)) return fail("noNote");
   return done();
 }
 export async function removeNote(id: unknown, page: unknown): Promise<Result> {
-  if (page !== getMode()) return fail(STALE);
-  if (!isId(id)) return fail("That note no longer exists.");
-  if (!deleteNote(id)) return fail("That note no longer exists.");
+  if (page !== getMode()) return fail("stale");
+  if (!isId(id)) return fail("noNote");
+  if (!deleteNote(id)) return fail("noNote");
   return done();
 }

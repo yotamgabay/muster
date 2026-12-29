@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Issue, PullRequest } from "@/lib/types";
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},
@@ -64,7 +65,7 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const standup = () => renderToStaticMarkup(StandupPage());
+const standup = async () => renderToStaticMarkup(await StandupPage());
 const copied = () => brief.standupText(brief.standup(db.loadSnapshot(), NOW), "2026-01-07");
 
 function issue(key: string, over: Partial<Issue> = {}): Issue {
@@ -106,8 +107,8 @@ function pull(n: number, over: Partial<PullRequest> = {}): PullRequest {
 }
 
 describe("Standup for a person with no linked Jira account", () => {
-  it("the card says Jira not linked, never No tracked work", () => {
-    const html = standup();
+  it("the card says Jira not linked, never No tracked work", async () => {
+    const html = await standup();
     expect(html).toContain("Jira not linked");
     expect(html).not.toContain("No tracked work");
   });
@@ -118,9 +119,9 @@ describe("Standup for a person with no linked Jira account", () => {
     expect(text).not.toContain("No tracked work");
   });
 
-  it("shows a pull request opened since the last working day, with Jira not linked", () => {
+  it("shows a pull request opened since the last working day, with Jira not linked", async () => {
     db.saveGithub({ pulls: [pull(7)], users: [] });
-    const html = standup();
+    const html = await standup();
     expect(html).toContain("Add cache 7");
     expect(html).toContain("Jira not linked");
     expect(copied()).toContain("Ben\n- Opened pull request: Add cache 7\n- Jira not linked");

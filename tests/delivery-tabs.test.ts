@@ -108,11 +108,11 @@ describe("Delivery times is a visible tab beside the team list", () => {
     expect(html).not.toContain("delivery times for everyone");
   });
 
-  it("shows the same nav on /flow with Delivery times current and the heading Team, with data", async () => {
+  it("shows the same nav on /flow with Delivery times current and the heading Delivery times, with data", async () => {
     const html = await flow();
     expect(html).toContain('aria-label="Team views"');
-    expect(html).toContain("<bdi>Team</bdi>");
-    expect(html).not.toContain("<bdi>Delivery times</bdi>");
+    expect(html).toMatch(/<h1[^>]*>Delivery times/);
+    expect(html).not.toContain("<bdi>Team</bdi>");
     expect(linkTo(html, "Delivery times")).toContain('aria-current="page"');
     expect(linkTo(html, "Team list")).not.toContain("aria-current");
     expect(linkTo(html, "Team list")).toContain('href="/team"');

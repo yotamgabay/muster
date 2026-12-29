@@ -1,6 +1,11 @@
 "use client";
 import { type KeyboardEvent, type PointerEvent, useState } from "react";
 import { formatDay } from "@/lib/dates";
+import type { en } from "@/strings/en";
+import { useStrings } from "./strings";
+
+/** The words the chart speaks. */
+type TrendWords = Pick<typeof en.trends, "weeksTo" | "readWeeksTo" | "byDay" | "byWeek" | "noReading">;
 
 export interface Series {
   name: string;
@@ -41,6 +46,7 @@ export function TrendChart({
   unit,
   label,
   daily = false,
+  locale = "en-GB",
 }: {
   days: string[];
   series: Series[];
@@ -48,7 +54,11 @@ export function TrendChart({
   label: string;
   /** Each value belongs to its own day. Otherwise it is the four weeks up to that day, read week by week. */
   daily?: boolean;
+  /** The locale for the dates. Left out, English. */
+  locale?: string;
 }) {
+  // Read here, not passed in: some of the words are functions, which a server component cannot hand over.
+  const words = useStrings().trends;
   const [at, setAt] = useState<number | null>(null);
   const last = days.length - 1;
   const max = niceMax(series.flatMap((s) => s.values.filter((v) => v !== null)));
@@ -73,11 +83,11 @@ export function TrendChart({
         dir="ltr"
         role="slider"
         tabIndex={0}
-        aria-label={daily ? `${label}, day by day` : `${label}, week by week`}
+        aria-label={`${label}, ${daily ? words.byDay : words.byWeek}`}
         aria-valuemin={0}
         aria-valuemax={last}
         aria-valuenow={shown}
-        aria-valuetext={readout(days[shown] ?? "", series, shown, unit, daily)}
+        aria-valuetext={readout(days[shown] ?? "", series, shown, unit, daily, locale, words)}
         onPointerMove={follow}
         onPointerDown={follow}
         onPointerLeave={() => setAt(null)}
@@ -125,8 +135,8 @@ export function TrendChart({
             style={{ left: `calc(${x(at)}% ${x(at) > 50 ? "-" : "+"} 10px)` }}
           >
             <span className="block text-dim">
-              {daily ? "" : "4 weeks to "}
-              {formatDay(days[at] ?? "")}
+              {daily ? "" : `${words.weeksTo} `}
+              {formatDay(days[at] ?? "", undefined, locale)}
             </span>
             {series.map((s) => (
               <span key={s.name} className="flex items-center gap-2">
@@ -139,14 +149,22 @@ export function TrendChart({
         )}
       </div>
       <figcaption aria-hidden className="mt-1 flex justify-between text-xs text-dim">
-        <span>{formatDay(days[0] ?? "")}</span>
-        <span>{formatDay(days[last] ?? "")}</span>
+        <span>{formatDay(days[0] ?? "", undefined, locale)}</span>
+        <span>{formatDay(days[last] ?? "", undefined, locale)}</span>
       </figcaption>
     </figure>
   );
 }
 
-function readout(day: string, series: Series[], i: number, unit: string, daily: boolean): string {
-  const values = series.map((s) => `${s.name} ${s.values[i]?.toFixed(1) ?? "no reading"}`);
-  return `${daily ? "" : "Four weeks to "}${formatDay(day)}: ${values.join(", ")} ${unit}`;
+function readout(
+  day: string,
+  series: Series[],
+  i: number,
+  unit: string,
+  daily: boolean,
+  locale: string,
+  words: TrendWords,
+): string {
+  const values = series.map((s) => `${s.name} ${s.values[i]?.toFixed(1) ?? words.noReading}`);
+  return `${daily ? "" : `${words.readWeeksTo} `}${formatDay(day, undefined, locale)}: ${values.join(", ")} ${unit}`;
 }

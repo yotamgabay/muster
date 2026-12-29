@@ -90,7 +90,6 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
           entries={listPresence(first, last)}
           year={year}
           today={now}
-          words={w}
           presence={strings.presence}
           notMarked={strings.notMarked}
           locale={locale}

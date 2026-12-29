@@ -5,9 +5,10 @@ import { FinishedTable, WeeklyTrend } from "@/components/charts";
 import { Trends } from "@/components/trends";
 import { sprintHealth, todayText } from "@/lib/brief";
 import { readEstimate } from "@/lib/estimate";
-import { amount, memberStats, sizeTable, sizing } from "@/lib/metrics";
+import { memberStats, sizeTable, sizing } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import type { Issue, IssueFlow, MemberPlan, Snapshot, SprintPlan, Transition } from "@/lib/types";
+import { en } from "@/strings/en";
 import type { JiraConfig } from "../src/lib/sync/jira";
 import { fetchJira } from "../src/lib/sync/jira";
 
@@ -213,10 +214,10 @@ describe("sizing", () => {
   });
 
   it("writes each unit in words", () => {
-    expect(amount(2.5, "days")).toBe("2.5 estimated days");
-    expect(amount(1, "days")).toBe("1 estimated day");
-    expect(amount(3, "tickets")).toBe("3 tickets");
-    expect(amount(1, "tickets")).toBe("1 ticket");
+    expect(en.delivery.weekly.amount(2.5, "days")).toBe("2.5 estimated days");
+    expect(en.delivery.weekly.amount(1, "days")).toBe("1 estimated day");
+    expect(en.delivery.weekly.amount(3, "tickets")).toBe("3 tickets");
+    expect(en.delivery.weekly.amount(1, "tickets")).toBe("1 ticket");
   });
 });
 

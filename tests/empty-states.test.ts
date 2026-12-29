@@ -48,7 +48,7 @@ afterAll(() => {
 });
 
 const today = async () => renderToStaticMarkup(await TodayPage({}));
-const standup = () => renderToStaticMarkup(StandupPage());
+const standup = async () => renderToStaticMarkup(await StandupPage());
 const flow = async () => renderToStaticMarkup(await FlowPage({ searchParams: Promise.resolve({}) }));
 const presence = async () => renderToStaticMarkup(await PresencePage({ searchParams: Promise.resolve({}) }));
 const person = async (id: number) => {
@@ -153,8 +153,8 @@ describe("empty states on Today, Standup, Delivery times and person pages", () =
       expect(html).not.toContain("to see your sprint");
     });
 
-    it("Standup: title and link, no sentence", () => {
-      const html = standup();
+    it("Standup: title and link, no sentence", async () => {
+      const html = await standup();
       expect(html).toContain("No Jira data synced yet");
       expect(html).toContain("Connect Jira in Settings</a>");
       expect(html).not.toContain("to fill this in");
@@ -204,8 +204,8 @@ describe("empty states on Today, Standup, Delivery times and person pages", () =
       });
     });
 
-    it("Standup: title and link, no sentence", () => {
-      const html = standup();
+    it("Standup: title and link, no sentence", async () => {
+      const html = await standup();
       expect(html).toContain("No one on the team yet");
       expect(html).toContain('href="/team/manage"');
       expect(html).toContain("Add your people</a>");
@@ -234,8 +234,8 @@ describe("empty states on Today, Standup, Delivery times and person pages", () =
       });
     });
 
-    it("Standup: a member with no work reads No tracked work, with no question", () => {
-      const html = standup();
+    it("Standup: a member with no work reads No tracked work, with no question", async () => {
+      const html = await standup();
       expect(html).toContain("No tracked work");
       expect(html).not.toContain("Worth asking");
     });
