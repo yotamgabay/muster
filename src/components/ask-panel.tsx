@@ -253,6 +253,8 @@ export function AskPanel({
   const [turns, setTurns] = useState<Turn[]>([]);
   // Counts each Enter, open, close and chip change. A LiteLLM reply applies only if the count has not moved.
   const round = useRef(0);
+  // The latest runText (set after it is defined). The open event is registered once, so it calls through this ref.
+  const runAsked = useRef<(raw: string, past: Turn[]) => void>(() => undefined);
   const asking = useRef<AbortController | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const items = paletteItems(members, meetings, recordingId, tickets, demo, status);
@@ -272,11 +274,14 @@ export function AskPanel({
       const detail = (e as CustomEvent<unknown>).detail;
       round.current++;
       asking.current?.abort();
+      const typed = typeof detail === "string" ? detail.slice(0, 500) : "";
       setTurns([]);
-      setText(typeof detail === "string" ? detail.slice(0, 500) : "");
+      setText(typed);
       setSaid(null);
       setPick(NO_PICK);
       setOpen(true);
+      // A typed question is asked at once, as Enter would ask it, with no earlier chat.
+      if (typed.trim() !== "") runAsked.current(typed, []);
     };
     window.addEventListener(ASK_EVENT, show);
     return () => window.removeEventListener(ASK_EVENT, show);
@@ -369,13 +374,13 @@ export function AskPanel({
   };
 
   /** Asks the lead's model. Only a reply from the same round is shown. */
-  const ask = (question: string, mine: number) => {
+  const ask = (question: string, mine: number, past: Turn[]) => {
     const controller = new AbortController();
     asking.current = controller;
     const note = () => {
       if (mine === round.current) setSaid({ kind: "note", text: "Troop did not answer." });
     };
-    const history = turns.slice(-6).map((t) => ({ q: t.q, a: t.a.slice(0, 2000) }));
+    const history = past.slice(-6).map((t) => ({ q: t.q, a: t.a.slice(0, 2000) }));
     fetch("/api/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -411,8 +416,11 @@ export function AskPanel({
     router.push(it.href);
   };
 
-  /** Runs one sentence: a page, a ticket, a choice or a recording at once; anything else is a question for the model. */
-  const runText = (raw: string) => {
+  /**
+   * Runs one sentence: a page, a ticket, a choice or a recording at once; anything else is a question for the model.
+   * `past` is the chat the question follows: the open chat, or none for a question that opens the panel.
+   */
+  const runText = (raw: string, past: Turn[] = turns) => {
     drop();
     const mine = round.current;
     const u = understand(raw, { members: activeMembers, items });
@@ -424,9 +432,12 @@ export function AskPanel({
     else if (sentence === "") return;
     else {
       setSaid({ kind: "thinking" });
-      ask(sentence, mine);
+      ask(sentence, mine, past);
     }
   };
+  useEffect(() => {
+    runAsked.current = runText;
+  });
   const run = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     e.preventDefault();

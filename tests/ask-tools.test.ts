@@ -2,8 +2,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ToolResult } from "@/lib/ask-tools";
 import type { MeetingRow } from "@/lib/meetings/store";
-import type { MeetingPoint, Member, Snapshot, Voice } from "@/lib/types";
+import type {
+  Issue,
+  MeetingPoint,
+  Member,
+  PullActivity,
+  PullRequest,
+  Snapshot,
+  Transition,
+  Voice,
+} from "@/lib/types";
 
 const dir = mkdtempSync(join(tmpdir(), "muster-ask-tools-"));
 let tools: typeof import("@/lib/ask-tools");
@@ -28,7 +38,57 @@ const member = (id: number, name: string, active = true) =>
     githubLogin: null,
     active,
   }) as Member;
-const members = [member(1, "Ana Levi"), member(2, "Dana Cohen"), member(3, "Old One", false)];
+const members = [
+  { ...member(1, "Ana Levi"), jiraAccountId: "jira-ana", githubLogin: "ana-l" },
+  { ...member(2, "Dana Cohen"), jiraAccountId: "jira-dana", githubLogin: "Dana-C" },
+  member(3, "Old One", false),
+];
+const rowsOf = (r: ToolResult) => {
+  if (!("rows" in r)) throw new Error(r.error);
+  return r.rows;
+};
+const oneDecimal = (v: unknown) => v === null || (typeof v === "number" && Number(v.toFixed(1)) === v);
+
+const issue = (key: string, status: string, assigneeId: string, createdAt: string, resolvedAt: string | null = null) =>
+  ({
+    key,
+    summary: `Work on ${key}`,
+    type: "Task",
+    status,
+    statusCategory: status === "Done" ? "done" : status === "To Do" ? "todo" : "doing",
+    assigneeId,
+    points: null,
+    createdAt,
+    resolvedAt,
+    sprintId: null,
+    url: `https://jira.example/browse/${key}`,
+  }) as Issue;
+const move = (issueKey: string, at: string, from: string, to: string): Transition => ({ issueKey, at, from, to });
+const pullOf = (n: number, author: string, createdAt: string, mergedAt: string | null) =>
+  ({
+    id: `x/repo#${n}`,
+    repo: "x/repo",
+    number: n,
+    title: `Change ${n}`,
+    author,
+    createdAt,
+    firstReviewAt: null,
+    mergedAt,
+    closedAt: null,
+    additions: 10,
+    deletions: 2,
+    draft: false,
+    issueKey: null,
+    url: `https://github.com/x/repo/pull/${n}`,
+  }) as PullRequest;
+const reviewed = (pullId: string, author: string, at: string): PullActivity => ({
+  pullId,
+  readyAt: null,
+  requests: [],
+  reviews: [{ author, state: "approved", at }],
+  comments: [],
+  commits: [],
+});
 
 const meeting = (id: number, title: string, day: string, people: number[], summary = "") =>
   ({ id, title, day, kind: "standup", summary, people }) as unknown as MeetingRow;
@@ -48,15 +108,46 @@ function fixture() {
   return {
     snapshot: {
       members,
-      presence: [],
+      presence: [{ memberId: 1, day: "2026-03-04", status: "office" }],
       holidays: [],
-      issues: [],
-      transitions: [],
-      pulls: [],
+      issues: [
+        issue("ORB-1", "In Progress", "jira-dana", "2026-03-02T12:00:00Z"),
+        issue("ORB-2", "Done", "jira-ana", "2026-03-02T12:00:00Z", "2026-03-04T12:00:00Z"),
+        issue("ORB-3", "Done", "jira-dana", "2026-03-02T12:00:00Z", "2026-03-09T12:00:00Z"),
+        issue("ORB-4", "To Do", "jira-ana", "2026-03-05T12:00:00Z"),
+        issue("ORB-5", "To Do", "jira-dana", "2026-03-02T12:00:00Z"),
+        issue("ORB-6", "In Review", "jira-ana", "2026-03-01T12:00:00Z"),
+      ],
+      // ORB-3 starts in the span and finishes after it; ORB-5 went back to To Do; ORB-6 went straight to review.
+      transitions: [
+        move("ORB-1", "2026-03-02T12:00:00Z", "To Do", "In Progress"),
+        move("ORB-2", "2026-03-02T12:00:00Z", "To Do", "In Progress"),
+        move("ORB-2", "2026-03-04T12:00:00Z", "In Progress", "Done"),
+        move("ORB-3", "2026-03-03T12:00:00Z", "To Do", "In Progress"),
+        move("ORB-3", "2026-03-09T12:00:00Z", "In Progress", "Done"),
+        move("ORB-5", "2026-03-03T12:00:00Z", "To Do", "In Progress"),
+        move("ORB-5", "2026-03-04T12:00:00Z", "In Progress", "To Do"),
+        move("ORB-6", "2026-03-04T12:00:00Z", "To Do", "In Review"),
+      ],
+      // Pull 1 is by a login that differs in case; pull 2 was opened in February and merged in the span.
+      pulls: [
+        pullOf(1, "dana-c", "2026-03-03T12:00:00Z", "2026-03-05T12:00:00Z"),
+        pullOf(2, "ANA-L", "2026-02-25T12:00:00Z", "2026-03-04T12:00:00Z"),
+        pullOf(3, "ana-l", "2026-03-03T12:00:00Z", null),
+      ],
       sprints: [],
-      settings: {},
+      settings: {
+        devStatuses: ["In Progress"],
+        reviewStatuses: ["In Review"],
+        doneStatuses: ["Done"],
+        blockedStatuses: ["Blocked"],
+        workWeek: [1, 2, 3, 4, 5],
+      },
     } as unknown as Snapshot,
-    activity: [],
+    activity: [
+      reviewed("x/repo#1", "ana-l", "2026-03-04T12:00:00Z"),
+      reviewed("x/repo#2", "dana-c", "2026-03-03T12:00:00Z"),
+    ],
     meetings: [
       meeting(1, "Release sync", "2026-03-02", [2], "We ship on Thursday."),
       meeting(2, "Retro", "2026-03-09", [1]),
@@ -158,7 +249,7 @@ describe("runTool reads the stored rows", () => {
       rows: [
         { ref: "meeting:1", href: "/meetings/1", title: "Release sync", summary: "We ship on Thursday." },
         { ref: "point:1", href: "/meetings/1#l4", text: "Write the runbook", owner: "Ana Levi" },
-        { ref: "point:2", href: "/meetings/1", text: "Cut the branch" },
+        { ref: "point:2", href: "/meetings/1", text: "Cut the branch", owner: "Dana Cohen" },
         { ref: "point:4", text: "Ship on Thursday" },
         { ref: "point:3", text: "Tag it", done: true },
       ],
@@ -211,5 +302,94 @@ describe("runTool reads the stored rows", () => {
       ["Dana Cohen", "2026-03-02", "unmarked"],
       ["Dana Cohen", "2026-03-03", "unmarked"],
     ]);
+  });
+
+  it("takes the ref of a meetings row as the meeting id, and each meetings row carries its id", () => {
+    const first = rowsOf(tools.runTool("meeting", { id: "meeting:1" }, data, now));
+    expect(first).toHaveLength(5);
+    expect(first[0]).toMatchObject({ ref: "meeting:1", title: "Release sync" });
+    expect(tools.runTool("meeting", { id: "2" }, data, now)).toMatchObject({ rows: [{ ref: "meeting:2" }] });
+    expect(tools.runTool("meetings", {}, data, now)).toMatchObject({
+      rows: [
+        { ref: "meeting:1", id: 1 },
+        { ref: "meeting:2", id: 2 },
+      ],
+    });
+    expect(tools.runTool("meeting", { id: "meeting:99" }, data, now)).toEqual({
+      error: "There is no meeting with id 99.",
+    });
+  });
+
+  it("gives presence with one status only, when asked for it", () => {
+    const span = { from: "2026-03-02", to: "2026-03-05" };
+    expect(tools.runTool("presence", { ...span, status: "office" }, data, now)).toMatchObject({
+      total: 1,
+      rows: [{ person: "Ana Levi", day: "2026-03-04", status: "office" }],
+    });
+    expect(tools.runTool("presence", { ...span, status: "unmarked" }, data, now)).toMatchObject({ total: 7 });
+    expect(tools.runTool("presence", { ...span, status: "holiday" }, data, now)).toEqual({
+      error: "status must be one of office, remote, vacation, sick, other, unmarked.",
+    });
+  });
+});
+
+describe("runTool reads tickets, pulls and reviews", () => {
+  const data = fixture();
+  const keys = (args: Record<string, unknown>) =>
+    rowsOf(tools.runTool("tickets", args, data, now)).map((x) => String(x.key)).sort();
+
+  it("finds a ticket never started as todo, with no dates, and leaves it out when a span is asked", () => {
+    expect(keys({ state: "todo" })).toEqual(["ORB-4"]);
+    expect(rowsOf(tools.runTool("tickets", { key: "ORB-4" }, data, now))[0]).toMatchObject({
+      key: "ORB-4",
+      status: "To Do",
+      person: "Ana Levi",
+      started: null,
+      done: null,
+    });
+    expect(keys({ state: "todo", from: "2026-03-01", to: "2026-03-31" })).toEqual([]);
+  });
+
+  it("counts in progress as under way now, so a ticket moved back to To Do is out and one sent to review is in", () => {
+    expect(keys({ state: "inProgress" })).toEqual(["ORB-1", "ORB-6"]);
+  });
+
+  it("places finished work by the day it finished, and other work by the day it started or finished", () => {
+    expect(keys({ state: "finished" })).toEqual(["ORB-2", "ORB-3"]);
+    expect(keys({ state: "finished", from: "2026-03-02", to: "2026-03-06" })).toEqual(["ORB-2"]);
+    expect(keys({ from: "2026-03-02", to: "2026-03-06" })).toEqual(["ORB-1", "ORB-2", "ORB-3", "ORB-5"]);
+  });
+
+  it("gives the working days to one decimal, and keeps null", () => {
+    for (const r of rowsOf(tools.runTool("tickets", {}, data, now))) {
+      for (const field of ["devDays", "cycleDays", "ageDays"]) expect(oneDecimal(r[field])).toBe(true);
+    }
+    expect(rowsOf(tools.runTool("tickets", { key: "ORB-1" }, data, now))[0]?.ageDays).toEqual(expect.any(Number));
+  });
+
+  it("finds the pull requests of a person whatever the case of the login", () => {
+    expect(rowsOf(tools.runTool("pulls", { person: "Dana Cohen" }, data, now)).map((x) => x.id)).toEqual([
+      "x/repo#1",
+    ]);
+    expect(rowsOf(tools.runTool("pulls", { person: "Ana Levi" }, data, now))).toMatchObject([
+      { id: "x/repo#2", person: "Ana Levi", author: "ANA-L" },
+      { id: "x/repo#3", person: "Ana Levi" },
+    ]);
+  });
+
+  it("places a finished pull request by the day it merged, so one opened earlier counts in the span", () => {
+    const ids = (args: Record<string, unknown>) =>
+      rowsOf(tools.runTool("pulls", args, data, now)).map((x) => String(x.id)).sort();
+    expect(ids({ state: "finished", from: "2026-03-02", to: "2026-03-06" })).toEqual(["x/repo#1", "x/repo#2"]);
+    expect(ids({ state: "inProgress", from: "2026-03-02", to: "2026-03-06" })).toEqual(["x/repo#3"]);
+  });
+
+  it("gives the review figures per person, with response times to one decimal", () => {
+    const figures = rowsOf(tools.runTool("review_figures", { from: "2026-03-01", to: "2026-03-10" }, data, now));
+    expect(figures.map((x) => x.person)).toEqual(["Ana Levi", "Dana Cohen"]);
+    for (const x of figures) {
+      expect(oneDecimal(x.responseMedianHours)).toBe(true);
+      expect(oneDecimal(x.responseP85Hours)).toBe(true);
+    }
   });
 });

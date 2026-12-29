@@ -17,9 +17,18 @@ import {
 } from "./meetings/store";
 import type { TeamWord } from "./meetings/words";
 import { memberName } from "./member-name";
-import { issueFlows, statusOn } from "./metrics";
+import { isAuthor, isDoneIssue, isUnderWay, issueFlows, statusOn } from "./metrics";
 import { reviewFigures } from "./reviews";
-import type { MeetingPoint, Member, PullActivity, Snapshot, Voice } from "./types";
+import {
+  type Issue,
+  type IssueFlow,
+  type MeetingPoint,
+  type Member,
+  PRESENCE,
+  type PullActivity,
+  type Snapshot,
+  type Voice,
+} from "./types";
 
 export type Cell = string | number | boolean | null;
 /** One result row. `label` is the short name a source chip shows. */
@@ -60,21 +69,22 @@ export type ToolName = (typeof TOOLS)[number];
 /** The tools and their arguments, as the model reads them. */
 export const TOOL_HELP: Record<ToolName, string> = {
   people: "people: the active team members. No arguments.",
-  presence: "presence: from, to (YYYY-MM-DD, at most 92 days), person (optional). One row per person per day.",
+  presence:
+    "presence: from, to (YYYY-MM-DD, at most 92 days), person (optional), status (optional: office, remote, vacation, sick, other, unmarked). One row per person per day. Ask with a status to see only those days.",
   tickets:
-    "tickets: person, state (finished, inProgress, blocked), text, key, from, to (days the work started or finished).",
-  pulls: "pulls: person, state (finished, inProgress), text, from, to (days opened).",
+    "tickets: person, state (finished, inProgress, blocked, todo: never started), text, key, from, to (days the work started or finished; with finished, only the day it finished). Tickets with no dates are left out when from or to is given.",
+  pulls: "pulls: person, state (finished, inProgress), text, from, to (days opened; with finished, the day merged or closed).",
   review_figures: "review_figures: from, to (required), person. Reviews and response times per person, in name order.",
-  meetings: "meetings: from, to, person, text (title).",
-  meeting: "meeting: id (from a meetings row). The summary and its points, to-dos and decisions.",
-  transcripts: "transcripts: text (words said in meetings). Up to 50 lines.",
+  meetings: "meetings: from, to, person, text (title). Each row has an id: pass it to meeting.",
+  meeting: "meeting: id (the id, or the ref, of a meetings row, e.g. 3 or meeting:3). The summary and its points, to-dos and decisions.",
+  transcripts: "transcripts: text (words said in meetings). Up to 50 lines; a total of 50 means 50 or more.",
   tasks: "tasks: person, done (true or false). To-dos from meetings.",
   team_words: "team_words: the team's spelling corrections for transcripts. No arguments.",
-  knowledge: "knowledge: text (the team's kept notes). No arguments.",
+  knowledge: "knowledge: text (optional). The team's kept notes.",
 };
 const KEYS: Record<ToolName, readonly string[]> = {
   people: [],
-  presence: ["from", "to", "person"],
+  presence: ["from", "to", "person", "status"],
   tickets: ["person", "state", "text", "key", "from", "to"],
   pulls: ["person", "state", "text", "from", "to"],
   review_figures: ["from", "to", "person"],
@@ -125,6 +135,15 @@ const row = (ref: string, href: string, label: string, fields: Record<string, Ce
   label,
   ...fields,
 });
+/** A figure to one decimal, the way a person reads it. Null stays null. */
+const tenth = (n: number | null): number | null => (n === null ? null : Math.round(n * 10) / 10);
+/** A meeting id as the model gives it: 3, "3", or the ref of a meetings row, "meeting:3". NaN for anything else. */
+function idOf(v: unknown): number {
+  if (typeof v === "number") return v;
+  if (typeof v !== "string") return Number.NaN;
+  const m = /^(?:meeting:)?(\d+)$/.exec(v.trim());
+  return m?.[1] === undefined ? Number.NaN : Number(m[1]);
+}
 const byPerson = (x: Row, y: Row) =>
   String(x.person ?? "").localeCompare(String(y.person ?? "")) ||
   String(x.day ?? "").localeCompare(String(y.day ?? ""));
@@ -178,6 +197,12 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
     const { snapshot } = data;
     const names = new Map(snapshot.members.map((m) => [m.id, memberName(m, snapshot.members)]));
     const nameOf = (id: number | null) => (id === null ? "" : (names.get(id) ?? ""));
+    const voices = new Map(data.voices.map((v) => [v.id, v]));
+    // The owner of a to-do: its own member, else the member of its confirmed voice. Suggested voices own nothing.
+    const ownerOf = (p: MeetingPoint): number | null => {
+      const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
+      return p.memberId ?? (voice && !voice.suggested ? voice.memberId : null);
+    };
     /** The person named by `person`, matched on the name the app shows. Null when none was asked for. */
     const personOf = (): Member | null => {
       const wanted = text(a, "person");
@@ -202,18 +227,20 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
         const { from, to } = period(a, true);
         if (dayRange(from, to).length > MAX_DAYS) throw new Error(`Ask for at most ${MAX_DAYS} days at a time.`);
         const who = personOf();
+        const wanted = oneOf(a, "status", [...PRESENCE, "unmarked"] as const);
         const people = who ? [who] : snapshot.members.filter((m) => m.active);
         const days = dayRange(from, to);
+        // The status is applied here, before the rows are cut for the model.
         return result(
           people
-            .flatMap((m) =>
-              days.map((d) =>
-                row(`presence:${m.id}:${d}`, `/presence?month=${d.slice(0, 7)}`, `${nameOf(m.id)} ${d}`, {
-                  person: nameOf(m.id),
-                  day: d,
-                  status: statusOn(snapshot, m.id, d) ?? "unmarked",
-                }),
-              ),
+            .flatMap((m) => days.map((d) => ({ m, d, status: statusOn(snapshot, m.id, d) ?? "unmarked" })))
+            .filter((x) => wanted === "" || x.status === wanted)
+            .map(({ m, d, status }) =>
+              row(`presence:${m.id}:${d}`, `/presence?month=${d.slice(0, 7)}`, `${nameOf(m.id)} ${d}`, {
+                person: nameOf(m.id),
+                day: d,
+                status,
+              }),
             )
             .sort(byPerson),
         );
@@ -221,20 +248,43 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
 
       case "tickets": {
         const who = personOf();
-        const state = oneOf(a, "state", ["finished", "inProgress", "blocked"] as const);
+        const state = oneOf(a, "state", ["finished", "inProgress", "blocked", "todo"] as const);
         const words = text(a, "text").toLowerCase();
         const key = text(a, "key").toLowerCase();
         const { from, to } = period(a, false);
+        const flows = issueFlows(snapshot, now);
+        const started = new Set(flows.map((f) => f.issue.key));
+        // Tickets never started and not done: they have no flow, so they are added here with no dates.
+        const memberOf = (issue: Issue) =>
+          snapshot.members.find((m) => m.jiraAccountId !== null && m.jiraAccountId === issue.assigneeId)?.id ?? null;
+        const untouched: IssueFlow[] = snapshot.issues
+          .filter((i) => !started.has(i.key) && !isDoneIssue(snapshot, i))
+          .map((issue) => ({
+            issue,
+            memberId: memberOf(issue),
+            pull: null,
+            devStartedAt: null,
+            doneAt: null,
+            blockedSince: null,
+            devDays: null,
+            reviewDays: null,
+            cycleDays: null,
+            ageDays: null,
+          }));
+        const todo = new Set(untouched.map((f) => f.issue.key));
         return result(
-          issueFlows(snapshot, now)
+          [...flows, ...untouched]
             .filter((f) => {
               if (who && f.memberId !== who.id) return false;
               if (state === "finished" && f.doneAt === null) return false;
-              if (state === "inProgress" && (f.doneAt !== null || f.devStartedAt === null)) return false;
+              if (state === "inProgress" && !isUnderWay(f)) return false;
               if (state === "blocked" && f.blockedSince === null) return false;
+              if (state === "todo" && !todo.has(f.issue.key)) return false;
               if (key && f.issue.key.toLowerCase() !== key) return false;
               if (words && !f.issue.summary.toLowerCase().includes(words)) return false;
-              return [dayOf(f.devStartedAt), dayOf(f.doneAt)].some((d) => within(d, from, to));
+              // Finished work is placed by the day it finished; other work by the day it started or finished.
+              const days = state === "finished" ? [dayOf(f.doneAt)] : [dayOf(f.devStartedAt), dayOf(f.doneAt)];
+              return days.some((d) => within(d, from, to));
             })
             .map((f) =>
               row(`ticket:${f.issue.key}`, f.issue.url, `${f.issue.key} ${f.issue.summary}`, {
@@ -245,9 +295,9 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
                 started: dayOf(f.devStartedAt),
                 done: dayOf(f.doneAt),
                 blockedSince: dayOf(f.blockedSince),
-                devDays: f.devDays,
-                cycleDays: f.cycleDays,
-                ageDays: f.ageDays,
+                devDays: tenth(f.devDays),
+                cycleDays: tenth(f.cycleDays),
+                ageDays: tenth(f.ageDays),
               }),
             ),
         );
@@ -261,19 +311,20 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
         return result(
           snapshot.pulls
             .filter((p) => {
-              if (who && (!who.githubLogin || p.author !== who.githubLogin)) return false;
+              if (who && !isAuthor(who, p)) return false;
               const finished = p.mergedAt !== null || p.closedAt !== null;
               if (state === "finished" && !finished) return false;
               if (state === "inProgress" && finished) return false;
               if (words && !`${p.title} ${p.repo}`.toLowerCase().includes(words)) return false;
-              return within(dayOf(p.createdAt), from, to);
+              // Finished pulls are placed by the day they were merged or closed; others by the day they were opened.
+              return within(state === "finished" ? dayOf(p.mergedAt ?? p.closedAt) : dayOf(p.createdAt), from, to);
             })
             .map((p) =>
               row(`pull:${p.id}`, p.url, `${p.id} ${p.title}`, {
                 id: p.id,
                 title: p.title,
                 author: p.author,
-                person: nameOf(snapshot.members.find((m) => m.githubLogin === p.author)?.id ?? null),
+                person: nameOf(snapshot.members.find((m) => isAuthor(m, p))?.id ?? null),
                 state: p.mergedAt ? "merged" : p.closedAt ? "closed" : p.draft ? "draft" : "open",
                 opened: dayOf(p.createdAt),
                 finished: dayOf(p.mergedAt ?? p.closedAt),
@@ -296,8 +347,8 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
                 reviewsGiven: f.reviewsGiven,
                 commentsGiven: f.commentsGiven,
                 commentsReceived: f.commentsReceived,
-                responseMedianHours: f.response.median,
-                responseP85Hours: f.response.p85,
+                responseMedianHours: tenth(f.response.median),
+                responseP85Hours: tenth(f.response.p85),
                 answered: f.response.n,
               }),
             )
@@ -319,6 +370,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
             )
             .map((m) =>
               row(`meeting:${m.id}`, `/meetings/${m.id}`, m.title, {
+                id: m.id,
                 title: m.title,
                 day: m.day,
                 kind: m.kind,
@@ -329,8 +381,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
       }
 
       case "meeting": {
-        const v = a.id;
-        const id = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : Number.NaN;
+        const id = idOf(a.id);
         if (!Number.isInteger(id)) throw new Error("id must be a meeting id from a meetings result.");
         const meeting = data.meetings.find((m) => m.id === id);
         if (!meeting) throw new Error(`There is no meeting with id ${id}.`);
@@ -342,7 +393,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
             row(`point:${p.id}`, p.line ? `/meetings/${id}#l${p.line}` : `/meetings/${id}`, `${p.kind}: ${p.text}`, {
               kind: p.kind,
               text: p.text,
-              owner: p.owner || nameOf(p.memberId),
+              owner: p.owner || nameOf(ownerOf(p)),
               done: p.done,
             }),
           );
@@ -373,13 +424,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
       case "tasks": {
         const who = personOf();
         const done = flag(a, "done");
-        const voices = new Map(data.voices.map((v) => [v.id, v]));
         const meetings = new Map(data.meetings.map((m) => [m.id, m]));
-        // The owner of a to-do: its own member, else the member of its confirmed voice. Suggested voices own nothing.
-        const ownerOf = (p: MeetingPoint): number | null => {
-          const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
-          return p.memberId ?? (voice && !voice.suggested ? voice.memberId : null);
-        };
         return result(
           data.points
             .filter((p) => p.kind === "todo")

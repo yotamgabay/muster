@@ -16,8 +16,11 @@ let hang = false;
 let db: typeof import("@/lib/db");
 let chat: typeof import("@/lib/ask-chat");
 let knowledge: typeof import("@/lib/knowledge/store");
+let store: typeof import("@/lib/meetings/store");
+let tools: typeof import("@/lib/ask-tools");
 let anaId = 0;
 let danaId = 0;
+let meetingId = 0;
 
 beforeAll(async () => {
   server = createServer(async (req, res) => {
@@ -35,6 +38,8 @@ beforeAll(async () => {
   db = await import("@/lib/db");
   chat = await import("@/lib/ask-chat");
   knowledge = await import("@/lib/knowledge/store");
+  store = await import("@/lib/meetings/store");
+  tools = await import("@/lib/ask-tools");
   db.setMode("live");
   db.setSecret("llmKey", "secret-key");
   anaId = db.saveMember({
@@ -55,6 +60,11 @@ beforeAll(async () => {
     githubLogin: null,
     active: true,
   });
+  meetingId = store.addMeeting(
+    { title: "Retro", day: "2026-03-02", kind: "retro" },
+    { voices: [], lines: [], seconds: 0 },
+  );
+  store.addPoint(meetingId, "todo", "Write the runbook");
 });
 afterAll(() => {
   server.closeAllConnections();
@@ -239,11 +249,21 @@ describe("follow-ups and what is sent", () => {
     expect(first.question).toBe("ומה עם דנה");
   });
 
-  it("holds no secret and no data change: the database is the same after the tools ran", async () => {
-    const before = JSON.stringify(db.loadSnapshot());
+  it("runs every tool, and changes no data: snapshot, meetings, points and notes are the same after", async () => {
+    const data = tools.loadData();
+    const before = JSON.stringify(tools.loadData());
+    const args: Record<string, Record<string, unknown>> = {
+      presence: { from: "2026-03-02", to: "2026-03-05" },
+      review_figures: { from: "2026-03-01", to: "2026-03-10" },
+      meeting: { id: meetingId },
+      transcripts: { text: "runbook" },
+    };
+    for (const name of tools.TOOLS) {
+      expect(tools.runTool(name, args[name] ?? {}, data, new Date()), name).not.toHaveProperty("error");
+    }
     says(tool("people"), tool("knowledge"), answer("Done."));
     await chat.chat("who", []);
-    expect(JSON.stringify(db.loadSnapshot())).toBe(before);
+    expect(JSON.stringify(tools.loadData())).toBe(before);
     expect(JSON.stringify(calls().map((c) => c.body))).not.toContain("secret-key");
   });
 
@@ -269,8 +289,91 @@ describe("follow-ups and what is sent", () => {
     const [result] = userOf(1).results;
     expect(result?.total).toBe(45);
     expect(result?.rows).toHaveLength(40);
+    // The model is told that the total can be larger than the rows it sees.
+    const system = (calls()[0]?.body?.messages as { content: string }[] | undefined)?.[0]?.content ?? "";
+    expect(system).toContain("total is the true count");
   });
 });
+
+describe("views are drawn from the stored rows", () => {
+  const span = { from: "2026-03-02", to: "2026-03-05" };
+  const link = "/presence?month=2026-03";
+  beforeEach(() => {
+    db.setPresence(
+      [
+        { memberId: anaId, day: "2026-03-02" },
+        { memberId: anaId, day: "2026-03-05" },
+      ],
+      "office",
+    );
+  });
+
+  it("draws a count per day with the empty days at 0, and a line on names as bars", async () => {
+    says(
+      tool("presence", { ...span, status: "office" }),
+      answer("Ana was in the office on two days.", {
+        show: [
+          { type: "line", from: "r1", x: "day", y: "count" },
+          { type: "bar", from: "r1", x: "person", y: "count" },
+          { type: "line", from: "r1", x: "person", y: "count" },
+        ],
+      }),
+    );
+    const r = await chat.chat("when was Ana in the office?", []);
+    if (r.kind !== "answer") throw new Error("not an answer");
+    const bars = [{ type: "bar", measure: "count", points: [{ label: "Ana Levi", value: 2, href: link }] }];
+    expect(r.views).toEqual([
+      {
+        type: "line",
+        measure: "count",
+        points: [
+          { label: "2026-03-02", value: 1, href: link },
+          { label: "2026-03-03", value: 0, href: null },
+          { label: "2026-03-04", value: 0, href: null },
+          { label: "2026-03-05", value: 1, href: link },
+        ],
+      },
+      ...bars,
+      ...bars,
+    ]);
+  });
+
+  it("draws a timeline, a list and a card from the rows", async () => {
+    says(
+      tool("people"),
+      tool("presence", { ...span, status: "office" }),
+      answer("Ana was in the office on two days.", {
+        show: [
+          { type: "card", ref: `person:${anaId}` },
+          { type: "timeline", from: "r2", date: "day" },
+          { type: "list", from: "r2" },
+        ],
+      }),
+    );
+    const r = await chat.chat("when was Ana in the office?", []);
+    if (r.kind !== "answer") throw new Error("not an answer");
+    const days = [
+      { label: "Ana Levi 2026-03-02", href: link },
+      { label: "Ana Levi 2026-03-05", href: link },
+    ];
+    expect(r.views).toEqual([
+      {
+        type: "card",
+        row: expect.objectContaining({ ref: `person:${anaId}`, label: "Ana Levi", href: `/people/${anaId}` }),
+      },
+      {
+        type: "timeline",
+        rows: [
+          { date: "2026-03-02", ...days[0] },
+          { date: "2026-03-05", ...days[1] },
+        ],
+      },
+      { type: "list", rows: days },
+    ]);
+  });
+});
+
+describe("no model", () => {
 
 describe("no model", () => {
   it("says so without a LiteLLM address, and sends nothing", async () => {
