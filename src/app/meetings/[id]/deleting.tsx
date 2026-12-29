@@ -33,10 +33,7 @@ function Ask({
     });
   if (!asking)
     return (
-      <Button
-        autoFocus={asking === false}
-        onClick={() => setAsking(true)}
-      >
+      <Button autoFocus={asking === false} onClick={() => setAsking(true)}>
         {label}
       </Button>
     );
@@ -46,11 +43,7 @@ function Ask({
       <Button disabled={busy} onClick={remove}>
         Delete
       </Button>
-      <Button
-        disabled={busy}
-        autoFocus
-        onClick={() => setAsking(false)}
-      >
+      <Button disabled={busy} autoFocus onClick={() => setAsking(false)}>
         Keep
       </Button>
     </div>
