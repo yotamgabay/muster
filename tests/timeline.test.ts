@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement, type ReactElement } from "react";
@@ -346,4 +346,9 @@ describe("guessing who a voice is", () => {
     store.deleteMeeting(second);
     for (const id of ids) db.deleteMember(id);
   });
+});
+
+it("the lane name keeps its alignment class apart from its picked colour", () => {
+  const source = readFileSync(new URL("../src/app/meetings/[id]/timeline.tsx", import.meta.url), "utf8");
+  expect(source).toContain("text-start ${picked");
 });

@@ -332,7 +332,7 @@ export function Timeline({
                   aria-pressed={picked === lane.name}
                   aria-label={`${t.filterBy(name)}${lane.unchecked ? `, ${t.unchecked}` : ""}`}
                   title={name}
-                  className={`me-2 flex h-8 w-[164px] shrink-0 items-center ${lane.unchecked ? "gap-1.5" : "gap-[9px]"} rounded-[8px] px-1.5 text-start${picked === lane.name ? "bg-sel text-brand" : "hover:bg-sel/55"}`}
+                  className={`me-2 flex h-8 w-[164px] shrink-0 items-center ${lane.unchecked ? "gap-1.5" : "gap-[9px]"} rounded-[8px] px-1.5 text-start ${picked === lane.name ? "bg-sel text-brand" : "hover:bg-sel/55"}`}
                 >
                   <span
                     aria-hidden
