@@ -93,6 +93,47 @@ describe("judge", () => {
     expect(judge("החלטנו כי המשכורת של הצוות נמוכה", terms)).toBeNull();
   });
 
+  it.each([
+    "salaries",
+    "salaried",
+    "vacations",
+    "sickness",
+    "sickdays",
+    "sickleave",
+    "performances",
+    "fire",
+    "firing",
+    "firings",
+    "dismissed",
+    "dismissals",
+  ])("drops the form %s", (w) => {
+    expect(judge(`We decided because of ${w}, see jira`, terms)).toBeNull();
+  });
+
+  it.each([
+    "משכורות",
+    "משכורתי",
+    "שכרו",
+    "מחלות",
+    "בריאותו",
+    "חופשות",
+    "חופשת",
+    "ביצועי",
+    "פיטרו",
+    "לפטר",
+    "פוטרה",
+    "פוטרתי",
+    "יפוטר",
+    "פיטורו",
+    "ושפיטרו",
+    "מפוטרים",
+    "יפוטרו",
+    "תפטר",
+    "שכרי",
+  ])("drops the Hebrew form %s", (w) => {
+    expect(judge(`החלטנו כי ${w} בצוות`, terms)).toBeNull();
+  });
+
   it("counts Hebrew כי as a reason only as a word of its own", () => {
     expect(judge("הצוות ישתמש בשיטה הזאת כי זה מהיר", terms)).toEqual({ topic: "צוות" });
     expect(judge("הצוות הכי טוב", terms)).toBeNull();
