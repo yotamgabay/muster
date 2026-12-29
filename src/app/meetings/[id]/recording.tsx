@@ -263,7 +263,7 @@ export function Again({ rec, label, warn, from }: { rec: Recording; label: strin
         <Button type="submit" kind={rec.state === "done" ? "plain" : "primary"} disabled={busy}>
           {label}
         </Button>
-        <label htmlFor="people-again" className="ml-2 text-sm">
+        <label htmlFor="people-again" className="ms-2 text-sm">
           People talking
         </label>
         <div className="w-32">

@@ -42,7 +42,7 @@ export function GoogleForm({ clientId, saved, connected }: { clientId: string; s
   return (
     <div className="grid gap-4">
       <Info label="Setup steps">
-        <ol className="grid list-decimal gap-1 pl-5">
+        <ol className="grid list-decimal gap-1 ps-5">
           <li>
             Create a project at{" "}
             <a href="https://console.cloud.google.com" target="_blank" rel="noreferrer" className="underline">

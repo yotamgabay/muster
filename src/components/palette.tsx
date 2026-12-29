@@ -5,6 +5,7 @@ import { useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
 import { ShlomiNotes, useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
+import { useStrings } from "@/components/strings";
 import { inputClass } from "@/components/ui";
 import { ASK_EVENT } from "@/lib/ask-panel";
 import { filterItems, type Item, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
@@ -25,6 +26,7 @@ export function Palette({
   tickets: Ticket[];
 }) {
   const router = useRouter();
+  const t = useStrings();
   const { id: recordingId, status } = useRecorder("status");
   const demo = useDemo();
   const box = useRef<HTMLButtonElement>(null);
@@ -112,7 +114,7 @@ export function Palette({
             alt=""
             className={`size-[26px] shrink-0 rounded-md bg-white object-cover object-[50%_18%]${party ? " face-party" : ""}`}
           />
-          <span className="min-w-0 flex-1 truncate text-left">Ask Shlomi</span>
+          <span className="min-w-0 flex-1 truncate text-start">{t.askShlomi}</span>
           <kbd className="rounded border border-side-dim/40 px-1.5 text-xs text-side-dim max-sm:hidden">Ctrl K</kbd>
         </button>
         <ShlomiNotes box={box} />
@@ -122,7 +124,7 @@ export function Palette({
           data-ask-band
           className="-mx-4 -mt-4 rounded-t-[10px] bg-side px-4 py-3 text-side-ink sm:-mx-5 sm:-mt-5 sm:px-5"
         >
-          <div className="pr-10">
+          <div className="pe-10">
             <input
               ref={(el) => {
                 // The dialog focuses the first element with autofocus when it opens.
@@ -166,7 +168,7 @@ export function Palette({
                 aria-selected={i === index}
                 onClick={() => choose(it)}
                 onMouseMove={() => setIndex(i)}
-                className={`flex w-full cursor-pointer items-baseline justify-between gap-3 rounded-[10px] px-3 py-2 text-left ${i === index ? "bg-sel text-brand" : "hover:bg-sel/50"}`}
+                className={`flex w-full cursor-pointer items-baseline justify-between gap-3 rounded-[10px] px-3 py-2 text-start ${i === index ? "bg-sel text-brand" : "hover:bg-sel/50"}`}
               >
                 <bdi className="min-w-0 truncate font-medium">{it.label}</bdi>
                 {it.hint && <bdi className="shrink-0 text-xs text-dim">{it.hint}</bdi>}

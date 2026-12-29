@@ -389,13 +389,13 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
         aria-label={headsUp ? "Shlomi, 1 heads-up" : "Shlomi"}
         aria-expanded={talk !== null}
         onClick={onFace}
-        className="absolute left-2 top-[9px] size-[26px] rounded-md"
+        className="absolute start-2 top-[9px] size-[26px] rounded-md"
       >
         {headsUp && (
           <span
             aria-hidden
             data-mark
-            className="absolute -right-1 -top-1 size-2.5 rounded-full bg-spark ring-2 ring-side-raised"
+            className="absolute -end-1 -top-1 size-2.5 rounded-full bg-spark ring-2 ring-side-raised"
           />
         )}
       </button>
@@ -449,7 +449,7 @@ export function HeadsUpBubble({
     <div
       role="status"
       data-note=""
-      className="pointer-events-auto absolute left-0 top-full z-40 mt-2 max-h-[60vh] w-64 max-w-[calc(100vw-2rem)] overflow-auto break-words rounded-[10px] border border-line bg-panel p-3 text-left text-sm text-ink"
+      className="pointer-events-auto absolute start-0 top-full z-40 mt-2 max-h-[60vh] w-64 max-w-[calc(100vw-2rem)] overflow-auto break-words rounded-[10px] border border-line bg-panel p-3 text-start text-sm text-ink"
     >
       <p>{item.text}</p>
       {/* Keyed by item, so a clicked link keeps its own address when the tour moves on. The rest stays in place, so

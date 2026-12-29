@@ -47,7 +47,10 @@ export function Tabs({
     window.history.replaceState(null, "", `?${query}`);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const next = nextTab(ids, current, e.key);
+    // In Hebrew the row runs right to left, so the arrow that moves forward is the left one.
+    const flip = document.documentElement.dir === "rtl";
+    const key = flip && e.key === "ArrowLeft" ? "ArrowRight" : flip && e.key === "ArrowRight" ? "ArrowLeft" : e.key;
+    const next = nextTab(ids, current, key);
     if (next === null) return;
     e.preventDefault();
     choose(next);

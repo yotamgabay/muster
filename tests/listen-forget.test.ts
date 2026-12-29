@@ -20,6 +20,11 @@ vi.mock("react", async (original) => ({
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+// The words come from a context that a hand-called component cannot read: English, as the default, is used.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 vi.mock("@/app/meetings/recorder", () => ({
   useRecorder: () => ({ status: "idle" }),
   MICROPHONE_DENIED: "denied",

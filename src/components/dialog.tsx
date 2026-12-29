@@ -1,11 +1,12 @@
 "use client";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { useStrings } from "@/components/strings";
 
 const VARIANT = {
   center: "m-auto w-[min(34rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
   wide: "m-auto w-[min(60rem,calc(100%-2rem))] max-h-[85dvh] rounded-[10px] dialog",
   card: "m-auto w-[min(44rem,calc(100%-2rem))] min-h-[min(28rem,85dvh)] max-h-[85dvh] rounded-[10px] dialog",
-  drawer: "ml-auto mr-0 my-0 h-dvh max-h-dvh max-w-none w-[min(28rem,100%)] drawer",
+  drawer: "ms-auto me-0 my-0 h-dvh max-h-dvh max-w-none w-[min(28rem,100%)] drawer",
 };
 
 /**
@@ -38,6 +39,7 @@ export function Dialog({
   const opener = useRef<HTMLElement | null>(null);
   const pressedInside = useRef(false);
   const titleId = useId();
+  const t = useStrings();
 
   useEffect(() => {
     const d = ref.current;
@@ -82,9 +84,9 @@ export function Dialog({
           </h2>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t.close}
             onClick={() => ref.current?.close()}
-            className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-lg text-side-ink hover:bg-side-raised focus-visible:outline-side-ink"
+            className="absolute end-3 top-3 z-10 grid size-9 place-items-center rounded-lg text-side-ink hover:bg-side-raised focus-visible:outline-side-ink"
           >
             <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-2">
               <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
@@ -101,7 +103,7 @@ export function Dialog({
             </h2>
             <button
               type="button"
-              aria-label="Close"
+              aria-label={t.close}
               onClick={() => ref.current?.close()}
               className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-panel hover:border-ink"
             >

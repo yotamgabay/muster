@@ -168,7 +168,7 @@ describe("ConnectionCard", () => {
     const html = renderToStaticMarkup(createElement(ConnectionCard, { name: "LiteLLM", icon: null, connected: false }));
     expect(html).toMatch(/^<li[^>]*class="[^"]*\bflex\b[^"]*\bflex-wrap\b[^"]*"/);
     expect(html).not.toContain("<section");
-    expect(html).toMatch(/<button[^>]*class="[^"]*\bml-auto\b[^"]*"[^>]*>Set up<\/button>/);
+    expect(html).toMatch(/<button[^>]*class="[^"]*\bms-auto\b[^"]*"[^>]*>Set up<\/button>/);
   });
 });
 
@@ -452,7 +452,7 @@ describe("settings and shell source", () => {
   it("builds the sidebar in the agreed order: wordmark, nav, team, then the bottom block, each once, before the page", () => {
     const layout = read("../src/app/layout.tsx");
     expect(layout).toContain("troop<span");
-    expect(layout).toContain('aria-label="troop, Today"');
+    expect(layout).toContain("aria-label={t.home}");
     expect(layout).not.toContain("Recent meetings");
     expect(layout).not.toContain("slice(0, 3)");
     expect(layout).not.toContain("href={`/meetings/");
@@ -482,7 +482,7 @@ describe("settings and shell source", () => {
 
   it("opens the update note upward from the sidebar, so it is not cut off at the bottom", () => {
     const src = read("../src/components/update.tsx");
-    expect(src).toContain("left-0 bottom-full");
+    expect(src).toContain("start-0 bottom-full");
     expect(src).not.toContain("top-full");
   });
 

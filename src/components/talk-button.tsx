@@ -217,7 +217,7 @@ export function TalkButton({
           onKeyUp={onKeyUp}
           onBlur={finish}
           onContextMenu={(e) => e.preventDefault()}
-          className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 touch-none select-none place-items-center rounded-md text-ink hover:bg-sunk disabled:text-dim"
+          className="absolute end-1.5 top-1/2 grid size-9 -translate-y-1/2 touch-none select-none place-items-center rounded-md text-ink hover:bg-sunk disabled:text-dim"
         >
           <svg
             aria-hidden="true"

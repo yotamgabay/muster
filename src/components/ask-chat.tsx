@@ -67,7 +67,7 @@ function Table({ view, onClose }: { view: View<"table">; onClose: () => void }) 
     : view.rows;
   return (
     <div className="max-h-72 overflow-auto rounded-md border border-line">
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-start text-sm">
         <thead className="bg-sunk">
           <tr>
             {!named && <th className="px-2 py-1 font-medium">Item</th>}
@@ -146,7 +146,7 @@ function Bars({ view, onClose }: { view: View<"bar">; onClose: () => void }) {
               label={`${p.label}: ${p.value}`}
               className="h-3"
             />
-            <span className="text-right tabular-nums">{Math.round(p.value * 10) / 10}</span>
+            <span className="text-end tabular-nums">{Math.round(p.value * 10) / 10}</span>
           </li>
         ))}
       </ul>

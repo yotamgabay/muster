@@ -494,7 +494,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             >
               {me.inProgress.length ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+                  <table className="w-full text-start">
                     <thead className="sr-only">
                       <tr>
                         <th>Ticket</th>
@@ -505,10 +505,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     <tbody className="divide-y divide-line">
                       {me.inProgress.map((f) => (
                         <tr key={f.issue.key} className="align-top">
-                          <td className="whitespace-nowrap py-2 pr-3">
+                          <td className="whitespace-nowrap py-2 pe-3">
                             <IssueLink flow={f} />
                           </td>
-                          <td className="min-w-0 py-2 pr-3">
+                          <td className="min-w-0 py-2 pe-3">
                             {f.issue.summary}
                             {f.blockedSince && (
                               <span className="block font-medium text-accent">
@@ -522,12 +522,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
                                 `, ${amount(sz.of(f.issue) ?? 0, sz.unit)}`}
                             </span>
                           </td>
-                          <td className="whitespace-nowrap py-2 text-right font-medium tabular-nums">
+                          <td className="whitespace-nowrap py-2 text-end font-medium tabular-nums">
                             {!f.blockedSince && (
                               <>
                                 {`${formatDays(f.ageDays)} so far`}
                                 <Bar
-                                  className="ml-auto mt-1 h-1.5 w-20"
+                                  className="ms-auto mt-1 h-1.5 w-20"
                                   max={oldest}
                                   label={formatDays(f.ageDays)}
                                   segments={[

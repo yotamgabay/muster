@@ -97,7 +97,7 @@ const PERIODS = Object.keys(PERIOD_LABEL) as Preset[];
 /** How long Shlomi talks after an answer arrives. */
 const TALK_MS = 2400;
 const MENU_ITEM =
-  "block w-full rounded-[10px] px-3 py-2 text-left text-sm hover:bg-sel/50 aria-pressed:bg-sel aria-pressed:font-semibold disabled:text-dim";
+  "block w-full rounded-[10px] px-3 py-2 text-start text-sm hover:bg-sel/50 aria-pressed:bg-sel aria-pressed:font-semibold disabled:text-dim";
 const SMALL_BUTTON = "grid size-8 shrink-0 place-items-center rounded-md border border-line bg-panel hover:border-ink";
 
 /** The row a press named. It belongs to one question (`scope`), so a new question leaves it behind. */
@@ -213,7 +213,7 @@ function ChipMenu({ value, children }: { value: string; children: (close: () => 
       <summary className="inline-flex h-9 cursor-pointer list-none items-center rounded-full border border-line bg-panel px-3 text-sm hover:border-ink [&::-webkit-details-marker]:hidden">
         {value}
       </summary>
-      <div className="absolute left-0 top-full z-20 mt-1 grid max-h-64 min-w-52 gap-1 overflow-y-auto rounded-[10px] border border-line bg-panel p-1">
+      <div className="absolute start-0 top-full z-20 mt-1 grid max-h-64 min-w-52 gap-1 overflow-y-auto rounded-[10px] border border-line bg-panel p-1">
         {children(close)}
       </div>
     </details>
@@ -483,7 +483,7 @@ export function AskPanel({
         className="-mx-4 -mt-4 rounded-t-[10px] bg-side px-4 py-3 text-side-ink [&_[data-talk-rec]]:text-side-dim [&_[role=status]]:text-side-dim sm:-mx-5 sm:-mt-5 sm:px-5"
       >
         <TalkButton
-          className="pr-10"
+          className="pe-10"
           recording={recordingId !== 0 || shlomiRecording}
           mood={panelMood({
             thinking: said?.kind === "thinking" || load.status === "loading",
@@ -513,7 +513,7 @@ export function AskPanel({
             maxLength={500}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={run}
-            className={`${inputClass} w-full pr-12`}
+            className={`${inputClass} w-full pe-12`}
           />
         </TalkButton>
       </div>
@@ -596,7 +596,7 @@ export function AskPanel({
               <button
                 type="button"
                 onClick={() => go(it)}
-                className="w-full rounded-[10px] px-3 py-2 text-left hover:bg-sel/50"
+                className="w-full rounded-[10px] px-3 py-2 text-start hover:bg-sel/50"
               >
                 <bdi>{it.label}</bdi> {it.hint && <bdi className="text-xs text-dim">{it.hint}</bdi>}
               </button>
@@ -743,7 +743,7 @@ export function AskPanel({
         </ChipMenu>
 
         {chips.sort && (
-          <span className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-panel pl-3 pr-1 text-sm">
+          <span className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-panel ps-3 pe-1 text-sm">
             {`${SORT_LABEL[chips.sort]}${chips.limit ? ` · ${chips.limit}` : ""}`}
             <button
               type="button"
@@ -794,7 +794,7 @@ export function AskPanel({
         </ChipMenu>
 
         {showViews && (
-          <fieldset aria-label="View" className="ml-auto flex gap-1">
+          <fieldset aria-label="View" className="ms-auto flex gap-1">
             {choices.map((v) => (
               <button
                 key={v}
@@ -868,7 +868,7 @@ export function AskPanel({
           ),
         )}
         {turns.length === 0 && hasRows && <CopyButton key={copyText} text={copyText} />}
-        <span className="ml-auto flex flex-wrap gap-4 text-xs text-dim">
+        <span className="ms-auto flex flex-wrap gap-4 text-xs text-dim">
           {tour.length > 0 && (
             <button
               type="button"

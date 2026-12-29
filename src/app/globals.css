@@ -137,6 +137,9 @@ main > :not(dialog, [data-shlomi]) {
   .drawer[open] {
     animation: drawer-in 0.25s ease-out;
   }
+  [dir="rtl"] .drawer[open] {
+    animation: drawer-in-rtl 0.25s ease-out;
+  }
 }
 @keyframes dialog-in {
   from {
@@ -146,6 +149,11 @@ main > :not(dialog, [data-shlomi]) {
 @keyframes drawer-in {
   from {
     transform: translateX(100%);
+  }
+}
+@keyframes drawer-in-rtl {
+  from {
+    transform: translateX(-100%);
   }
 }
 
