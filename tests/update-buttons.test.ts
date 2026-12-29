@@ -561,9 +561,12 @@ it("after a failed check request, Settings announces a failed or late update, an
   }
 
   // The new version never answers: the late note is drawn with no quiet element around it.
-  const late = await openFailedCheck(async () => {
-    throw new Error("Muster is not running");
-  }, { running: true, build: 38, progress: { step: "restart" } });
+  const late = await openFailedCheck(
+    async () => {
+      throw new Error("Muster is not running");
+    },
+    { running: true, build: 38, progress: { step: "restart" } },
+  );
   late.install();
   const lateMounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
   vi.useFakeTimers();
