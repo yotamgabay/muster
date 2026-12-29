@@ -242,6 +242,26 @@ describe("POST /api/update", () => {
     expect((await update()).body).toEqual({ ok: false, message: "An update is already running." });
   });
 
+  it("clears an old failure when a new try is refused, so the top bar does not show it", async () => {
+    const id = meeting("Refused try");
+    recording.writeSound(id, 0, new Uint8Array(64));
+    try {
+      flags.musterUpdate = { running: false, failure: { step: "download", reason: "Old failure." } };
+      expect((await update()).body).toMatchObject({ ok: false, message: expect.stringMatching(/recorded/) });
+      expect((await status()).body).toEqual({ running: false });
+    } finally {
+      ageSound(id);
+    }
+  });
+
+  it("leaves a running update's status alone when a second click is refused", async () => {
+    const running = { running: true, build: 38, progress: { step: "download", received: 50, total: 200 } };
+    flags.musterUpdating = true;
+    flags.musterUpdate = running;
+    expect((await update()).body).toEqual({ ok: false, message: "An update is already running." });
+    expect(flags.musterUpdate).toEqual(running);
+  });
+
   it("does not let an old abandoned recording hold the update back", async () => {
     const id = meeting("Abandoned");
     recording.writeSound(id, 0, new Uint8Array(64));
