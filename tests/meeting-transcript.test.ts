@@ -5,8 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Line } from "@/app/meetings/[id]/find";
-import { ShellProvider } from "@/components/shell-context";
 import { mmss } from "@/app/meetings/shared";
+import { ShellProvider } from "@/components/shell-context";
 
 // There is no DOM here: the column's starting state stands in for a picked line or typed words.
 const state = vi.hoisted(() => ({ current: 0, words: "" }));
