@@ -236,3 +236,38 @@ it("sends nothing while it forgets, drops what came meanwhile, then sends again"
   vi.advanceTimersByTime(2000);
   expect(sent(POST)).toHaveLength(2);
 });
+
+it("keeps the lock when paused and resumed while the microphone is starting", async () => {
+  // A stand-in for the Web Lock: one holder at a time, released when the callback's promise resolves.
+  let held = false;
+  let grant = (_stream: unknown) => {};
+  vi.stubGlobal("navigator", {
+    locks: {
+      request: (_name: string, _options: unknown, callback: (lock: unknown) => unknown) => {
+        if (held) return callback(null);
+        held = true;
+        void Promise.resolve(callback({})).then(() => {
+          held = false;
+        });
+      },
+    },
+    mediaDevices: { getUserMedia: () => new Promise<unknown>((ok) => (grant = ok)) },
+    getBattery: () => new Promise(() => {}),
+  });
+  draw();
+  draw();
+  press(draw(), "Start listening");
+  await flush();
+  draw();
+  // The lock is won and the browser is now asking for the microphone.
+  await flush();
+  expect(held).toBe(true);
+  press(draw(), "Pause");
+  draw();
+  press(draw(), "Resume");
+  draw();
+  grant({ getTracks: () => [] });
+  await flush();
+  expect(nodes).toHaveLength(1);
+  expect(held).toBe(true);
+});
