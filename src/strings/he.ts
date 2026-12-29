@@ -858,8 +858,7 @@ export const he: typeof en = {
       noPullsClosed: "לא נסגרו pull requests",
       closedFrom: (pulls) => `מוכנים לסקירה ועד ממוזגים או נסגרים, ${pulls}`,
       checksKnown: (known, of) => `תוצאות בדיקה ידועות ל-${known} מתוך ${of}`,
-      timeText: (reviewer, author, checks, from) =>
-        `סוקר ${reviewer}, מחבר ${author}, בדיקות ${checks}, מתוך ${from}`,
+      timeText: (reviewer, author, checks, from) => `סוקר ${reviewer}, מחבר ${author}, בדיקות ${checks}, מתוך ${from}`,
       noValue: "אין נתונים",
       reviewsGiven: "סקירות שניתנו",
       reviewsGivenWhat: "pull requests של אחרים שנסקרו",

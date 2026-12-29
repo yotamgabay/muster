@@ -13,8 +13,8 @@ import {
 } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { ReviewPanel } from "@/components/reviews";
-import { type From, reviewFrom, SourceMark } from "@/components/source";
 import { DemoNotice } from "@/components/shell-context";
+import { type From, reviewFrom, SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
 import { Trends } from "@/components/trends";
 import {
@@ -416,10 +416,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             </Panel>
           )}
           {hasWork && (
-            <Panel
-              title={t.sections.output}
-              actions={<Info label={t.output.about}>{t.output.help}</Info>}
-            >
+            <Panel title={t.sections.output} actions={<Info label={t.output.about}>{t.output.help}</Info>}>
               <dl className="divide-y divide-line">
                 {counts.map(([label, value, team, unit, from]) => (
                   <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
@@ -594,9 +591,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                                     className="ms-auto mt-1 h-1.5 w-20"
                                     max={oldest}
                                     label={dur(f.ageDays)}
-                                    segments={[
-                                      { value: f.ageDays ?? 0, color: "bg-brand", title: dur(f.ageDays) },
-                                    ]}
+                                    segments={[{ value: f.ageDays ?? 0, color: "bg-brand", title: dur(f.ageDays) }]}
                                   />
                                 </>
                               )}
