@@ -281,13 +281,16 @@ function edgeAt(fd: number, n: number, count: number, size: number): number {
   return look + quietest(read(fd, look, n * BLOCK * RATE));
 }
 
+/** How often the live captions are brought up to date while a meeting goes on. */
+const CAPTION_EVERY = 2000;
+
 /** Waits until `enough`, or until the recording is complete. */
 async function arrival(file: string, live: boolean, enough: number, tick?: Tick) {
   let size = samplesIn(file);
   let grown = Date.now();
   while (!complete(file, live) && size <= enough) {
-    const quiet = (await tick?.()) === "quiet";
-    await setTimeout(tick ? (quiet ? 2000 : 700) : 2000);
+    await tick?.();
+    await setTimeout(CAPTION_EVERY);
     const now = samplesIn(file);
     if (now !== size) grown = Date.now();
     else if (Date.now() - grown > IDLE) throw new Told("The recording stood still for too long.");
@@ -396,7 +399,8 @@ export function captions(recognizer: InstanceType<Sherpa["OnlineRecognizer"]>, f
     const size = samplesIn(file);
     // Never far behind: after a wait, only the last few seconds are worth showing.
     heard = Math.max(heard, size - 10 * RATE);
-    if (size - heard < RATE / 2) return;
+    // Not less than a second and a half of new sound: a 2 s send of 7 worklet blocks still counts.
+    if (size - heard < 1.5 * RATE) return;
     const fd = openSync(file, "r");
     let samples: Float32Array;
     try {
@@ -502,7 +506,7 @@ export async function sayWords(
     .join(" ");
 }
 
-/** Waits for `work`, calling `tick` every 700 ms meanwhile, so captions keep moving. */
+/** Waits for `work`, calling `tick` every CAPTION_EVERY ms meanwhile, so captions keep moving. */
 export async function during<T>(work: Promise<T>, tick?: Tick): Promise<T> {
   if (!tick) return work;
   // Settles whether the work succeeds or fails; the failure itself comes out of `return work` below.
@@ -512,8 +516,8 @@ export async function during<T>(work: Promise<T>, tick?: Tick): Promise<T> {
     finished = true;
   });
   while (!finished) {
-    const quiet = (await tick()) === "quiet";
-    await Promise.race([settled, setTimeout(quiet ? 2000 : 700)]);
+    await tick();
+    await Promise.race([settled, setTimeout(CAPTION_EVERY)]);
   }
   return work;
 }
@@ -577,7 +581,7 @@ async function hear(
   const tick = live ? captions(new sherpa.OnlineRecognizer(liveConfig(m)), file) : undefined;
   while (WORDS[choice].some((n) => !existsSync(m[n]))) {
     await tick?.();
-    await setTimeout(700);
+    await setTimeout(CAPTION_EVERY);
   }
   const recognizer = new sherpa.OfflineRecognizer(wordsConfig(m, live, choice));
   // One finder for all blocks, as for the voices.

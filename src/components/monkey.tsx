@@ -109,7 +109,7 @@ export function MonkeyProvider({ cheer = null, children }: PropsWithChildren<{ c
   const [memory, setMemory] = useState<Memory>(EMPTY_MEMORY);
   const memoryNow = useRef<Memory>(EMPTY_MEMORY);
   const path = usePathname() ?? "";
-  const recorderId = useRecorder().id;
+  const recorderId = useRecorder("id").id;
   const recording = serverRecording || recorderId !== 0;
   const headsUp = recording ? null : pickHeadsUp(items, memory, toDay(new Date()), path);
   const tour = recording ? [] : openItems(items, memory).slice(0, 3);

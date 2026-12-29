@@ -49,7 +49,7 @@ describe("quiet recordings", () => {
     expect(existsSync(`${rec.soundFile(8, "live")}.quiet`)).toBe(false);
   });
 
-  it("captions decode nothing while the flag is there, and work as before without it", async () => {
+  it("captions decode nothing while the flag is there, and feed only once 2 s of new sound are in", async () => {
     rec.writeSound(9, 0, new Uint8Array(32_000), "live"); // one second of silence
     const file = rec.soundFile(9, "live");
     const acceptWaveform = vi.fn();
@@ -71,6 +71,11 @@ describe("quiet recordings", () => {
 
     rmSync(transcribe.quietFile(file), { force: true });
     const live = transcribe.captions(recognizer, file);
+    // One more second of sound (2 s in all) is needed before anything is decoded.
+    expect(await live()).toBeUndefined();
+    expect(acceptWaveform).not.toHaveBeenCalled();
+
+    rec.writeSound(9, 32_000, new Uint8Array(32_000), "live");
     expect(await live()).toBeUndefined();
     expect(acceptWaveform).toHaveBeenCalledTimes(1);
   });

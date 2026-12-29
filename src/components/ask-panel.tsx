@@ -238,7 +238,7 @@ export function AskPanel({
   reach: { historyDays: number; synced: number };
 }) {
   const router = useRouter();
-  const { id: recordingId, status } = useRecorder();
+  const { id: recordingId, status } = useRecorder("status");
   const demo = useDemo();
   const { tour, recording: shlomiRecording, moving } = useShlomi();
   const [open, setOpen] = useState(false);
