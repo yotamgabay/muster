@@ -69,6 +69,21 @@ describe("the summary as Markdown, in English", () => {
     expect(blocks[2]).toBe("## Decisions\n- Use the new pipeline");
     for (const heading of ["Summary", "People", "Action items", "Follow-ups"]) expect(md).not.toContain(heading);
   });
+
+  it("shows < as typed", () => {
+    const md = toMarkdown({
+      ...english,
+      title: "Fix <Button>",
+      summary: "<div> breaks.\nKeep `<Link>` as is.",
+      people: ["Dana <QA>"],
+      items: [{ kind: "todo", text: "Drop <Modal>", who: "<ops>", day: "", done: false }],
+    });
+    expect(md).toContain("# Fix \\<Button>");
+    expect(md).toContain("\\<div> breaks.");
+    expect(md).toContain("Keep `<Link>` as is.");
+    expect(md).toContain("People: Dana \\<QA>");
+    expect(md).toContain("- Drop \\<Modal> (\\<ops>)");
+  });
 });
 
 describe("the summary as Markdown, in Hebrew", () => {
