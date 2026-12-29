@@ -72,3 +72,25 @@ it("shows the Updates block in Hebrew, with the version and the offer", async ()
   expect(words).not.toContain("Version");
   expect(words).not.toContain("Check for updates");
 });
+
+it.each([
+  ["Could not reach GitHub.", "לא ניתן להגיע ל-GitHub."],
+  [
+    "Could not check for updates. Check the internet connection, then try again.",
+    "לא ניתן לבדוק עדכונים. בדקו את החיבור לאינטרנט, ונסו שוב.",
+  ],
+  ["GitHub is limiting requests until 14:05.", "GitHub מגביל בקשות עד 14:05."],
+])("shows a failed check's reason %j in Hebrew", async (english, hebrew) => {
+  fetched.mockImplementation(async (url: string) => {
+    if (url === "/api/check")
+      return Response.json({ build: 37, latest: null, failed: null, error: english });
+    throw new Error("Troop is not running");
+  });
+  const slots: unknown[] = [];
+  render(slots);
+  for (const effect of hooks.effects.splice(0)) effect();
+  await new Promise((done) => setTimeout(done, 0));
+  const words = text(render(slots));
+  expect(words).toContain(hebrew);
+  expect(words).not.toContain(english);
+});

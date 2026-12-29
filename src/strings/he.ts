@@ -2,6 +2,8 @@ import type { en } from "./en";
 
 /** "to" before a name, as Hebrew writes it: "לצוות", "לדנה", "ל-John". */
 const to = (n: string) => (n === "הצוות" ? "לצוות" : /^[א-ת]/.test(n) ? `ל${n}` : `ל-${n}`);
+/** The Updates block's check failure, shown both by the Settings screen and by the Updates block. */
+const UPDATE_CHECK_FAILED_HE = "לא ניתן לבדוק עדכונים. בדקו את החיבור לאינטרנט, ונסו שוב.";
 
 /** The same words in Hebrew. Same keys as en.ts; the type makes a missing or extra key a compile error. */
 export const he: typeof en = {
@@ -316,6 +318,61 @@ export const he: typeof en = {
     versionFailed: (n) => `גרסה ${n} נכשלה`,
     ready: (n) => `גרסה ${n} מוכנה.`,
     latest: "עדכנית",
+    checkFailed: "לא ניתן לבדוק עדכונים.",
+    messages: {
+      "Could not check for updates. Check the internet connection, then try again.": UPDATE_CHECK_FAILED_HE,
+      "GitHub is limiting requests for now.": "GitHub מגביל בקשות לעת עתה.",
+      "Wait a while.": "המתינו מעט.",
+      "A security certificate could not be checked.": "לא ניתן היה לאמת אישור אבטחה.",
+      "A company certificate must be in the system's certificate store. Ask IT.":
+        "אישור של הארגון חייב להיות במאגר האישורים של המערכת. פנו למחלקת IT.",
+      "The download was cut short.": "ההורדה נקטעה.",
+      "Could not reach GitHub.": "לא ניתן להגיע ל-GitHub.",
+      "Check the internet, VPN or proxy connection.": "בדקו את החיבור לאינטרנט, ל-VPN או ל-proxy.",
+      "The download stopped responding.": "ההורדה הפסיקה להגיב.",
+      "GitHub did not answer in time.": "GitHub לא ענה בזמן.",
+      "Check the connection.": "בדקו את החיבור.",
+      "The disk is full.": "הדיסק מלא.",
+      "Free some disk space.": "פנו מקום בדיסק.",
+      "A file in the Troop folder is locked, often by antivirus.": "קובץ בתיקיית Troop נעול, לרוב בידי אנטי-וירוס.",
+      "Allow the Troop folder in your antivirus, or wait a moment.": "אשרו את תיקיית Troop באנטי-וירוס, או המתינו רגע.",
+      "The Troop folder cannot be written.": "לא ניתן לכתוב לתיקיית Troop.",
+      "Check the permissions of the Troop folder.": "בדקו את ההרשאות של תיקיית Troop.",
+      "The download does not match its checksum.": "ההורדה אינה תואמת לבדיקת הסכום שלה.",
+      "The release file is not a usable Troop build.": "קובץ הגרסה אינו גרסת Troop תקינה לשימוש.",
+      "Try again later.": "נסו שוב מאוחר יותר.",
+      "The download could not be unpacked.": "לא ניתן היה לחלץ את ההורדה.",
+      "Something unexpected went wrong.": "קרה משהו בלתי צפוי.",
+      "If it keeps failing, copy the details.": "אם זה ממשיך להיכשל, העתיקו את הפרטים.",
+      "Ask IT, or check the HTTPS_PROXY setting.": "פנו למחלקת IT, או בדקו את ההגדרה HTTPS_PROXY.",
+      "The release or its file is not on GitHub yet.": "הגרסה או הקובץ שלה עדיין לא קיימים ב-GitHub.",
+      "It did not answer in time.": "הגרסה לא ענתה בזמן.",
+      "GitHub is limiting requests.": "GitHub מגביל בקשות.",
+      "The download restarted.": "ההורדה התחילה מחדש.",
+      "The download was empty.": "ההורדה ריקה.",
+      "The download stalled.": "ההורדה נתקעה.",
+      "The release has no usable checksum.": "לגרסה אין בדיקת סכום תקינה.",
+      "The download does not match its checksum. Try again later.":
+        "ההורדה אינה תואמת לבדיקת הסכום שלה. נסו שוב מאוחר יותר.",
+      "The download is not the Troop build it says it is.": "ההורדה אינה גרסת Troop כפי שהיא מצהירה.",
+      "That is not a Troop build.": "זו אינה גרסת Troop.",
+      "That version is in use.": "הגרסה הזו נמצאת בשימוש.",
+      "Updates are for an installed Troop.": "העדכונים מיועדים ל-Troop מותקן.",
+      "Update from Troop at localhost:4747.": "עדכון מ-Troop בכתובת localhost:4747.",
+      "An update is already running.": "עדכון כבר פועל.",
+      "A meeting is being recorded or transcribed. Update when it is finished.":
+        "פגישה מוקלטת או מתומללת כעת. עדכנו כשתסתיים.",
+      "A summary is being written. Update when it is finished.": "סיכום נכתב כעת. עדכנו כשייסתיים.",
+      "Troop is already up to date.": "Troop כבר עדכני.",
+      "A meeting or summary started while the update was downloading, so the update waits.":
+        "פגישה או סיכום התחילו בזמן ההורדה, ולכן העדכון ממתין.",
+      "Restarting…": "מפעיל מחדש…",
+      "Not allowed.": "אין הרשאה.",
+    },
+    limitedUntil: (at) => `GitHub מגביל בקשות עד ${at}.`,
+    proxyRefused: (status) => `שרת proxy דחה את החיבור (${status}).`,
+    answered: (status) => `GitHub ענה ${status}.`,
+    stoppedRightAway: (code) => (code === undefined ? "הגרסה נעצרה מיד." : `הגרסה נעצרה מיד (קוד ${code}).`),
   },
   requestFailed: "הפעולה לא הצליחה. האם Troop עדיין פועל? טענו מחדש את הדף ונסו שוב.",
   live: {
@@ -987,6 +1044,7 @@ export const he: typeof en = {
       unread: "לא ניתן לקרוא:",
     },
     messages: {
+      "Could not check for updates. Check the internet connection, then try again.": UPDATE_CHECK_FAILED_HE,
       "Troop now shows other data than this page. Reload the page.":
         "Troop מציג עכשיו נתונים אחרים מהדף הזה. טענו מחדש את הדף.",
       "Choose sample team or your own data.": "בחרו צוות לדוגמה או את הנתונים שלך.",

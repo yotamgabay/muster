@@ -85,8 +85,8 @@ describe("string files", () => {
     const out = new Map<string, string>();
     for (const [k, v] of Object.entries(obj)) {
       const path = prefix ? `${prefix}.${k}` : k;
-      // Keyed by the English message itself, so only Hebrew has entries. settings-v2.test.ts checks them.
-      if (path === "settings.messages") continue;
+      // Keyed by the English message itself, so only Hebrew has entries. settings-v2.test.ts and settings-updates-he.test.ts check them.
+      if (path === "settings.messages" || path === "update.messages") continue;
       if (v && typeof v === "object") {
         for (const [p, kind] of leaves(v as Record<string, unknown>, path)) out.set(p, kind);
       } else {

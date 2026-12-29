@@ -47,9 +47,6 @@ const page = async () =>
     createElement(StringsProvider, { lang: env.lang === "he" ? "he" : "en" }, await SettingsPage()),
   ).replace(/<!-- -->/g, "");
 
-/** Fixed sentences that stay in English, with the reason: the update check's own failure text, which the Updates block shows as written. */
-const NOT_TRANSLATED = ["Could not check for updates. Check the internet connection, then try again."];
-
 const IDS = ["jira", "github", "llm", "google", "brain", "meetings", "workflow", "data"] as const;
 /** One item's pane, without the forms in its dialog. */
 const pane = (html: string, id: (typeof IDS)[number]) => {
@@ -131,7 +128,7 @@ describe("Settings v2", () => {
         (m) => m[1] ?? "",
       ),
     );
-    const fixed = [...new Set(sentences)].filter((s) => !NOT_TRANSLATED.includes(s));
+    const fixed = [...new Set(sentences)];
     expect(fixed.length).toBeGreaterThan(50);
     for (const message of fixed) expect(Object.hasOwn(he.settings.messages, message), message).toBe(true);
   });

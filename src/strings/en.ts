@@ -254,6 +254,15 @@ export const en = {
     versionFailed: (n: number) => `Version ${n} failed`,
     ready: (n: number) => `Version ${n} is ready.`,
     latest: "Latest",
+    checkFailed: "Could not check for updates.",
+    /** Fixed lines of the update module, by their English text. English needs none. */
+    messages: {} as Record<string, string>,
+    /** The lines with a number or a time in them, as the update module writes them. */
+    limitedUntil: (at: string) => `GitHub is limiting requests until ${at}.`,
+    proxyRefused: (status: number) => `A proxy refused the connection (${status}).`,
+    answered: (status: number) => `GitHub answered ${status}.`,
+    stoppedRightAway: (code?: number) =>
+      code === undefined ? "It stopped right away." : `It stopped right away (code ${code}).`,
   },
   requestFailed: "That did not work. Is Troop still running? Reload the page and try again.",
   live: {

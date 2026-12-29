@@ -162,7 +162,7 @@ describe("Settings: the Meetings pane", () => {
   });
 
   it("has no heading inside the sections, so no summary title repeats in its body", async () => {
-    expect(meetings(await page())).not.toMatch(/<h[2-6][\s>]/);
+    expect(meetings(await page())).not.toMatch(/<h[1-6][\s>]/);
   });
 
   it("shows the saved model, timing and team word count in the summary rows", async () => {
