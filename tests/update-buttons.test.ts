@@ -366,6 +366,61 @@ it("keeps the progress quiet in the restarting phase too, showing Restarting", a
   }
 });
 
+/** Settings with a check that fails as `check` says, while Troop still holds `status`. Returns the panel's Install. */
+async function openFailedCheck(check: () => Promise<Response>, status: unknown) {
+  fetched.mockImplementation(async (url: string) => {
+    if (url === "/api/check") return check();
+    if (url === "/api/update") return Response.json(status);
+    throw new Error("Muster is not running");
+  });
+  const installSlots: unknown[] = [];
+  const panel = await openPanel([]);
+  const offered = elements(panel).find((el) => typeof el.type === "function" && "tone" in el.props)!;
+  const install = () =>
+    render(offered.type as (props: Record<string, unknown>) => unknown, offered.props, installSlots);
+  return { install, installSlots };
+}
+
+/** Follows the running download in Settings, while the check fails as `check` says. */
+async function expectFollowsDownload(check: () => Promise<Response>) {
+  const { install, installSlots } = await openFailedCheck(check, {
+    running: true,
+    build: 38,
+    progress: { step: "download", received: 42_000_000, total: 203_000_000 },
+  });
+  install();
+  const mounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  vi.useFakeTimers();
+  try {
+    await vi.advanceTimersByTimeAsync(1000);
+    const shown = install();
+    const bar = elements(shown).find((el) => el.type === Bar)!;
+    expect(bar.props).toMatchObject({ label: "Downloading 21% · 42 of 203 MB" });
+  } finally {
+    for (const stop of mounted) stop?.();
+    stopTimers(installSlots);
+    vi.useRealTimers();
+  }
+}
+
+it("Settings follows a running update when the check answered with an error", () =>
+  expectFollowsDownload(async () =>
+    Response.json({ build: 37, latest: null, failed: null, error: "Could not check for updates." }),
+  ));
+
+it("Settings follows a running update when the check request failed", () =>
+  expectFollowsDownload(async () => {
+    throw new Error("Muster is not running");
+  }));
+
+it("Settings shows no Update button after a failed check when no update runs", async () => {
+  const { install } = await openFailedCheck(
+    async () => Response.json({ build: 37, latest: null, failed: null, error: "Could not check for updates." }),
+    { running: false },
+  );
+  expect(elements(install()).find((el) => el.type === Button)).toBeUndefined();
+});
+
 it("unmounting before the first status answers starts no timer", async () => {
   let answerStatus: (res: Response) => void = () => {};
   fetched.mockImplementation(async (url: string) => {
