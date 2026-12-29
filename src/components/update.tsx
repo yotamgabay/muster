@@ -377,7 +377,6 @@ export function UpdatePanel() {
       </div>
     ) : null;
   const { build, latest, failed, error, why } = info;
-  const offer = !error && latest !== null && latest > build && latest !== failed;
   if (build === null)
     return (
       <div className="mt-6 border-t border-line pt-4">
@@ -385,6 +384,7 @@ export function UpdatePanel() {
         <p className="text-dim">Running from source</p>
       </div>
     );
+  const offer = !error && latest !== null && latest > build && latest !== failed;
   return (
     <div className="mt-6 border-t border-line pt-4">
       {heading}
