@@ -26,7 +26,14 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 function dot(status: string): string[] {
   recorder.status = status;
   const html = renderToStaticMarkup(
-    createElement(RecordingPanel, { rec: { meetingId: 1 } as Recording, seconds: 5, from: "live" }),
+    createElement(RecordingPanel, {
+      title: "Sprint review",
+      day: "Mon 29 Dec",
+      today: "Mon 29 Dec",
+      rec: { meetingId: 1 } as Recording,
+      seconds: 5,
+      from: "live",
+    }),
   );
   const cls = html.match(/<h2[^>]*>\s*<span aria-hidden="true" class="([^"]*)"/)?.[1];
   expect(cls).toBeDefined();
@@ -52,6 +59,9 @@ function stepDots(): { current: string[]; html: string } {
   recorder.status = "on";
   const html = renderToStaticMarkup(
     createElement(RecordingPanel, {
+      title: "Sprint review",
+      day: "Mon 29 Dec",
+      today: "Mon 29 Dec",
       rec: { meetingId: 2, state: "working", stage: "words", share: 0, people: 2 } as Recording,
       seconds: 5,
       from: "live",

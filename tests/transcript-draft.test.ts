@@ -30,6 +30,9 @@ describe("the words shown before the names", () => {
   it("shows the text, marked as names still being worked out, Hebrew included", () => {
     const html = renderToStaticMarkup(
       createElement(RecordingPanel, {
+        title: "Sprint review",
+        day: "Mon 29 Dec",
+        today: "Mon 29 Dec",
         rec: working("voices"),
         seconds: 120,
         from: "live",
@@ -49,7 +52,14 @@ describe("the words shown before the names", () => {
 
   it("shows the steps as before when there is no draft", () => {
     const html = renderToStaticMarkup(
-      createElement(RecordingPanel, { rec: working("words"), seconds: 120, from: "live" }),
+      createElement(RecordingPanel, {
+        title: "Sprint review",
+        day: "Mon 29 Dec",
+        today: "Mon 29 Dec",
+        rec: working("words"),
+        seconds: 120,
+        from: "live",
+      }),
     );
     expect(html).toContain("Writing the transcript");
     expect(html).toContain("Writing down what was said");
