@@ -43,7 +43,7 @@ export function useRecorder(): RecorderState {
 /** The two ways the browser can refuse the microphone. Shared with talking to Shlomi. */
 export const NO_MICROPHONE = "No microphone was found.";
 export const MICROPHONE_DENIED =
-  "Troop may not use the microphone. Allow it in the browser’s address bar, then try again.";
+  "Troop may not use the microphone. Allow it in your computer’s privacy settings, or open http://127.0.0.1:4747 in a browser and allow it there.";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The meeting was deleted, or is as long as it may be. Sending again would not help. */
