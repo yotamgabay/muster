@@ -165,6 +165,9 @@ export async function checkLlmModel(form: FormData): Promise<Result> {
   try {
     await checkModel({ url, key: getSecret("llmKey") ?? "" }, model);
   } catch (e) {
+    // A server that could not be reached (no HTTP status) makes the row say so; a refused model name does not.
+    if (e instanceof SyncError && e.status === undefined && getSettings().llmUrl === url)
+      saveSettings({ llmFailed: true });
     const message = e instanceof SyncError ? e.message : "The check failed unexpectedly.";
     return { ok: false, saved: true, message };
   }
