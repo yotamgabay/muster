@@ -294,9 +294,9 @@ it("shows no failed tag when the failed version is the current one", async () =>
   fetched.mockImplementationOnce(async () => Response.json({ ...info, failed: 37 }));
   const panel = await openPanel([]);
   expect(elements(panel).some((el) => el.type === Note)).toBe(false);
-  expect(elements(panel).some((el) => el.type === Chip && text(el.props.children).startsWith("Version 37 failed"))).toBe(
-    false,
-  );
+  expect(
+    elements(panel).some((el) => el.type === Chip && text(el.props.children).startsWith("Version 37 failed")),
+  ).toBe(false);
 });
 
 it("the top bar does not keep an old failure on load, and its failure note has a Close button", async () => {
