@@ -635,3 +635,42 @@ describe("a point said at 0:00", () => {
     store.deleteMeeting(id);
   });
 });
+
+describe("words to fix while the transcript is written again", () => {
+  it("shows no underlined words while it is written, and shows them once that has failed", async () => {
+    const id = store.addRecording(about, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1"],
+      lines: [{ voice: 0, at: 0, text: "Ship the build on Friday." }],
+      seconds: 10,
+    });
+    db.db().prepare("UPDATE meeting SET summary=? WHERE id=?").run("Ship the build on Friday.", id);
+    store.addPoint(id, "todo", "Ship the build");
+    const { Marked } = await import("@/app/meetings/marked");
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const summaryTab = async () => {
+      const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+      const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+        id: string;
+        content: unknown;
+      }[];
+      return { page, summary: tabs.find((t) => t.id === "summary")!.content };
+    };
+
+    store.setRecording("live", id, { state: "working" });
+    const writing = await summaryTab();
+    const writingPoints = elements(writing.summary).filter((el) => el.type === Points);
+    expect(holds(writing.page, Marked)).toBe(false);
+    expect(writingPoints.length).toBeGreaterThan(0);
+    expect(writingPoints.every((el) => el.props.known === undefined)).toBe(true);
+
+    store.setRecording("live", id, { state: "failed", message: "Stopped." });
+    const failed = await summaryTab();
+    const after = elements(failed.summary).filter((el) => el.type === Points);
+    expect(holds(failed.page, Marked)).toBe(true);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((el) => Array.isArray(el.props.known))).toBe(true);
+
+    store.deleteMeeting(id);
+  });
+});
