@@ -87,6 +87,7 @@ function jira(bulk: boolean) {
     const p = url.pathname;
     if (p.endsWith("/myself")) return json({});
     if (p.endsWith("/field")) return json(FIELDS);
+    if (p.endsWith("/issuetype")) return json([]);
     if (p.endsWith("/search/jql"))
       return body.nextPageToken
         ? json({ issues: [issue("2"), issue("3", "Epic")], isLast: true })

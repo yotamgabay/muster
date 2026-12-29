@@ -1,7 +1,16 @@
 import type { DatabaseSync } from "node:sqlite";
 import { addDays, dayRange, fromDay, toDay, today, weekday, weekStart } from "./dates";
 import { upsert } from "./db";
-import type { Issue, PresenceEntry, PresenceStatus, PullActivity, PullRequest, Sprint, Transition } from "./types";
+import type {
+  EpicTicket,
+  Issue,
+  PresenceEntry,
+  PresenceStatus,
+  PullActivity,
+  PullRequest,
+  Sprint,
+  Transition,
+} from "./types";
 
 /* name, role, login, days per point, review days, home-days per week */
 const PEOPLE = [
@@ -378,4 +387,57 @@ export function seedReviewActivity(d: DatabaseSync) {
     ["pullId"],
     out.map((a) => ({ pullId: a.pullId, data: JSON.stringify(a) })),
   );
+}
+
+const SAMPLE_EPICS = [
+  ["ORB-101", "Self-serve billing"],
+  ["ORB-102", "Faster search"],
+  ["ORB-103", "Mobile onboarding"],
+] as const;
+
+/**
+ * Three invented epics. Their children are copies of the sample tickets that are not done, or were finished in the
+ * last 45 days; every fourth ticket has no epic. Assigned by key number, so no random calls.
+ */
+export function seedEpics(d: DatabaseSync) {
+  const cutoff = new Date(Date.now() - 45 * 864e5).toISOString();
+  const rows = d
+    .prepare(
+      "SELECT key, summary, status, statusCategory, resolvedAt, url FROM issue WHERE statusCategory <> 'done' OR resolvedAt >= ? ORDER BY key",
+    )
+    .all(cutoff) as unknown as {
+    key: string;
+    summary: string;
+    status: string;
+    statusCategory: EpicTicket["statusCategory"];
+    resolvedAt: string | null;
+    url: string;
+  }[];
+  const tickets: EpicTicket[] = [];
+  for (const r of rows) {
+    const n = Number(r.key.split("-")[1]);
+    if (n % 4 === 0) continue;
+    tickets.push({
+      key: r.key,
+      epicKey: SAMPLE_EPICS[n % SAMPLE_EPICS.length]![0],
+      summary: r.summary,
+      status: r.status,
+      statusCategory: r.statusCategory,
+      finishedAt: r.resolvedAt,
+      url: r.url,
+    });
+  }
+  upsert(
+    d,
+    "epic",
+    ["key"],
+    SAMPLE_EPICS.map(([key, summary]) => ({
+      key,
+      summary,
+      statusCategory: "doing",
+      url: `https://example.atlassian.net/browse/${key}`,
+    })),
+  );
+  upsert(d, "epic_ticket", ["key"], tickets);
+  upsert(d, "setting", ["key"], [{ key: "epicsSynced", value: "true" }]);
 }

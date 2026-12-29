@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { seedDemo, seedReviewActivity } from "./demo";
+import { seedDemo, seedEpics, seedReviewActivity } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
 import { seedMeeting } from "./meetings/sample";
 import { memberName } from "./member-name";
@@ -10,6 +10,8 @@ import { foldName, tidyName } from "./names";
 import { SAMPLE_HREF } from "./sample-link";
 import type {
   DirectoryUser,
+  Epic,
+  EpicTicket,
   Holiday,
   Issue,
   Member,
@@ -50,6 +52,8 @@ CREATE TRIGGER IF NOT EXISTS note_deleted AFTER DELETE ON note BEGIN INSERT OR I
 CREATE TABLE IF NOT EXISTS holiday (day TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS issue (key TEXT PRIMARY KEY, summary TEXT, type TEXT, status TEXT, statusCategory TEXT, assigneeId TEXT, points REAL, createdAt TEXT, resolvedAt TEXT, sprintId INTEGER, url TEXT, updatedAt TEXT, estimate REAL, estimateText TEXT);
 CREATE TABLE IF NOT EXISTS transition (issueKey TEXT NOT NULL REFERENCES issue(key) ON DELETE CASCADE, at TEXT NOT NULL, "from" TEXT NOT NULL, "to" TEXT NOT NULL, PRIMARY KEY (issueKey, at, "from", "to"));
+CREATE TABLE IF NOT EXISTS epic (key TEXT PRIMARY KEY, summary TEXT, statusCategory TEXT, url TEXT);
+CREATE TABLE IF NOT EXISTS epic_ticket (key TEXT PRIMARY KEY, epicKey TEXT NOT NULL REFERENCES epic(key) ON DELETE CASCADE, summary TEXT, status TEXT, statusCategory TEXT, finishedAt TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS pull (id TEXT PRIMARY KEY, repo TEXT, number INTEGER, title TEXT, author TEXT, createdAt TEXT, firstReviewAt TEXT, mergedAt TEXT, closedAt TEXT, additions INTEGER, deletions INTEGER, draft INTEGER NOT NULL DEFAULT 0, issueKey TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS pull_activity (pullId TEXT PRIMARY KEY REFERENCES pull(id) ON DELETE CASCADE, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sprint (id INTEGER PRIMARY KEY, name TEXT, state TEXT, startAt TEXT, endAt TEXT, completedAt TEXT, clean INTEGER);
@@ -115,6 +119,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
       if (!hadMeetings) addSampleMeeting(conn);
       // Sample files made before review activity existed get it too: seed whenever none is stored.
       if (!conn.prepare("SELECT 1 FROM pull_activity LIMIT 1").get()) tx(conn, () => seedReviewActivity(conn));
+      if (!conn.prepare("SELECT 1 FROM epic LIMIT 1").get()) tx(conn, () => seedEpics(conn));
     }
   }
   return d;
@@ -517,6 +522,9 @@ export function saveJira(data: {
   fields?: { id: string; name: string }[];
   /** The estimate field the issues' estimates were read from. */
   estimateReadId?: string | null;
+  /** Epics and their child tickets. Kept apart from the issues; when given, the stored epics are replaced. */
+  epics?: Epic[];
+  epicTickets?: EpicTicket[];
 }) {
   const d = db();
   tx(d, () => {
@@ -528,8 +536,16 @@ export function saveJira(data: {
     if (data.historyDays !== undefined) saveSettings({ jiraSyncedDays: data.historyDays });
     if (data.fields !== undefined) saveSettings({ jiraFields: data.fields });
     if (data.estimateReadId !== undefined) saveSettings({ estimateReadId: data.estimateReadId });
+    if (data.epics && data.epicTickets) {
+      d.exec("DELETE FROM epic_ticket; DELETE FROM epic;");
+      upsert(d, "epic", ["key"], data.epics);
+      upsert(d, "epic_ticket", ["key"], data.epicTickets);
+      saveSettings({ epicsSynced: true });
+    }
   });
 }
+export const listEpics = () => sampled(all<Epic>("SELECT * FROM epic ORDER BY key"));
+export const listEpicTickets = () => sampled(all<EpicTicket>("SELECT * FROM epic_ticket"));
 /** Forgets every stored estimate, e.g. after the team picks another estimate field. */
 export function clearEstimates() {
   db().prepare("UPDATE issue SET estimate=NULL, estimateText=NULL").run();

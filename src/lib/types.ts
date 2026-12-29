@@ -61,6 +61,24 @@ export interface Transition {
   to: string;
 }
 
+/** A Jira epic. Kept apart from the tickets: epics never count in the figures. */
+export interface Epic {
+  key: string;
+  summary: string;
+  statusCategory: Issue["statusCategory"];
+  url: string;
+}
+/** A child ticket of an epic. `finishedAt` is set once its status category is done. */
+export interface EpicTicket {
+  key: string;
+  epicKey: string;
+  summary: string;
+  status: string;
+  statusCategory: Issue["statusCategory"];
+  finishedAt: string | null;
+  url: string;
+}
+
 export interface PullRequest {
   /** "owner/repo#12" */
   id: string;
@@ -181,6 +199,8 @@ export interface Settings {
   jiraFields?: { id: string; name: string }[];
   /** The estimate field the stored estimates were read from. Null when none. */
   estimateReadId?: string | null;
+  /** True once a Jira sync has read the epics, so an empty list means none exist. */
+  epicsSynced?: boolean;
   /** OAuth client ID of the Google Desktop app. "" when none is saved. */
   googleClientId: string;
   /** Free text for the model that drafts Jira tasks. "" = none. */
