@@ -15,6 +15,11 @@ export function stamp(seconds: number): string {
   const ss = String(s % 60).padStart(2, "0");
   return s >= 3600 ? `${Math.floor(s / 3600)}:${mm.padStart(2, "0")}:${ss}` : `${mm}:${ss}`;
 }
+/** The transcript's time, as design-source writes it: 65 -> "01:05", 0 -> "00:00". */
+export function mmss(seconds: number): string {
+  const s = Math.floor(seconds);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
 /** "1 h 32 min" */
 export function length(seconds: number): string {
   const min = Math.max(1, Math.round(seconds / 60));

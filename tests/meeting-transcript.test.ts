@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Line } from "@/app/meetings/[id]/find";
 import { ShellProvider } from "@/components/shell-context";
+import { mmss } from "@/app/meetings/shared";
 
 // There is no DOM here: the column's starting state stands in for a picked line or typed words.
 const state = vi.hoisted(() => ({ current: 0, words: "" }));
@@ -82,6 +83,12 @@ const column = (lang: "en" | "he", props: object = {}) =>
   );
 
 describe("the transcript column", () => {
+  it("writes each line's time as minutes and seconds, both two digits, as the design does", () => {
+    expect(mmss(0)).toBe("00:00");
+    expect(mmss(65.9)).toBe("01:05");
+    expect(mmss(600)).toBe("10:00");
+  });
+
   it("reads in Hebrew, with no English wrapper", () => {
     const html = column("he");
     expect(html).toContain(">תמלול</h2>");

@@ -19,7 +19,7 @@ import { voiceColors } from "@/lib/palette";
 import type { PointKind, Topic } from "@/lib/types";
 import { he } from "@/strings/he";
 import { addTaskFromLine, saveLine } from "../actions";
-import { dirOf, drawnAt, places, plainClick, shown, stamp, unmarked } from "../shared";
+import { dirOf, drawnAt, mmss, places, plainClick, shown, unmarked } from "../shared";
 import { onMoment, selectMoment } from "./moment";
 import { ICON, initials, voiceText } from "./timeline";
 
@@ -133,7 +133,7 @@ const Row = memo(function Row({
   const t = strings.transcript;
   const unchecked = strings.timeline.unchecked;
   const name = line.unnamed ? voiceText(line.label, strings.timeline) : line.who;
-  const time = line.at === null ? "" : stamp(line.at);
+  const time = line.at === null ? "" : mmss(line.at);
   const label: Partial<Record<PointKind, string>> = {
     todo: strings.timeline.task,
     decision: oneOnOne ? strings.review.agreed : strings.timeline.decision,
