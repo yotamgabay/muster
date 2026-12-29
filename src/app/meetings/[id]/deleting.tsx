@@ -33,7 +33,13 @@ function Ask({
     });
   if (!asking)
     return (
-      <Button autoFocus={asking === false} onClick={() => setAsking(true)}>
+      <Button
+        autoFocus={asking === false}
+        onClick={() => {
+          setError("");
+          setAsking(true);
+        }}
+      >
         {label}
       </Button>
     );
