@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Chip, Field, inputClass, Panel } from "@/components/ui";
+import { Chip, Field, inputClass } from "@/components/ui";
 import { fill } from "@/lib/tasks";
 import type { TaskLang } from "@/lib/types";
 import { dirOf, shown } from "../meetings/shared";
@@ -51,8 +51,9 @@ export function TaskSettings({
   const values = EXAMPLE[l === "he" ? "he" : "en"];
   const preview = { title: fill(t, values), body: fill(b, values) };
   return (
-    <Panel title="Jira tasks">
-      <SaveForm action={action}>
+    <details className="min-w-0 border-b border-line py-4">
+      <summary className="py-1 font-semibold">Jira tasks</summary>
+      <SaveForm action={action} className="pt-4">
         <div className="grid gap-4">
           <Field label="Instructions" htmlFor="task-how">
             <textarea
@@ -130,6 +131,6 @@ export function TaskSettings({
           </figure>
         </div>
       </SaveForm>
-    </Panel>
+    </details>
   );
 }

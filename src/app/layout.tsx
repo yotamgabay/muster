@@ -14,7 +14,7 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { UpdateNotice } from "@/components/update";
 import { getMode, getSettings, listDirectory, listIssues, listMembers, listSprints } from "@/lib/db";
 import { listMeetings } from "@/lib/meetings/store";
-import { cheerFor, isMuted, MONKEY_COOKIE } from "@/lib/monkey";
+import { cheerFor } from "@/lib/monkey";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { findTickets } from "@/lib/tickets";
 import "./globals.css";
@@ -30,7 +30,6 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
-  const monkeyMuted = isMuted(jar.get(MONKEY_COOKIE)?.value);
   const meetings = listMeetings();
   const members = listMembers().map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active }));
   const team = [...listMembers()].sort((a, b) => a.id - b.id).map((m) => m.name);
@@ -48,7 +47,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" className={GeistSans.variable} data-theme={theme === "system" ? undefined : theme}>
       <body>
-        <MonkeyProvider muted={monkeyMuted} cheer={cheerFor(listSprints(), new Date())}>
+        <MonkeyProvider cheer={cheerFor(listSprints(), new Date())}>
           <ShellProvider demo={getMode() === "demo"} team={team}>
             <SampleLinkDialog />
             <AskPanel members={members} meetings={palette} tickets={tickets} reach={reach} />

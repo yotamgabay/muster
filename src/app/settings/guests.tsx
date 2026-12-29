@@ -1,10 +1,11 @@
 "use client";
 import { type FormEvent, useState } from "react";
-import { Button, inputClass, Panel } from "@/components/ui";
+import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { Guest } from "@/lib/meetings/store";
 import { forgetGuest, mergeGuests, renameGuest } from "./actions";
 import { Status, useAction } from "./form";
+import { Group } from "./group";
 
 function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode: Mode }) {
   const { pending, result, run } = useAction();
@@ -82,7 +83,7 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
 /** People outside the team whose names were typed in meetings. */
 export function Guests({ guests, mode }: { guests: Guest[]; mode: Mode }) {
   return (
-    <Panel title="Guests">
+    <Group title="Guests">
       {guests.length > 0 ? (
         <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">
           {guests.map((g) => (
@@ -93,6 +94,6 @@ export function Guests({ guests, mode }: { guests: Guest[]; mode: Mode }) {
       ) : (
         <p className="text-dim">No guests yet</p>
       )}
-    </Panel>
+    </Group>
   );
 }

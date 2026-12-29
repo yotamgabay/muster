@@ -24,11 +24,9 @@ import {
   cheeredCookie,
   findTarget,
   type Mood,
-  monkeyCookie,
   POSES,
   poseFor,
   readCheered,
-  readMuted,
   tiltFor,
 } from "@/lib/monkey";
 import { isPaletteKey } from "@/lib/palette";
@@ -36,37 +34,31 @@ import { watchAwake } from "@/lib/rest";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 
 type MonkeyState = {
-  muted: boolean;
-  setMuted: (muted: boolean) => void;
   /** The wordless party of a clean sprint: the face in the Ask Shlomi box hops. */
   party: boolean;
   moving: boolean;
-  /** The one heads-up to show now; null when muted, while recording, or when there is none. */
+  /** The one heads-up to show now; null while recording or when there is none. */
   headsUp: HeadsUp | null;
-  /** Up to three open items for a tour; empty when muted or while recording. */
+  /** Up to three open items for a tour; empty while recording. */
   tour: HeadsUp[];
   /** Whether a meeting is being recorded, here or in another tab. */
   recording: boolean;
   onSnooze: (item: HeadsUp) => void;
 };
 
-/** The mute, the tour, the party and whether a meeting is being recorded, for the Ask Shlomi panel and box. */
+/** The tour, the party and whether a meeting is being recorded, for the Ask Shlomi panel and box. */
 export function useShlomi(): {
-  muted: boolean;
-  setMuted: (muted: boolean) => void;
   tour: HeadsUp[];
   recording: boolean;
   moving: boolean;
   party: boolean;
 } {
-  const { muted, setMuted, tour, recording, moving, party } = useContext(MonkeyContext);
-  return { muted, setMuted, tour, recording, moving, party };
+  const { tour, recording, moving, party } = useContext(MonkeyContext);
+  return { tour, recording, moving, party };
 }
 
 /** Without a provider Shlomi is awake, quiet and still, so pages render on their own. */
 const MonkeyContext = createContext<MonkeyState>({
-  muted: false,
-  setMuted: () => {},
   party: false,
   moving: false,
   headsUp: null,
@@ -107,15 +99,9 @@ function change(ref: { current: Memory }, set: (m: Memory) => void, update: (m: 
 }
 
 /**
- * Holds the mute (kept in a cookie, so the server knows it on first paint), whether he moves, the heads-ups, the tour
- * and the party. A clean sprint gets a wordless party, once.
+ * Holds whether he moves, the heads-ups, the tour and the party. A clean sprint gets a wordless party, once.
  */
-export function MonkeyProvider({
-  muted: initial,
-  cheer = null,
-  children,
-}: PropsWithChildren<{ muted: boolean; cheer?: Cheer | null }>) {
-  const [muted, setMutedState] = useState(initial);
+export function MonkeyProvider({ cheer = null, children }: PropsWithChildren<{ cheer?: Cheer | null }>) {
   const [party, setParty] = useState(false);
   const [moving, setMoving] = useState(false);
   const [items, setItems] = useState<HeadsUp[]>([]);
@@ -125,9 +111,8 @@ export function MonkeyProvider({
   const path = usePathname() ?? "";
   const recorderId = useRecorder().id;
   const recording = serverRecording || recorderId !== 0;
-  const quiet = muted || recording;
-  const headsUp = quiet ? null : pickHeadsUp(items, memory, toDay(new Date()), path);
-  const tour = quiet ? [] : openItems(items, memory).slice(0, 3);
+  const headsUp = recording ? null : pickHeadsUp(items, memory, toDay(new Date()), path);
+  const tour = recording ? [] : openItems(items, memory).slice(0, 3);
   const cheerId = cheer?.id ?? null;
 
   // Shlomi moves while the page is shown and someone is using it. Hidden or idle, he rests: no timer runs for him.
@@ -144,26 +129,20 @@ export function MonkeyProvider({
     };
   }, []);
 
-  // Renews the mute cookie of a muted Shlomi and the cheered sprint, and picks up a mute or wake made in another tab.
+  // Renews the cheered sprint's cookie.
   useEffect(() => {
-    if (initial) writeCookie(monkeyCookie(true));
     const cheered = readCheered(document.cookie);
     if (cheered !== null) writeCookie(cheeredCookie(cheered));
-    const onVisible = () => {
-      if (!document.hidden) setMutedState(readMuted(document.cookie));
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [initial]);
+  }, []);
 
   // A clean sprint not cheered yet gets a wordless party for ten seconds. The cookie is written first, so a second
   // run (Strict Mode) does not start it again. The timer is not cleared, so the party always ends.
   useEffect(() => {
-    if (cheerId === null || muted || readCheered(document.cookie) === cheerId) return;
+    if (cheerId === null || readCheered(document.cookie) === cheerId) return;
     writeCookie(cheeredCookie(cheerId));
     setParty(true);
     window.setTimeout(() => setParty(false), CHEER_PARTY_MS);
-  }, [cheerId, muted]);
+  }, [cheerId]);
 
   // Asks for the heads-ups on load, on each page change and when the tab is shown. While Shlomi is awake it asks every
   // few minutes; on waking from rest it asks only when the last answer is older than that. Nothing is asked while he
@@ -209,15 +188,10 @@ export function MonkeyProvider({
     if (headsUp) change(memoryNow, setMemory, (m) => note(m, headsUp, toDay(new Date())));
   }, [headsUp]);
 
-  const setMuted = (next: boolean) => {
-    setMutedState(next);
-    writeCookie(monkeyCookie(next));
-  };
-
   const onSnooze = (item: HeadsUp) => change(memoryNow, setMemory, (m) => snooze(m, item));
 
   return (
-    <MonkeyContext.Provider value={{ muted, setMuted, party, moving, headsUp, tour, recording, onSnooze }}>
+    <MonkeyContext.Provider value={{ party, moving, headsUp, tour, recording, onSnooze }}>
       {children}
     </MonkeyContext.Provider>
   );
@@ -300,12 +274,11 @@ type Talk = { kind: "heads"; item: HeadsUp } | { kind: "tour"; items: HeadsUp[];
 /**
  * Shlomi's notes, beside the Ask Shlomi box in the top bar. A heads-up shows as a small spark dot on his face; a click
  * on the face opens it as a card under the box. The footer's "Show me around" opens the card at its first item.
- * A new page, a vanished item, recording, mute, Escape, a click outside or Ctrl/Cmd+K closes the card.
+ * A new page, a vanished item, recording, Escape, a click outside or Ctrl/Cmd+K closes the card.
  */
 export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> }) {
-  const { muted, setMuted, headsUp, tour, recording, onSnooze } = useContext(MonkeyContext);
+  const { headsUp, tour, recording, onSnooze } = useContext(MonkeyContext);
   const path = usePathname() ?? "";
-  const quiet = muted || recording;
   const headsUpId = headsUp?.id ?? null;
   const [talk, setTalk] = useState<Talk | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -345,12 +318,12 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
     if (wrap.current?.contains(document.activeElement)) box.current?.focus();
     setTalk(null);
   }, [path, box]);
-  // A card also closes when its item goes, or when Shlomi is quiet.
+  // A card also closes when its item goes, or while recording.
   useEffect(() => {
-    if (talk === null || !(quiet || (talk.kind === "heads" && talk.item.id !== headsUpId))) return;
+    if (talk === null || !(recording || (talk.kind === "heads" && talk.item.id !== headsUpId))) return;
     if (wrap.current?.contains(document.activeElement)) box.current?.focus();
     setTalk(null);
-  }, [talk, quiet, headsUpId, box]);
+  }, [talk, recording, headsUpId, box]);
 
   // Escape closes the card and the focus goes back to the box. Ctrl/Cmd+K closes it too, and the palette opens.
   // A click outside closes it.
@@ -382,12 +355,6 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
       setTalk(null);
       if (!headsUp) box.current?.focus();
     } else if (headsUp) setTalk({ kind: "heads", item: headsUp });
-  };
-
-  const mute = () => {
-    setTalk(null);
-    setMuted(true);
-    box.current?.focus();
   };
 
   const ask = () => {
@@ -445,7 +412,6 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
         }
         onOpen={() => leave(current)}
         onSnooze={() => leave(current)}
-        onMute={mute}
         onAsk={talk.kind === "heads" ? ask : undefined}
       />
     ) : null;
@@ -460,7 +426,7 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
 
 /**
  * One item and what to do about it, as a card under the Ask Shlomi box: its text, one button that goes to the thing,
- * Snooze and Mute, and Next in a tour. Following the link counts as a snooze. Outside links open in a new tab; the
+ * Snooze, and Next in a tour. Following the link counts as a snooze. Outside links open in a new tab; the
  * sample dialog link is local.
  */
 export function HeadsUpBubble({
@@ -468,14 +434,12 @@ export function HeadsUpBubble({
   next,
   onOpen,
   onSnooze,
-  onMute,
   onAsk,
 }: {
   item: HeadsUp;
   next?: { label: string; onClick: () => void };
   onOpen: () => void;
   onSnooze: () => void;
-  onMute: () => void;
   /** Opens Ask Shlomi from a heads-up. Left out in a tour. */
   onAsk?: () => void;
 }) {
@@ -517,26 +481,7 @@ export function HeadsUpBubble({
         <button type="button" onClick={onSnooze} className="underline">
           Snooze
         </button>
-        <button type="button" onClick={onMute} className="underline">
-          Mute
-        </button>
       </div>
     </div>
-  );
-}
-
-/** The same mute as the header menu, for Settings. */
-export function MonkeySwitch() {
-  const { muted, setMuted } = useContext(MonkeyContext);
-  return (
-    <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-md border border-line px-3 has-checked:border-ink has-checked:bg-sunk">
-      <input
-        type="checkbox"
-        checked={!muted}
-        onChange={(e) => setMuted(!e.target.checked)}
-        className="size-4 accent-ink"
-      />
-      <span>Shlomi is awake</span>
-    </label>
   );
 }

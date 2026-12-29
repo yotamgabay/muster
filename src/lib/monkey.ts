@@ -7,7 +7,6 @@ export type Mood = "idle" | "alert" | "point" | "party" | "sleep" | "listening" 
 export type Pose = "happy" | "thinking" | "talking" | "sleeping";
 export const POSES: Pose[] = ["happy", "thinking", "talking", "sleeping"];
 
-export const MONKEY_COOKIE = "muster_monkey";
 export const CHEERED_COOKIE = "muster_monkey_cheered";
 /** A sprint closed this recently gets its cheer; older news does not. */
 export const CHEER_DAYS = 14;
@@ -15,8 +14,6 @@ export const CHEER_DAYS = 14;
 export const CHEER_PARTY_MS = 10_000;
 /** While he talks, he alternates between the talking and the happy picture this often. */
 export const BEAT_MS = 2400;
-
-export const isMuted = (value?: string): boolean => value === "muted";
 
 /** A closed sprint that ended with all its committed work done. */
 export type Cheer = { id: number; name: string };
@@ -31,14 +28,6 @@ function readCookie(cookieHeader: string, name: string): string | undefined {
     .find((c) => c.startsWith(`${name}=`));
   return pair?.slice(name.length + 1);
 }
-
-/** Reads the mute from a `document.cookie` string. */
-export function readMuted(cookieHeader: string): boolean {
-  return isMuted(readCookie(cookieHeader, MONKEY_COOKIE));
-}
-
-export const monkeyCookie = (muted: boolean): string =>
-  `${MONKEY_COOKIE}=${muted ? "muted" : "awake"}; ${COOKIE_ATTRS}`;
 
 /** The id of the sprint already cheered for. Missing or junk reads as none. */
 export function readCheered(cookieHeader: string): number | null {
@@ -80,17 +69,8 @@ export function tiltFor(dx: number, dy: number): { x: number; y: number } {
   return { x: clamp(-dy / 40, 8), y: clamp(dx / 40, 10) };
 }
 
-/** The mood of the Ask Shlomi panel: asleep when muted, thinking while a question is answered, talking once answered. */
-export function panelMood({
-  muted,
-  thinking,
-  answered,
-}: {
-  muted: boolean;
-  thinking: boolean;
-  answered: boolean;
-}): Mood {
-  if (muted) return "sleep";
+/** The mood of the Ask Shlomi panel: thinking while a question is answered, talking once answered. */
+export function panelMood({ thinking, answered }: { thinking: boolean; answered: boolean }): Mood {
   if (thinking) return "thinking";
   if (answered) return "talking";
   return "idle";

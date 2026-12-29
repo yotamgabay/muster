@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
-import { MonkeySwitch } from "@/components/monkey";
+import { SourceMark } from "@/components/source";
 import { Tabs } from "@/components/tabs";
-import { Field, Info, inputClass, PageHead, Panel } from "@/components/ui";
+import { Field, Info, inputClass, PageHead } from "@/components/ui";
 import { UpdatePanel } from "@/components/update";
 import { plural } from "@/lib/brief";
 import { formatDay } from "@/lib/dates";
@@ -31,6 +31,7 @@ import { EstimateFieldForm } from "./estimate-field";
 import { fieldLabels } from "./field-labels";
 import { ActionButton, SaveForm } from "./form";
 import { GoogleForm } from "./google-form";
+import { Group } from "./group";
 import { Guests } from "./guests";
 import { LlmForm } from "./llm-form";
 import { OpenOnHash } from "./open-hash";
@@ -56,18 +57,18 @@ function weekText(days: number[]) {
 /** A closed section whose summary row already shows the current value. */
 function Section({ title, value, children }: { title: string; value: string; children: ReactNode }) {
   return (
-    <details className="min-w-0 rounded-[10px] border border-line bg-panel shadow-card">
-      <summary className="p-4 break-words sm:px-5">
+    <details className="min-w-0 border-b border-line">
+      <summary className="py-3 break-words">
         <span className="font-semibold">{title}:</span> <span className="text-dim">{value}</span>
       </summary>
-      <div className="border-t border-line p-4 sm:p-5">{children}</div>
+      <div className="pb-4">{children}</div>
     </details>
   );
 }
 
 function DataPanel({ mode }: { mode: Mode }) {
   return (
-    <Panel title="Data">
+    <Group title="Data">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
         <legend className="sr-only">Data shown</legend>
         {(
@@ -87,7 +88,7 @@ function DataPanel({ mode }: { mode: Mode }) {
           </ActionButton>
         ))}
       </fieldset>
-    </Panel>
+    </Group>
   );
 }
 
@@ -103,21 +104,38 @@ function lastSync(runs: SyncRun[], source: SyncRun["source"]): LastSync | null {
   return { ok: r.ok, message: r.message, at };
 }
 
+/** Small inline marks for the two connections that have no system mark. */
+const iconClass = "size-4 shrink-0 fill-none stroke-dim stroke-[1.5]";
+const LiteLLMIcon = () => (
+  <svg aria-hidden viewBox="0 0 16 16" className={iconClass}>
+    <path d="M2.5 3.5h11v7H7l-3 2.5v-2.5h-1.5z" strokeLinejoin="round" />
+  </svg>
+);
+const CalendarIcon = () => (
+  <svg aria-hidden viewBox="0 0 16 16" className={iconClass}>
+    <rect x="2" y="3" width="12" height="11" rx="2" />
+    <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
+  </svg>
+);
+
 function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) {
   if (mode === "demo") {
     return (
-      <Panel title="Jira, GitHub, LiteLLM and Google Calendar">
-        <ActionButton action={switchMode.bind(null, "live")} pendingLabel="Switching…">
-          Switch to my own data
-        </ActionButton>
-      </Panel>
+      <ActionButton action={switchMode.bind(null, "live")} pendingLabel="Switching…">
+        Switch to my own data
+      </ActionButton>
     );
   }
   const runs = lastSyncs();
   const sources = connectedSources();
   return (
-    <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
-      <ConnectionCard name="Jira" connected={sources.includes("jira")} last={lastSync(runs, "jira")}>
+    <ul className="divide-y divide-line rounded-[10px] border border-line bg-panel">
+      <ConnectionCard
+        name="Jira"
+        icon={<SourceMark from="jira" large />}
+        connected={sources.includes("jira")}
+        last={lastSync(runs, "jira")}
+      >
         <JiraForm
           site={s.jiraSite}
           email={s.jiraEmail}
@@ -127,7 +145,12 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
           last={lastSync(runs, "jira")}
         />
       </ConnectionCard>
-      <ConnectionCard name="GitHub" connected={sources.includes("github")} last={lastSync(runs, "github")}>
+      <ConnectionCard
+        name="GitHub"
+        icon={<SourceMark from="github" large />}
+        connected={sources.includes("github")}
+        last={lastSync(runs, "github")}
+      >
         <GithubForm
           host={s.githubHost}
           auth={s.githubAuth}
@@ -138,7 +161,7 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
       </ConnectionCard>
       <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} />
       <GoogleCard clientId={s.googleClientId} ended={!!s.googleExpired} />
-    </div>
+    </ul>
   );
 }
 
@@ -150,6 +173,7 @@ function GoogleCard({ clientId, ended }: { clientId: string; ended: boolean }) {
     <ConnectionCard
       id="google"
       name="Google Calendar"
+      icon={<CalendarIcon />}
       connected={connected}
       note={connected ? "Connected" : expired ? "Sign-in expired" : "Not connected"}
     >
@@ -160,7 +184,7 @@ function GoogleCard({ clientId, ended }: { clientId: string; ended: boolean }) {
 
 function LanguageModel({ url, saved, model }: { url: string; saved: boolean; model: string }) {
   return (
-    <ConnectionCard id="llm" name="LiteLLM" connected={!!url}>
+    <ConnectionCard id="llm" name="LiteLLM" icon={<LiteLLMIcon />} connected={!!url}>
       <LlmForm url={url} saved={saved} model={model} />
       {url && (
         <div className="mt-3">
@@ -175,13 +199,13 @@ function LanguageModel({ url, saved, model }: { url: string; saved: boolean; mod
 
 function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" | "after"; mode: Mode }) {
   return (
-    <Panel title="Meetings">
+    <Group title="Meetings">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="mb-2 font-medium">Words in transcripts</legend>
+        <legend className="mb-2 font-medium">Transcript words</legend>
         {(
           [
-            ["fast", "Fast (recommended)"],
-            ["accurate", "Most accurate, about 10 times slower"],
+            ["fast", "Fast"],
+            ["accurate", "Accurate (10× slower)"],
           ] as const
         ).map(([v, label]) => (
           <ActionButton
@@ -196,7 +220,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
         ))}
       </fieldset>
       <fieldset className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="mb-2 font-medium">Write the words</legend>
+        <legend className="mb-2 font-medium">Write</legend>
         {(
           [
             ["live", "While recording"],
@@ -214,7 +238,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
           </ActionButton>
         ))}
       </fieldset>
-    </Panel>
+    </Group>
   );
 }
 
@@ -223,7 +247,7 @@ function RememberedVoices({ mode }: { mode: Mode }) {
   const people = rememberedVoices();
   const stored = hasPrints();
   return (
-    <Panel
+    <Group
       title="Remembered voices"
       actions={
         <Info label="About remembered voices">
@@ -261,7 +285,7 @@ function RememberedVoices({ mode }: { mode: Mode }) {
           </ActionButton>
         </div>
       )}
-    </Panel>
+    </Group>
   );
 }
 
@@ -437,7 +461,7 @@ export default function Page() {
             id: "meetings",
             label: "Meetings",
             content: (
-              <div className="grid gap-4">
+              <div>
                 <WordsPanel choice={s.wordsModel} live={s.liveWords ?? "live"} mode={mode} />
                 <TeamWords words={listTeamWords(mode)} mode={mode} />
                 <TaskSettings
@@ -459,17 +483,16 @@ export default function Page() {
             id: "workflow",
             label: "Workflow",
             content: (
-              <div className="grid gap-2">
+              <div>
                 {unlisted.length > 0 && (
-                  <p className="rounded-md bg-warn-soft px-3 py-2 break-words">
-                    In no stage, so their tickets are missing from Team, Standup and person pages:{" "}
+                  <p className="mb-4 rounded-md bg-warn-soft px-3 py-2 break-words">
+                    <span className="font-semibold">Not in any stage:</span>{" "}
                     {unlisted.map((u, i) => (
                       <Fragment key={u.status}>
                         {i > 0 && ", "}
                         <bdi>{u.status}</bdi> ({u.tickets} {u.tickets === 1 ? "ticket" : "tickets"})
                       </Fragment>
                     ))}
-                    . Add each under Workflow stages.
                   </p>
                 )}
                 <Section
@@ -488,9 +511,6 @@ export default function Page() {
           { id: "data", label: "Data", content: <DataPanel mode={mode} /> },
         ]}
       />
-      <Panel title="Shlomi (שלומי)" className="mt-6">
-        <MonkeySwitch />
-      </Panel>
       <UpdatePanel />
     </Fragment>
   );

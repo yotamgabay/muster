@@ -48,7 +48,6 @@ const item = (id: string): HeadsUp => ({
   ref: id,
 });
 
-const setMuted = vi.fn();
 const onSnooze = vi.fn();
 const focus = vi.fn();
 const box = { current: { focus } } as unknown as RefObject<HTMLButtonElement>;
@@ -67,11 +66,9 @@ beforeEach(() => {
   });
 });
 
-/** Sets the context the hooks read, with Shlomi awake, quiet and with no heads-up unless told otherwise. */
+/** Sets the context the hooks read, with Shlomi not recording and with no heads-up unless told otherwise. */
 function context(over: Record<string, unknown>) {
   hooks.context = {
-    muted: false,
-    setMuted,
     party: false,
     moving: false,
     headsUp: null,
@@ -97,8 +94,8 @@ const kids = (tree: unknown) => (tree as { props: { children: unknown[] } }).pro
  * Renders ShlomiNotes with an open card and returns the effect that closes it on its own: the fourth effect, after the
  * aim, tour, and page-change effects. The effect is run by hand, with the card's focus as the test sets it.
  */
-function closingEffect(talk: unknown, headsUp: HeadsUp | null, muted: boolean, recording: boolean) {
-  context({ muted, headsUp, recording });
+function closingEffect(talk: unknown, headsUp: HeadsUp | null, recording: boolean) {
+  context({ headsUp, recording });
   render([talk, { current: { contains: (node: unknown) => node === inside } }]);
   const closing = hooks.effects[3];
   if (closing === undefined) throw new Error("ShlomiNotes renders no closing effect");
@@ -109,7 +106,7 @@ function closingEffect(talk: unknown, headsUp: HeadsUp | null, muted: boolean, r
 it("focus moves to the box when its heads-up goes and focus was in the card", () => {
   activeElement = inside;
   const talk = { kind: "heads", item: item("a") };
-  const after = closingEffect(talk, item("b"), false, false);
+  const after = closingEffect(talk, item("b"), false);
   expect(focus).toHaveBeenCalledTimes(1);
   expect(after).toBeNull();
 });
@@ -117,14 +114,14 @@ it("focus moves to the box when its heads-up goes and focus was in the card", ()
 it("focus moves to the box when recording starts and focus was in a tour card", () => {
   activeElement = inside;
   const talk = { kind: "tour", items: [item("a"), item("b")], at: 0 };
-  const after = closingEffect(talk, null, false, true);
+  const after = closingEffect(talk, null, true);
   expect(focus).toHaveBeenCalledTimes(1);
   expect(after).toBeNull();
 });
 
 it("focus stays where it is when the card closes and focus was outside it", () => {
   const talk = { kind: "heads", item: item("a") };
-  const after = closingEffect(talk, item("b"), false, false);
+  const after = closingEffect(talk, item("b"), false);
   expect(focus).not.toHaveBeenCalled();
   expect(after).toBeNull();
 });
@@ -132,7 +129,7 @@ it("focus stays where it is when the card closes and focus was outside it", () =
 it("the card stays open, and focus is not moved, while its heads-up is the same and he is not quiet", () => {
   activeElement = inside;
   const talk = { kind: "heads", item: item("a") };
-  const after = closingEffect(talk, item("a"), false, false);
+  const after = closingEffect(talk, item("a"), false);
   expect(focus).not.toHaveBeenCalled();
   expect(after).toBe(talk);
 });

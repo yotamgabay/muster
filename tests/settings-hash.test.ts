@@ -101,7 +101,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it("opens the LiteLLM form when its hash arrives after Settings is open, and the next press works too", () => {
-  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", connected: false });
+  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", icon: null, connected: false });
   expect(dialogOf(render(card)).open).toBe(false);
 
   // Ask Shlomi's button pushes /settings#llm while this page is already showing.
@@ -122,7 +122,7 @@ it("opens the LiteLLM form when its hash arrives after Settings is open, and the
 });
 
 it("leaves the URL alone when a form closes that the hash did not name", () => {
-  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", connected: false });
+  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", icon: null, connected: false });
   render(card);
   page.hash = "#llm";
   hooks.params = new URLSearchParams("tab=workflow");

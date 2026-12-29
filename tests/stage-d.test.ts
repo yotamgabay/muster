@@ -78,7 +78,11 @@ describe("Dialog", () => {
 describe("ConnectionCard", () => {
   it("keeps its form mounted while closed, so a sync still running is not lost", () => {
     const html = renderToStaticMarkup(
-      createElement(ConnectionCard, { name: "Jira", connected: true }, createElement("p", null, "INSIDE")),
+      createElement(
+        ConnectionCard,
+        { name: "Jira", icon: null, connected: true },
+        createElement("p", null, "INSIDE"),
+      ),
     );
     expect(html).toContain("INSIDE");
   });
