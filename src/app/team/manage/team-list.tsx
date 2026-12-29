@@ -143,7 +143,10 @@ export function TeamList({
           onConfirm={() =>
             run(
               () => removeMember(m.id, mode),
-              () => setDeleting(null),
+              () => {
+                setDeleting(null);
+                addButtonRef.current?.focus();
+              },
             )
           }
         />
@@ -154,6 +157,7 @@ export function TeamList({
   const addButton = (
     <Button
       kind="primary"
+      ref={addButtonRef}
       onClick={(e) => {
         addButtonRef.current = e.currentTarget;
         setEditing("new");

@@ -28,7 +28,7 @@ vi.mock("react", async (original) => ({
 vi.mock("@/app/team/actions", () => ({
   addFromJira: vi.fn(),
   linkAccount: vi.fn(),
-  removeMember: vi.fn(),
+  removeMember: vi.fn(async () => ({ ok: true })),
   setActive: vi.fn(),
   submitMember: vi.fn(async () => ({ ok: true })),
 }));
@@ -42,6 +42,7 @@ type Props = {
   onDelete?: (e: Ev) => void;
   onEdit?: () => void;
   onCancel?: () => void;
+  onConfirm?: () => void;
   onSave?: (input: unknown) => void;
   [key: string]: unknown;
 };
@@ -143,4 +144,16 @@ it("after Add member, Delete, Cancel the delete and Cancel the form, the last fo
   confirm(team()).props.onCancel?.();
   newForm(team()).props.onCancel?.();
   expect(log[log.length - 1]).toBe("add");
+});
+
+it("after confirming Delete, focus goes to Add member", async () => {
+  hooks.slots = [];
+  const focus = vi.fn();
+  // Stands in for React attaching the button.
+  const ref = addButton(team()).props.ref as { current: unknown } | undefined;
+  if (ref) ref.current = { focus };
+  summary(team()).props.onDelete?.(pressed(vi.fn()));
+  confirm(team()).props.onConfirm?.();
+  await settle();
+  expect(focus).toHaveBeenCalled();
 });
