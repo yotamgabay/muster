@@ -14,6 +14,10 @@ interface Done {
 }
 const FAILED = "Not saved. Is Troop still running?";
 
+/** Moves focus to the selected meeting tab, the control just below the bar, before the bar goes. */
+const focusTab = () =>
+  document.querySelector<HTMLElement>('[role="tablist"][aria-label="Meeting"] [aria-selected="true"]')?.focus();
+
 /**
  * Fixes a word everywhere it is in this meeting. A click or Enter on a word (data-word, see marked.tsx) opens the dialog;
  * one listener serves the whole page. After a fix, one bar above the tabs offers Undo.
@@ -75,8 +79,10 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
     start(async () => {
       try {
         const r = await undoWord(meetingId, done.undo, from);
-        if (r.ok) setDone(null);
-        else setError(r.message);
+        if (r.ok) {
+          focusTab();
+          setDone(null);
+        } else setError(r.message);
       } catch {
         setError(FAILED);
       }
@@ -93,7 +99,14 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
           <span>
             <bdi dir={dirOf(done.heard)}>{done.heard}</bdi> → <bdi dir={dirOf(done.word)}>{done.word}</bdi>
           </span>
-          <button type="button" disabled={busy} onClick={undo} className="font-medium underline underline-offset-2">
+          <button
+            type="button"
+            aria-disabled={busy}
+            onClick={() => {
+              if (!busy) undo();
+            }}
+            className="font-medium underline underline-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          >
             Undo
           </button>
           {error && !open && (
@@ -104,7 +117,10 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
           <button
             type="button"
             aria-label="Close"
-            onClick={() => setDone(null)}
+            onClick={() => {
+              focusTab();
+              setDone(null);
+            }}
             className="ms-auto grid size-6 place-items-center rounded-sm text-dim hover:bg-sunk hover:text-ink"
           >
             ×
