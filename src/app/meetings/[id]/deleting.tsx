@@ -18,7 +18,7 @@ function Ask({
   action: () => Promise<Result>;
   after?: () => void;
 }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<boolean>();
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const remove = () =>
@@ -31,14 +31,19 @@ function Ask({
         setError("Not deleted. Is Troop still running?");
       }
     });
-  if (!asking) return <Button onClick={() => setAsking(true)}>{label}</Button>;
+  if (!asking)
+    return (
+      <Button autoFocus={asking === false} onClick={() => setAsking(true)}>
+        {label}
+      </Button>
+    );
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2">
       <span>{error || question}</span>
       <Button disabled={busy} onClick={remove}>
         Delete
       </Button>
-      <Button disabled={busy} onClick={() => setAsking(false)}>
+      <Button disabled={busy} autoFocus onClick={() => setAsking(false)}>
         Keep
       </Button>
     </div>
