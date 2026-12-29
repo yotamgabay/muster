@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { ClearSearch, Kept } from "@/app/meetings/filters";
+import { ClearSearch, Filters, Kept } from "@/app/meetings/filters";
 import { FollowUp } from "@/app/meetings/follow-up";
-import { MeetingTable, type Row } from "@/app/meetings/meeting-table";
+import { Library, type Row } from "@/app/meetings/library";
 import { NewMeetingButton } from "@/app/meetings/new-meeting-dialog";
 import { Board } from "@/app/presence/board";
 import type { Day, Person } from "@/app/presence/cells";
@@ -45,10 +45,20 @@ function meeting(over: Partial<Row> & Pick<Row, "id">): Row {
     seconds: 3725,
     next: "",
     people: [],
-    withName: "",
+    time: "",
+    speakers: [],
+    counts: { todo: 0, decision: 0, question: 0 },
+    toCheck: 0,
+    toName: 0,
+    strip: [],
     ...over,
   };
 }
+/** The library as the page draws it. Filters is drawn by the page, above it. */
+const library = (rows: Row[]) =>
+  renderToStaticMarkup(createElement(Library, { rows, today: "2026-12-20", lang: "en" }));
+const filtersOf = (rows: Row[], chips: Person[] = []) =>
+  renderToStaticMarkup(createElement(Filters, { rows, members: chips }));
 
 const members: Person[] = [
   { id: 1, name: "Dana Cohen" },
@@ -93,42 +103,31 @@ describe("ConnectionCard", () => {
   });
 });
 
-describe("MeetingTable", () => {
-  it("has the five headers, a link to each meeting, its length and what is next", () => {
-    const rows = [meeting({ id: 7, next: "summary" })];
-    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
-    for (const h of ["Name", "Kind", "Date", "Length", "What is next"]) {
-      expect(out).toContain(`>${h}</th>`);
-    }
+describe("Library", () => {
+  it("has a link to each meeting, its length and what it waits for", () => {
+    const out = library([meeting({ id: 7, next: "summary" })]);
     expect(out).toContain('href="/meetings/7"');
-    expect(out).toContain("1 h 2 min");
+    expect(out).toContain("62 min");
     expect(out).toContain("Ready for a summary");
-  });
-
-  it("leaves out the what-is-next column when no listed meeting is waiting", () => {
-    const rows = [meeting({ id: 7 })];
-    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
-    expect(out).not.toContain("What is next");
-    expect(count(out, "<td")).toBe(4);
   });
 
   it("lists only the chosen kind, and every kind for an unknown one", () => {
     const rows = [meeting({ id: 1 }), meeting({ id: 2, kind: "planning" }), meeting({ id: 3 })];
     env.params = new URLSearchParams("kind=retro");
-    const retro = renderToStaticMarkup(createElement(MeetingTable, { rows }));
+    const retro = library(rows);
     expect(retro).toContain('href="/meetings/1"');
     expect(retro).not.toContain('href="/meetings/2"');
     expect(retro).toContain('href="/meetings/3"');
 
     env.params = new URLSearchParams("kind=zebra");
-    const unknown = renderToStaticMarkup(createElement(MeetingTable, { rows }));
+    const unknown = library(rows);
     expect(unknown).toContain('href="/meetings/2"');
     env.params = new URLSearchParams();
   });
 
   it("gives a filter button only to kinds that have meetings", () => {
     const rows = [meeting({ id: 1 }), meeting({ id: 2, kind: "planning" })];
-    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
+    const out = filtersOf(rows);
     expect(out).toContain(">All</button>");
     expect(out).toContain(">Retro</button>");
     expect(out).toContain(">Planning</button>");
@@ -137,27 +136,17 @@ describe("MeetingTable", () => {
 
   it("shows ten rows and a button for the rest", () => {
     const rows = Array.from({ length: 12 }, (_, i) => meeting({ id: i + 1, title: `Meeting ${i + 1}` }));
-    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
+    const out = library(rows);
     expect(count(out, 'href="/meetings/')).toBe(10);
     expect(out).toContain("2 earlier");
   });
 
-  it("leaves out the length column when no listed meeting has a length", () => {
-    const rows = [meeting({ id: 7, seconds: 0 })];
-    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
-    expect(out).not.toContain(">Length</th>");
-    expect(count(out, "<td")).toBe(3);
-  });
-
-  it("keeps the length column when some listed meeting has one", () => {
-    const rows = [meeting({ id: 7, seconds: 0 }), meeting({ id: 8 })];
-    const out = renderToStaticMarkup(createElement(MeetingTable, { rows }));
-    expect(out).toContain(">Length</th>");
-    expect(count(out, "<td")).toBe(8);
+  it("says no length for a meeting without one", () => {
+    expect(library([meeting({ id: 7, seconds: 0 })])).not.toMatch(/\d (min|sec)/);
   });
 });
 
-describe("MeetingTable by people", () => {
+describe("Library by people", () => {
   const rows = [
     meeting({ id: 1, people: [1] }),
     meeting({ id: 2, kind: "planning", people: [2] }),
@@ -171,7 +160,7 @@ describe("MeetingTable by people", () => {
   const show = (query: string) => {
     env.params = new URLSearchParams(query);
     try {
-      return renderToStaticMarkup(createElement(MeetingTable, { rows, members: chips }));
+      return filtersOf(rows, chips) + library(rows);
     } finally {
       env.params = new URLSearchParams();
     }
@@ -193,12 +182,12 @@ describe("MeetingTable by people", () => {
     expect(out).toContain('aria-label="People"');
     expect(out).toMatch(/aria-pressed="true"[^>]*><bdi>Omer Levi<\/bdi>/);
     expect(out).toMatch(/aria-pressed="false"[^>]*><bdi>Dana Cohen<\/bdi>/);
-    expect(renderToStaticMarkup(createElement(MeetingTable, { rows }))).not.toContain('aria-label="People"');
+    expect(filtersOf(rows)).not.toContain('aria-label="People"');
   });
   it("says No meetings, with the filters still there, when nothing matches", () => {
     const out = show("kind=planning&who=1");
     expect(out).toContain("No meetings");
-    expect(out).not.toContain("<table");
+    expect(out).not.toContain('href="/meetings/');
     expect(out).toContain('aria-label="People"');
     expect(out).toContain(">Planning</button>");
   });
@@ -340,11 +329,11 @@ describe("RangeForm and Totals", () => {
 });
 
 describe("stage D source", () => {
-  it("keeps the header actions and dialogs in the board, and the table in the meetings page", () => {
+  it("keeps the header actions and dialogs in the board, and the library in the meetings page", () => {
     const page = read("../src/app/meetings/page.tsx");
     expect(page).toContain("NewMeetingButton");
-    expect(page).toContain('label="Meetings"');
-    expect(page).toContain('label: "Open items"');
+    expect(page).toContain("<Library");
+    expect(page).toContain("{t.openItems}</summary>");
     expect(page).not.toContain("MeetingItems");
     const board = read("../src/app/presence/board.tsx");
     expect(board).toContain('variant="drawer"');

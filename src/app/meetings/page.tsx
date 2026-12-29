@@ -1,42 +1,26 @@
 import type { Metadata } from "next";
-import Form from "next/form";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Tabs } from "@/components/tabs";
-import { Button, Empty, inputClass, PageHead, Panel } from "@/components/ui";
-import { formatDay, today } from "@/lib/dates";
+import { DemoNotice } from "@/components/shell-context";
+import { today } from "@/lib/dates";
 import { getMode, listMembers } from "@/lib/db";
-import { type Hit, meetingRows, memberName, searchLines } from "@/lib/meetings/store";
+import { LANG_COOKIE, type Lang, parseLang } from "@/lib/lang";
+import { libraryRows, memberName, openQuestions, searchLines } from "@/lib/meetings/store";
+import { en } from "@/strings/en";
+import { he } from "@/strings/he";
+import { nextMeeting } from "./calendar-actions";
 import { matches, picked } from "./filter";
-import { ClearSearch, Filters, Kept } from "./filters";
+import { ClearSearch, Filters } from "./filters";
 import { FollowUp } from "./follow-up";
-import { MeetingTable } from "./meeting-table";
+import { Library, Search } from "./library";
+import { dayName, speakerName, stripOf } from "./library-data";
 import { NewMeetingButton } from "./new-meeting-dialog";
-import { dirOf, drawnAt, places, shown, stamp, unmarked } from "./shared";
+import { NextCard } from "./next-meeting";
+import { RecordNow } from "./record-now";
+import { dirOf, drawnAt, mmss, places, shown, unmarked } from "./shared";
 
 export const metadata: Metadata = { title: "Meetings" };
-
-const FULL = { day: "numeric", month: "short", year: "numeric" } as const;
-
-function Search({ words }: { words: string }) {
-  return (
-    // Moves within the page like every other link here, so searching never ends a recording.
-    <Form action="/meetings" className="flex gap-2">
-      <input
-        type="search"
-        name="q"
-        dir={words ? dirOf(words) : "auto"}
-        defaultValue={words}
-        maxLength={100}
-        aria-label="Search what was said"
-        placeholder="Search what was said"
-        className={`${inputClass} sm:w-72`}
-      />
-      <Kept />
-      <Button type="submit">Search</Button>
-    </Form>
-  );
-}
 
 function Marked({ text, words }: { text: string; words: string }) {
   const out: ReactNode[] = [];
@@ -62,45 +46,44 @@ function Marked({ text, words }: { text: string; words: string }) {
 }
 
 /** `only`: the meetings a kind or person was chosen for, when one was. */
-function Found({ words, only }: { words: string; only?: number[] }) {
+function Found({ words, only, lang }: { words: string; only?: number[]; lang: Lang }) {
+  const strings = lang === "he" ? he : en;
+  const t = strings.library;
   const hits = searchLines(words, 50, only);
+  const now = today();
   return (
-    <Panel
-      title={
-        <>
-          {hits.length ? "" : only ? "No match for " : "Nobody said "}“
-          <bdi className="normal-case tracking-normal">{words}</bdi>”
-        </>
-      }
-      note={hits.length === 50 ? "The 50 most recent places." : undefined}
-      actions={<ClearSearch />}
-    >
-      {[...Map.groupBy(hits, (h: Hit) => h.meetingId)].map(([id, lines]) => (
-        <section key={id} dir={dirOf(lines.map((l) => l.text).join(" "))} className="mt-6 first-of-type:mt-0">
-          <h3 className="mb-1">
-            <Link href={`/meetings/${id}`} className="font-medium hover:underline">
-              <bdi>{shown(lines[0]?.title ?? "")}</bdi>
-            </Link>{" "}
-            <bdi className="text-sm text-dim">{formatDay(lines[0]?.day ?? "", FULL)}</bdi>
-          </h3>
-          <ul className="divide-y divide-line">
-            {lines.map((h) => (
-              <li key={h.n}>
-                <Link href={`/meetings/${id}#l${h.n}`} className="block py-2 hover:underline">
-                  <span className="flex gap-2 text-sm text-dim">
-                    <bdi>{h.who || "Unknown voice"}</bdi>
-                    {h.at !== null && <span>{stamp(h.at)}</span>}
-                  </span>
-                  <bdi dir={dirOf(h.text)} className="line-clamp-3 max-w-[75ch] text-start">
-                    <Marked text={h.text} words={words} />
-                  </bdi>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+    <section>
+      <p className="mt-[26px] mb-2 flex flex-wrap items-baseline gap-x-3 text-dim">
+        <span>{hits.length ? t.moments(hits.length) : t.noMatch}</span>
+        {hits.length === 50 && <span>{t.recent}</span>}
+        <ClearSearch />
+      </p>
+      {hits.map((h) => (
+        <Link
+          key={`${h.meetingId}-${h.n}`}
+          href={`/meetings/${h.meetingId}#l${h.n}`}
+          className="-mx-[14px] flex items-start gap-[18px] rounded-xl px-[14px] py-4 hover:bg-sel/55 max-[900px]:flex-col max-[900px]:gap-1"
+        >
+          <span className="w-[230px] shrink-0 [overflow-wrap:anywhere]">
+            <span className="block font-semibold">
+              <bdi>{shown(h.title)}</bdi>
+            </span>
+            <span className="text-sm text-dim">
+              {dayName(h.day, now, lang, strings)}
+              {h.at !== null && `, ${mmss(h.at)}`}
+            </span>
+          </span>
+          <span dir={dirOf(h.text)} className="min-w-0 flex-1 text-start [overflow-wrap:anywhere]">
+            <span className="block text-sm text-dim">
+              <bdi>{speakerName(h.who, strings)}</bdi>
+            </span>
+            <span className="line-clamp-3 text-[17px]">
+              <Marked text={h.text} words={words} />
+            </span>
+          </span>
+        </Link>
       ))}
-    </Panel>
+    </section>
   );
 }
 
@@ -108,8 +91,11 @@ type Query = { q?: string | string[]; kind?: string | string[]; who?: string | s
 
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
   const { q, kind, who } = await searchParams;
+  const lang = parseLang((await cookies()).get(LANG_COOKIE)?.value);
+  const strings = lang === "he" ? he : en;
+  const t = strings.library;
   const words = typeof q === "string" ? unmarked(q).trim().slice(0, 100) : "";
-  const meetings = meetingRows();
+  const meetings = libraryRows();
   const params = new URLSearchParams();
   if (typeof kind === "string") params.set("kind", kind);
   for (const w of [who ?? []].flat()) params.append("who", w);
@@ -121,80 +107,73 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const all = listMembers();
   const members = all.filter((m) => named.has(m.id)).map((m) => ({ id: m.id, name: memberName(m, all) }));
   const filterRows = meetings.map(({ kind, people }) => ({ kind, people }));
-  /** A 1:1's person: the member's name now, else the name kept when they were deleted. "" for other kinds. */
-  const withNameOf = (m: { kind: string; withId?: number | null; withName?: string }) => {
-    if (m.kind !== "oneonone") return "";
-    const who = all.find((x) => x.id === m.withId);
-    return who ? memberName(who, all) : (m.withName ?? "");
-  };
+  const live = getMode() === "live";
+  const next = words ? null : await nextMeeting();
+  // The newest open question, never one from a 1:1: the screen may be shared.
+  const open = next ? openQuestions().find((p) => p.meetingKind !== "oneonone") : undefined;
+  const lineOf = open ? { meetingId: open.meetingId, line: open.line, title: open.title, text: open.text } : null;
   return (
-    <>
-      <PageHead
-        title="Meetings"
-        sub="Who said what, what was agreed, and what to change."
-        actions={
-          <>
-            {meetings.length > 0 && <Search key={words} words={words} />}
-            <NewMeetingButton
-              live={getMode() === "live"}
-              today={today()}
-              members={all.filter((m) => m.active).map((m) => ({ id: m.id, name: memberName(m, all) }))}
-            />
-          </>
-        }
-      />
-      {words ? (
-        <>
-          <Filters rows={filterRows} members={members} />
-          <Found words={words} only={only} />
-        </>
-      ) : meetings.length === 0 ? (
-        <HowItGoes />
-      ) : (
-        <Tabs
-          label="Meetings"
-          tabs={[
-            {
-              id: "meetings",
-              label: "Meetings",
-              content: (
-                <MeetingTable
-                  rows={meetings.map((m) => ({
-                    id: m.id,
-                    title: m.title,
-                    kind: m.kind,
-                    day: m.day,
-                    seconds: m.seconds,
-                    next: m.next,
-                    people: m.people,
-                    withName: withNameOf(m),
-                  }))}
-                  members={members}
-                />
-              ),
-            },
-            {
-              id: "open",
-              label: "Open items",
-              content: <FollowUp title="For your next meeting" empty={<Empty title="Nothing left open" />} />,
-            },
-          ]}
+    <div className="w-full max-w-[1180px] px-11 pt-7 pb-12 max-[900px]:px-4">
+      <div className="flex flex-wrap items-center gap-[14px]">
+        <h1 className="m-0 flex-1 text-[30px] font-semibold leading-[1.2] tracking-[-0.015em]">{t.title}</h1>
+        {meetings.length > 0 && <Search words={words} />}
+        <NewMeetingButton
+          live={live}
+          today={today()}
+          members={all.filter((m) => m.active).map((m) => ({ id: m.id, name: memberName(m, all) }))}
         />
+        <RecordNow live={live} today={today()} />
+      </div>
+      <div className="mt-3 flex flex-col empty:hidden">
+        <DemoNotice />
+      </div>
+      {!words && <NextCard next={next} carry={lineOf} />}
+      <div className="mt-6 empty:hidden">
+        <Filters rows={filterRows} members={members} />
+      </div>
+      {words ? (
+        <Found words={words} only={only} lang={lang} />
+      ) : meetings.length === 0 ? (
+        <HowItGoes lang={lang} />
+      ) : (
+        <>
+          <Library
+            today={today()}
+            lang={lang}
+            rows={meetings.map((m) => ({
+              id: m.id,
+              title: m.title,
+              day: m.day,
+              time: m.time,
+              kind: m.kind,
+              people: m.people,
+              seconds: m.seconds,
+              next: m.next,
+              speakers: m.speakers,
+              counts: m.counts,
+              toCheck: m.toCheck,
+              toName: m.toName,
+              strip: stripOf(m),
+            }))}
+          />
+          <details className="mt-8">
+            <summary className="min-h-11 font-medium">{t.openItems}</summary>
+            <div className="mt-3">
+              <FollowUp lang={lang} title={t.forNext} empty={<p className="text-dim">{t.nothingOpen}</p>} />
+            </div>
+          </details>
+        </>
       )}
-    </>
+    </div>
   );
 }
 
-const STEPS = [
-  ["Record", "Keep working in Troop while people talk. The recording stays on this computer."],
-  ["Name the voices", "Troop writes down who said what. You listen and pick a name for each voice."],
-  ["Get the summary", "The model you chose writes the summary, the to-do list, the decisions and what to change."],
-] as const;
 /** Only before the first meeting: afterwards the meetings show it themselves. */
-function HowItGoes() {
+function HowItGoes({ lang }: { lang: Lang }) {
+  const { steps } = (lang === "he" ? he : en).library;
   return (
     <ol className="grid gap-x-8 gap-y-4 px-1 pt-4 sm:grid-cols-3">
-      {STEPS.map(([title, text], i) => (
+      {[steps.record, steps.names, steps.summary].map(([title, text], i) => (
         <li key={title}>
           <p className="font-medium">
             {i + 1}. {title}

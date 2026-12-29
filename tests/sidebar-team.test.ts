@@ -74,4 +74,8 @@ describe("shortNames", () => {
   it("keeps a single name as it is", () => {
     expect(shortNames(["Dana"])).toEqual(["Dana"]);
   });
+
+  it("does not leave the comma of a name with a role after the first word", () => {
+    expect(shortNames(["רונית, מנהלת מוצר", "Alex"])).toEqual(["רונית", "Alex"]);
+  });
 });

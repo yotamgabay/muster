@@ -8,6 +8,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { lanes } from "@/app/meetings/[id]/lanes";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// The meetings page reads the language cookie.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 const power = vi.hoisted(() => ({ onBattery: vi.fn(() => false) }));
 vi.mock("@/lib/power", () => power);
 

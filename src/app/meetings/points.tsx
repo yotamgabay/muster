@@ -37,6 +37,7 @@ export interface Row {
 }
 
 function useRun() {
+  const words = useStrings().library;
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const run = (job: () => Promise<Result>, after?: () => void) =>
@@ -46,11 +47,11 @@ function useRun() {
         setError(r.ok ? "" : r.message);
         if (r.ok) after?.();
       } catch {
-        setError("Not saved. Is Troop still running?");
+        setError(words.notSavedFile);
       }
     });
   const alert = error && (
-    <p role="alert" dir="ltr" className="mt-2 font-medium">
+    <p role="alert" dir="auto" className="mt-2 font-medium">
       {error}
     </p>
   );
@@ -59,6 +60,7 @@ function useRun() {
 
 /** Asks once more, because what the model wrote cannot be brought back. */
 function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemove: () => void }) {
+  const t = useStrings();
   const [asking, setAsking] = useState(false);
   // Where focus goes once the row is gone: the next row's Remove, then the previous one's, then the add control.
   const next = useRef<(HTMLElement | null | undefined)[]>([]);
@@ -78,7 +80,7 @@ function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemov
       type="button"
       disabled={busy}
       data-remove
-      aria-label={asking ? `Yes, remove: ${text}` : `Remove: ${text}`}
+      aria-label={asking ? t.library.removeSure(text) : t.library.removeThis(text)}
       onClick={(e) => {
         if (!asking) return setAsking(true);
         const row = e.currentTarget.closest("li");
@@ -93,7 +95,7 @@ function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemov
       className={`grid h-6 shrink-0 place-items-center rounded-sm text-sm ${asking ? "bg-bad-soft px-2 font-medium" : "w-6 text-dim hover:bg-sunk hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"}`}
     >
       {asking ? (
-        "Remove"
+        t.review.remove
       ) : (
         <svg aria-hidden viewBox="0 0 12 12" className="size-3 stroke-current stroke-2">
           <path d="M2 2 10 10M10 2 2 10" />
@@ -186,13 +188,14 @@ function ClaimButton({
   busy: boolean;
   onClaim: () => void;
 }) {
+  const t = useStrings();
   const { arm, onBlur } = useTaskFocus(`claim-${id}`);
   return (
     <button
       type="button"
       data-task={`claim-${id}`}
       aria-disabled={busy}
-      aria-label={`${mine ? "Not mine" : "Mine"}: ${text}`}
+      aria-label={mine ? t.library.notMineThis(text) : t.library.mineThis(text)}
       onClick={() => {
         if (busy) return;
         arm();
@@ -201,7 +204,7 @@ function ClaimButton({
       onBlur={onBlur}
       className="underline underline-offset-2 hover:text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
-      <bdi dir="ltr">{mine ? "Not mine" : "Mine"}</bdi>
+      <bdi>{mine ? t.review.notMine : t.review.mine}</bdi>
     </button>
   );
 }
@@ -224,6 +227,7 @@ export function Points({
   /** The team's correct spellings: when given, every word of a point can be fixed, see marked.tsx. */
   known?: string[];
 }) {
+  const t = useStrings();
   const { busy, run, alert } = useRun();
   const [adding, setAdding] = useState<Row | null>(null);
   return (
@@ -264,7 +268,7 @@ export function Points({
                     {r.due && <span>{r.due}</span>}
                     {r.source && (
                       <a href={r.source.href} className="underline underline-offset-2 hover:text-ink">
-                        {r.source.time ? `Said at ${r.source.time}` : "In the transcript"}
+                        {r.source.time ? t.library.saidAt(r.source.time) : t.library.inTranscript}
                       </a>
                     )}
                     {r.ticket && (
@@ -284,7 +288,7 @@ export function Points({
                         rel="noreferrer"
                         className="underline underline-offset-2 hover:text-ink"
                       >
-                        In calendar, {r.calendar.when}
+                        {t.review.inCalendar(r.calendar.when)}
                       </a>
                     )}
                     {r.calendar && !r.calendar.url && !r.done && (
@@ -294,7 +298,7 @@ export function Points({
                         onClick={() => setAdding(r)}
                         className="underline underline-offset-2 hover:text-ink"
                       >
-                        Add to calendar
+                        {t.review.addCalendar}
                       </button>
                     )}
                   </p>

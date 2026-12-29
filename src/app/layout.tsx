@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { LanguageSwitch } from "@/components/lang-switch";
 import { Listening } from "@/components/listening";
+import { MainFrame } from "@/components/main-frame";
 import { MonkeyProvider } from "@/components/monkey";
 import { Nav } from "@/components/nav";
 import { Palette } from "@/components/palette";
@@ -124,10 +125,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                     </div>
                   </div>
                 </aside>
-                {/* Screens are still English: they stay left to right until each is rebuilt with its own strings. */}
-                <main className="flex min-w-0 flex-1 flex-col px-4 pb-10 sm:px-6" dir="ltr" lang="en">
-                  {children}
-                </main>
+                <MainFrame>{children}</MainFrame>
               </div>
             </ShellProvider>
           </MonkeyProvider>

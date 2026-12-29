@@ -236,6 +236,8 @@ export interface Meeting {
   id: number;
   title: string;
   day: string;
+  /** Local HH:MM a recording started. "" for imported files and older meetings. */
+  time?: string;
   kind: MeetingKind;
   /** Length, 0 when the transcript has no times. */
   seconds: number;

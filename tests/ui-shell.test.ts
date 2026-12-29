@@ -477,7 +477,7 @@ describe("settings and shell source", () => {
     expect(at("<SidebarTeam")).toBeLessThan(at("<Listening"));
     expect(at("<Listening")).toBeLessThan(at("<UpdateNotice"));
     expect(at("<UpdateNotice")).toBeLessThan(at("<ThemeSwitch"));
-    expect(at("<ThemeSwitch")).toBeLessThan(at("<main"));
+    expect(at("<ThemeSwitch")).toBeLessThan(at("<MainFrame"));
   });
 
   it("opens the update note upward from the sidebar, so it is not cut off at the bottom", () => {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/dialog";
+import { useStrings } from "@/components/strings";
 import { Button } from "@/components/ui";
 import { NewMeeting } from "./new-meeting";
 
@@ -20,6 +21,7 @@ export function NewMeetingButton({
   /** The active team members, for a 1:1. */
   members: { id: number; name: string }[];
 }) {
+  const t = useStrings().library;
   const fresh = useSearchParams().get("new");
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -37,19 +39,19 @@ export function NewMeetingButton({
 
   return (
     <>
-      <Button kind="primary" onClick={() => setOpen(true)}>
-        New meeting
+      <Button onClick={() => setOpen(true)} className="min-h-[46px] whitespace-nowrap">
+        {t.newMeeting}
       </Button>
       {/* Kept mounted, so a running import or a recording survives closing the dialog. */}
-      <Dialog open={open} onClose={close} title="New meeting" keepMounted>
+      <Dialog open={open} onClose={close} title={t.newMeeting} keepMounted>
         {live ? (
           <NewMeeting today={today} members={members} focusKey={fresh ?? ""} onError={() => setOpen(true)} />
         ) : (
           <p>
             <Link href="/settings" className="font-medium underline underline-offset-2">
-              Switch to your own data
+              {t.switchOwn}
             </Link>{" "}
-            to record a meeting, so it doesn’t end up in the sample team.
+            {t.switchRest}
           </p>
         )}
       </Dialog>
