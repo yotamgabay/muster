@@ -17,7 +17,7 @@ import {
 } from "./meetings/store";
 import type { TeamWord } from "./meetings/words";
 import { memberName } from "./member-name";
-import { isAuthor, isDoneIssue, isUnderWay, issueFlows, statusOn } from "./metrics";
+import { isAuthor, isDoneIssue, issueFlows, isUnderWay, statusOn } from "./metrics";
 import { reviewFigures } from "./reviews";
 import {
   type Issue,
@@ -73,10 +73,12 @@ export const TOOL_HELP: Record<ToolName, string> = {
     "presence: from, to (YYYY-MM-DD, at most 92 days), person (optional), status (optional: office, remote, vacation, sick, other, unmarked). One row per person per day. Ask with a status to see only those days.",
   tickets:
     "tickets: person, state (finished, inProgress, blocked, todo: never started), text, key, from, to (days the work started or finished; with finished, only the day it finished). Tickets with no dates are left out when from or to is given.",
-  pulls: "pulls: person, state (finished, inProgress), text, from, to (days opened; with finished, the day merged or closed).",
+  pulls:
+    "pulls: person, state (finished, inProgress), text, from, to (days opened; with finished, the day merged or closed).",
   review_figures: "review_figures: from, to (required), person. Reviews and response times per person, in name order.",
   meetings: "meetings: from, to, person, text (title). Each row has an id: pass it to meeting.",
-  meeting: "meeting: id (the id, or the ref, of a meetings row, e.g. 3 or meeting:3). The summary and its points, to-dos and decisions.",
+  meeting:
+    "meeting: id (the id, or the ref, of a meetings row, e.g. 3 or meeting:3). The summary and its points, to-dos and decisions.",
   transcripts: "transcripts: text (words said in meetings). Up to 50 lines; a total of 50 means 50 or more.",
   tasks: "tasks: person, done (true or false). To-dos from meetings.",
   team_words: "team_words: the team's spelling corrections for transcripts. No arguments.",

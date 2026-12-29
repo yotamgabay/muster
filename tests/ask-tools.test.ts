@@ -4,16 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ToolResult } from "@/lib/ask-tools";
 import type { MeetingRow } from "@/lib/meetings/store";
-import type {
-  Issue,
-  MeetingPoint,
-  Member,
-  PullActivity,
-  PullRequest,
-  Snapshot,
-  Transition,
-  Voice,
-} from "@/lib/types";
+import type { Issue, MeetingPoint, Member, PullActivity, PullRequest, Snapshot, Transition, Voice } from "@/lib/types";
 
 const dir = mkdtempSync(join(tmpdir(), "muster-ask-tools-"));
 let tools: typeof import("@/lib/ask-tools");
@@ -336,7 +327,9 @@ describe("runTool reads the stored rows", () => {
 describe("runTool reads tickets, pulls and reviews", () => {
   const data = fixture();
   const keys = (args: Record<string, unknown>) =>
-    rowsOf(tools.runTool("tickets", args, data, now)).map((x) => String(x.key)).sort();
+    rowsOf(tools.runTool("tickets", args, data, now))
+      .map((x) => String(x.key))
+      .sort();
 
   it("finds a ticket never started as todo, with no dates, and leaves it out when a span is asked", () => {
     expect(keys({ state: "todo" })).toEqual(["ORB-4"]);
@@ -368,9 +361,7 @@ describe("runTool reads tickets, pulls and reviews", () => {
   });
 
   it("finds the pull requests of a person whatever the case of the login", () => {
-    expect(rowsOf(tools.runTool("pulls", { person: "Dana Cohen" }, data, now)).map((x) => x.id)).toEqual([
-      "x/repo#1",
-    ]);
+    expect(rowsOf(tools.runTool("pulls", { person: "Dana Cohen" }, data, now)).map((x) => x.id)).toEqual(["x/repo#1"]);
     expect(rowsOf(tools.runTool("pulls", { person: "Ana Levi" }, data, now))).toMatchObject([
       { id: "x/repo#2", person: "Ana Levi", author: "ANA-L" },
       { id: "x/repo#3", person: "Ana Levi" },
@@ -379,7 +370,9 @@ describe("runTool reads tickets, pulls and reviews", () => {
 
   it("places a finished pull request by the day it merged, so one opened earlier counts in the span", () => {
     const ids = (args: Record<string, unknown>) =>
-      rowsOf(tools.runTool("pulls", args, data, now)).map((x) => String(x.id)).sort();
+      rowsOf(tools.runTool("pulls", args, data, now))
+        .map((x) => String(x.id))
+        .sort();
     expect(ids({ state: "finished", from: "2026-03-02", to: "2026-03-06" })).toEqual(["x/repo#1", "x/repo#2"]);
     expect(ids({ state: "inProgress", from: "2026-03-02", to: "2026-03-06" })).toEqual(["x/repo#3"]);
   });
