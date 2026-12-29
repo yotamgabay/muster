@@ -18,7 +18,8 @@ it("takes over a plain click on a line link, and leaves a modified one to the br
     querySelectorAll: () => [],
     getElementById: () => null,
   });
-  vi.stubGlobal("window", { addEventListener: () => {}, setTimeout: () => 0 });
+  const dispatchEvent = vi.fn();
+  vi.stubGlobal("window", { addEventListener: () => {}, setTimeout: () => 0, dispatchEvent });
   vi.stubGlobal("history", { replaceState: () => {} });
   vi.stubGlobal("CSS", {});
   Find({ people: [], unchecked: [] });
@@ -33,5 +34,7 @@ it("takes over a plain click on a line link, and leaves a modified one to the br
     return preventDefault.mock.calls.length > 0;
   };
   expect(prevented()).toBe(true);
+  // The click clears the filter, and the timeline is told so.
+  expect(dispatchEvent.mock.lastCall?.[0]).toMatchObject({ type: "troop:picked", detail: "" });
   for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"] as const) expect(prevented(key), key).toBe(false);
 });
