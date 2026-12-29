@@ -92,7 +92,10 @@ function render(props: Partial<Parameters<typeof Timeline>[0]> = {}, lang: "en" 
   const all = {
     lanes: laneRows,
     end: timeline.end,
-    marks: markers([point(1, "todo", 1), point(2, "decision", 2), point(3, "question", 3), point(4, "change", 1)], lines),
+    marks: markers(
+      [point(1, "todo", 1), point(2, "decision", 2), point(3, "question", 3), point(4, "change", 1)],
+      lines,
+    ),
     topics,
     sound: true,
     from: "live" as const,

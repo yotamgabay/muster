@@ -316,7 +316,8 @@ export function Timeline({
         <div className="relative mt-2">
           {lanes.map((lane, i) => {
             const name = lane.unknown ? voiceText(lane.label, t) : lane.name;
-            const minutes = lane.seconds < 60 ? t.secs(Math.round(lane.seconds)) : t.mins(Math.round(lane.seconds / 60));
+            const minutes =
+              lane.seconds < 60 ? t.secs(Math.round(lane.seconds)) : t.mins(Math.round(lane.seconds / 60));
             return (
               <div key={lane.voices[0]} className="flex h-[34px] items-center">
                 <button
@@ -334,7 +335,9 @@ export function Timeline({
                   >
                     {lane.unknown ? "?" : initials(lane.name)}
                   </span>
-                  <bdi className={`min-w-0 flex-1 truncate text-[14px] font-medium ${lane.unknown ? "text-accent" : ""}`}>
+                  <bdi
+                    className={`min-w-0 flex-1 truncate text-[14px] font-medium ${lane.unknown ? "text-accent" : ""}`}
+                  >
                     {name}
                   </bdi>
                   {lane.unchecked && <span className="shrink-0 text-[13px] text-dim">{t.unchecked}</span>}
