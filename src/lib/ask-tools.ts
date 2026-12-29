@@ -3,23 +3,24 @@
  * `ref` the answer may cite and an `href` to the page it links to; both are made here, never by the model. Nothing
  * here writes. Server only. `runTool` never throws.
  */
-import { connectedSources, getMode, listPullActivity, loadSnapshot } from "./db";
+
 import { dayRange, isDay, toDay } from "./dates";
-import { listNotes as listKnowledge, type Note as KnowledgeNote } from "./knowledge/store";
+import { connectedSources, getMode, listPullActivity, loadSnapshot } from "./db";
+import { type Note as KnowledgeNote, listNotes as listKnowledge } from "./knowledge/store";
 import {
   listAllPoints,
   listAllVoices,
   listPoints,
+  listTeamWords,
   type MeetingRow,
   meetingRows,
-  listTeamWords,
   searchLines,
 } from "./meetings/store";
 import type { TeamWord } from "./meetings/words";
-import { issueFlows, statusOn } from "./metrics";
 import { memberName } from "./member-name";
+import { issueFlows, statusOn } from "./metrics";
 import { reviewFigures } from "./reviews";
-import type { Member, MeetingPoint, PullActivity, Snapshot, Voice } from "./types";
+import type { MeetingPoint, Member, PullActivity, Snapshot, Voice } from "./types";
 
 export type Cell = string | number | boolean | null;
 /** One result row. `label` is the short name a source chip shows. */
@@ -126,7 +127,8 @@ const row = (ref: string, href: string, label: string, fields: Record<string, Ce
   ...fields,
 });
 const byPerson = (x: Row, y: Row) =>
-  String(x.person ?? "").localeCompare(String(y.person ?? "")) || String(x.day ?? "").localeCompare(String(y.day ?? ""));
+  String(x.person ?? "").localeCompare(String(y.person ?? "")) ||
+  String(x.day ?? "").localeCompare(String(y.day ?? ""));
 
 function text(a: Args, key: string): string {
   const v = a[key];
@@ -381,18 +383,13 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
             .filter((p) => (!who || ownerOf(p) === who.id) && (done === undefined || p.done === done))
             .map((p) => {
               const meeting = meetings.get(p.meetingId);
-              return row(
-                `task:${p.id}`,
-                `/meetings/${p.meetingId}${p.line ? `#l${p.line}` : ""}`,
-                p.text,
-                {
-                  text: p.text,
-                  person: nameOf(ownerOf(p)),
-                  meeting: meeting?.title ?? "",
-                  day: meeting?.day ?? null,
-                  done: p.done,
-                },
-              );
+              return row(`task:${p.id}`, `/meetings/${p.meetingId}${p.line ? `#l${p.line}` : ""}`, p.text, {
+                text: p.text,
+                person: nameOf(ownerOf(p)),
+                meeting: meeting?.title ?? "",
+                day: meeting?.day ?? null,
+                done: p.done,
+              });
             })
             .sort(byPerson),
         );
@@ -400,7 +397,9 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
 
       case "team_words":
         return result(
-          data.words.map((w) => row(`word:${w.id}`, "/meetings", `${w.heard} → ${w.word}`, { heard: w.heard, word: w.word })),
+          data.words.map((w) =>
+            row(`word:${w.id}`, "/meetings", `${w.heard} → ${w.word}`, { heard: w.heard, word: w.word }),
+          ),
         );
 
       case "knowledge": {

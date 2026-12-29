@@ -118,7 +118,10 @@ describe("a question is answered from the tools", () => {
   });
 
   it("sends no tools field, and reads fenced or chatty JSON", async () => {
-    says("```json\n" + JSON.stringify(tool("people")) + "\n```", "Here you go: " + JSON.stringify(answer("Two people.")));
+    says(
+      "```json\n" + JSON.stringify(tool("people")) + "\n```",
+      "Here you go: " + JSON.stringify(answer("Two people.")),
+    );
     const r = await chat.chat("who is here", []);
     expect(r).toMatchObject({ kind: "answer", text: "Two people.", missing: false });
     for (const c of calls()) expect(Object.keys(c.body ?? {}).sort()).toEqual(["messages", "model"]);
@@ -157,7 +160,13 @@ describe("the answer is only what the rows hold", () => {
   it("answers in the missing form when no tool gave results, after one retry", async () => {
     says(answer("It is probably fine."), answer("Still guessing."));
     const r = await chat.chat("מה קרה אתמול", []);
-    expect(r).toEqual({ kind: "answer", text: "לא מצאתי את זה בנתונים של Troop.", missing: true, sources: [], views: [] });
+    expect(r).toEqual({
+      kind: "answer",
+      text: "לא מצאתי את זה בנתונים של Troop.",
+      missing: true,
+      sources: [],
+      views: [],
+    });
     expect(calls()).toHaveLength(2);
     expect(userOf(1).error).toContain("before any tool");
   });

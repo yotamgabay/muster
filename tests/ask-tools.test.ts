@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MeetingRow } from "@/lib/meetings/store";
-import type { Member, MeetingPoint, Snapshot, Voice } from "@/lib/types";
+import type { MeetingPoint, Member, Snapshot, Voice } from "@/lib/types";
 
 const dir = mkdtempSync(join(tmpdir(), "muster-ask-tools-"));
 let tools: typeof import("@/lib/ask-tools");
@@ -57,7 +57,10 @@ function fixture() {
       settings: {},
     } as unknown as Snapshot,
     activity: [],
-    meetings: [meeting(1, "Release sync", "2026-03-02", [2], "We ship on Thursday."), meeting(2, "Retro", "2026-03-09", [1])],
+    meetings: [
+      meeting(1, "Release sync", "2026-03-02", [2], "We ship on Thursday."),
+      meeting(2, "Retro", "2026-03-09", [1]),
+    ],
     voices: [
       { id: 1, meetingId: 1, label: "", memberId: 2, name: "", suggested: false },
       { id: 2, meetingId: 1, label: "", memberId: 1, name: "", suggested: true },

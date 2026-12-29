@@ -4,9 +4,10 @@
  * Only the question, the recent turns and the rows the tools returned go to the lead's server. Server only. Nothing is
  * written. `chat` never throws.
  */
+
+import { type Cell, loadData, type Row, runTool, TOOL_HELP, TOOLS, type ToolData } from "./ask-tools";
 import { toDay } from "./dates";
 import { getMode, getSettings } from "./db";
-import { loadData, type Cell, type Row, runTool, TOOL_HELP, TOOLS, type ToolData } from "./ask-tools";
 import { askLite, chatModels, type LlmAccess, readJson } from "./meetings/litellm";
 import { llmAccess } from "./meetings/models";
 import { liteError, SyncError } from "./sync/http";
@@ -45,9 +46,7 @@ const MAX_HISTORY = 6;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** What the model may reply: one tool call, or an answer. */
-type Reply =
-  | { tool: string; args: unknown }
-  | { answer: string; missing: boolean; sources: string[]; show: unknown[] };
+type Reply = { tool: string; args: unknown } | { answer: string; missing: boolean; sources: string[]; show: unknown[] };
 /** A result kept for the turn: the rows the tool gave, and the error if it gave none. */
 interface Stored {
   id: string;
@@ -166,15 +165,14 @@ function buildView(spec: unknown, stored: Stored[], seen: Map<string, Row>): Cha
   if (!result || result.rows.length === 0) return null;
   const rows = result.rows.slice(0, MAX_VIEW_ROWS);
   const has = (field: unknown): field is string =>
-    typeof field === "string" && rows.some((r) => Object.prototype.hasOwnProperty.call(r, field));
+    typeof field === "string" && rows.some((r) => Object.hasOwn(r, field));
 
   switch (spec.type) {
     case "table": {
       const wanted = Array.isArray(spec.columns) ? spec.columns : [];
-      const columns = [...new Set(wanted.filter((c): c is string => has(c) && !["ref", "href", "label"].includes(c)))].slice(
-        0,
-        8,
-      );
+      const columns = [
+        ...new Set(wanted.filter((c): c is string => has(c) && !["ref", "href", "label"].includes(c))),
+      ].slice(0, 8);
       if (columns.length === 0) return null;
       return {
         type: "table",
@@ -282,9 +280,14 @@ async function run(
       },
       stored,
     );
-    const reply = (await askLite(access, { model, system: SYSTEM, text, schema: SCHEMA, signal, read: readReply })) as
-      | Reply
-      | null;
+    const reply = (await askLite(access, {
+      model,
+      system: SYSTEM,
+      text,
+      schema: SCHEMA,
+      signal,
+      read: readReply,
+    })) as Reply | null;
     error = undefined;
     if (reply === null) {
       if (unreadable) throw new Error("unreadable");
@@ -339,8 +342,7 @@ export async function chat(
             throw e;
           },
         );
-    if (!model)
-      throw liteError("LiteLLM did not name a model to use.", { address, status: "200", tip: "Try again." });
+    if (!model) throw liteError("LiteLLM did not name a model to use.", { address, status: "200", tip: "Try again." });
     const data = loadData();
     return await run(access, model, question, history.slice(-MAX_HISTORY), data, signal, new Date());
   } catch (e) {
