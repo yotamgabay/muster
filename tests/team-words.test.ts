@@ -108,6 +108,18 @@ describe("tokens", () => {
     const known = words.tokens("GitHub", false, ["github"]);
     expect(known[0]?.marked).toBe(false);
   });
+  it("does not mark the words of a known spelling of several words", () => {
+    const marks = (text: string, rtl: boolean, known: string[]) =>
+      words
+        .tokens(text, rtl, known)
+        .filter((t) => t.marked)
+        .map((t) => t.text);
+    expect(marks("בודקים the Pull  request", true, ["pull request"])).toEqual(["the"]);
+    expect(marks("we moved to Argo CD", false, ["Argo CD"])).toEqual([]);
+    expect(marks("רק pull אחד", true, ["pull request"])).toEqual(["pull"]);
+    // As drawn: shown() puts a word joiner after the hyphen.
+    expect(marks("עברנו אל GPT-\u20604 Turbo", true, ["GPT-4 Turbo"])).toEqual([]);
+  });
 });
 
 describe("team words in the store", () => {
