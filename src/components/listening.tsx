@@ -344,7 +344,8 @@ function Overlay({ s }: { s: Listen }) {
           {s.report.mb} MB · {Math.round(s.report.cpu)}%
         </p>
       ) : (
-        s.report.share > 0 && s.report.share < 1 && (
+        s.report.share > 0 &&
+        s.report.share < 1 && (
           <div
             role="progressbar"
             aria-label="Getting the speech model"
