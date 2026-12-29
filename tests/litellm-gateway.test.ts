@@ -44,7 +44,9 @@ let seen: Seen[] = [];
 let serial = 0;
 let db: typeof import("@/lib/db");
 let check: typeof import("@/app/settings/check");
-let free: typeof import("@/lib/ask-free");
+let asked: typeof import("@/lib/ask-chat");
+/** What the model writes back. */
+let content: object = ANSWER;
 let litellm: typeof import("@/lib/meetings/litellm");
 let validate: typeof import("@/lib/sync/validate");
 
@@ -88,7 +90,7 @@ function gateway(req: IncomingMessage, res: ServerResponse) {
   if (path === "/model/info") return res.end(JSON.stringify(INFO));
   if (path === "/v1/models") return res.end(JSON.stringify(v1));
   if (path === "/v1/chat/completions")
-    return res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(ANSWER) } }] }));
+    return res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }] }));
   return res.writeHead(404).end("{}");
 }
 
@@ -99,7 +101,7 @@ beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
   check = await import("@/app/settings/check");
-  free = await import("@/lib/ask-free");
+  asked = await import("@/lib/ask-chat");
   litellm = await import("@/lib/meetings/litellm");
   validate = await import("@/lib/sync/validate");
   db.setMode("live");
@@ -114,6 +116,7 @@ beforeEach(() => {
   // A new invented key per test: the style that worked is remembered per address and key.
   key = `sk-invented-${serial}-0123456789`;
   mode = "key";
+  content = ANSWER;
   v1 = { data: [] };
   seen = [];
   db.setMode("live");
@@ -123,7 +126,6 @@ beforeEach(() => {
 
 const access = () => ({ url: `${base}${PREFIX}`, key });
 const summary = () => litellm.askLite(access(), { model: "team/chat", system: "Sum up.", text: "Notes", schema: {} });
-const team = [{ id: 1, name: "Ana Levi", active: true }];
 const form = (o: Record<string, string>) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(o)) f.set(k, v);
@@ -141,8 +143,9 @@ describe("a gateway that takes the LiteLLM header alone", () => {
     expect(await summary()).toEqual(ANSWER);
     const typed = await check.checkLlmModel(form({ model: "team/chat" }));
     expect(typed).toEqual({ ok: true, saved: true, message: expect.stringContaining("team/chat") });
-    const question = await free.freeQuery("how is the team", team);
-    expect(question.kind).toBe("chips");
+    content = { answer: "Fine.", missing: false, sources: [], show: [] };
+    const question = await asked.chat("how is the team", []);
+    expect(question.kind).toBe("answer");
     expect(seen.some((s) => s.auth !== undefined)).toBe(false);
   });
 

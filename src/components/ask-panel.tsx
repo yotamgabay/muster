@@ -4,6 +4,7 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, use
 import { useRecorder } from "@/app/meetings/recorder";
 import { CopyButton } from "@/app/standup/copy";
 import { AskAnswer, notesOf } from "@/components/ask-answer";
+import { AskChat, type Turn } from "@/components/ask-chat";
 import { toggleClass } from "@/components/ask-tiles";
 import { Dialog } from "@/components/dialog";
 import { Explain } from "@/components/explain";
@@ -12,7 +13,7 @@ import { useDemo } from "@/components/shell-context";
 import { TalkButton } from "@/components/talk-button";
 import { buttonClass, Info, inputClass } from "@/components/ui";
 import type { View } from "@/lib/ask";
-import type { Free } from "@/lib/ask-free";
+import type { ChatResult } from "@/lib/ask-chat";
 import {
   ASK_EVENT,
   type Chips,
@@ -114,11 +115,12 @@ type Load =
   | { status: "failed" };
 
 /**
- * What the panel says after a sentence that does not lead to a page, a ticket, or a chip change. "unheard" names the
- * part not understood and one question that works (it runs when pressed). `detail` is the model's error, if any.
+ * What the panel says after a sentence that has no answer on screen. "noModel" says why no model read it; "unheard"
+ * then names the part the plain rules did not understand, with one question that works (it runs when pressed).
  */
 type Said =
-  | { kind: "unheard"; part: string; suggestion: string; detail?: string; model?: boolean }
+  | { kind: "noModel"; sample: boolean; unheard: { part: string; suggestion: string } | null }
+  | { kind: "failed"; message: string; question: string }
   | { kind: "record" }
   | { kind: "choose"; items: Item[] }
   | { kind: "thinking" }
@@ -247,8 +249,11 @@ export function AskPanel({
   const [said, setSaid] = useState<Said>(null);
   const [pick, setPick] = useState<Picked>(NO_PICK);
   const [talking, setTalking] = useState(false);
+  // The chat of this opening. Nothing of it is saved.
+  const [turns, setTurns] = useState<Turn[]>([]);
   // Counts each Enter, open, close and chip change. A LiteLLM reply applies only if the count has not moved.
   const round = useRef(0);
+  const asking = useRef<AbortController | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const items = paletteItems(members, meetings, recordingId, tickets, demo, status);
   const activeMembers = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
@@ -266,6 +271,8 @@ export function AskPanel({
     const show = (e: Event) => {
       const detail = (e as CustomEvent<unknown>).detail;
       round.current++;
+      asking.current?.abort();
+      setTurns([]);
       setText(typeof detail === "string" ? detail.slice(0, 500) : "");
       setSaid(null);
       setPick(NO_PICK);
@@ -299,14 +306,14 @@ export function AskPanel({
 
   // Shlomi talks for a moment after each new answer. Muted, he stays asleep (see panelMood).
   useEffect(() => {
-    if (load.status !== "ok") {
+    if (load.status !== "ok" && turns.length === 0) {
       setTalking(false);
       return;
     }
     setTalking(true);
     const timer = window.setTimeout(() => setTalking(false), TALK_MS);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [load, turns]);
 
   // A row a follow-up opened is opened again if the lead closed it, and brought into view at once (no smooth scroll).
   useEffect(() => {
@@ -317,8 +324,14 @@ export function AskPanel({
     row.scrollIntoView({ block: "nearest" });
   }, [named, load]);
 
-  const change = (next: Partial<Chips>) => {
+  /** A question still on its way no longer counts, and the server is told to stop. */
+  const drop = () => {
     round.current++;
+    asking.current?.abort();
+    asking.current = null;
+  };
+  const change = (next: Partial<Chips>) => {
+    drop();
     setSaid(null);
     setChips((c) => {
       const merged: Chips = { ...c, ...next };
@@ -334,36 +347,55 @@ export function AskPanel({
     });
   };
   const close = () => {
-    round.current++;
+    drop();
+    setSaid(null);
+    setTurns([]);
     setOpen(false);
   };
 
-  /** Asks LiteLLM what a sentence the plain rules missed means. Only a reply from the same round is shown. */
-  const askFree = (sentence: string, mine: number) => {
-    const say = (line: Said) => {
-      if (mine === round.current) setSaid(line);
+  /** What happens with a question when no model can read it: its chips when the rules have them, else what they missed. */
+  const noModel = (sentence: string, sample: boolean) => {
+    const u = understand(sentence, { members: activeMembers, items });
+    setTurns([]);
+    if (u.kind === "ask") {
+      change(u.chips);
+      setSaid({ kind: "noModel", sample, unheard: null });
+      return;
+    }
+    const missed = notUnderstood(sentence, activeMembers, items);
+    // The whole key is the part: "ORB-999" is not a thing the rules could read.
+    const part = TICKET_KEY.test(sentence) ? sentence : missed.part;
+    setSaid({ kind: "noModel", sample, unheard: { part, suggestion: missed.suggestion } });
+  };
+
+  /** Asks the lead's model. Only a reply from the same round is shown. */
+  const ask = (question: string, mine: number) => {
+    const controller = new AbortController();
+    asking.current = controller;
+    const note = () => {
+      if (mine === round.current) setSaid({ kind: "note", text: "Troop did not answer." });
     };
-    const note = { kind: "note" as const, text: "Troop did not answer." };
+    const history = turns.slice(-6).map((t) => ({ q: t.q, a: t.a.slice(0, 2000) }));
     fetch("/api/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ sentence }),
+      body: JSON.stringify({ question, history }),
+      signal: controller.signal,
     })
       .then(async (r) => {
-        const free = r.ok ? ((await r.json()) as Free) : null;
+        const result = r.ok ? ((await r.json()) as ChatResult) : null;
         if (mine !== round.current) return;
-        // The chips show what was understood; nothing else is said.
-        if (free?.kind === "chips") {
-          setChips(fix(free.chips));
+        if (result?.kind === "answer") {
+          const { text: a, sources, views } = result;
+          setTurns((t) => [...t, { q: question, a, sources, views }]);
           setSaid(null);
-        } else if (free?.kind === "cannot") say({ kind: "unheard", part: free.part, suggestion: free.suggestion });
-        else if (free?.kind === "noModel")
-          say({ kind: "unheard", part: free.part, suggestion: free.suggestion, model: true });
-        else if (free?.kind === "failed")
-          say({ kind: "unheard", part: free.part, suggestion: free.suggestion, detail: free.message });
-        else say(note);
+          // The box empties for a follow-up, unless something new was typed meanwhile.
+          setText((typed) => (typed.trim() === question ? "" : typed));
+        } else if (result?.kind === "noModel") noModel(question, result.sample);
+        else if (result?.kind === "failed") setSaid({ kind: "failed", message: result.message, question });
+        else note();
       })
-      .catch(() => say(note));
+      .catch(note);
   };
 
   const go = (it: Item) => {
@@ -379,25 +411,20 @@ export function AskPanel({
     router.push(it.href);
   };
 
-  /** Runs one sentence: a page, a ticket, a choice, a chip change, or the free sentence (LiteLLM) when the rules miss it. */
+  /** Runs one sentence: a page, a ticket, a choice or a recording at once; anything else is a question for the model. */
   const runText = (raw: string) => {
-    round.current++;
+    drop();
     const mine = round.current;
     const u = understand(raw, { members: activeMembers, items });
     setSaid(null);
-    const sentence = raw.trim();
+    const sentence = raw.trim().slice(0, 500);
     if (u.kind === "go") go(u.item);
     else if (u.kind === "choose") setSaid({ kind: "choose", items: u.items });
-    else if (u.kind === "ask") change(u.chips);
     else if (u.kind === "record") setSaid({ kind: "record" });
     else if (sentence === "") return;
-    else if (TICKET_KEY.test(sentence)) {
-      // The whole key is the part: "ORB-999" is not a thing the rules could read.
-      const { suggestion } = notUnderstood(sentence, activeMembers, items);
-      setSaid({ kind: "unheard", part: sentence, suggestion });
-    } else {
+    else {
       setSaid({ kind: "thinking" });
-      askFree(sentence, mine);
+      ask(sentence, mine);
     }
   };
   const run = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -455,7 +482,7 @@ export function AskPanel({
           moving={moving}
           onText={(heard) => {
             // What was heard fills the box; Enter still runs it as typed text, so a word can be fixed first.
-            round.current++;
+            drop();
             setSaid(null);
             setText(heard.slice(0, 500));
             field.current?.focus();
@@ -481,6 +508,24 @@ export function AskPanel({
         </TalkButton>
       </div>
 
+      {turns.length > 0 && (
+        <div className="mt-4 grid gap-3">
+          <button
+            type="button"
+            className="justify-self-start text-sm text-dim underline underline-offset-2"
+            onClick={() => {
+              drop();
+              setSaid(null);
+              setTurns([]);
+            }}
+          >
+            Back to overview
+          </button>
+          <AskChat turns={turns} onClose={close} />
+          <p className="text-xs text-dim">Sent to your LiteLLM server</p>
+        </div>
+      )}
+
       {said?.kind === "thinking" && (
         <p className="mt-3 text-sm text-dim" role="status">
           Thinking…
@@ -491,34 +536,47 @@ export function AskPanel({
           <Explain text={said.text} />
         </div>
       )}
-      {said?.kind === "unheard" && (
+      {said?.kind === "failed" && (
+        <div className="mt-3 grid justify-items-start gap-2 text-sm" role="status">
+          <div>
+            <Explain text={said.message} />
+          </div>
+          <button type="button" className={toggleClass} onClick={() => runText(said.question)}>
+            Retry
+          </button>
+        </div>
+      )}
+      {said?.kind === "noModel" && (
         <div className="mt-3 grid gap-2 text-sm">
-          {said.part !== "" && <p>{`Not understood: “${said.part}”`}</p>}
-          {said.detail && <Explain text={said.detail} />}
-          <div className="flex flex-wrap items-center gap-3">
+          <p className="flex flex-wrap items-center gap-3">
+            {said.sample ? "Sample data is not sent to a model" : "No model is set"}
             <button
               type="button"
-              className={toggleClass}
+              className="text-dim underline underline-offset-2"
               onClick={() => {
-                setText(said.suggestion);
-                runText(said.suggestion);
+                close();
+                router.push("/settings#llm");
               }}
             >
-              {said.suggestion}
+              Connect LiteLLM
             </button>
-            {said.model && (
+          </p>
+          {said.unheard && (
+            <>
+              {said.unheard.part !== "" && <p>{`Not understood: “${said.unheard.part}”`}</p>}
               <button
                 type="button"
-                className="text-dim underline underline-offset-2"
+                className={`${toggleClass} justify-self-start`}
                 onClick={() => {
-                  close();
-                  router.push("/settings#llm");
+                  const next = said.unheard?.suggestion ?? "";
+                  setText(next);
+                  runText(next);
                 }}
               >
-                Connect LiteLLM
+                {said.unheard.suggestion}
               </button>
-            )}
-          </div>
+            </>
+          )}
         </div>
       )}
       {said?.kind === "choose" && (
@@ -576,7 +634,7 @@ export function AskPanel({
         </div>
       )}
 
-      {(load.status === "loading" || sentence !== null) && (
+      {turns.length === 0 && (load.status === "loading" || sentence !== null) && (
         <div className="mt-4 flex items-start gap-2">
           <p className={`text-[15px] ${load.status === "loading" ? "text-dim" : ""}`} role="status">
             {load.status === "loading" ? "Looking…" : sentence}
@@ -593,7 +651,7 @@ export function AskPanel({
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className={turns.length === 0 ? "mt-4 flex flex-wrap items-center gap-2" : "hidden"}>
         <ChipMenu value={personLabel}>
           {(close) => (
             <>
@@ -744,7 +802,7 @@ export function AskPanel({
         )}
       </div>
 
-      <div className="mt-4">
+      <div className={turns.length === 0 ? "mt-4" : "hidden"}>
         {loaded?.since && (
           <p className="mb-3 flex flex-wrap items-center gap-3 text-sm text-dim">
             {`Since ${formatDay(loaded.since)}`}
@@ -780,7 +838,7 @@ export function AskPanel({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {follow.map((f) =>
+        {(turns.length === 0 ? follow : []).map((f) =>
           f.kind === "stuck" ? (
             <button
               key={f.label}
@@ -799,7 +857,7 @@ export function AskPanel({
             </button>
           ),
         )}
-        {hasRows && <CopyButton key={copyText} text={copyText} />}
+        {turns.length === 0 && hasRows && <CopyButton key={copyText} text={copyText} />}
         <span className="ml-auto flex flex-wrap gap-4 text-xs text-dim">
           <button type="button" onClick={() => setMuted(!muted)} className="underline underline-offset-2">
             {muted ? "Wake Shlomi" : "Mute Shlomi"}

@@ -272,6 +272,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
                 id: p.id,
                 title: p.title,
                 author: p.author,
+                person: nameOf(snapshot.members.find((m) => m.githubLogin === p.author)?.id ?? null),
                 state: p.mergedAt ? "merged" : p.closedAt ? "closed" : p.draft ? "draft" : "open",
                 opened: dayOf(p.createdAt),
                 finished: dayOf(p.mergedAt ?? p.closedAt),

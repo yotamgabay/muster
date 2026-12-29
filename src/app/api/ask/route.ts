@@ -1,27 +1,47 @@
-import { freeQuery } from "@/lib/ask-free";
+import { chat, type History } from "@/lib/ask-chat";
 import { parseChips, respond } from "@/lib/ask-panel";
 import { connectedSources, getMode, listPullActivity, loadSnapshot } from "@/lib/db";
 import { listAllPoints, listAllVoices, listMeetings } from "@/lib/meetings/store";
 
 export const dynamic = "force-dynamic";
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const onlyKeys = (o: Record<string, unknown>, keys: string[]) => Object.keys(o).every((k) => keys.includes(k));
+const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
+
+/** The earlier turns the page sent: at most 6, each a question, an answer and up to 8 refs. Null when anything is off. */
+function parseHistory(value: unknown): History[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 6) return null;
+  const turns: History[] = [];
+  for (const turn of value) {
+    if (!isObject(turn) || !onlyKeys(turn, ["q", "a", "refs"])) return null;
+    const { q, a, refs } = turn;
+    if (!isText(q, 500) || !isText(a, 2000)) return null;
+    if (refs === undefined) turns.push({ q, a });
+    else if (Array.isArray(refs) && refs.length <= 8 && refs.every((r) => isText(r, 200))) turns.push({ q, a, refs });
+    else return null;
+  }
+  return turns;
+}
+
 /**
- * A sentence the plain rules did not understand, turned into the query by the lead's LiteLLM server. A route handler gets
- * no origin check from Next, so the Origin is checked here. Nothing is written.
+ * A question for Ask Shlomi's chat, answered by the lead's LiteLLM server from read-only tools. A route handler gets no
+ * origin check from Next, so the Origin is checked here. Nothing is written.
  */
 export async function POST(req: Request) {
   const host = req.headers.get("host") ?? "";
   if (req.headers.get("origin") !== `http://${host}`)
     return Response.json({ message: "Not allowed." }, { status: 403 });
   const body: unknown = await req.json().catch(() => null);
-  const keys = typeof body === "object" && body !== null ? Object.keys(body) : [];
-  const sentence = (body as { sentence?: unknown } | null)?.sentence;
-  if (keys.length !== 1 || keys[0] !== "sentence" || typeof sentence !== "string")
-    return Response.json({ message: "The sentence must be text." }, { status: 400 });
-  const trimmed = sentence.trim();
-  if (trimmed.length < 1 || trimmed.length > 500)
-    return Response.json({ message: "The sentence must be 1 to 500 characters." }, { status: 400 });
-  return Response.json(await freeQuery(trimmed, loadSnapshot().members));
+  if (!isObject(body) || !onlyKeys(body, ["question", "history"]) || typeof body.question !== "string")
+    return Response.json({ message: "The question must be text." }, { status: 400 });
+  const question = body.question.trim();
+  if (question.length < 1 || question.length > 500)
+    return Response.json({ message: "The question must be 1 to 500 characters." }, { status: 400 });
+  const history = parseHistory(body.history);
+  if (history === null) return Response.json({ message: "The earlier turns are not valid." }, { status: 400 });
+  return Response.json(await chat(question, history, { signal: req.signal }));
 }
 
 /** Ask Shlomi's answer for the chips in `q` (JSON). Read only: it never changes data. */

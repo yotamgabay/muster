@@ -145,6 +145,7 @@ describe("the answer is only what the rows hold", () => {
       {
         type: "table",
         columns: ["name"],
+        sortable: false,
         rows: [
           { label: "Ana Levi", href: `/people/${anaId}`, cells: ["Ana Levi"] },
           { label: "Dana Cohen", href: `/people/${danaId}`, cells: ["Dana Cohen"] },
@@ -235,6 +236,21 @@ describe("follow-ups and what is sent", () => {
     await chat.chat("who", []);
     expect(JSON.stringify(db.loadSnapshot())).toBe(before);
     expect(JSON.stringify(calls().map((c) => c.body))).not.toContain("secret-key");
+  });
+
+  it("sends no private 1:1 note, whatever tools run", async () => {
+    db.addNote(anaId, "2026-03-01", "PRIVATE-ONE-TO-ONE");
+    says(
+      tool("people"),
+      tool("knowledge"),
+      tool("tasks"),
+      tool("meetings"),
+      tool("transcripts", { text: "PRIVATE" }),
+      answer("Done."),
+    );
+    await chat.chat("what do you know about Ana", []);
+    expect(calls()).toHaveLength(6);
+    expect(JSON.stringify(calls().map((c) => c.body))).not.toContain("PRIVATE-ONE-TO-ONE");
   });
 
   it("gives the model 40 rows and the true total", async () => {

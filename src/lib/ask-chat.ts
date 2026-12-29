@@ -14,6 +14,7 @@ import { liteError, SyncError } from "./sync/http";
 export interface History {
   q: string;
   a: string;
+  refs?: string[];
 }
 export interface Source {
   label: string;
@@ -21,9 +22,9 @@ export interface Source {
 }
 /** A view the app draws from stored rows. The model names the result and the fields; the values come from the rows. */
 export type ChatView =
-  | { type: "table"; columns: string[]; rows: { label: string; href: string; cells: Cell[] }[] }
+  | { type: "table"; columns: string[]; sortable: boolean; rows: { label: string; href: string; cells: Cell[] }[] }
   | { type: "list"; rows: { label: string; href: string }[] }
-  | { type: "bar" | "line"; points: { label: string; value: number; href: string | null }[] }
+  | { type: "bar" | "line"; measure: string; points: { label: string; value: number; href: string | null }[] }
   | { type: "timeline"; rows: { date: string; label: string; href: string }[] }
   | { type: "card"; row: Row };
 
@@ -118,15 +119,22 @@ const SCHEMA = {
   ],
 };
 
-/** A row as the model sees it: at most 40 rows, each text field clipped. */
+/** A row as the model sees it: each text field clipped. A meeting summary keeps the length its tool gave it. */
 const modelRow = (r: Row): Record<string, Cell> =>
   Object.fromEntries(
-    Object.entries(r).map(([k, v]) => [k, typeof v === "string" && v.length > MAX_FIELD ? `${v.slice(0, MAX_FIELD)}…` : v]),
+    Object.entries(r).map(([k, v]) => [
+      k,
+      k !== "summary" && typeof v === "string" && v.length > MAX_FIELD ? `${v.slice(0, MAX_FIELD)}…` : v,
+    ]),
   );
 
-/** The JSON the model reads. Over 24000 characters, the oldest results go first. */
+/**
+ * The JSON the model reads. Over 24000 characters, the oldest results go first; the newest one is never dropped, it
+ * loses rows from its end instead (its total stays true).
+ */
 function payload(base: Record<string, unknown>, stored: Stored[]): string {
   let shown = stored;
+  let max = MAX_ROWS;
   for (;;) {
     const text = JSON.stringify({
       ...base,
@@ -135,12 +143,14 @@ function payload(base: Record<string, unknown>, stored: Stored[]): string {
         tool: r.tool,
         args: r.args,
         total: r.total,
-        rows: r.rows.slice(0, MAX_ROWS).map(modelRow),
+        rows: r.rows.slice(0, max).map(modelRow),
         ...(r.error === undefined ? {} : { error: r.error }),
       })),
     });
-    if (text.length <= MAX_TEXT || shown.length === 0) return text;
-    shown = shown.slice(1);
+    if (text.length <= MAX_TEXT) return text;
+    if (shown.length > 1) shown = shown.slice(1);
+    else if (max > 1 && shown.length === 1) max = Math.floor(max / 2);
+    else return text;
   }
 }
 
@@ -169,6 +179,8 @@ function buildView(spec: unknown, stored: Stored[], seen: Map<string, Row>): Cha
       return {
         type: "table",
         columns,
+        // Tables of people are never re-ordered by a figure: that would rank them.
+        sortable: result.tool !== "people" && result.tool !== "review_figures",
         rows: rows.map((r) => ({ label: r.label, href: r.href, cells: columns.map((c) => r[c] ?? null) })),
       };
     }
@@ -199,8 +211,9 @@ function buildView(spec: unknown, stored: Stored[], seen: Map<string, Row>): Cha
       }));
       // A line needs a day on the x axis; anything else is drawn as bars.
       const days = [...groups.keys()].every((k) => DAY.test(k));
-      if (spec.type === "line" && days) return { type: "line", points: list.sort((a, b) => a.label.localeCompare(b.label)) };
-      return { type: "bar", points: list };
+      if (spec.type === "line" && days)
+        return { type: "line", measure: y, points: list.sort((a, b) => a.label.localeCompare(b.label)) };
+      return { type: "bar", measure: y, points: list };
     }
     case "timeline": {
       if (!has(spec.date)) return null;
