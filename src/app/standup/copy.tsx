@@ -2,15 +2,25 @@
 import { useState } from "react";
 import { Button } from "@/components/ui";
 
-export function CopyButton({ text, label = "Copy as text" }: { text: string; label?: string }) {
+export function CopyButton({
+  text,
+  label = "Copy as text",
+  done = "Copied",
+  failed = "Could not copy",
+}: {
+  text: string;
+  label?: string;
+  done?: string;
+  failed?: string;
+}) {
   const [state, setState] = useState(label);
   return (
     <Button
       aria-live="polite"
       onClick={() =>
         navigator.clipboard.writeText(text).then(
-          () => setState("Copied"),
-          () => setState("Could not copy"),
+          () => setState(done),
+          () => setState(failed),
         )
       }
     >

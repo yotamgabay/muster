@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useStrings } from "@/components/strings";
 import { Button, Field, inputClass } from "@/components/ui";
 import { toDay } from "@/lib/dates";
 import { decode, parseTranscript } from "@/lib/meetings/parse";
@@ -9,7 +10,6 @@ import { MEETING_KINDS } from "@/lib/types";
 import { importMeeting } from "./actions";
 import { PeopleSelect } from "./people-select";
 import { record, sendFile, useRecorder } from "./recorder";
-import { KIND_LABEL } from "./shared";
 
 const TEXT = /\.(json|srt|vtt|txt)$/i;
 const MAX_TEXT = 60_000_000;
@@ -33,6 +33,8 @@ export function NewMeeting({
   onError?: () => void;
 }) {
   const router = useRouter();
+  const words = useStrings();
+  const t = words.library;
   // The kind decides whether a 1:1 asks who it is with.
   const [chosen, setChosen] = useState<string>(MEETING_KINDS[0]);
   const recorder = useRecorder("status");
@@ -57,12 +59,12 @@ export function NewMeeting({
 
   const about = (file?: File) => {
     const f = new FormData(form.current ?? undefined);
-    const kind = String(f.get("kind")) as keyof typeof KIND_LABEL;
+    const kind = String(f.get("kind")) as keyof typeof t.kinds;
     const named = file?.name.replace(/(\.[a-z]\w{1,9})+$/i, "").replace(/[_-]+/g, " ");
     const withId = kind === "oneonone" ? Number(f.get("with")) || null : null;
     const who = members.find((m) => m.id === withId);
     return {
-      title: String(f.get("title")).trim() || named || (who ? `1:1 with ${who.name}` : KIND_LABEL[kind]),
+      title: String(f.get("title")).trim() || named || (who ? words.review.oneWith(who.name) : t.kinds[kind]),
       day: file ? toDay(new Date(file.lastModified)) : today,
       kind,
       withId,
@@ -77,7 +79,7 @@ export function NewMeeting({
       if (typeof r === "number") router.push(`/meetings/${r}`);
       else fail(r);
     } catch {
-      fail("Not saved. Is Troop still running?");
+      fail(t.notSavedFile);
     } finally {
       setBusy("");
     }
@@ -85,30 +87,30 @@ export function NewMeeting({
   const start = (e: FormEvent) => {
     e.preventDefault();
     const { people, ...a } = about();
-    void run("Starting…", () => record(a, people));
+    void run(t.starting, () => record(a, people));
   };
   const bring = (file: File | undefined) => {
     if (!file) return;
     const { people, ...a } = about(file);
     if (picker.current) picker.current.value = "";
-    if (file.size > (TEXT.test(file.name) ? MAX_TEXT : MAX_SOUND)) return fail("That file is too big.");
+    if (file.size > (TEXT.test(file.name) ? MAX_TEXT : MAX_SOUND)) return fail(t.tooBig);
     if (!TEXT.test(file.name))
-      return void run("Opening the recording…", () =>
-        sendFile(file, a, people, (share) => setBusy(`Saving ${Math.round(share * 100)}%`)),
+      return void run(t.opening, () =>
+        sendFile(file, a, people, (share) => setBusy(t.saving(Math.round(share * 100)))),
       );
-    void run("Reading…", async () => {
-      const t = parseTranscript(decode(new Uint8Array(await file.arrayBuffer())));
-      if (!t) return "No speech was found in that file.";
-      const r = await importMeeting(a, t);
+    void run(t.reading, async () => {
+      const read = parseTranscript(decode(new Uint8Array(await file.arrayBuffer())));
+      if (!read) return t.noSpeech;
+      const r = await importMeeting(a, read);
       return r.id ?? r.message;
     });
   };
   if (recorder.id)
     return (
       <p>
-        A meeting is being recorded.{" "}
+        {t.beingRecorded}{" "}
         <Link href={`/meetings/${recorder.id}`} className="font-medium underline underline-offset-2">
-          Go to it
+          {t.goToIt}
         </Link>
       </p>
     );
@@ -117,19 +119,19 @@ export function NewMeeting({
     <form ref={form} onSubmit={start} className="grid gap-4">
       <div className="grid items-end gap-x-3 gap-y-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <Field label="Name" htmlFor="title">
+          <Field label={t.name} htmlFor="title">
             <input
               id="title"
               name="title"
               dir="auto"
               maxLength={120}
               autoComplete="off"
-              placeholder="You can add this later"
+              placeholder={t.nameLater}
               className={inputClass}
             />
           </Field>
         </div>
-        <Field label="Kind" htmlFor="kind">
+        <Field label={t.kindLabel} htmlFor="kind">
           <select
             id="kind"
             name="kind"
@@ -139,16 +141,16 @@ export function NewMeeting({
           >
             {MEETING_KINDS.map((k) => (
               <option key={k} value={k}>
-                {KIND_LABEL[k]}
+                {t.kinds[k]}
               </option>
             ))}
           </select>
         </Field>
         {chosen === "oneonone" && (
           // Not `required`: with no active member the select stays empty, and the server's message says why.
-          <Field label="With" htmlFor="with">
+          <Field label={t.with} htmlFor="with">
             <select id="with" name="with" defaultValue="" className={inputClass}>
-              <option value="">Choose</option>
+              <option value="">{t.choose}</option>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
@@ -157,22 +159,22 @@ export function NewMeeting({
             </select>
           </Field>
         )}
-        <Field label="People talking" htmlFor="people">
+        <Field label={t.peopleTalking} htmlFor="people">
           <PeopleSelect id="people" />
         </Field>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
           <Button ref={onRecord} type="submit" kind="primary" disabled={off}>
             <span aria-hidden className="size-2.5 rounded-full bg-current" />
-            Record
+            {t.record}
           </Button>
           <Button disabled={off} onClick={() => picker.current?.click()}>
-            Choose a file
+            {t.chooseFile}
           </Button>
           <input
             ref={picker}
             id="file"
             type="file"
-            aria-label="Recording or transcript"
+            aria-label={t.fileLabel}
             accept="audio/*,video/mp4,video/webm,.json,.srt,.vtt,.txt"
             onChange={(e) => bring(e.target.files?.[0])}
             className="hidden"
@@ -188,8 +190,8 @@ export function NewMeeting({
         </p>
       )}
       <div className="text-sm text-dim">
-        <p>Tell people that you are recording. The recording stays on this computer.</p>
-        <p>Knowing how many people talk helps to tell the voices apart. A file can be a recording or a transcript.</p>
+        <p>{t.tell}</p>
+        <p>{t.howMany}</p>
       </div>
     </form>
   );

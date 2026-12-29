@@ -223,8 +223,8 @@ describe("meeting direction", () => {
 
   it("draws the meeting's heading, the meetings list and the search headings through shown()", () => {
     expect(read("../src/app/meetings/[id]/page.tsx")).toContain("title={shown(m.title)}");
-    expect(read("../src/app/meetings/meeting-table.tsx")).toContain("<bdi>{shown(m.title)}</bdi>");
-    expect(read("../src/app/meetings/page.tsx")).toContain('<bdi>{shown(lines[0]?.title ?? "")}</bdi>');
+    expect(read("../src/app/meetings/library.tsx")).toContain("<bdi>{shown(m.title)}</bdi>");
+    expect(read("../src/app/meetings/page.tsx")).toContain("<bdi>{shown(h.title)}</bdi>");
   });
 
   it("draws the live words through shown(), so a Hebrew stop stays before the English after it", () => {

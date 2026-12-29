@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useStrings } from "@/components/strings";
 import type { MeetingKind } from "@/lib/types";
 import { kept, picked } from "./filter";
-import { KIND_LABEL } from "./shared";
 
 /** The kind buttons and the people chips above a list of meetings. Both live in the address (?kind=, ?who=). */
 export function Filters({
@@ -13,6 +13,7 @@ export function Filters({
   rows: { kind: MeetingKind; people: number[] }[];
   members: { id: number; name: string }[];
 }) {
+  const t = useStrings().library;
   const params = useSearchParams();
   const router = useRouter();
   const f = picked(rows, params);
@@ -42,7 +43,7 @@ export function Filters({
     <>
       {f.kinds.length > 1 && (
         <fieldset
-          aria-label="Kind"
+          aria-label={t.kindLabel}
           className="mx-0 mt-0 mb-4 flex min-w-0 gap-1 overflow-x-auto border-b border-line p-0"
         >
           {[null, ...f.kinds].map((k) => {
@@ -55,14 +56,14 @@ export function Filters({
                 onClick={() => chooseKind(k)}
                 className={`-outline-offset-2 min-h-11 shrink-0 border-b-[3px] px-3 ${on ? "border-brand font-semibold text-ink" : "border-transparent text-dim hover:text-ink"}`}
               >
-                {k ? KIND_LABEL[k] : "All"}
+                {k ? t.kinds[k] : t.all}
               </button>
             );
           })}
         </fieldset>
       )}
       {members.length > 0 && (
-        <fieldset aria-label="People" className="mb-4 flex max-h-32 flex-wrap gap-2 overflow-y-auto border-0 p-0">
+        <fieldset aria-label={t.peopleLabel}className="mb-4 flex max-h-32 flex-wrap gap-2 overflow-y-auto border-0 p-0">
           {members.map((m) => {
             const on = f.who.includes(m.id);
             return (
@@ -98,6 +99,7 @@ export function Kept() {
 
 /** Ends the search, but keeps the kind and people chosen. */
 export function ClearSearch() {
+  const t = useStrings().library;
   const k = kept(useSearchParams());
   const keep = new URLSearchParams();
   if (k.kind) keep.set("kind", k.kind);
@@ -105,7 +107,7 @@ export function ClearSearch() {
   const query = keep.toString();
   return (
     <Link href={query ? `/meetings?${query}` : "/meetings"} className="font-medium underline underline-offset-2">
-      Clear
+      {t.clear}
     </Link>
   );
 }

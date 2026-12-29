@@ -242,6 +242,8 @@ export interface DayEvent {
   allDay: boolean;
   /** HH:MM on this computer's clock; "" for an all-day event. */
   time: string;
+  /** The names of the others invited, without rooms. Left out when there are none. */
+  people?: string[];
 }
 /** The day's events on the primary calendar, all-day ones first. Max 100. */
 export async function dayEvents(day: string): Promise<DayEvent[]> {
@@ -258,7 +260,17 @@ export async function dayEvents(day: string): Promise<DayEvent[]> {
     const start = (e.start ?? {}) as { date?: string; dateTime?: string };
     const at = start.dateTime ? new Date(start.dateTime) : null;
     const time = at ? `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}` : "";
-    return { id: String(e.id ?? ""), title: String(e.summary ?? ""), allDay: !at, time };
+    const invited = Array.isArray(e.attendees)
+      ? (e.attendees as { displayName?: string; self?: boolean; resource?: boolean }[])
+      : [];
+    const people = invited.flatMap((a) => (!a.self && !a.resource && a.displayName ? [a.displayName] : []));
+    return {
+      id: String(e.id ?? ""),
+      title: String(e.summary ?? ""),
+      allDay: !at,
+      time,
+      ...(people.length > 0 && { people }),
+    };
   });
   return out.sort((a, b) => Number(b.allDay) - Number(a.allDay));
 }

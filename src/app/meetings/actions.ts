@@ -94,7 +94,8 @@ export async function startRecording(about: unknown, people: unknown, listen: un
   const a = checkAbout(about);
   if (typeof a === "string") return fail(a);
   if (!isCount(people)) return fail("Choose how many people spoke.");
-  const id = store.addRecording(a, people);
+  // Only a live recording asks Troop to listen; a sound file brought in does not, and gets no time.
+  const id = store.addRecording(a, people, listen === true);
   deleteSound(id); // clears any sound file already under this number
   if (listen === true && !store.transcribing() && getSettings().liveWords !== "after") follow(id, people);
   return { ...done(), id };

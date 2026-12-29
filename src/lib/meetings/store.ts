@@ -78,6 +78,58 @@ export const meetingRows = (): MeetingRow[] => {
     RUNNER,
   ).map((m) => ({ ...m, people: people.get(m.id) ?? [] }));
 };
+/** A meeting as the library shows it. */
+export type LibraryRow = MeetingRow & {
+  /** The voices that have lines. */
+  speakers: { id: number; name: string; unnamed: boolean; suggested: boolean }[];
+  /** When each line was said; no text. */
+  lines: { n: number; voiceId: number; at: number | null }[];
+  /** Points that were not removed. */
+  counts: { todo: number; decision: number; question: number };
+  /** Tasks nobody has checked or done yet. */
+  toCheck: number;
+  /** Voices still to be named or confirmed. */
+  toName: number;
+};
+/** meetingRows() with what a library row draws, read in a few queries for all meetings at once. */
+export function libraryRows(): LibraryRow[] {
+  const members = listMembers();
+  const lines = Map.groupBy(
+    all<{ meetingId: number; n: number; voiceId: number; at: number | null }>(
+      "SELECT meetingId, n, voiceId, at FROM meeting_line ORDER BY meetingId, n",
+    ),
+    (l) => l.meetingId,
+  );
+  const voices = Map.groupBy(
+    all<Voice>("SELECT * FROM voice WHERE id IN (SELECT voiceId FROM meeting_line) ORDER BY id"),
+    (v) => v.meetingId,
+  );
+  const points = Map.groupBy(
+    all<{ meetingId: number; kind: PointKind; n: number; toCheck: number }>(
+      `SELECT meetingId, kind, COUNT(*) AS n, SUM(state = 'suggested' AND done = 0) AS toCheck
+       FROM meeting_point WHERE state <> 'dismissed' GROUP BY meetingId, kind`,
+    ),
+    (p) => p.meetingId,
+  );
+  return meetingRows().map((m) => {
+    const mine = points.get(m.id) ?? [];
+    const of = (kind: PointKind) => mine.find((p) => p.kind === kind);
+    const speakers = (voices.get(m.id) ?? []).map((v) => ({
+      id: v.id,
+      name: voiceName(v, members),
+      unnamed: v.memberId === null && !v.name,
+      suggested: !!v.suggested,
+    }));
+    return {
+      ...m,
+      speakers,
+      lines: (lines.get(m.id) ?? []).map(({ n, voiceId, at }) => ({ n, voiceId, at })),
+      counts: { todo: of("todo")?.n ?? 0, decision: of("decision")?.n ?? 0, question: of("question")?.n ?? 0 },
+      toCheck: of("todo")?.toCheck ?? 0,
+      toName: speakers.filter((s) => s.suggested || s.unnamed).length,
+    };
+  });
+}
 /** Parts are filed under their first line; word corrections from here up, so both kinds fit in one list. */
 export const FIX_FROM = 1_000_000;
 /** `person` is kept only for a 1:1; any other kind clears it. */
@@ -262,7 +314,14 @@ export function searchLines(words: string, limit = 50, only?: number[]): Hit[] {
 }
 
 /** `withId` and `withName` are used only by a 1:1; other kinds store none. */
-export type About = { title: string; day: string; kind: MeetingKind; withId?: number | null; withName?: string };
+export type About = {
+  title: string;
+  day: string;
+  kind: MeetingKind;
+  withId?: number | null;
+  withName?: string;
+  time?: string;
+};
 // Called only inside a transaction, so two meetings cannot take the same number.
 const insertMeeting = (d: DatabaseSync, m: About) => {
   // Above every meeting now and every one deleted before, so a deleted meeting's number is never given out again.
@@ -272,8 +331,16 @@ const insertMeeting = (d: DatabaseSync, m: About) => {
   const oneOnOne = m.kind === "oneonone";
   return Number(
     d
-      .prepare("INSERT INTO meeting (id, title, day, kind, withId, withName) VALUES (?,?,?,?,?,?)")
-      .run(top + 1, m.title, m.day, m.kind, oneOnOne ? (m.withId ?? null) : null, oneOnOne ? (m.withName ?? "") : "")
+      .prepare("INSERT INTO meeting (id, title, day, kind, withId, withName, time) VALUES (?,?,?,?,?,?,?)")
+      .run(
+        top + 1,
+        m.title,
+        m.day,
+        m.kind,
+        oneOnOne ? (m.withId ?? null) : null,
+        oneOnOne ? (m.withName ?? "") : "",
+        m.time ?? "",
+      )
       .lastInsertRowid,
   );
 };
@@ -1096,10 +1163,15 @@ export function finishJob(
 
 /* Recordings. The sound itself is a file; see recording.ts. */
 
-export function addRecording(m: About, people: number): number {
+/** `recordedNow` is false for a sound file brought in: when it was recorded is not known. */
+export function addRecording(m: About, people: number, recordedNow = true): number {
   const d = db();
   return tx(d, () => {
-    const id = insertMeeting(d, m);
+    const now = new Date();
+    const time = recordedNow
+      ? `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
+      : "";
+    const id = insertMeeting(d, { ...m, time });
     upsert(d, "recording", ["meetingId"], [{ meetingId: id, state: "recording", people }]);
     return id;
   });

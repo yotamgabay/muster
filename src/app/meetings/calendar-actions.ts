@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { isDay } from "@/lib/dates";
+import { isDay, today } from "@/lib/dates";
 import { getMode } from "@/lib/db";
 import { type DayEvent, dayEvents, GoogleError, insertEvent } from "@/lib/google";
 import * as store from "@/lib/meetings/store";
@@ -26,6 +26,39 @@ export async function calendarDay(pointId: unknown, day: unknown, from: unknown)
     return { ok: true, message: "", events: await dayEvents(day) };
   } catch (e) {
     return fail(e instanceof GoogleError ? e.message : "Could not read the calendar.");
+  }
+}
+
+export interface NextMeeting {
+  day: string;
+  /** HH:MM */
+  time: string;
+  title: string;
+  people: string[];
+  /** Whole minutes from now until it starts. */
+  minutes: number;
+}
+/**
+ * Today's first timed event that has not started. Null on sample data, and on any error, such as Google not being
+ * connected: the library then shows no card.
+ */
+export async function nextMeeting(): Promise<NextMeeting | null> {
+  if (getMode() !== "live") return null;
+  try {
+    const day = today();
+    const events = await dayEvents(day);
+    const now = new Date();
+    for (const e of events) {
+      if (e.allDay) continue;
+      const [h = 0, m = 0] = e.time.split(":").map(Number);
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+      const left = start.getTime() - now.getTime();
+      if (left > 0)
+        return { day, time: e.time, title: e.title, people: e.people ?? [], minutes: Math.ceil(left / 60_000) };
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 

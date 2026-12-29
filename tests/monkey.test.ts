@@ -46,7 +46,7 @@ describe("the top bar box, and no floating monkey", () => {
     // The floating <Monkey /> itself; <MonkeyProvider> stays, the top bar box and Settings need it.
     expect(layout).not.toMatch(/<Monkey[\s/>]/);
     expect(layout).not.toContain("pb-36");
-    expect(layout).toMatch(/<main className="[^"]*\bpb-10\b[^"]*"/);
+    expect(read("../src/components/main-frame.tsx")).toContain('" px-4 pb-10 sm:px-6"');
     expect(layout).not.toMatch(/fixed bottom-2/);
   });
 

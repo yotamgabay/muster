@@ -40,9 +40,8 @@ describe("Troop look: section labels and figures", () => {
     expect(thead).not.toContain("bg-sunk");
   });
 
-  it("gives Today, Meetings, Reviews people and finished tickets the shared label header", () => {
+  it("gives Today, Reviews people and finished tickets the shared label header", () => {
     expect(read("../src/app/today.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-start`\}>/);
-    expect(read("../src/app/meetings/meeting-table.tsx")).toMatch(/<thead className=\{labelClass\}>/);
     expect(read("../src/app/reviews/page.tsx")).toMatch(/<thead className=\{labelClass\}>/);
     expect(read("../src/components/charts.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-start`\}>/);
   });
@@ -69,7 +68,8 @@ describe("Troop look: section labels and figures", () => {
   });
 
   it("keeps the words typed in the meetings search out of uppercase", () => {
-    expect(read("../src/app/meetings/page.tsx")).toMatch(/<bdi className="normal-case[^"]*">\{words\}<\/bdi>/);
+    expect(read("../src/app/meetings/page.tsx")).not.toContain("uppercase");
+    expect(read("../src/app/meetings/library.tsx")).not.toContain("uppercase");
   });
 });
 
