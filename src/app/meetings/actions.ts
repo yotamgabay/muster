@@ -228,6 +228,34 @@ export async function moveLines(
   return store.moveLines(meetingId, first, last, voiceId) ? done() : fail("Those lines or that voice no longer exist.");
 }
 
+/** The lead's words for one line. The first words are kept; see store.fixLine. */
+export async function saveLine(meetingId: unknown, n: unknown, text: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
+  if (!isId(n)) return fail("That line no longer exists.");
+  const why = busyWhy(meetingId);
+  if (why) return fail(why);
+  const words = clean(text, 10_000);
+  if (!words) return fail("Write up to 10,000 characters.");
+  return store.fixLine(meetingId, n, words) ? done() : fail("That line no longer exists.");
+}
+
+/** A task the lead adds from a line. It is the speaker's only when their name is confirmed. */
+export async function addTaskFromLine(meetingId: unknown, n: unknown, title: unknown, from: unknown): Promise<Added> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
+  const line = store.listLines(meetingId).find((l) => l.n === n);
+  if (!line) return fail("That line no longer exists.");
+  if (store.getRecording(meetingId)?.state === "working")
+    return fail("The transcript is being written. Add the task when it is done.");
+  const words = clean(title, 400);
+  if (!words) return fail("Write up to 400 characters.");
+  const voice = store.listVoices(meetingId).find((v) => v.id === line.voiceId);
+  const owner = voice && !voice.suggested && (voice.memberId !== null || voice.name) ? voice.id : null;
+  const id = store.addPoint(meetingId, "todo", words, owner, null, null, line.n);
+  return { ...done(), id };
+}
+
 /** Every line and task of one voice goes to another voice of the same meeting. The other voice keeps its name. */
 export async function mergeVoices(fromId: unknown, intoId: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);

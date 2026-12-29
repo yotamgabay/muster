@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
 import { Dialog } from "@/components/dialog";
+import { useStrings } from "@/components/strings";
 import type { Mode } from "@/lib/db";
 import { moveLines } from "../actions";
 import { dirOf } from "../shared";
+import { voiceText } from "./timeline";
 
 /** The line being changed, and the lines that the same voice says in a row after it. */
 interface Target {
@@ -36,6 +38,14 @@ export function FixLines({
   const [more, setMore] = useState(false);
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
+  const strings = useStrings();
+  const t = strings.transcript;
+  // The page sends a suggested name marked in English; here the mark reads in the screen's language.
+  const SUFFIX = ", not checked";
+  const nameOf = (v: { name: string; suggested: boolean }) =>
+    v.suggested && v.name.endsWith(SUFFIX)
+      ? `${voiceText(v.name.slice(0, -SUFFIX.length), strings.timeline)}, ${strings.timeline.unchecked}`
+      : voiceText(v.name, strings.timeline);
 
   useEffect(() => {
     const click = (e: MouseEvent) => {
@@ -80,13 +90,13 @@ export function FixLines({
         if (r.ok) setTarget(null);
         else setError(r.message);
       } catch {
-        setError("Not saved. Is Troop still running?");
+        setError(strings.timeline.notSaved);
       }
     });
   };
 
   return (
-    <Dialog open={target !== null} onClose={() => setTarget(null)} title="Who said this?">
+    <Dialog open={target !== null} onClose={() => setTarget(null)} title={t.whoSaid}>
       {target && (
         <div className="grid gap-4">
           <p dir={dirOf(target.text)} className="max-w-[65ch] [overflow-wrap:anywhere]">
@@ -101,9 +111,7 @@ export function FixLines({
                 onChange={(e) => setMore(e.target.checked)}
                 className="mt-1"
               />
-              <span>
-                Also the {target.after === 1 ? "1 line" : `${target.after} lines`} right after it by the same voice
-              </span>
+              <span>{t.alsoAfter(target.after)}</span>
             </label>
           )}
           <div className="flex flex-wrap gap-2">
@@ -115,16 +123,16 @@ export function FixLines({
                 onClick={() => save(v.id)}
                 className={BUTTON}
               >
-                <bdi>{v.name}</bdi>
+                <bdi>{nameOf(v)}</bdi>
               </button>
             ))}
             <button type="button" disabled={busy} onClick={() => save(null)} className={BUTTON}>
-              Someone new
+              {t.someoneNew}
             </button>
           </div>
           {error && (
             <p role="alert" className="text-sm font-medium">
-              {error}
+              <bdi>{error}</bdi>
             </p>
           )}
         </div>

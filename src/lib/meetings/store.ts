@@ -681,10 +681,13 @@ export function addPoint(
   member: Member | null = null,
   /** A guest owns by name alone: they have no member id. */
   guest: { name: string } | null = null,
-) {
-  db()
-    .prepare("INSERT INTO meeting_point (meetingId, kind, text, voiceId, memberId, owner) VALUES (?,?,?,?,?,?)")
-    .run(meetingId, kind, text, voiceId, member?.id ?? null, member?.name ?? guest?.name ?? "");
+  /** The transcript line it was taken from. */
+  line: number | null = null,
+): number {
+  const r = db()
+    .prepare("INSERT INTO meeting_point (meetingId, kind, text, voiceId, memberId, owner, line) VALUES (?,?,?,?,?,?,?)")
+    .run(meetingId, kind, text, voiceId, member?.id ?? null, member?.name ?? guest?.name ?? "", line);
+  return Number(r.lastInsertRowid);
 }
 /** False when no point has that id, so an old page can be told so. */
 export function setPointDone(id: number, done: boolean): boolean {
@@ -1178,8 +1181,8 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
       if (m < 0) suggestGuest.run(-m, -m, voice);
       else suggestMember.run(m, m, voice);
     });
-    // A marked task keeps its link, but the line it was read from is an old one now: it points nowhere.
-    d.prepare("UPDATE meeting_point SET line=NULL WHERE meetingId=? AND auto=1").run(meetingId);
+    // A kept task keeps its link, but the line it was read from is an old one now: it points nowhere.
+    d.prepare("UPDATE meeting_point SET line=NULL WHERE meetingId=?").run(meetingId);
     d.prepare(
       `DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND mine IS NULL AND id NOT IN (${SENT})
        AND state = 'suggested' AND original IS NULL`,

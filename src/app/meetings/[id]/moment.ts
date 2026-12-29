@@ -7,6 +7,8 @@ export interface Moment {
   at: number | null;
   /** Play from there, when there is sound. */
   play: boolean;
+  /** Open the task to be written. */
+  edit?: boolean;
 }
 export const MOMENT = "troop:moment";
 export const NOTHING: Moment = { id: 0, line: null, at: null, play: false };
