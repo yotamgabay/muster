@@ -5,13 +5,16 @@ import { DialogButton } from "@/components/dialog-button";
 import { EpicsPanel } from "@/components/epics";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { TeamTabs } from "@/components/team-tabs";
+import { Trends } from "@/components/trends";
 import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
+import { plural, reviewStat } from "@/lib/brief";
 import { formatDay, formatDays } from "@/lib/dates";
 import { listDirectory, listEpics, listEpicTickets, loadSnapshot } from "@/lib/db";
 import { epicProgress } from "@/lib/epics";
 import { memberName } from "@/lib/member-name";
 import { issueFlows, memberStats, sizing, weeklyTrend } from "@/lib/metrics";
-import { finishedIn, lastDays, parseDays, partialNote, type Search } from "./shared";
+import { trend } from "@/lib/trends";
+import { finishedIn, lastDays, parseDays, partialNote, type Search, syncNote } from "./shared";
 
 export const metadata: Metadata = { title: "Delivery times" };
 
@@ -57,6 +60,10 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const max = Math.max(0, ...rows.map((r) => (r.st.dev.median ?? 0) + (r.st.review.median ?? 0)));
   const finished = finishedIn(issueFlows(s), start, end);
   const { unit } = sizing(s);
+  const clock = new Date();
+  const flows = issueFlows(s, clock);
+  const recent = reviewStat(s, flows, clock);
+  const sync = syncNote(s.settings);
   const review = reviewFrom(
     finished.filter((f) => members.some((m) => m.id === f.memberId)),
     "devDays",
@@ -118,6 +125,20 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         }
       />
       <TeamTabs current="delivery" />
+      <section aria-label="How the team is doing" className="mb-4">
+        <Trends
+          unit={unit}
+          name="Team"
+          points={trend(s, flows, clock)}
+          counts={recent ? { review: `Median of ${plural(recent.n, "ticket")} in the last 4 weeks` } : undefined}
+        />
+        {sync && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <Note label="Sync needed">{sync}</Note>
+            <TextLink href="/settings">Settings</TextLink>
+          </div>
+        )}
+      </section>
       {partial && (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           <Note label="Partial data">{partial}</Note>

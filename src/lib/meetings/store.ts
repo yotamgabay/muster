@@ -214,6 +214,8 @@ export type OpenPoint = MeetingPoint & {
   withId?: number | null;
   withName?: string;
   who: string;
+  /** The member it is for, or null. Set for to-dos and questions, not for changes. */
+  assigneeId?: number | null;
   /** Mine, someone else's, or nobody's. See mine.ts. */
   bucket: Bucket;
 };
@@ -252,7 +254,19 @@ const open = (kind: PointKind): OpenPoint[] => {
     // A claimed task names the lead; one the lead gave back names nobody they are.
     if (bucket === "mine" && me) who = me.name;
     else if (mineOf(mine) === false && isMe(a, me)) who = "";
-    return { ...p, mine: mineOf(mine), original: parseOriginal(original), done: false, auto: !!p.auto, who, bucket };
+    let assigneeId = member?.id ?? null;
+    if (bucket === "mine") assigneeId = me?.memberId ?? null;
+    else if ((mineOf(mine) === false && isMe(a, me)) || (fromVoice && suggested)) assigneeId = null;
+    return {
+      ...p,
+      mine: mineOf(mine),
+      original: parseOriginal(original),
+      done: false,
+      auto: !!p.auto,
+      who,
+      assigneeId,
+      bucket,
+    };
   });
 };
 export const openTodos = () => open("todo");

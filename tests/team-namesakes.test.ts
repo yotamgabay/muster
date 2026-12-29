@@ -19,6 +19,7 @@ vi.mock("react", async (original) => {
     },
   };
 });
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},
   redirect: () => {},
@@ -135,9 +136,9 @@ describe("namesakes on the Presence page", () => {
 });
 
 describe("namesakes on the Team page", () => {
-  it("gives each row its own label", () => {
-    const html = renderToStaticMarkup(TeamPage()).replace(/<!-- -->/g, "");
-    const rows = html.split("<tr").slice(1);
+  it("gives each row its own label", async () => {
+    const html = renderToStaticMarkup(await TeamPage({})).replace(/<!-- -->/g, "");
+    const rows = html.match(/<a [^>]*href="\/team\?person=\d+"[^>]*>.*?<\/a>/g) ?? [];
     const dev = rows.find((r) => r.includes("Dana (Dev)"));
     const qa = rows.find((r) => r.includes("Dana (QA)"));
     expect(dev).toBeDefined();

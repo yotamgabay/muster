@@ -1,102 +1,146 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { TextLink } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
-import { TeamTabs } from "@/components/team-tabs";
-import { Trends } from "@/components/trends";
-import { Note, PageHead } from "@/components/ui";
-import { headcount, isCount, plural, reviewStat } from "@/lib/brief";
-import { formatDays, today } from "@/lib/dates";
+import { DemoNotice } from "@/components/shell-context";
+import { headcount, isCount } from "@/lib/brief";
+import { today } from "@/lib/dates";
 import { getMode, listDirectory, listMembers, listNotes, loadSnapshot } from "@/lib/db";
+import { LANG_COOKIE, parseLang } from "@/lib/lang";
+import { openTodos, taskMark } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
-import { issueFlows, memberStats, sizing } from "@/lib/metrics";
-import { trend } from "@/lib/trends";
-import { lastDays, syncNote } from "../flow/shared";
+import { sizing } from "@/lib/metrics";
+import { teamLoad } from "@/lib/team";
+import { en } from "@/strings/en";
+import { he } from "@/strings/he";
 import { storedByMember } from "./manage/stored";
 import { TeamList } from "./manage/team-list";
-import { type TeamRowView, TeamTable } from "./team-table";
+import { PeopleList, PersonDetail, type TaskLine } from "./queue";
 
 export const metadata: Metadata = { title: "Team" };
 
-export default function TeamPage() {
+/** The Team screen: every active person, and one of them opened. */
+export default async function TeamPage({ searchParams }: { searchParams?: Promise<{ person?: string }> }) {
+  const strings = parseLang((await cookies()).get(LANG_COOKIE)?.value) === "he" ? he : en;
+  const t = strings.team;
+  const picked = (await searchParams)?.person;
   const s = loadSnapshot();
   const mode = getMode();
   const members = s.members.filter((m) => m.active);
-  if (!members.length) redirect("/team/manage");
-  const { start, end } = lastDays(30);
-  const stats = new Map(memberStats(s, start, end).map((x) => [x.memberId, x]));
+  const first = members[0];
+  if (!first) redirect("/team/manage");
+  const selected = members.find((m) => String(m.id) === picked) ?? first;
+
   const now = today();
   const status = new Map(s.presence.filter((p) => p.day === now).map((p) => [p.memberId, p.status]));
-  const open = new Map<number, number>();
-  for (const n of listNotes()) if (!n.done) open.set(n.memberId, (open.get(n.memberId) ?? 0) + 1);
-  const hasWork = s.issues.length > 0;
-  const clock = new Date();
-  const flows = issueFlows(s, clock);
-  const review = reviewStat(s, flows, clock);
+  // On a day off with nobody marked, nobody is said to be "Not marked".
+  const counts = isCount(headcount(s, now));
+  const presence = (id: number) => {
+    const marked = status.get(id);
+    if (marked) return strings.presence[marked];
+    return counts ? strings.notMarked : null;
+  };
 
-  const rows: TeamRowView[] = members.map((m) => {
-    const x = stats.get(m.id);
+  const loads = new Map(teamLoad(s).map((x) => [x.memberId, x]));
+  const { unit } = sizing(s);
+  const sprint = s.sprints.some((x) => x.state === "active");
+  const max = Math.max(0, ...[...loads.values()].map((x) => x.done + x.progress + x.notStarted));
+  const rows = members.map((m) => {
+    const x = loads.get(m.id);
     return {
       id: m.id,
       name: memberName(m, s.members),
-      role: m.role,
-      status: status.get(m.id) ?? null,
-      doing: !x
-        ? []
-        : x.doneIssues === null
-          ? null
-          : x.inProgress.map((f) => ({ key: f.issue.key, summary: f.issue.summary })),
-      usual: !x
-        ? ""
-        : x.cycle.median === null
-          ? x.doneIssues === null
-            ? "Jira not linked"
-            : x.doneIssues
-              ? `${x.doneIssues} finished in 30 days`
-              : "No finished tickets in 30 days"
-          : `A ticket usually takes ${formatDays(x.cycle.median)}${x.cycle.n < 5 ? ` (only ${x.cycle.n} timed)` : ""}`,
-      days: x ? x.cycle.median : null,
-      few: x && x.cycle.median !== null && x.cycle.n < 5 ? x.cycle.n : null,
-      notes: open.get(m.id) ?? 0,
+      sub: presence(m.id),
+      end: x?.linked && sprint ? t.left(Math.round((x.progress + x.notStarted) * 10) / 10, unit) : "",
     };
   });
-  const sync = syncNote(s.settings);
+
+  const load = loads.get(selected.id);
+  const tickets: TaskLine[] = (load?.tasks ?? []).map((x) => ({
+    id: x.key,
+    key: x.key,
+    title: x.title,
+    status: x.state === "blocked" ? t.blocked : strings.today.stages[["todo", "progress", "review"].indexOf(x.state)]!,
+    blocked: x.state === "blocked",
+  }));
+  const meetingTasks: TaskLine[] = openTodos()
+    .filter((p) => p.state === "checked" && p.assigneeId === selected.id)
+    .map((p) => {
+      const inJira = !!taskMark(p.id)?.key;
+      return {
+        id: `point:${p.id}`,
+        key: t.meeting,
+        title: p.text,
+        status: inJira ? t.inJira : p.title,
+        long: !inJira,
+      };
+    });
+  const notes = listNotes(selected.id).filter((n) => !n.done).length;
+  const page = `/people/${selected.id}`;
+  const who = [selected.role, presence(selected.id)].filter(Boolean).join(", ");
 
   return (
-    <>
-      <PageHead
-        title="Team"
-        actions={
-          <DialogButton label="Manage team" title="Manage team" variant="wide" keepMounted>
-            <TeamList
-              key={mode}
-              embedded
-              members={listMembers()}
-              directory={listDirectory()}
-              mode={mode}
-              stored={storedByMember()}
-            />
-          </DialogButton>
+    <div className="flex max-w-none! flex-1 max-[900px]:flex-col">
+      <PeopleList
+        title={strings.nav.team}
+        tools={
+          <>
+            <TextLink href="/flow">{t.delivery}</TextLink>
+            <TextLink href="/presence">{t.presence}</TextLink>
+            <DialogButton label={t.manage} title={t.manage} variant="wide" keepMounted>
+              {/* The dialog's own words are not translated yet. */}
+              <div dir="ltr" lang="en">
+                <TeamList
+                  key={mode}
+                  embedded
+                  members={listMembers()}
+                  directory={listDirectory()}
+                  mode={mode}
+                  stored={storedByMember()}
+                />
+              </div>
+            </DialogButton>
+          </>
         }
+        notice={
+          <div className="px-5 empty:hidden">
+            <DemoNotice />
+          </div>
+        }
+        rows={rows}
+        selected={selected.id}
       />
-      <TeamTabs current="list" />
-      {hasWork && (
-        <section aria-label="How the team is doing" className="mb-4">
-          <Trends
-            unit={sizing(s).unit}
-            name="Team"
-            points={trend(s, flows, clock)}
-            counts={review ? { review: `Median of ${plural(review.n, "ticket")} in the last 4 weeks` } : undefined}
+      <div className="min-w-0 flex-1">
+        <div className="flex max-w-[800px] flex-col gap-[30px] px-14 pt-8 pb-12 max-[900px]:px-4 max-[900px]:py-6">
+          <PersonDetail
+            t={t}
+            name={memberName(selected, s.members)}
+            who={who}
+            load={
+              s.issues.length && load?.linked && sprint
+                ? { done: load.done, progress: load.progress, notStarted: load.notStarted, max, unit }
+                : null
+            }
+            instead={
+              !s.issues.length ? (
+                <TextLink href="/settings">{strings.today.connectInSettings}</TextLink>
+              ) : !load?.linked ? (
+                strings.today.notLinked
+              ) : (
+                strings.today.noSprint
+              )
+            }
+            tasks={[...tickets, ...meetingTasks]}
+            links={
+              <>
+                <TextLink href={page}>{t.page}</TextLink>
+                {notes > 0 && <TextLink href={page}>{t.notes(notes)}</TextLink>}
+              </>
+            }
           />
-          {sync && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <Note label="Sync needed">{sync}</Note>
-              <TextLink href="/settings">Settings</TextLink>
-            </div>
-          )}
-        </section>
-      )}
-      <TeamTable rows={rows} hasWork={hasWork} showToday={isCount(headcount(s, now))} />
-    </>
+        </div>
+      </div>
+    </div>
   );
 }

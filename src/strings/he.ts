@@ -342,6 +342,31 @@ export const he: typeof en = {
     connect: "חיבור GitHub בהגדרות",
     unknown: "–",
   },
+  team: {
+    load: "הספרינט הנוכחי",
+    tasks: "משימות פתוחות",
+    meeting: "פגישה",
+    inJira: "ב-Jira",
+    left: (n) => (n === 1 ? "נותר 1" : `נותרו ${n}`),
+    loadText: (done, progress, notStarted, unit) => {
+      const first =
+        unit === "days"
+          ? done === 1
+            ? "יום מוערך אחד הושלם"
+            : `${done} ימים מוערכים הושלמו`
+          : done === 1
+            ? "טיקט אחד הושלם"
+            : `${done} טיקטים הושלמו`;
+      return `${first}, ${progress} בעבודה, ${notStarted} טרם התחילו`;
+    },
+    delivery: "זמני אספקה",
+    presence: "נוכחות",
+    manage: "ניהול הצוות",
+    page: "לעמוד האישי",
+    notes: (n) => `הערות 1:1 (${n})`,
+    blocked: "חסום",
+    noTasks: "אין משימות פתוחות",
+  },
   library: {
     title: "פגישות",
     searchPh: "חיפוש בכל מה שנאמר",

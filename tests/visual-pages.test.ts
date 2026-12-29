@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { type TeamRowView, TeamTable } from "@/app/team/team-table";
 import { formatHours, ReviewPanel } from "@/components/reviews";
 import { Trends } from "@/components/trends";
 import { dist } from "@/lib/metrics";
@@ -137,34 +136,6 @@ it("trends: notes sit behind the i mark, and up, down and steady show as arrows"
   expect(html).toContain("▼");
   expect(html).toContain("＝");
   expect(count(html, "<section")).toBe(3);
-});
-
-// Team table: a bar only where there is a number of days, a dash where there is none.
-it("team table: a usual-time bar for a number of days, and a dash with its words for none", () => {
-  const row = (over: Partial<TeamRowView>): TeamRowView => ({
-    id: 1,
-    name: "Ana",
-    role: "",
-    status: null,
-    doing: [],
-    usual: "",
-    notes: 0,
-    ...over,
-  });
-  const html = renderToStaticMarkup(
-    createElement(TeamTable, {
-      rows: [
-        row({ id: 1, name: "Ana", usual: "A ticket usually takes 2.3 days", days: 2.3 }),
-        row({ id: 2, name: "Bo", usual: "No finished tickets in 30 days", days: null }),
-      ],
-      hasWork: true,
-      showToday: false,
-    }),
-  );
-  expect(count(html, 'aria-label="2.3 days"')).toBe(1);
-  expect(html).toContain('title="No finished tickets in 30 days"');
-  expect(html).toContain("–");
-  expect(count(html, 'aria-label="–"')).toBe(0);
 });
 
 // Pages with data: a finished ticket within the last 30 days, with the clock set to 20 Jan 2026.

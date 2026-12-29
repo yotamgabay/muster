@@ -351,6 +351,29 @@ export const en = {
     connect: "Connect GitHub in Settings",
     unknown: "–",
   },
+  /** The Team screen. It shares some words with Today. */
+  team: {
+    load: "This sprint",
+    tasks: "Open tasks",
+    meeting: "Meeting",
+    inJira: "In Jira",
+    left: (n: number, unit: "tickets" | "days") =>
+      unit === "days"
+        ? `${n} estimated ${n === 1 ? "day" : "days"} left`
+        : `${n} ${n === 1 ? "ticket" : "tickets"} left`,
+    loadText: (done: number, progress: number, notStarted: number, unit: "tickets" | "days") => {
+      const what =
+        unit === "days" ? `estimated ${done === 1 ? "day" : "days"}` : `${done === 1 ? "ticket" : "tickets"}`;
+      return `${done} ${what} done, ${progress} in progress, ${notStarted} not started`;
+    },
+    delivery: "Delivery times",
+    presence: "Presence",
+    manage: "Manage team",
+    page: "Open their page",
+    notes: (n: number) => `1:1 notes (${n})`,
+    blocked: "Blocked",
+    noTasks: "No open tasks",
+  },
   /** The meetings list, its New meeting dialog, filters and open items. */
   library: {
     title: "Meetings",
