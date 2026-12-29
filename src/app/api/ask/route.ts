@@ -56,12 +56,13 @@ export function GET(request: Request) {
   const parsed = parseChips(input);
   if ("error" in parsed) return Response.json({ error: parsed.error }, { status: 400 });
 
-  // Sample data always shows; otherwise stored GitHub activity counts only while GitHub is connected.
+  // Sample data always shows; otherwise stored GitHub data counts only while GitHub is connected.
   const showGithub = getMode() === "demo" || connectedSources().includes("github");
+  const snapshot = loadSnapshot();
   const result = respond(
     parsed.chips,
     {
-      snapshot: loadSnapshot(),
+      snapshot: showGithub ? snapshot : { ...snapshot, pulls: [] },
       activity: showGithub ? listPullActivity() : [],
       meetings: listMeetings(),
       voices: listAllVoices(),
