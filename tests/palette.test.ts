@@ -357,7 +357,17 @@ describe("palette source", () => {
 describe("design tokens and DESIGN.md", () => {
   it("DESIGN.md names the v2 light colours", () => {
     const design = read("../DESIGN.md");
-    for (const hex of ["#ffffff", "#f4f2f9", "#1b1726", "#625c73", "#e5e1ee", "#6235d9", "#eee8fd", "#a84300", "#0c6b6b"]) {
+    for (const hex of [
+      "#ffffff",
+      "#f4f2f9",
+      "#1b1726",
+      "#625c73",
+      "#e5e1ee",
+      "#6235d9",
+      "#eee8fd",
+      "#a84300",
+      "#0c6b6b",
+    ]) {
       expect(design).toContain(hex);
     }
   });

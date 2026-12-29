@@ -56,7 +56,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     ),
   };
   return (
-    <html lang="en" className={`${plex.variable} ${plexHebrew.variable}`} data-theme={theme === "system" ? undefined : theme}>
+    <html
+      lang="en"
+      className={`${plex.variable} ${plexHebrew.variable}`}
+      data-theme={theme === "system" ? undefined : theme}
+    >
       <body>
         <MonkeyProvider cheer={cheerFor(listSprints(), new Date())}>
           <ShellProvider demo={getMode() === "demo"} team={team}>

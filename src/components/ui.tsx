@@ -119,7 +119,8 @@ export function Fold({
     </details>
   );
 }
-const BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 font-medium transition-colors";
+const BTN =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 font-medium transition-colors";
 export const buttonClass = {
   primary: `${BTN} border-brand bg-brand text-on-brand`,
   plain: `${BTN} border-line bg-panel hover:border-brand`,
