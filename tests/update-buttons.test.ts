@@ -289,3 +289,73 @@ it("the top bar does not keep an old failure on load, and its failure note has a
     stopTimers(installSlots);
   }
 });
+
+it("a status asked before the update failed does not hide the failure", async () => {
+  const failure = {
+    step: "download",
+    reason: "The download was cut short.",
+    advice: "",
+    details: "step download\nbuild 38",
+  };
+  let answerStart: (res: Response) => void = () => {};
+  let answerStatus: (res: Response) => void = () => {};
+  fetched.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === "/api/check") return Response.json(info);
+    if (url === "/api/update" && init?.method === "POST") return new Promise<Response>((done) => (answerStart = done));
+    if (url === "/api/update") return new Promise<Response>((done) => (answerStatus = done));
+    throw new Error("Muster is not running");
+  });
+  const installSlots: unknown[] = [];
+  const install = await openInstall([], installSlots);
+  const update = () => elements(install()).find((el) => el.type === Button)!;
+  vi.useFakeTimers();
+  try {
+    void (update().props.onClick as () => Promise<void>)();
+    // The second look at Troop's status goes out while the start is still pending.
+    await vi.advanceTimersByTimeAsync(1000);
+    answerStart(Response.json({ ok: false, message: failure.reason, failure }));
+    await vi.advanceTimersByTimeAsync(10);
+    // The status asked before the failure answers last, and says the update is running.
+    answerStatus(
+      Response.json({
+        running: true,
+        build: 38,
+        progress: { step: "download", received: 42_000_000, total: 203_000_000 },
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    expect(text(install())).toContain("Failed while downloading");
+  } finally {
+    stopTimers(installSlots);
+    vi.useRealTimers();
+  }
+});
+
+it("unmounting before the first status answers starts no timer", async () => {
+  let answerStatus: (res: Response) => void = () => {};
+  fetched.mockImplementation(async (url: string) => {
+    if (url === "/api/check") return Response.json(info);
+    if (url === "/api/update") return new Promise<Response>((done) => (answerStatus = done));
+    throw new Error("Muster is not running");
+  });
+  const installSlots: unknown[] = [];
+  const install = await openInstall([], installSlots);
+  install();
+  const mounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  vi.useFakeTimers();
+  try {
+    for (const stop of mounted) stop?.();
+    answerStatus(
+      Response.json({
+        running: true,
+        build: 38,
+        progress: { step: "download", received: 42_000_000, total: 203_000_000 },
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    stopTimers(installSlots);
+    vi.useRealTimers();
+  }
+});
