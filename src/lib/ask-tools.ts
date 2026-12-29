@@ -208,8 +208,10 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
       const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
       return assigneeOf(p, voice && { memberId: voice.memberId, name: voice.name, suggested: !!voice.suggested });
     };
+    /** The lead's own task, by name or by claim. Never while the lead has not said who they are. */
+    const isLeads = (p: MeetingPoint) => !!me && bucketOf(p, assigneeOfTask(p), me) === "mine";
     const ownerOf = (p: MeetingPoint): number | null => {
-      if (bucketOf(p, assigneeOfTask(p), me) === "mine") return me?.memberId ?? null;
+      if (isLeads(p)) return me?.memberId ?? null;
       if (p.mine === false && isMe(assigneeOfTask(p), me)) return null;
       const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
       return p.memberId ?? (voice && !voice.suggested ? voice.memberId : null);
@@ -405,8 +407,8 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
               kind: p.kind,
               text: p.text,
               owner:
-                bucketOf(p, assigneeOfTask(p), me) === "mine"
-                  ? (me?.name ?? "")
+                me && isLeads(p)
+                  ? me.name
                   : p.mine === false && isMe(assigneeOfTask(p), me)
                     ? ""
                     : p.owner || nameOf(ownerOf(p)),
@@ -449,7 +451,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
               const meeting = meetings.get(p.meetingId);
               return row(`task:${p.id}`, `/meetings/${p.meetingId}${p.line ? `#l${p.line}` : ""}`, p.text, {
                 text: p.text,
-                person: nameOf(ownerOf(p)),
+                person: me && isLeads(p) ? me.name : nameOf(ownerOf(p)),
                 meeting: meeting?.title ?? "",
                 day: meeting?.day ?? null,
                 done: p.done,

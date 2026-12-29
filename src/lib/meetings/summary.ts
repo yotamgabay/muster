@@ -212,11 +212,19 @@ export function namedOwner(who: string, people: Person[], said: string): Pick<Me
   const k = foldName(typed);
   if (!k || GENERIC.has(k) || /^speaker \d+$/.test(k)) return null;
   const pick = (p: Person) => ({ memberId: p.memberId, owner: p.name });
-  const full = people.filter((p) => foldName(p.name) === k);
+  // The lead is often a member or a guest too: listed twice, they are still one person.
+  const known = [...new Map(people.map((p) => [p.memberId ?? foldName(p.name), p])).values()];
+  const full = known.filter((p) => foldName(p.name) === k);
   if (full.length) return full.length === 1 ? pick(full[0] as Person) : null;
-  const first = people.filter((p) => foldName(p.name).split(" ")[0] === k);
+  const first = known.filter((p) => foldName(p.name).split(" ")[0] === k);
   if (first.length) return first.length === 1 ? pick(first[0] as Person) : null;
-  return said.includes(k) ? { memberId: null, owner: typed } : null;
+  return saidAsWord(k, said) ? { memberId: null, owner: typed } : null;
+}
+/** The name as a word of its own, not part of another. Hebrew joins "to", "and" and the like to the front of a name. */
+function saidAsWord(name: string, said: string): boolean {
+  const prefix = /^\p{Script=Hebrew}/u.test(name) ? "[והלמשבכ]{0,2}" : "";
+  const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${prefix}${literal}(?![\\p{L}\\p{N}])`, "u").test(said);
 }
 function points(
   kind: MeetingPoint["kind"],

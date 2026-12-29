@@ -442,7 +442,7 @@ export default async function MeetingPage({ params }: Props) {
             {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}
           </p>
         )}
-        {kind === "todo" && !me && <WhoAmI from={from} names={pickable} />}
+        {kind === "todo" && !me && points.some((p) => p.kind === "todo") && <WhoAmI from={from} names={pickable} />}
         {parts.map(([b, heading, tick]) => {
           const rows = rowsIn(b);
           if (!rows.length) return null;

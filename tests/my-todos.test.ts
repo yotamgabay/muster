@@ -1,10 +1,19 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Row } from "@/app/meetings/points";
 import { assigneeOf, bucketOf, isMe } from "@/lib/meetings/mine";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: () => {}, push: () => {} }),
+}));
 
 const dir = mkdtempSync(join(tmpdir(), "troop-mine-"));
 let db: typeof import("@/lib/db");
@@ -12,7 +21,24 @@ let store: typeof import("@/lib/meetings/store");
 let actions: typeof import("@/app/meetings/actions");
 let summary: typeof import("@/lib/meetings/summary");
 
+/** A local model that answers every part with `part`, and keeps what it was told. */
+let ollama: Server;
+let part = "";
+const prompts: string[] = [];
+
 beforeAll(async () => {
+  ollama = createServer(async (req, res) => {
+    let body = "";
+    for await (const c of req) body += c;
+    if (req.method !== "POST" || !body.includes('"messages"')) return res.writeHead(404).end("{}");
+    const { messages } = JSON.parse(body);
+    prompts.push(messages[0].content);
+    const final = JSON.stringify({ summary: "Short.", changes: [] });
+    res.end(JSON.stringify({ message: { content: messages[1].content.startsWith("Notes:") ? final : part } }));
+  });
+  await new Promise<void>((ok) => ollama.listen(0, "127.0.0.1", ok));
+  // Read once, when the modules below are first imported.
+  process.env.MUSTER_OLLAMA_PORT = String((ollama.address() as AddressInfo).port);
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
   store = await import("@/lib/meetings/store");
@@ -21,11 +47,12 @@ beforeAll(async () => {
   db.setMode("live");
 });
 afterAll(() => {
+  ollama.close();
   rmSync(dir, { recursive: true, force: true });
 });
 beforeEach(() => {
   // Each test starts with no meetings and no lead, so one test's tasks never show in another's buckets.
-  db.db().exec("DELETE FROM meeting");
+  db.db().exec("DELETE FROM meeting; DELETE FROM member");
   db.saveSettings({ me: null });
 });
 
@@ -143,5 +170,240 @@ describe("the summary names a task's owner only when the meeting says who", () =
     expect(summary.namedOwner("we", people, "we will do it")).toBeNull();
     expect(summary.namedOwner("Speaker 2", people, "speaker 2 will do it")).toBeNull();
     expect(summary.namedOwner("", people, said)).toBeNull();
+  });
+
+  it("the lead listed again as a member is still one person", () => {
+    const twice = [...people, { memberId: 3, name: "Dana Levi" }];
+    expect(summary.namedOwner("Dana", twice, said)).toEqual({ memberId: 3, owner: "Dana Levi" });
+  });
+
+  it("a name that is only part of a word was not said; a Hebrew prefix is not part of the name", () => {
+    expect(summary.namedOwner("Al", [], "we will do it all")).toBeNull();
+    expect(summary.namedOwner("רמי", [], "לתת לרמי")).toEqual({ memberId: null, owner: "רמי" });
+  });
+
+  it("asks for that rule, and stores no owner for no name or an invented one", async () => {
+    const id = store.addMeeting(
+      { title: "Retro", day: "2026-12-28", kind: "retro" },
+      {
+        voices: ["Speaker 1"],
+        lines: [{ voice: 0, at: 0, text: "Noam will write the report, and someone should test it." }],
+        seconds: 10,
+      },
+    );
+    part = JSON.stringify({
+      notes: "Work was shared.",
+      decisions: [],
+      todos: [
+        { text: "Test it", who: "", line: 1 },
+        { text: "Write the report", who: "Noam", line: 1 },
+        { text: "Book a room", who: "Zed", line: 1 },
+      ],
+      problems: [],
+    });
+    const lines = store.listLines(id).map((l) => ({ ...l, who: "Speaker 1" }));
+    const input = { meetingId: id, kind: "retro" as const, model: "ollama:small:4b", lines, fix: false };
+    await summary.summarise({ ...input, terms: [], pairs: [], people: [] }, true);
+    expect(prompts.join("\n")).toContain("Raising or mentioning a task does not make it the speaker's.");
+    const owners = Object.fromEntries(store.listPoints(id).map((p) => [p.text, p.owner]));
+    expect(owners).toMatchObject({ "Test it": "", "Write the report": "Noam", "Book a room": "" });
+  });
+});
+
+/** A team member who is the lead, with a Jira account. */
+function leadMember() {
+  const id = db.saveMember({
+    name: "Dana",
+    role: "",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: "acc-1",
+    githubLogin: null,
+    active: true,
+  });
+  db.saveSettings({ me: { memberId: id, name: "Dana" } });
+  return id;
+}
+
+function elements(node: unknown): ReactElement<Record<string, unknown>>[] {
+  if (Array.isArray(node)) return node.flatMap((n) => elements(n));
+  if (!isValidElement<Record<string, unknown>>(node)) return [];
+  return [node, ...elements(node.props.children)];
+}
+
+/** The Action items section of a meeting's page: which tasks have a box, its headings, and whether it asks who. */
+async function actionItems(id: number) {
+  const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+  const { Tabs } = await import("@/components/tabs");
+  const { Points } = await import("@/app/meetings/points");
+  const { WhoAmI } = await import("@/app/meetings/who-am-i");
+  const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+  const tabs = elements(page).find((el) => el.type === Tabs)?.props.tabs as { id: string; content: unknown }[];
+  const section = elements(tabs.find((t) => t.id === "summary")?.content).find(
+    (el) => el.props.title === "Action items",
+  );
+  const inside = elements(section?.props.children);
+  const lists = inside.filter((el) => el.type === Points);
+  const rows = lists.flatMap((el) =>
+    (el.props.rows as Row[]).map((r) => ({ ...r, box: el.props.tick === true && r.mine === true })),
+  );
+  return {
+    boxes: rows.filter((r) => r.box).map((r) => r.text),
+    who: Object.fromEntries(rows.map((r) => [r.text, r.who])),
+    headings: inside.filter((el) => el.type === "h4").map((el) => el.props.children),
+    asks: inside.some((el) => el.type === WhoAmI),
+  };
+}
+
+async function followUp() {
+  const { FollowUp } = await import("@/app/meetings/follow-up");
+  const html = renderToStaticMarkup(FollowUp({ title: "Next" }) as ReactElement);
+  return { html, boxes: html.match(/type="checkbox"/g)?.length ?? 0 };
+}
+
+describe("the pages", () => {
+  it("give a box to the lead's tasks only, by member, confirmed voice or typed name", async () => {
+    const me = leadMember();
+    const id = store.addMeeting(
+      { title: "Retro", day: "2026-12-28", kind: "retro" },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Hello" }], seconds: 10 },
+    );
+    const voice = store.listVoices(id)[0]?.id ?? -1;
+    store.nameVoice(voice, { member: db.listMembers().find((m) => m.id === me) as never });
+    store.addPoint(id, "todo", "By voice", voice);
+    store.addPoint(id, "todo", "By name", null, null, { name: "dana" });
+    store.addPoint(id, "todo", "By member");
+    db.db().prepare("UPDATE meeting_point SET memberId=? WHERE text='By member'").run(me);
+    store.addPoint(id, "todo", "Their task", null, null, { name: "Omer" });
+    store.addPoint(id, "todo", "Nobody task");
+
+    const page = await actionItems(id);
+    expect(page.boxes.sort()).toEqual(["By member", "By name", "By voice"]);
+    expect(page.headings).toEqual(["Unassigned", "Others"]);
+    expect(page.who["Their task"]).toBe("Omer");
+    expect(page.asks).toBe(false);
+
+    const { html, boxes } = await followUp();
+    expect(boxes).toBe(3);
+    const at = ["My to-dos", "By voice", "Unassigned", "Nobody task", "Others", "Their task"].map((t) => html.indexOf(t));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(at).not.toContain(-1);
+  });
+
+  it("ask who the lead is, with no box anywhere, until that is saved", async () => {
+    const id = meetingWithTasks();
+    const before = await actionItems(id);
+    expect(before.boxes).toEqual([]);
+    expect(before.asks).toBe(true);
+    const next = await followUp();
+    expect(next.boxes).toBe(0);
+    expect(next.html).toContain("Who are you?");
+
+    await actions.saveMe("Dana", "live");
+    const after = await actionItems(id);
+    expect(after.boxes).toEqual(["Mine task"]);
+    expect(after.asks).toBe(false);
+    expect((await followUp()).html).not.toContain("Who are you?");
+  });
+});
+
+describe("a claim reaches Jira and Ask", () => {
+  const claim = (text: string, mine: boolean) =>
+    store.claimPoint(store.openTodos().find((p) => p.text === text)?.id ?? -1, mine);
+
+  it("Ask names the lead for a claimed task, and nobody for one given back", async () => {
+    const me = leadMember();
+    const id = meetingWithTasks();
+    claim("Their task", true);
+    claim("Mine task", false);
+    const tools = await import("@/lib/ask-tools");
+    const { answer } = await import("@/lib/ask");
+    const now = new Date("2026-12-29T12:00:00");
+
+    const result = tools.runTool("meeting", { id }, tools.loadData(), now);
+    const owners = Object.fromEntries("rows" in result ? result.rows.map((r) => [r.text, r.owner]) : []);
+    expect(owners).toMatchObject({ "Their task": "Dana", "Mine task": "" });
+
+    const items = answer(
+      {
+        who: "team",
+        what: "tasks",
+        period: { start: "2026-12-01", end: "2026-12-31" },
+        states: [],
+        quietDays: null,
+        view: "list",
+      },
+      tools.loadData(),
+      now,
+    ).items;
+    expect(items.find((i) => i.kind === "task" && i.text === "Their task")).toMatchObject({ memberId: me, who: "Dana" });
+    expect(items.find((i) => i.kind === "task" && i.text === "Mine task")).toMatchObject({ memberId: null, who: "" });
+  });
+
+  it("a Jira draft is assigned to the lead for a claimed task, and to nobody for one given back", async () => {
+    leadMember();
+    db.saveSettings({
+      jiraSite: "acme.atlassian.net",
+      jiraEmail: "lead@acme.com",
+      jiraProjects: ["APP"],
+      llmUrl: "https://llm.example.com",
+      summaryModel: "litellm:gpt-test",
+    });
+    db.setSecret("jiraToken", "secret-token-123");
+    db.setSecret("llmKey", "sk-test-key-123");
+    db.saveJira({ issues: [], transitions: [], sprints: [], users: [{ source: "jira", id: "acc-1", name: "Dana" }] });
+    const id = meetingWithTasks();
+    claim("Their task", true);
+    claim("Mine task", false);
+    const tasks = [1, 2, 3].map((item) => ({ item, title: `T${item}`, details: "", project: "APP", type: "Task" }));
+    const replies: Record<string, unknown> = {
+      "/model/info": { data: [{ model_name: "gpt-test" }] },
+      "/v1/chat/completions": { choices: [{ message: { content: JSON.stringify({ tasks }) } }] },
+      "/rest/api/3/project/APP": { name: "The app" },
+      "/rest/api/3/mypermissions": { permissions: { CREATE_ISSUES: { havePermission: true } } },
+      "/rest/api/3/issue/createmeta/APP/issuetypes": { issueTypes: [{ id: "1", name: "Task" }] },
+      "/rest/api/3/issue/createmeta/APP/issuetypes/1": { fields: [{ fieldId: "assignee", name: "assignee" }] },
+    };
+    vi.stubGlobal("fetch", async (input: string) => {
+      const found = replies[new URL(String(input)).pathname];
+      return new Response(JSON.stringify(found ?? {}), { status: found ? 200 : 404 });
+    });
+    try {
+      const route = await import("@/app/api/jira-tasks/route");
+      const res = await route.POST(
+        new Request("http://localhost:4747/api/jira-tasks", {
+          method: "POST",
+          headers: { host: "localhost:4747", origin: "http://localhost:4747" },
+          body: JSON.stringify({ action: "draft", meetingId: id, from: "live" }),
+        }),
+      );
+      const drafts = (await res.json()).drafts as { pointId: number; assignee: string }[];
+      const text = new Map(store.listPoints(id).map((p) => [p.id, p.text]));
+      expect(Object.fromEntries(drafts.map((d) => [text.get(d.pointId), d.assignee]))).toEqual({
+        "Mine task": "",
+        "Their task": "acc-1",
+        "Nobody task": "",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+// Last: it reloads the modules.
+describe("a database from before claims", () => {
+  it("opens, keeps its points and sorts them by the same rules", async () => {
+    db.saveSettings({ me: ME });
+    meetingWithTasks();
+    db.db("live").exec("ALTER TABLE meeting_point DROP COLUMN mine");
+    vi.resetModules();
+    const fresh = await import("@/lib/db");
+    fresh.setMode("live");
+    const freshStore = await import("@/lib/meetings/store");
+    expect(Object.fromEntries(freshStore.openTodos().map((p) => [p.text, p.bucket]))).toEqual({
+      "Mine task": "mine",
+      "Their task": "others",
+      "Nobody task": "unassigned",
+    });
   });
 });

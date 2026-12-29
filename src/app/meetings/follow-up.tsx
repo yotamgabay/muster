@@ -4,6 +4,7 @@ import { CopyButton } from "@/app/standup/copy";
 import { Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers, type Mode } from "@/lib/db";
+import { memberName } from "@/lib/member-name";
 import { type OpenPoint, openChanges, openQuestions, listGuests, openTodos } from "@/lib/meetings/store";
 import { Points } from "./points";
 import { copied, dirOf, lead, shown } from "./shared";
@@ -114,11 +115,10 @@ export function FollowUp({
       ([id, rows]) => [id, dirOf(rows.map((p) => p.text).join(" "))] as const,
     ),
   );
+  const members = listMembers();
   const names = [
     ...new Set([
-      ...listMembers()
-        .filter((m) => m.active)
-        .map((m) => m.name),
+      ...members.filter((m) => m.active).map((m) => memberName(m, members)),
       ...listGuests().map((g) => g.name),
     ]),
   ];

@@ -742,7 +742,8 @@ export function finishJob(
         .map((r) => `${r.kind}\n${r.text}`),
     );
     const add = d.prepare(
-      "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, memberId, owner, auto) VALUES (?,?,?,?,?,?,?,1)",
+      // A member deleted while the summary was being written leaves the name, not a broken link.
+      "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, memberId, owner, auto) VALUES (?,?,?,?,?,(SELECT id FROM member WHERE id=?),?,1)",
     );
     for (const p of result.points) {
       // Same kind and text as a kept point: that one stands, so its mark is not lost to a copy.

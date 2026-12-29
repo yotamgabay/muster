@@ -380,7 +380,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     return assigneeOf(pt, voice && { memberId: voice.memberId, name: voice.name, suggested: !!voice.suggested });
   };
   const ownerOf = (pt: MeetingPoint): number | null => {
-    if (bucketOf(pt, assigneeOfTask(pt), me) === "mine") return me?.memberId ?? null;
+    if (me && bucketOf(pt, assigneeOfTask(pt), me) === "mine") return me.memberId;
     if (pt.mine === false && isMe(assigneeOfTask(pt), me)) return null;
     const voice = pt.voiceId === null ? undefined : voiceById.get(pt.voiceId);
     return pt.memberId ?? (voice && !voice.suggested ? voice.memberId : null);
@@ -391,7 +391,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     const suggested = voice?.suggested
       ? (voice.memberId === null ? undefined : nameOf.get(voice.memberId)) || voice.name
       : "";
-    const mine = bucketOf(pt, assigneeOfTask(pt), me) === "mine";
+    const mine = !!me && bucketOf(pt, assigneeOfTask(pt), me) === "mine";
     const gaveBack = pt.mine === false && isMe(assigneeOfTask(pt), me);
     return {
       kind: "task",
