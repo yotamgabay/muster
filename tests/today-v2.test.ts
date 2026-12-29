@@ -349,7 +349,8 @@ describe("the Today page", () => {
     const text = html
       .replace(/<script[\s\S]*?<\/script>/g, "")
       .replace(/<[^>]*>/g, " ")
-      .replace(/Jira|GitHub|WEB-\d+/g, "");
+      // shown() puts a word joiner inside a ticket key in meeting text, so it stays on one line.
+      .replace(/Jira|GitHub|WEB-\u2060?\d+/g, "");
     expect(text).not.toMatch(/[A-Za-z]{3,}/);
     const { MainFrame } = await import("@/components/main-frame");
     expect(renderToStaticMarkup(createElement(MainFrame, null, "x"))).not.toContain('dir="ltr"');
