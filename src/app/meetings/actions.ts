@@ -7,7 +7,6 @@ import { deleteSound, follow, RECORDED, soundBytes, stopTranscribing, transcribe
 import * as store from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
 import { foldName, tidyName } from "@/lib/names";
-import { findWhen } from "@/lib/when";
 import {
   MEETING_KINDS,
   type MeetingKind,
@@ -16,6 +15,7 @@ import {
   type PointKind,
   type Transcript,
 } from "@/lib/types";
+import { findWhen } from "@/lib/when";
 
 export type Result = { ok: boolean; message: string };
 const fail = (message: string): Result => ({ ok: false, message });

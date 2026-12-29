@@ -96,9 +96,9 @@ export function editMeeting(
     const oneOnOne = kind === "oneonone";
     if (oneOnOne) {
       // A 1:1's words never stay in Knowledge, where Ask Shlomi reads them: the notes saved from its points go.
-      const saved = d
-        .prepare("SELECT noteId FROM meeting_point WHERE meetingId=? AND noteId IS NOT NULL")
-        .all(id) as { noteId: number }[];
+      const saved = d.prepare("SELECT noteId FROM meeting_point WHERE meetingId=? AND noteId IS NOT NULL").all(id) as {
+        noteId: number;
+      }[];
       for (const { noteId } of saved) deleteNote(noteId);
       d.prepare("UPDATE meeting_point SET noteId=NULL, state='suggested' WHERE meetingId=? AND noteId IS NOT NULL").run(
         id,
