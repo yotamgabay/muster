@@ -177,7 +177,7 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
           last={lastSync(runs, "github")}
         />
       </ConnectionCard>
-      <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} />
+      <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} failed={!!s.llmFailed} />
       <GoogleCard clientId={s.googleClientId} ended={!!s.googleExpired} />
     </ul>
   );
@@ -200,9 +200,15 @@ function GoogleCard({ clientId, ended }: { clientId: string; ended: boolean }) {
   );
 }
 
-function LanguageModel({ url, saved, model }: { url: string; saved: boolean; model: string }) {
+function LanguageModel({ url, saved, model, failed }: { url: string; saved: boolean; model: string; failed: boolean }) {
   return (
-    <ConnectionCard id="llm" name="LiteLLM" icon={<LiteLLMIcon />} connected={!!url}>
+    <ConnectionCard
+      id="llm"
+      name="LiteLLM"
+      icon={<LiteLLMIcon />}
+      connected={!!url}
+      note={url && failed ? "Check failed" : undefined}
+    >
       <LlmForm url={url} saved={saved} model={model} />
       {url && (
         <div className="mt-3">

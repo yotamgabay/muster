@@ -189,6 +189,8 @@ export interface Settings {
   summaryModel: string;
   /** A LiteLLM model name typed by hand, tried with one request. Used when the list of models gives nothing. "" = none. */
   llmModel: string;
+  /** The last check of the saved LiteLLM server failed. */
+  llmFailed?: boolean;
   /** Which model writes the words of a meeting transcript. */
   wordsModel: WordsModel;
   /** "live": the words are written while a meeting is recorded. "after": only after the recording. Missing = "live". */

@@ -262,6 +262,19 @@ describe("a model typed by hand", () => {
     expect(offer.problem).toBe("");
   });
 
+  it("does not mark the server failed when the model is slow", async () => {
+    db.saveSettings({ llmFailed: false });
+    const never = vi.fn(() => Promise.reject(new DOMException("timeout", "TimeoutError")));
+    vi.stubGlobal("fetch", never);
+    try {
+      const r = await check.checkLlmModel(form({ model: "my-model" }));
+      expect(r.ok).toBe(false);
+      expect(db.getSettings().llmFailed).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows the same facts when the name does not work", async () => {
     routes["/v1/chat/completions"] = { status: 404, body: "no such model" };
     const r = await check.checkLlmModel(form({ model: "nope" }));

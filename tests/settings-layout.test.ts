@@ -14,11 +14,13 @@ vi.mock("next/navigation", () => ({
 
 const dir = mkdtempSync(join(tmpdir(), "muster-settings-layout-"));
 let db: typeof import("@/lib/db");
+let check: typeof import("@/app/settings/check");
 let SettingsPage: typeof import("@/app/settings/page").default;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
+  check = await import("@/app/settings/check");
   SettingsPage = (await import("@/app/settings/page")).default;
   db.setMode("live");
 });
@@ -80,6 +82,15 @@ describe("Settings: the Connections list", () => {
     expect(jira).toContain("text-accent");
     expect(github).toContain("Last sync ");
     expect(github).not.toContain("failed.");
+  });
+
+  it("shows Check failed on LiteLLM after a check that could not reach the saved server", async () => {
+    db.saveSettings({ llmUrl: "http://127.0.0.1:1" });
+    await check.checkLlm();
+    const [, , llm] = rows(page());
+    expect(llm).not.toContain("Connected");
+    expect(llm).toContain("Check failed");
+    db.saveSettings({ llmUrl: "" });
   });
 });
 

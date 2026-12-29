@@ -114,7 +114,9 @@ export async function saveLlm(form: FormData): Promise<Result> {
   const moved = previous !== url;
   saveSettings({
     llmUrl: url,
-    ...(moved ? { llmModel: "", ...(summaryModel.startsWith(LITE) ? { summaryModel: "" } : {}) } : {}),
+    ...(moved
+      ? { llmModel: "", llmFailed: false, ...(summaryModel.startsWith(LITE) ? { summaryModel: "" } : {}) }
+      : {}),
   });
   if (key) setSecret("llmKey", key);
   return { ...done("Saved."), saved: true };
@@ -122,7 +124,7 @@ export async function saveLlm(form: FormData): Promise<Result> {
 export async function removeLlm(): Promise<Result> {
   if (getMode() === "demo") return fail(DEMO);
   setSecret("llmKey", null);
-  saveSettings({ llmUrl: "", summaryModel: "", llmModel: "" });
+  saveSettings({ llmUrl: "", summaryModel: "", llmModel: "", llmFailed: false });
   return done("LiteLLM disconnected.");
 }
 
