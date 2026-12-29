@@ -15,6 +15,7 @@ import {
   tx,
   upsert,
 } from "../db";
+import { addNote, deleteNote, listNotes } from "../knowledge/store";
 import { memberName } from "../member-name";
 import { foldName, tidyName } from "../names";
 import type {
@@ -172,7 +173,8 @@ const open = (kind: PointKind): OpenPoint[] => {
        COALESCE(pm.name, NULLIF(p.owner, ''), CASE WHEN v.suggested = 1 THEN COALESCE(mb.name, NULLIF(v.name, '')) || ', not checked' ELSE COALESCE(mb.name, NULLIF(v.name, '')) END, CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      LEFT JOIN member pm ON pm.id = p.memberId
-     WHERE p.kind = ? AND p.done = 0 AND p.state <> 'dismissed' ORDER BY m.day DESC, m.id DESC, p.id`,
+     WHERE p.kind = ? AND p.done = 0 AND p.state <> 'dismissed'
+       AND (p.kind <> 'question' OR p.state <> 'checked') ORDER BY m.day DESC, m.id DESC, p.id`,
     kind,
   ).map(({ voiceMember, voiceName, suggested, mine, original, ...p }) => {
     // The point's own member, or else the member of its voice when the point names no one.
@@ -731,6 +733,51 @@ export function setPointState(id: number, state: PointState): boolean {
     d.prepare("UPDATE meeting_point SET state=? WHERE id=?").run(state, id);
     return true;
   });
+}
+
+/** Whether the note saved from this decision is still in Knowledge, saying the same. */
+export function savedNote(p: Pick<MeetingPoint, "noteId" | "text">): boolean {
+  if (!p.noteId) return false;
+  return listNotes().some((n) => n.id === p.noteId && n.text === p.text);
+}
+
+/** Saves a decision to Knowledge under the meeting's title, or takes that note out again. Never on sample data. */
+export function saveDecision(id: number, on: boolean): boolean {
+  if (getMode() !== "live") return false;
+  const p = pointById(id);
+  if (!p || p.kind !== "decision") return false;
+  const saved = savedNote(p);
+  if (on && saved) return true;
+  let noteId: number | null = null;
+  if (on) noteId = addNote(getMeeting(p.meetingId)?.title ?? "", p.text);
+  else if (saved && p.noteId) deleteNote(p.noteId);
+  db().prepare("UPDATE meeting_point SET noteId=?, state=? WHERE id=?").run(noteId, on ? "checked" : "suggested", id);
+  return true;
+}
+
+/** A question becomes a task with no owner, said on the same line. Undo opens the question again and keeps the task. */
+export function turnIntoTask(id: number, on: boolean): boolean {
+  const d = db();
+  return tx(d, () => {
+    const p = pointById(id);
+    if (!p || p.kind !== "question") return false;
+    d.prepare("UPDATE meeting_point SET state=? WHERE id=?").run(on ? "checked" : "suggested", id);
+    const same = d.prepare(
+      "SELECT 1 FROM meeting_point WHERE meetingId=? AND kind='todo' AND state <> 'dismissed' AND text=? AND line IS ?",
+    );
+    if (on && !same.get(p.meetingId, p.text, p.line))
+      d.prepare("INSERT INTO meeting_point (meetingId, kind, text, line) VALUES (?, 'todo', ?, ?)").run(
+        p.meetingId,
+        p.text,
+        p.line,
+      );
+    return true;
+  });
+}
+
+/** Every removed point of a meeting comes back, unchecked. */
+export function restorePoints(meetingId: number) {
+  db().prepare("UPDATE meeting_point SET state='suggested' WHERE meetingId=? AND state='dismissed'").run(meetingId);
 }
 
 /**

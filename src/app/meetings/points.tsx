@@ -1,5 +1,6 @@
 "use client";
 import { type FormEvent, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useStrings } from "@/components/strings";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { PointKind } from "@/lib/types";
@@ -323,20 +324,25 @@ export function Points({
 export function AddPoint({
   meetingId,
   kind,
-  label,
+  label: given,
+  oneOnOne = false,
   dir,
   choices,
   from,
 }: {
   meetingId: number;
   kind: PointKind;
-  label: string;
+  /** Left out, it is the screen language's words for the kind. */
+  label?: string;
+  oneOnOne?: boolean;
   dir: Dir;
   /** `v<voiceId>` for a voice, `m<memberId>` for a team member, `g<guestId>` for a guest. */
   choices?: { value: string; name: string }[];
   /** The data the page was drawn from. */
   from: Mode;
 }) {
+  const words = useStrings().review;
+  const label = given ?? (oneOnOne ? words.addOne[kind] : words.add[kind]);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [who, setWho] = useState("");
@@ -393,17 +399,17 @@ export function AddPoint({
           className={inputClass}
         />
         <Button type="submit" disabled={busy || !text.trim()}>
-          Add
+          {words.addButton}
         </Button>
       </div>
       {choices?.length ? (
         <select
-          aria-label="Who does it (optional)"
+          aria-label={words.whoDoes}
           value={chosen}
           onChange={(e) => setWho(e.target.value)}
           className={`${inputClass} mt-2`}
         >
-          <option value="">Who does it? (optional)</option>
+          <option value="">{words.whoDoesAsk}</option>
           {choices
             .filter((c) => !c.value.startsWith("g"))
             .map((c) => (
@@ -412,7 +418,7 @@ export function AddPoint({
               </option>
             ))}
           {choices.some((c) => c.value.startsWith("g")) && (
-            <optgroup label="Guests">
+            <optgroup label={words.guests}>
               {choices
                 .filter((c) => c.value.startsWith("g"))
                 .map((c) => (

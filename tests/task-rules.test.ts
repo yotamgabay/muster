@@ -191,8 +191,7 @@ describe("task rules", () => {
         .filter((p) => p.kind === "decision")
         .map((p) => p.text),
     ).toEqual(["Ship it"]);
-    expect(await shown(id)).toContain("The tasks could not be read.");
-    expect(await shown(id)).not.toContain("Check the transcript");
+    expect(await taskList(id)).toMatchObject({ unread: true, tasks: [] });
   });
 
   it("keeps the decisions when the to-dos stay unreadable and the retry breaks off", async () => {
@@ -231,18 +230,20 @@ describe("task rules", () => {
   });
 });
 
-/** The text the meeting page shows, as strings. */
-async function shown(id: number): Promise<string> {
+/** What the meeting page hands its task list. */
+async function taskList(id: number): Promise<Record<string, unknown>> {
   const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
-  const out: string[] = [];
+  const { Tasks } = await import("@/app/meetings/[id]/review");
+  let found: Record<string, unknown> = {};
   const walk = (node: unknown) => {
-    if (typeof node === "string") out.push(node);
-    else if (Array.isArray(node)) node.forEach(walk);
-    else if (isValidElement<Record<string, unknown>>(node)) walk(node.props);
-    else if (node && typeof node === "object") Object.values(node).forEach(walk);
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (isValidElement<Record<string, unknown>>(node)) {
+      if (node.type === Tasks) found = node.props;
+      walk(node.props);
+    } else if (node && typeof node === "object") Object.values(node).forEach(walk);
   };
   walk(await MeetingPage({ params: Promise.resolve({ id: String(id) }) }));
-  return out.join(" ");
+  return found;
 }
 
 describe("resolveDue", () => {

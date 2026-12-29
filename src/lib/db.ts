@@ -188,6 +188,8 @@ function addMomentColumns(d: DatabaseSync) {
         "ALTER TABLE meeting_point ADD COLUMN duplicateOf INTEGER REFERENCES meeting_point(id) ON DELETE SET NULL",
       );
     if (!has(points, "original")) d.exec("ALTER TABLE meeting_point ADD COLUMN original TEXT");
+    // The Knowledge note saved from a decision.
+    if (!has(points, "noteId")) d.exec("ALTER TABLE meeting_point ADD COLUMN noteId INTEGER");
     const meetings = d.prepare("PRAGMA table_info(meeting)").all();
     if (!has(meetings, "summaryEdited"))
       d.exec("ALTER TABLE meeting ADD COLUMN summaryEdited INTEGER NOT NULL DEFAULT 0");

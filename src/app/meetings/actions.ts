@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
 import { deleteSound, follow, RECORDED, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
+import { leadOf } from "@/lib/meetings/mine";
 import * as store from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
 import { foldName, tidyName } from "@/lib/names";
@@ -306,6 +307,89 @@ export async function claimPoint(id: unknown, mine: unknown, from: unknown): Pro
   if (!isId(id) || typeof mine !== "boolean") return fail("That no longer exists.");
   return store.claimPoint(id, mine) ? done() : fail("That point no longer exists.");
 }
+const NO_POINT = "That point no longer exists.";
+const NO_OWNER = "Choose who does it first.";
+
+export async function checkTask(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(id)) return fail(NO_POINT);
+  return store.setPointState(id, "checked") ? done() : fail(NO_OWNER);
+}
+export async function uncheckTask(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(id)) return fail(NO_POINT);
+  return store.setPointState(id, "suggested") ? done() : fail(NO_POINT);
+}
+
+/**
+ * Who `who` names for a task: `m<memberId>`, `g<guestId>`, `v<voiceId>` for a confirmed voice of the meeting, "me" for
+ * the lead, or "keep" for the owner it has. Null when it names nobody.
+ */
+function ownerOf(who: string, meetingId: number) {
+  const id = Number(who.slice(1));
+  if (who === "me") {
+    const me = leadOf(getSettings().me, listMembers());
+    return me ? { voiceId: null, memberId: me.memberId, owner: me.name } : null;
+  }
+  if (who.startsWith("m")) {
+    const member = listMembers().find((m) => m.id === id);
+    return member ? { voiceId: null, memberId: member.id, owner: member.name } : null;
+  }
+  if (who.startsWith("g")) {
+    const guest = store.listGuests().find((g) => g.id === id);
+    return guest ? { voiceId: null, memberId: null, owner: guest.name } : null;
+  }
+  const voice = store.listVoices(meetingId).find((v) => v.id === id);
+  if (!who.startsWith("v") || !voice || voice.suggested || (voice.memberId === null && !voice.name)) return null;
+  return { voiceId: voice.id, memberId: null, owner: "" };
+}
+
+/** The lead's words, owner and day for a task, which is then checked. */
+export async function saveTask(id: unknown, text: unknown, who: unknown, due: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  const point = isId(id) ? store.pointById(id) : null;
+  if (!point || point.kind !== "todo") return fail(NO_POINT);
+  const words = clean(text, 400);
+  if (!words) return fail("Write up to 400 characters.");
+  if (due !== null && !isDay(due)) return fail("Choose a date, or none.");
+  if (typeof who !== "string") return fail(NO_OWNER);
+  const owner = who === "keep" ? undefined : ownerOf(who, point.meetingId);
+  if (owner === null) return fail(NO_OWNER);
+  if (!store.editPoint(point.id, { text: words, due, who: owner })) return fail(NO_POINT);
+  // The lead naming themselves takes back an earlier "Not mine".
+  if (who === "me") store.claimPoint(point.id, true);
+  return store.setPointState(point.id, "checked") ? done() : fail(NO_OWNER);
+}
+
+export async function dismissPoint(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(id)) return fail(NO_POINT);
+  return store.setPointState(id, "dismissed") ? done() : fail(NO_POINT);
+}
+export async function restorePoints(meetingId: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(meetingId) || !store.getMeeting(meetingId)) return fail(GONE);
+  store.restorePoints(meetingId);
+  return done();
+}
+export async function saveSummary(meetingId: unknown, text: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(meetingId)) return fail(GONE);
+  const words = clean(text, 10_000);
+  if (!words) return fail("Write up to 10,000 characters.");
+  return store.editSummary(meetingId, words) ? done() : fail(GONE);
+}
+export async function saveDecision(id: unknown, on: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(id) || typeof on !== "boolean") return fail(NO_POINT);
+  return store.saveDecision(id, on) ? done() : fail(NO_POINT);
+}
+export async function turnIntoTask(id: unknown, on: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(id) || typeof on !== "boolean") return fail(NO_POINT);
+  return store.turnIntoTask(id, on) ? done() : fail(NO_POINT);
+}
+
 /**
  * Who the lead is. The name already shown for the current lead keeps their member, even when inactive. Otherwise a
  * typed name is matched to one active team member when exactly one has it; else the name stays typed. "" clears it.

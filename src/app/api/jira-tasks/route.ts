@@ -50,7 +50,8 @@ export async function POST(req: Request) {
   if (sent.from !== mode) return refuse(STALE);
   const meetingId = sent.meetingId as number;
   if (!Number.isInteger(meetingId) || !getMeeting(meetingId, mode)) return refuse("That meeting no longer exists.");
-  if (action === "draft") return Response.json(await draftTasks(meetingId, net));
+  const pointId = typeof sent.pointId === "number" ? sent.pointId : undefined;
+  if (action === "draft") return Response.json(await draftTasks(meetingId, net, pointId));
 
   if (mode === "demo") return refuse("Sample data is never sent to Jira.");
   const access = jiraAccess(mode);
