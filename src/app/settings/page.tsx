@@ -16,10 +16,11 @@ import {
   loadSnapshot,
   type Mode,
 } from "@/lib/db";
-import { memberName } from "@/lib/member-name";
 import { hasPrints, listGuests, listTeamWords, rememberedVoices } from "@/lib/meetings/store";
+import { memberName } from "@/lib/member-name";
 import { unlistedStatuses } from "@/lib/metrics";
 import type { Holiday, Issue, Settings, SyncRun, WordsModel } from "@/lib/types";
+import { WhoAmI } from "../meetings/who-am-i";
 import {
   addHoliday,
   forgetVoice,
@@ -41,7 +42,6 @@ import { EstimateFieldForm } from "./estimate-field";
 import { fieldLabels } from "./field-labels";
 import { ActionButton, SaveForm } from "./form";
 import { GoogleForm } from "./google-form";
-import { WhoAmI } from "../meetings/who-am-i";
 import { Group } from "./group";
 import { Guests } from "./guests";
 import { LlmForm } from "./llm-form";
@@ -461,7 +461,10 @@ function HistoryWindow({ days, mode }: { days: number; mode: Mode }) {
 function pickNames(): string[] {
   const members = listMembers();
   return [
-    ...new Set([...members.filter((x) => x.active).map((x) => memberName(x, members)), ...listGuests().map((g) => g.name)]),
+    ...new Set([
+      ...members.filter((x) => x.active).map((x) => memberName(x, members)),
+      ...listGuests().map((g) => g.name),
+    ]),
   ];
 }
 

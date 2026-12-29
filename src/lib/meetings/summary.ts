@@ -201,13 +201,30 @@ const key = (s: string) =>
 /** A person the lead's team knows: a member, a guest, or the lead. */
 export type Person = { memberId: number | null; name: string };
 /** Words that name nobody when a task says who does it. */
-const GENERIC = new Set(["i", "we", "team", "the team", "everyone", "someone", "unknown voice", "אני", "אנחנו", "הצוות", "כולם", "מישהו"]);
+const GENERIC = new Set([
+  "i",
+  "we",
+  "team",
+  "the team",
+  "everyone",
+  "someone",
+  "unknown voice",
+  "אני",
+  "אנחנו",
+  "הצוות",
+  "כולם",
+  "מישהו",
+]);
 /**
  * The person a task names by a word that is not a speaker's label. A full name or a unique first name of a known
  * person is that person; several matches are nobody. A name said in the meeting, but known to nobody, is kept as typed.
  * Generic words and "Speaker N" name nobody.
  */
-export function namedOwner(who: string, people: Person[], said: string): Pick<MeetingPoint, "memberId" | "owner"> | null {
+export function namedOwner(
+  who: string,
+  people: Person[],
+  said: string,
+): Pick<MeetingPoint, "memberId" | "owner"> | null {
   const typed = who.trim().replace(/\s+/g, " ");
   const k = foldName(typed);
   if (!k || GENERIC.has(k) || /^speaker \d+$/.test(k)) return null;

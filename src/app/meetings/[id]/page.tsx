@@ -5,6 +5,7 @@ import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers } from "@/lib/db";
+import { assigneeOf, type Bucket, bucketOf, isMe } from "@/lib/meetings/mine";
 import { draftOf, RATE, soundBytes } from "@/lib/meetings/recording";
 import {
   getMeeting,
@@ -21,7 +22,6 @@ import {
   taskMarks,
   voiceName,
 } from "@/lib/meetings/store";
-import { type Bucket, bucketOf, assigneeOf, isMe } from "@/lib/meetings/mine";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { findWhen } from "@/lib/when";

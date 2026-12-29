@@ -3,12 +3,12 @@ import { dirOf } from "@/app/meetings/shared";
 import { formatDay, isDay } from "../dates";
 import { getMode, getSettings, listDirectory, listIssues, listMembers, type Mode } from "../db";
 import { memberName } from "../member-name";
-import { assigneeOf, bucketOf, isMe } from "./mine";
 import { type Net, SyncError } from "../sync/http";
 import { jiraAccess, noPermission, type ProjectMeta, readProject } from "../sync/jira-create";
 import { type DraftAnswer, type DraftCard, fill, similar } from "../tasks";
 import type { Meeting, MeetingPoint, Settings } from "../types";
 import { findWhen } from "../when";
+import { assigneeOf, bucketOf, isMe } from "./mine";
 import { asker, LITE, listModels } from "./models";
 import { ModelError } from "./ollama";
 import { getMeeting, listPoints, listVoices, pointEvents, taskMarks } from "./store";
@@ -76,7 +76,10 @@ function owners(meetingId: number) {
   const me = getSettings().me ?? null;
   return (p: MeetingPoint) => {
     // A task the lead claimed is theirs; one they gave back has no owner from them.
-    const a = assigneeOf(p, voices.find((v) => v.id === p.voiceId));
+    const a = assigneeOf(
+      p,
+      voices.find((v) => v.id === p.voiceId),
+    );
     if (bucketOf(p, a, me) === "mine" && me) {
       const mine = members.find((m) => m.id === me.memberId);
       const id = mine?.jiraAccountId ?? "";

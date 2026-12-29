@@ -7,6 +7,7 @@
 import { dayRange, isDay, toDay } from "./dates";
 import { connectedSources, getMode, listPullActivity, loadSnapshot } from "./db";
 import { type Note as KnowledgeNote, listNotes as listKnowledge } from "./knowledge/store";
+import { assigneeOf, bucketOf, isMe } from "./meetings/mine";
 import {
   listAllPoints,
   listAllVoices,
@@ -15,7 +16,6 @@ import {
   meetingRows,
   searchLines,
 } from "./meetings/store";
-import { assigneeOf, bucketOf, isMe } from "./meetings/mine";
 import type { TeamWord } from "./meetings/words";
 import { memberName } from "./member-name";
 import { isAuthor, isDoneIssue, issueFlows, isUnderWay, statusOn } from "./metrics";

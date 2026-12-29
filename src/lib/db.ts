@@ -5,8 +5,8 @@ import { seedDemo, seedReviewActivity } from "./demo";
 import { withHebrewHolidays } from "./hebrew-holidays";
 import { seedMeeting } from "./meetings/sample";
 import { memberName } from "./member-name";
-import { foldName, tidyName } from "./names";
 import { reviewClock } from "./metrics";
+import { foldName, tidyName } from "./names";
 import { SAMPLE_HREF } from "./sample-link";
 import type {
   DirectoryUser,

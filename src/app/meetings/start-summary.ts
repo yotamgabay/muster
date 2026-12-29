@@ -48,6 +48,9 @@ export async function startSummary(id: unknown, model: unknown, fresh: unknown, 
     ...store.listGuests().map((g) => ({ memberId: null, name: g.name })),
     ...(me ? [{ memberId: me.memberId, name: me.name }] : []),
   ];
-  void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines, fix, terms, pairs, people }, fresh === true);
+  void summarise(
+    { meetingId: meeting.id, kind: meeting.kind, model, lines, fix, terms, pairs, people },
+    fresh === true,
+  );
   return done();
 }

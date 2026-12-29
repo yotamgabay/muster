@@ -285,7 +285,9 @@ describe("the pages", () => {
 
     const { html, boxes } = await followUp();
     expect(boxes).toBe(3);
-    const at = ["My to-dos", "By voice", "Unassigned", "Nobody task", "Others", "Their task"].map((t) => html.indexOf(t));
+    const at = ["My to-dos", "By voice", "Unassigned", "Nobody task", "Others", "Their task"].map((t) =>
+      html.indexOf(t),
+    );
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(at).not.toContain(-1);
   });
@@ -336,7 +338,10 @@ describe("a claim reaches Jira and Ask", () => {
       tools.loadData(),
       now,
     ).items;
-    expect(items.find((i) => i.kind === "task" && i.text === "Their task")).toMatchObject({ memberId: me, who: "Dana" });
+    expect(items.find((i) => i.kind === "task" && i.text === "Their task")).toMatchObject({
+      memberId: me,
+      who: "Dana",
+    });
     expect(items.find((i) => i.kind === "task" && i.text === "Mine task")).toMatchObject({ memberId: null, who: "" });
   });
 

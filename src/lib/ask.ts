@@ -4,8 +4,8 @@
  */
 import { plural } from "./brief";
 import { addDays, dayRange, fromDay, isDay, toDay } from "./dates";
-import { memberName } from "./member-name";
 import { assigneeOf, bucketOf, isMe } from "./meetings/mine";
+import { memberName } from "./member-name";
 import {
   countStatuses,
   issueFlows,

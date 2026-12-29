@@ -14,8 +14,8 @@ import {
   tx,
   upsert,
 } from "../db";
-import { foldName, tidyName } from "../names";
 import { memberName } from "../member-name";
+import { foldName, tidyName } from "../names";
 import type {
   Issue,
   Meeting,
@@ -720,7 +720,8 @@ export function finishJob(
     summary: string;
     missed: number;
     unwritten?: Meeting["unwritten"];
-    points: (Pick<MeetingPoint, "kind" | "text" | "voiceId" | "line"> & Partial<Pick<MeetingPoint, "memberId" | "owner">>)[];
+    points: (Pick<MeetingPoint, "kind" | "text" | "voiceId" | "line"> &
+      Partial<Pick<MeetingPoint, "memberId" | "owner">>)[];
   },
 ) {
   const d = db(mode);

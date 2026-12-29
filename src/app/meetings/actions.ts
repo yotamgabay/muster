@@ -2,10 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
-import { memberName } from "@/lib/member-name";
-import { foldName, tidyName } from "@/lib/names";
 import { deleteSound, follow, RECORDED, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
+import { memberName } from "@/lib/member-name";
+import { foldName, tidyName } from "@/lib/names";
 import {
   MEETING_KINDS,
   type MeetingKind,
@@ -281,7 +281,9 @@ export async function saveMe(name: unknown, from: unknown): Promise<Result> {
   }
   const members = listMembers();
   const key = foldName(typed);
-  const matches = members.filter((m) => m.active && (foldName(m.name) === key || foldName(memberName(m, members)) === key));
+  const matches = members.filter(
+    (m) => m.active && (foldName(m.name) === key || foldName(memberName(m, members)) === key),
+  );
   const member = matches.length === 1 ? matches[0] : null;
   saveSettings({ me: { memberId: member?.id ?? null, name: member ? member.name : tidyName(typed) } });
   return done();
