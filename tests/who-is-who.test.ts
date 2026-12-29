@@ -50,7 +50,14 @@ describe("Who is who box in Hebrew", () => {
     }
     expect(html).toContain('aria-label="מי זה קול 1?"');
     expect(html).toContain("<bdi>קול 2</bdi>");
-    for (const english of ["Speaker", "Choose a person", "Same person as", "Confirm", "Suggested from their voice", "Merge"]) {
+    for (const english of [
+      "Speaker",
+      "Choose a person",
+      "Same person as",
+      "Confirm",
+      "Suggested from their voice",
+      "Merge",
+    ]) {
       expect(html).not.toContain(english);
     }
   });
@@ -67,9 +74,7 @@ describe("Who is who box in Hebrew", () => {
 
 describe("the box's help line and count", () => {
   it("gives the English text as it was, for every count", () => {
-    expect(names.namesHelp(en.whoIsWho, 1, 2)).toBe(
-      "1 of 2 voices have a name. Two voices can be the same person.",
-    );
+    expect(names.namesHelp(en.whoIsWho, 1, 2)).toBe("1 of 2 voices have a name. Two voices can be the same person.");
     expect(names.namesHelp(en.whoIsWho, 0, 1)).toBe("0 of 1 voice has a name. Two voices can be the same person.");
     expect(names.namesHelp(en.whoIsWho, 2, 0)).toBe("2 of 0 voices have a name. Two voices can be the same person.");
     expect(names.namesHelp(en.whoIsWho, 1, 0)).toBe("1 of 0 voices have a name. Two voices can be the same person.");
@@ -80,9 +85,7 @@ describe("the box's help line and count", () => {
   });
 
   it("gives Hebrew for he", () => {
-    expect(names.namesHelp(he.whoIsWho, 1, 2)).toBe(
-      "1 מתוך 2 קולות יש להם שם. שני קולות יכולים להיות אותו אדם.",
-    );
+    expect(names.namesHelp(he.whoIsWho, 1, 2)).toBe("1 מתוך 2 קולות יש להם שם. שני קולות יכולים להיות אותו אדם.");
     expect(names.namesHelp(he.whoIsWho, 0, 1)).toBe("0 מתוך 1 קול יש לו שם. שני קולות יכולים להיות אותו אדם.");
     expect(names.namesCount(he.whoIsWho, 2, 0)).toBe("ל-2 קולות אין שם");
     expect(names.namesCount(he.whoIsWho, 1, 0)).toBe("לקול אחד אין שם");
