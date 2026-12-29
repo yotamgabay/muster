@@ -1,9 +1,11 @@
 "use client";
 import { useId, useState, useTransition } from "react";
+import { useStrings } from "@/components/strings";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import { confirmVoice, mergeVoices, type Result, removeSuggestion, setVoice } from "../actions";
 import { dirOf, shown } from "../shared";
+import { speakerText } from "./names";
 
 export interface VoiceRow {
   id: number;
@@ -31,6 +33,8 @@ export function VoiceName({
   guests?: Person[];
   from: Mode;
 }) {
+  const t = useStrings().whoIsWho;
+  const label = speakerText(voice.label, t);
   const list = useId();
   const saved = voice.memberId ? String(voice.memberId) : voice.guestId ? `g${voice.guestId}` : voice.name ? OTHER : "";
   const [choice, setChoice] = useState(saved);
@@ -51,7 +55,7 @@ export function VoiceName({
         setError(r.message);
       } catch {
         undo?.();
-        setError("Not saved. Is Troop still running?");
+        setError(t.notSaved);
       }
     });
   const save = (memberId: number | null, name: string, guestId?: number, undo?: () => void) =>
@@ -68,30 +72,30 @@ export function VoiceName({
     <div className="grid content-start gap-2">
       {voice.suggested && (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm">Suggested from their voice</p>
+          <p className="text-sm">{t.suggested}</p>
           <Button kind="primary" disabled={busy} onClick={() => run(() => confirmVoice(voice.id, from))}>
-            Confirm
+            {t.confirm}
           </Button>
           <Button disabled={busy} onClick={() => run(() => removeSuggestion(voice.id, from))}>
-            Remove
+            {t.remove}
           </Button>
         </div>
       )}
       <select
-        aria-label={`Who is ${voice.label}?`}
+        aria-label={t.whoIs(label)}
         value={choice}
         disabled={busy}
         onChange={(e) => pick(e.target.value)}
         className={inputClass}
       >
-        <option value="">Choose a person</option>
+        <option value="">{t.choosePerson}</option>
         {team.map((m) => (
           <option key={m.id} value={m.id}>
             {m.name}
           </option>
         ))}
         {guests.length > 0 && (
-          <optgroup label="Guests">
+          <optgroup label={t.guests}>
             {guests.map((g) => (
               <option key={g.id} value={`g${g.id}`}>
                 {g.name}
@@ -99,13 +103,13 @@ export function VoiceName({
             ))}
           </optgroup>
         )}
-        <option value={OTHER}>Someone else…</option>
+        <option value={OTHER}>{t.someoneElse}</option>
       </select>
       {choice === OTHER && (
         <input
           key={voice.name}
-          aria-label={`Name for ${voice.label}`}
-          placeholder="Their name"
+          aria-label={t.nameFor(label)}
+          placeholder={t.theirName}
           dir="auto"
           defaultValue={voice.memberId ? "" : voice.name}
           maxLength={80}
@@ -122,7 +126,7 @@ export function VoiceName({
       {choice === OTHER && guests.length > 0 && (
         <datalist id={list}>
           {guests.map((g) => (
-            <option key={g.id} value={g.name} label="Guest" />
+            <option key={g.id} value={g.name} label={t.guest} />
           ))}
         </datalist>
       )}
@@ -140,6 +144,7 @@ export function VoiceName({
  * says so.
  */
 function Merge({ voice, others, from, word }: { voice: VoiceRow; others: VoiceRow[]; from: Mode; word: string }) {
+  const t = useStrings().whoIsWho;
   const [into, setInto] = useState("");
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
@@ -150,23 +155,25 @@ function Merge({ voice, others, from, word }: { voice: VoiceRow; others: VoiceRo
         setError(r.message);
         if (r.ok) setInto("");
       } catch {
-        setError("Not saved. Is Troop still running?");
+        setError(t.notSaved);
       }
     });
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <select
-          aria-label={`Same person as ${voice.label}`}
+          aria-label={t.sameAsFor(speakerText(voice.label, t))}
           value={into}
           disabled={busy}
           onChange={(e) => setInto(e.target.value)}
           className={`${inputClass} w-auto! max-w-full`}
         >
-          <option value="">Same person as…</option>
+          <option value="">{t.sameAs}</option>
           {others.map((o) => (
             <option key={o.id} value={o.id}>
-              {o.name ? `${o.label} · ${o.name}${o.suggested ? `, ${word}` : ""}` : o.label}
+              {o.name
+                ? `${speakerText(o.label, t)} · ${o.name}${o.suggested ? `, ${word}` : ""}`
+                : speakerText(o.label, t)}
             </option>
           ))}
         </select>
@@ -178,9 +185,9 @@ function Merge({ voice, others, from, word }: { voice: VoiceRow; others: VoiceRo
               onClick={merge}
               className="min-h-11 rounded-lg border border-line px-3 text-sm font-medium hover:border-ink disabled:opacity-50"
             >
-              Merge
+              {t.merge}
             </button>
-            <span className="text-sm text-dim">Cannot be undone</span>
+            <span className="text-sm text-dim">{t.cannotUndo}</span>
           </>
         )}
       </div>
@@ -195,6 +202,7 @@ function Merge({ voice, others, from, word }: { voice: VoiceRow; others: VoiceRo
 
 /** The label changes with data-on, which the player sets; see sound.tsx. */
 function Listen({ at }: { at: number }) {
+  const t = useStrings().whoIsWho;
   return (
     <button
       type="button"
@@ -206,9 +214,19 @@ function Listen({ at }: { at: number }) {
         <path d="M2 1v10l9-5z" className="group-data-on:hidden" />
         <path d="M2 2h8v8H2z" className="hidden group-data-on:block" />
       </svg>
-      <span className="group-data-on:hidden">Listen</span>
-      <span className="hidden group-data-on:inline">Stop</span>
+      <span className="group-data-on:hidden">{t.listen}</span>
+      <span className="hidden group-data-on:inline">{t.stop}</span>
     </button>
+  );
+}
+
+/** A voice's label, as the app's language names it. */
+function VoiceTitle({ label }: { label: string }) {
+  const t = useStrings().whoIsWho;
+  return (
+    <p className="mb-1 font-medium">
+      <bdi>{speakerText(label, t)}</bdi>
+    </p>
   );
 }
 
@@ -238,9 +256,7 @@ export function Voices({
           className="grid items-start gap-x-8 gap-y-3 py-4 first:pt-0 last:pb-0 @xl:grid-cols-[15rem_minmax(0,1fr)]"
         >
           <div>
-            <p className="mb-1 font-medium">
-              <bdi>{v.label}</bdi>
-            </p>
+            <VoiceTitle label={v.label} />
             {/* Keyed by the name and its state, so the choice on screen follows a change made elsewhere. */}
             <VoiceName
               key={`${v.memberId ?? ""}|${v.guestId ?? ""}|${v.name}|${v.suggested}`}
