@@ -425,8 +425,8 @@ export function Transcript({
     // Play from here: the sound moves the timeline by itself.
     if (target.closest("button[data-at]")) return choose(line.n);
     if (target.closest("a, button:not([data-pick])")) return;
+    // A click on the line being fixed keeps the words typed so far; choose() clears them only for another line.
     choose(line.n);
-    setDraft(null);
     if (line.at !== null) window.dispatchEvent(new CustomEvent("troop:seek", { detail: line.at }));
   };
 
