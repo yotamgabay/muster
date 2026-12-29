@@ -240,7 +240,7 @@ describe("Nav", () => {
     const html = renderToStaticMarkup(
       createElement(Nav, {
         badge: createElement("span", null, "BADGE-HERE"),
-        ask: createElement("button", null, "ASK-HERE"),
+        ask: createElement("button", { type: "button" }, "ASK-HERE"),
       }),
     );
     const at = (s: string) => html.indexOf(s);
