@@ -61,7 +61,7 @@ export async function readProject(a: JiraAccess, key: string, net: Net): Promise
   return {
     key,
     name: project.name ?? key,
-    types: types.filter((t) => !t.subtask && t.hierarchyLevel !== 1).map((t) => ({ id: String(t.id), name: t.name })),
+    types: types.filter((t) => !t.subtask && (t.hierarchyLevel ?? 0) < 1).map((t) => ({ id: String(t.id), name: t.name })),
     canCreate: mine.permissions?.CREATE_ISSUES?.havePermission !== false,
   };
 }

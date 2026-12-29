@@ -123,6 +123,7 @@ describe("Jira tasks from a meeting", () => {
         issueTypes: [
           { id: "1", name: "Task" },
           { id: "2", name: "Sub-task", subtask: true },
+          { id: "3", name: "Initiative", hierarchyLevel: 2 },
         ],
       });
     if (p === "/rest/api/3/issue/createmeta/APP/issuetypes/1") return json({ fields });
