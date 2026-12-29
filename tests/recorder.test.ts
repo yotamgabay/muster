@@ -111,6 +111,53 @@ describe("recorder", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(actions.startTranscript).toHaveBeenCalledWith(1, 3);
   });
+
+  /** A battery the browser reports as not charging. A test plugs it in with a chargingchange event. */
+  function onBattery() {
+    const battery = Object.assign(new EventTarget(), { charging: false });
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: vi.fn(async () => stream) },
+      getBattery: vi.fn(async () => battery),
+    });
+    return battery;
+  }
+  const pushSound = (samples: number) =>
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(samples), peak: 0 } });
+
+  it("on battery, sends every five seconds with ?quiet=1, the last one at the end too", async () => {
+    onBattery();
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+
+    pushSound(4000);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/sound/1?at=0&quiet=1", expect.anything());
+
+    pushSound(4000);
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    await stopping;
+
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/sound/1?at=8000&quiet=1", expect.anything());
+    expect(actions.startTranscript).toHaveBeenCalledWith(1, 3);
+  });
+
+  it("plugging the charger in brings back one-second sends without the flag", async () => {
+    const battery = onBattery();
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+
+    battery.charging = true;
+    battery.dispatchEvent(new Event("chargingchange"));
+    pushSound(4000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/sound/1?at=0", expect.anything());
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+  });
 });
 
 describe("recorder worklet", () => {

@@ -85,7 +85,7 @@ interface Session {
   lock: WakeLockSentinel | null;
   /** Set while stop() waits for the worklet to hand over its part-filled block. */
   handed: (() => void) | null;
-  /** Seconds heard so far, counted even while the page is hidden. */
+  /** Samples heard so far, counted even while the page is hidden. */
   heard: number;
   battery: Battery | null;
   charging: boolean;
@@ -112,9 +112,7 @@ function flush(s: Session): Promise<void> {
       while (s.waiting.length) {
         const count = Math.min(s.waiting.length, 400);
         const body = new Blob(s.waiting.slice(0, count));
-        // After Stop everything is sent at once, so the captions are not asked for any more.
-        const quiet = s.quiet && state.status !== "saving";
-        const words = await send(s.id, s.sent, body, quiet);
+        const words = await send(s.id, s.sent, body, s.quiet);
         s.waiting.splice(0, count);
         s.sent += body.size;
         set({ saved: s.sent / 2 / RATE, words: s.charging ? words : null });

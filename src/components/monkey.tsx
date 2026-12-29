@@ -165,9 +165,9 @@ export function MonkeyProvider({
     window.setTimeout(() => setParty(false), CHEER_PARTY_MS);
   }, [cheerId, muted]);
 
-  // Asks for the heads-ups on load and on each page change. While Shlomi is awake it asks every few minutes; on waking
-  // from rest it asks only when the last answer is older than that. Nothing is asked while he rests or the tab is
-  // hidden. A failed request keeps what was there before.
+  // Asks for the heads-ups on load, on each page change and when the tab is shown. While Shlomi is awake it asks every
+  // few minutes; on waking from rest it asks only when the last answer is older than that. Nothing is asked while he
+  // rests or the tab is hidden. A failed request keeps what was there before.
   const asked = useRef({ path: "", at: 0 });
   useEffect(() => {
     const load = () => {
@@ -190,7 +190,11 @@ export function MonkeyProvider({
     const pageChanged = asked.current.path !== path;
     if (pageChanged || (moving && Date.now() - asked.current.at >= HEADS_UP_EVERY_MS)) load();
     const timer = moving ? setInterval(load, HEADS_UP_EVERY_MS) : undefined;
-    return () => clearInterval(timer);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", load);
+    };
   }, [path, moving]);
 
   // Reads the memory the browser kept, once the page is in the browser.

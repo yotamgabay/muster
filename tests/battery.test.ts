@@ -84,7 +84,7 @@ describe("when the words are written", () => {
     expect(db.getSettings().liveWords).toBe("live");
   });
 
-  it("with After Stop, starting a recording starts no worker; the default starts one", async () => {
+  it("with After recording, starting a recording starts no worker; the default starts one", async () => {
     const follow = vi.mocked(rec.follow);
     follow.mockClear();
     expect(await settings.saveLiveWords("live", "after")).toEqual({ ok: true, message: "Saved." });

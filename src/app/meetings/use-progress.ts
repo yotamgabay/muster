@@ -15,16 +15,15 @@ export function useProgress(running: boolean, every = 5000) {
       clearInterval(t);
       t = document.hidden ? undefined : setInterval(() => router.refresh(), every);
     };
-    const onVisible = () => {
-      if (document.hidden) return;
-      router.refresh();
+    const onVisibility = () => {
       start();
+      if (!document.hidden) router.refresh();
     };
     start();
-    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       clearInterval(t);
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [running, router, every]);
 }

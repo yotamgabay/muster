@@ -116,8 +116,10 @@ function windowsPowerRows() {
   const script =
     "$p = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, KernelModeTime, UserModeTime); " +
     "$t = @(Get-CimInstance Win32_PerfRawData_PerfProc_Thread | Select-Object IDProcess, ContextSwitchesPersec); " +
-    "ConvertTo-Json -Depth 3 -InputObject @{ procs = $p; threads = $t }";
-  const found = JSON.parse(execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }));
+    "ConvertTo-Json -Compress -Depth 3 -InputObject @{ procs = $p; threads = $t }";
+  const found = JSON.parse(
+    execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+  );
   const switches = new Map();
   for (const t of found.threads ?? []) {
     switches.set(t.IDProcess, (switches.get(t.IDProcess) ?? 0) + Number(t.ContextSwitchesPersec));

@@ -200,7 +200,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
         {(
           [
             ["live", "While recording"],
-            ["after", "After Stop"],
+            ["after", "After recording"],
           ] as const
         ).map(([v, label]) => (
           <ActionButton
