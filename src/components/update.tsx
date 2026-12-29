@@ -5,7 +5,7 @@ import { useRecorder } from "@/app/meetings/recorder";
 import type { Result } from "@/app/settings/actions";
 import type { UpdateCheck } from "@/app/settings/check";
 import type { Failure, Progress, Step, UpdateStatus } from "@/lib/update";
-import { Button, labelClass } from "./ui";
+import { Button, Chip, labelClass, Note } from "./ui";
 
 const SIX_HOURS = 6 * 60 * 60_000;
 const POLL_MS = 1000;
@@ -427,15 +427,16 @@ export function UpdatePanel() {
         {problem && <p className="text-dim">{problem}</p>}
         {error && <p className="text-dim">{error}</p>}
         {failed !== null && failed !== build && (
-          <>
-            <p className="text-dim">
-              Version {failed} did not start, so you are still on {build}.
-            </p>
-            {why && <p className="text-dim">{why}</p>}
-          </>
+          <div>
+            {why ? <Note label={`Version ${failed} failed`}>{why}</Note> : <Chip>{`Version ${failed} failed`}</Chip>}
+          </div>
         )}
         {offer && <p>Version {latest} is ready.</p>}
-        {!error && latest !== null && latest <= build && <p className="text-dim">You have the latest version.</p>}
+        {!error && latest !== null && latest <= build && (
+          <div>
+            <Chip>Latest</Chip>
+          </div>
+        )}
         <div className="max-w-xs">
           <Install tone="text-dim" offer={offer} />
         </div>
