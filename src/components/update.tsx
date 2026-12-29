@@ -395,7 +395,7 @@ export function UpdatePanel() {
       <div className="mt-6 border-t border-line pt-4">
         {heading}
         <p className="text-dim">{problem}</p>
-        <div className="max-w-xs">
+        <div className="max-w-xs" aria-live="polite">
           <Install tone="text-dim" offer={false} />
         </div>
       </div>
