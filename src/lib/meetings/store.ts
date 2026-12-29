@@ -916,16 +916,19 @@ function teamPairs(d: DatabaseSync) {
 export const listTeamWords = (mode: Mode = getMode()): TeamWord[] =>
   allIn<TeamWord>(mode, "SELECT id, heard, word FROM team_word ORDER BY id DESC");
 
-/** `heard` is unique ignoring case. Returns the id saved, or null when there is no entry with `id`. */
+/**
+ * An entry is unique by its heard word, ignoring case; one with none is unique by its spelling.
+ * Returns the id saved, or null when there is no entry with `id`.
+ */
 function saveWord(d: DatabaseSync, id: number | null, heard: string, word: string): number | null {
   const rows = teamRows(d);
   if (id !== null && !rows.some((r) => r.id === id)) return null;
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  // Saving a heard word that is already listed updates that entry instead of adding a second one.
-  const listed = id === null ? rows.find((r) => heard && same(r.heard, heard)) : undefined;
+  const twin = (r: TeamWord) => (heard ? same(r.heard, heard) : !r.heard && same(r.word, word));
+  // Saving an entry that is already listed updates that entry instead of adding a second one.
+  const listed = id === null ? rows.find(twin) : undefined;
   const target = id ?? listed?.id ?? null;
-  for (const r of rows)
-    if (r.id !== target && heard && same(r.heard, heard)) d.prepare("DELETE FROM team_word WHERE id=?").run(r.id);
+  for (const r of rows) if (r.id !== target && twin(r)) d.prepare("DELETE FROM team_word WHERE id=?").run(r.id);
   let saved = target;
   // An entry matched by its heard word keeps that spelling; only an edit of the entry itself changes it.
   if (saved !== null)
@@ -935,6 +938,13 @@ function saveWord(d: DatabaseSync, id: number | null, heard: string, word: strin
   if (heard)
     for (const r of teamRows(d))
       if (r.id !== saved && r.word === heard) d.prepare("UPDATE team_word SET word=? WHERE id=?").run(word, r.id);
+  // The rewrite can leave two entries with no heard word and the same spelling; the first one stays.
+  const spelt = new Set<string>();
+  for (const r of teamRows(d)) {
+    if (r.heard) continue;
+    if (spelt.has(r.word.toLowerCase())) d.prepare("DELETE FROM team_word WHERE id=?").run(r.id);
+    else spelt.add(r.word.toLowerCase());
+  }
   // A word heard as the right spelling is a correct word now, so its entry goes. An entry that only changes the case
   // of the same word (jira -> Jira, when saving gira -> Jira) is kept.
   for (const r of teamRows(d))
