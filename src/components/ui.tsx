@@ -1,4 +1,5 @@
 import { type ComponentProps, type ReactNode, useId } from "react";
+import { type Lang, langDir } from "@/lib/lang";
 import type { PresenceStatus } from "@/lib/types";
 import { DemoNotice } from "./shell-context";
 
@@ -103,14 +104,21 @@ export function Fold({
   note,
   children,
   className = "",
+  lang,
 }: {
   title: string;
   note?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** The language of the box's words: sets its direction. Left out, the box keeps its parent's. */
+  lang?: Lang;
 }) {
   return (
-    <details className={`group min-w-0 rounded-[10px] border border-line bg-panel ${className}`}>
+    <details
+      dir={lang && langDir(lang)}
+      lang={lang}
+      className={`group min-w-0 rounded-[10px] border border-line bg-panel ${className}`}
+    >
       <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
         <Chevron className="group-open:rotate-90" />
         <span className="min-w-0">

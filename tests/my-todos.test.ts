@@ -10,6 +10,7 @@ import type { TaskData } from "@/app/meetings/[id]/review";
 import { assigneeOf, bucketOf, isMe } from "@/lib/meetings/mine";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh: () => {}, push: () => {} }),

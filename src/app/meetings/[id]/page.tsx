@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -6,6 +7,7 @@ import { Fold, Panel } from "@/components/ui";
 import { countProposed } from "@/lib/brain/store";
 import { addDays, formatDay, toDay, today, weekday } from "@/lib/dates";
 import { getMode, getSettings, listMembers, listSprints } from "@/lib/db";
+import { LANG_COOKIE, langDir, parseLang } from "@/lib/lang";
 import { assigneeOf, type Bucket, bucketOf, isMe, leadOf } from "@/lib/meetings/mine";
 import { draftOf, RATE, soundBytes } from "@/lib/meetings/recording";
 import {
@@ -34,6 +36,8 @@ import { foldName } from "@/lib/names";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { findWhen } from "@/lib/when";
+import { en } from "@/strings/en";
+import { he } from "@/strings/he";
 import { Check } from "../bar";
 import { BETWEEN, type Doc, fileName, type Lang, labelsFor, toHtml, toMarkdown } from "../document";
 import { FollowUp } from "../follow-up";
@@ -49,6 +53,7 @@ import { FixLines } from "./fix";
 import { JiraTasks } from "./jira-tasks";
 import { lanes, markers } from "./lanes";
 import { UnlessLive } from "./live";
+import { namesCount, namesHelp } from "./names";
 import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
 import {
@@ -95,15 +100,18 @@ function Step({
   note,
   done,
   children,
+  lang,
 }: {
   n: number;
   title: string;
   note?: string;
   done?: boolean;
   children: ReactNode;
+  /** The language of the step's words: sets its direction. Left out, the step keeps its parent's. */
+  lang?: Lang;
 }) {
   return (
-    <li className="py-6 first:pt-0 last:pb-0">
+    <li className="py-6 first:pt-0 last:pb-0" dir={lang && langDir(lang)} lang={lang}>
       <div className="mb-4 flex items-start gap-3">
         <span
           aria-hidden
@@ -132,6 +140,9 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 export default async function MeetingPage({ params }: Props) {
   const m = await find(params);
   if (!m) notFound();
+  // The box's words follow the app's language, as team/page.tsx does.
+  const ui = parseLang((await cookies()).get(LANG_COOKIE)?.value);
+  const W = (ui === "he" ? he : en).whoIsWho;
   // The data this page was drawn from. Its requests carry it back, and the server refuses them if it has changed.
   const from = getMode();
   const members = listMembers();
@@ -277,12 +288,12 @@ export default async function MeetingPage({ params }: Props) {
 
   // While the transcript is written again its voices are replaced, so a name typed now would be lost.
   const naming = writing ? (
-    <p className="text-dim">The transcript is being written. Name the voices when it is done.</p>
+    <p className="text-dim">{W.writing}</p>
   ) : (
     <Voices
       voices={voices.map((v) => ({
         id: v.id,
-        label: v.label || "Unknown voice",
+        label: v.label,
         memberId: v.memberId,
         name: v.memberId === null ? v.name : (names.get(v.id) ?? v.name),
         guestId: v.guestId,
@@ -450,7 +461,7 @@ export default async function MeetingPage({ params }: Props) {
           guesses: guessPeople(asked),
           remembered: voiceRemembered(asked),
         };
-  const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
+  const namesNote = namesHelp(W, voices.length - unnamed, voices.length);
 
   const proposed = from === "live" ? countProposed(from, m.id) : 0;
   const marks = markers(points, lines, listMarks(m.id));
@@ -471,16 +482,7 @@ export default async function MeetingPage({ params }: Props) {
         {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
         {m.summary && job && <Panel title="New summary">{writer}</Panel>}
         {m.summary && (unnamed > 0 || suggested > 0) && (
-          <Fold
-            title="Who is who?"
-            note={
-              suggested > 0
-                ? `${suggested} suggested ${suggested === 1 ? "name" : "names"} to check`
-                : unnamed === 1
-                  ? "1 voice has no name"
-                  : `${unnamed} voices have no name`
-            }
-          >
+          <Fold title={W.title} note={namesCount(W, unnamed, suggested)} lang={ui}>
             {naming}
           </Fold>
         )}
@@ -493,11 +495,11 @@ export default async function MeetingPage({ params }: Props) {
           <Panel>
             <ol className="divide-y divide-line">
               {unnamed > 0 || suggested > 0 ? (
-                <Step n={1} title={suggested > 0 ? "Check the suggested names" : "Who is who?"} note={namesNote}>
+                <Step n={1} title={suggested > 0 ? W.checkNames : W.title} note={namesNote} lang={ui}>
                   {naming}
                 </Step>
               ) : (
-                <Step n={1} title="Every voice has a name" done>
+                <Step n={1} title={W.everyNamed} done lang={ui}>
                   <details>
                     <summary className="list-none [&::-webkit-details-marker]:hidden">
                       {voiceNames.map((p, i) => (
@@ -506,7 +508,7 @@ export default async function MeetingPage({ params }: Props) {
                           <bdi>{p}</bdi>
                         </span>
                       ))}
-                      <span className="ms-3 text-sm text-dim underline underline-offset-2">Change</span>
+                      <span className="ms-3 text-sm text-dim underline underline-offset-2">{W.change}</span>
                     </summary>
                     <div className="mt-5">{naming}</div>
                   </details>
@@ -620,7 +622,7 @@ export default async function MeetingPage({ params }: Props) {
           from={from}
         />
       </Part>
-      {m.summary && !unnamed && !suggested && <Part title="Who is who?">{naming}</Part>}
+      {m.summary && !unnamed && !suggested && <Part title={W.title}>{naming}</Part>}
       {m.summary && <Part title="Write the summary again">{writer}</Part>}
       {sound && rec?.state === "done" && (
         <Part title="Transcribe again">
