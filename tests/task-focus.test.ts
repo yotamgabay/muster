@@ -41,6 +41,11 @@ vi.mock("@/app/meetings/actions", () => ({
   removePoint: vi.fn(),
   tickPoint: vi.fn(),
 }));
+// The words come from a context that a hand-called component cannot read: English, as the default, is used.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 
 /** Calls a component by hand with fresh state, and returns what it renders with its layout effects. */
 function render<T>(component: () => T) {
