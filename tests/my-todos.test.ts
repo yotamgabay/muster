@@ -183,6 +183,48 @@ describe("the lead's tasks", () => {
     expect(store.listPoints(id).filter((p) => p.text === "Ship the release")).toHaveLength(1);
     expect(store.listPoints(id).find((p) => p.text === "Ship the release")?.mine).toBe(true);
   });
+
+  it("transcribing again keeps a claimed or given-back task, with its owner's name", () => {
+    const id = store.addMeeting(
+      { title: "Retro", day: "2026-12-28", kind: "retro" },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Hello" }], seconds: 10 },
+    );
+    const voice = store.listVoices(id)[0]?.id ?? -1;
+    store.nameVoice(voice, { name: "Dana" });
+    const todo = (text: string) => ({ kind: "todo" as const, text, voiceId: voice, line: null });
+    const points = [todo("Claimed"), todo("Given back"), todo("Untouched")];
+    store.finishJob("live", id, { summary: "One", missed: 0, points });
+    const pointId = (text: string) => store.listPoints(id).find((p) => p.text === text)?.id ?? -1;
+    store.claimPoint(pointId("Claimed"), true);
+    store.claimPoint(pointId("Given back"), false);
+    const transcript = { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Hello" }], seconds: 10 };
+    store.saveTranscript("live", id, transcript);
+    expect(store.listPoints(id).map((p) => [p.text, p.mine, p.owner, p.voiceId, p.line])).toEqual([
+      ["Claimed", true, "Dana", null, null],
+      ["Given back", false, "Dana", null, null],
+    ]);
+  });
+
+  it("the warning for transcribing again leaves out a task claimed with Mine, and keeps one given back", () => {
+    db.saveSettings({ me: ME });
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-12-29", kind: "planning" },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Hello" }], seconds: 10 },
+    );
+    const voice = store.listVoices(id)[0]?.id ?? -1;
+    store.finishJob("live", id, {
+      summary: "One",
+      missed: 0,
+      points: [{ kind: "todo", text: "Summary task", voiceId: voice, line: null }],
+    });
+    const pointId = store.listPoints(id).find((p) => p.text === "Summary task")?.id ?? -1;
+    expect(store.claimPoint(pointId, true)).toBe(true);
+    expect(store.ownerWarning(id)).toBe("");
+    expect(store.claimPoint(pointId, false)).toBe(true);
+    const warning = store.ownerWarning(id);
+    expect(warning).toContain("1 task");
+    expect(warning).toContain("Speaker 1");
+  });
 });
 
 describe("the summary names a task's owner only when the meeting says who", () => {

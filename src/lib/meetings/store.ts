@@ -836,7 +836,7 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
   tx(d, () => {
     // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first. Marked tasks too,
     // since they stay.
-    const marked = `(meeting_point.auto = 0 OR meeting_point.id IN (${SENT}))`;
+    const marked = `(meeting_point.auto = 0 OR meeting_point.mine IS NOT NULL OR meeting_point.id IN (${SENT}))`;
     d.prepare(
       `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
        FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND ${marked} AND v.name <> '' AND v.suggested = 0`,
@@ -866,7 +866,9 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     });
     // A marked task keeps its link, but the line it was read from is an old one now: it points nowhere.
     d.prepare("UPDATE meeting_point SET line=NULL WHERE meetingId=? AND auto=1").run(meetingId);
-    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND id NOT IN (${SENT})`).run(meetingId);
+    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND mine IS NULL AND id NOT IN (${SENT})`).run(
+      meetingId,
+    );
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM word_undo WHERE meetingId=?").run(meetingId);
@@ -874,16 +876,20 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
   });
 }
-/** What transcribing again would take away: tasks added by hand to voices without a confirmed name. "" when nothing. */
+/** Warns of tasks that transcribing again keeps but leaves without an owner: their voice has no confirmed name. "" when none. */
 export function ownerWarning(meetingId: number): string {
+  const members = listMembers();
+  // A task claimed with Mine is the lead's whatever its voice, so it loses nothing.
+  const lead = leadOf(getSettings().me, members);
   const rows = all<Voice>(
     `SELECT v.* FROM meeting_point p JOIN voice v ON v.id = p.voiceId
-     WHERE p.meetingId = ? AND p.kind = 'todo' AND p.auto = 0 AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
+     WHERE p.meetingId = ? AND p.kind = 'todo' AND (p.auto = 0 OR p.mine IS NOT NULL) AND (p.mine IS NOT 1 OR ?)
+       AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
     meetingId,
+    Number(!lead),
   );
   if (!rows.length) return "";
   const n = rows.length;
-  const members = listMembers();
   const labels = [...new Set(rows.map((v) => voiceName(v, members)))];
   const many = labels.length > 1;
   return `${n === 1 ? "1 task loses its owner" : `${n} tasks lose their owner`}. Name or confirm ${many ? "these voices" : "this voice"} on the Summary tab first: ${labels.join(" · ")}.`;
