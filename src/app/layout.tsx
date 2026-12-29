@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
+import { Listening } from "@/components/listening";
 import { MonkeyProvider } from "@/components/monkey";
 import { Nav, SettingsLink } from "@/components/nav";
 import { Palette } from "@/components/palette";
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <Nav />
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 sm:gap-x-3">
                   <RecorderBadge />
+                  <Listening demo={getMode() === "demo"} />
                   <UpdateNotice />
                   <Palette members={members} meetings={palette} tickets={tickets} />
                   <SettingsLink />

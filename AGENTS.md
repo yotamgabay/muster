@@ -3,12 +3,13 @@
 Self-hosted Next.js (App Router) app for one team lead. SQLite through `node:sqlite`, no ORM, no chart library.
 
 - `src/lib/types.ts` holds the shared contracts. `metrics.ts` and `planner.ts` are pure: Snapshot in, numbers out.
-- `src/lib/db.ts` and `src/lib/meetings/store.ts` are the only places that touch SQL. Sample and real data live in separate files under `data/`.
+- `src/lib/db.ts`, `src/lib/meetings/store.ts` and `src/lib/knowledge/store.ts` are the only places that touch SQL. Sample and real data live in separate files under `data/`.
 - Pages are server components. Mutations are server actions in an `actions.ts` beside the page; validate every argument, then `revalidatePath("/", "layout")`.
 - Secrets are server-only: pass `hasSecret()` to the client, never the value.
 - Days are local `YYYY-MM-DD` strings; use `src/lib/dates.ts`, never `toISOString()`, to get one.
 - Colours come only from the tokens in `globals.css` (`bg-panel`, `text-dim`, `bg-office`...). Default Tailwind colours are switched off.
 - Meetings: recordings never leave the computer. The text goes only to the LiteLLM server the lead connected, and only when they ask for a summary, with the team's correct spellings. Drafting Jira tasks sends that model the meeting's title and summary, its open points, project names and open ticket titles, only when the lead asks. Jira is written only when the lead presses Create (`sync/jira-create.ts`), never on sample data, and nothing else is ever written to Jira or GitHub. An event's title and time go to Google Calendar only on Save (`google.ts` is server only and never runs on sample data). Ask Shlomi's `ask-free.ts` sends only a sentence its plain rules miss, with the active member names and today's date, to that same server. `meetings/ollama.ts` only talks to 127.0.0.1 and hides cloud models.
+- Listening (Knowledge page, off by default): sound is heard in memory only by `worker/listen.ts`, and only speech is decoded. A passage is kept as text only when `knowledge/match.ts` finds a team term and a decision or reason in it, never about pay, health, leave, performance or dismissal. Nothing from it leaves the computer.
 - `src/worker/` runs as its own Node process, so the speech models leave memory when it ends. Node runs those files as they are: relative imports with `.ts`, and types that can simply be erased.
 - It runs beside other work on an ordinary laptop: no polling at rest, no heavy dependencies, nothing big kept in memory.
 - Statistics always show their sample size. No single score or ranking of people.

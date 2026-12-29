@@ -23,6 +23,7 @@ describe("paletteItems", () => {
       "Presence",
       "Reviews",
       "Meetings",
+      "Knowledge",
       "Team",
       "Manage team",
       "Delivery times",

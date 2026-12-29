@@ -78,6 +78,7 @@ const PAGES: [string, string][] = [
   ["/presence", "Presence"],
   ["/reviews", "Reviews"],
   ["/meetings", "Meetings"],
+  ["/knowledge", "Knowledge"],
   ["/team", "Team"],
   ["/team/manage", "Manage team"],
   ["/flow", "Delivery times"],
