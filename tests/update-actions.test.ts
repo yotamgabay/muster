@@ -167,7 +167,8 @@ describe("checkUpdate", () => {
     expect(await check.checkUpdate(true)).toMatchObject({
       build: 37,
       latest: null,
-      error: expect.stringMatching(/Could not check/),
+      // The error is the reason alone (no English prefix); a plain Error has no network code, so explain() gives its generic reason.
+      error: "Something unexpected went wrong.",
     });
     expect(await check.checkUpdate()).toMatchObject({ latest: null, error: expect.any(String) });
     expect(env.calls).toBe(1);

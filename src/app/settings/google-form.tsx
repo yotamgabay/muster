@@ -1,27 +1,25 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { useStrings } from "@/components/strings";
 import { Button, Field, Info, inputClass } from "@/components/ui";
 import { connectGoogle, disconnectGoogle } from "./actions";
 import { ActionButton } from "./form";
-
-/** What the callback page says back, by the word it sends. */
-const OUTCOME: Record<string, string> = {
-  connected: "Google Calendar connected.",
-  cancelled: "Sign-in cancelled.",
-  blocked: "Your company blocks this app. Ask your Google Workspace admin.",
-  expired: "Sign-in expired.",
-  failed: "Google sign-in failed.",
-};
+import { said } from "./said";
 
 export function GoogleForm({ clientId, saved, connected }: { clientId: string; saved: boolean; connected: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const strings = useStrings();
+  const s = strings.settings;
+  const t = s.google;
   const outcome = useSearchParams().get("google");
   // The word from the callback counts only when it fits the state: "connected" while connected, the others while not.
   const fits = (outcome === "connected") === connected;
-  const fromPage = outcome && fits ? (OUTCOME[outcome] ?? "") : "";
-  const shown = message || fromPage;
+  // What the callback page says back, by the word it sends.
+  const words: Record<string, string> = t.outcome;
+  const fromPage = outcome && fits ? (words[outcome] ?? "") : "";
+  const shown = message ? said(message, s) : fromPage;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,32 +32,33 @@ export function GoogleForm({ clientId, saved, connected }: { clientId: string; s
       }
       setMessage(r.message);
     } catch {
-      setMessage("Not saved. Is Troop still running?");
+      setMessage(strings.review.notSavedRunning);
     }
     setBusy(false);
   }
 
   return (
     <div className="grid gap-4">
-      <Info label="Setup steps">
+      <Info label={t.steps}>
         <ol className="grid list-decimal gap-1 ps-5">
           <li>
-            Create a project at{" "}
+            {t.createBefore}{" "}
             <a href="https://console.cloud.google.com" target="_blank" rel="noreferrer" className="underline">
               console.cloud.google.com
             </a>{" "}
-            and turn on the Google Calendar API.
+            {t.createAfter}
           </li>
-          <li>Consent screen: choose Internal. External must be published, or sign-in ends after 7 days.</li>
-          <li>Create an OAuth client, type Desktop app.</li>
-          <li>Paste the client ID and secret here, then press Connect.</li>
+          <li>{t.consent}</li>
+          <li>{t.client}</li>
+          <li>{t.paste}</li>
         </ol>
       </Info>
       <form onSubmit={submit} className="grid gap-4" noValidate>
-        <Field label="Client ID" htmlFor="google-client">
+        <Field label={t.clientId} htmlFor="google-client">
           <input
             id="google-client"
             name="clientId"
+            dir="ltr"
             defaultValue={clientId}
             placeholder="123456-abc.apps.googleusercontent.com"
             autoComplete="off"
@@ -68,20 +67,21 @@ export function GoogleForm({ clientId, saved, connected }: { clientId: string; s
             className={inputClass}
           />
         </Field>
-        <Field label="Client secret" htmlFor="google-secret">
+        <Field label={t.secret} htmlFor="google-secret">
           <input
             id="google-secret"
             name="secret"
             type="password"
+            dir="ltr"
             autoComplete="off"
             spellCheck={false}
-            placeholder={saved ? "Saved, leave empty to keep" : ""}
+            placeholder={saved ? s.savedKeep : ""}
             className={inputClass}
           />
         </Field>
         <div>
           <Button type="submit" disabled={busy}>
-            {busy ? "Opening Google…" : "Connect"}
+            {busy ? t.opening : s.connect}
           </Button>
         </div>
         {shown && (
@@ -90,10 +90,11 @@ export function GoogleForm({ clientId, saved, connected }: { clientId: string; s
           </p>
         )}
       </form>
-      {(clientId || saved) && (
+      {/* Connected, the pane's own Disconnect does this; a saved ID with no sign-in can only be forgotten here. */}
+      {!connected && (clientId || saved) && (
         <div>
-          <ActionButton action={disconnectGoogle} pendingLabel="Disconnecting…">
-            Disconnect
+          <ActionButton action={disconnectGoogle} pendingLabel={s.disconnecting}>
+            {s.disconnect}
           </ActionButton>
         </div>
       )}

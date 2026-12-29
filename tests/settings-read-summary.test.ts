@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@/lib/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},
   useRouter: () => ({ push() {}, replace() {}, refresh() {} }),
@@ -27,7 +28,7 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const settingsPage = () => renderToStaticMarkup(SettingsPage()).replace(/<!-- -->/g, "");
+const settingsPage = async () => renderToStaticMarkup(await SettingsPage()).replace(/<!-- -->/g, "");
 
 const ticket = (key: string): Issue => ({
   key,
@@ -59,16 +60,16 @@ function syncWithEstimates(issues: Issue[]) {
 }
 
 describe("Settings: the estimate read summary", () => {
-  it("one ticket read says ticket, not tickets", () => {
+  it("one ticket read says ticket, not tickets", async () => {
     syncWithEstimates([ticket("WEB-1")]);
-    const html = settingsPage();
+    const html = await settingsPage();
     expect(html).toContain("Read 1 of 1 ticket</p>");
     expect(html).not.toContain("Read 1 of 1 tickets");
   });
 
-  it("two tickets read keeps tickets", () => {
+  it("two tickets read keeps tickets", async () => {
     syncWithEstimates([ticket("WEB-1"), ticket("WEB-2")]);
-    const html = settingsPage();
+    const html = await settingsPage();
     expect(html).toContain("Read 2 of 2 tickets</p>");
   });
 });

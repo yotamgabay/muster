@@ -35,6 +35,11 @@ vi.mock("react", async (original) => ({
     hooks.effects.push(effect);
   },
 }));
+// Called by hand, there is no context to read the words from.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 vi.mock("@/app/settings/form", () => ({
   Status: () => null,
   useAction: () => ({

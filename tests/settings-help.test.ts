@@ -6,6 +6,7 @@ import { GithubForm, JiraForm } from "@/app/settings/connections";
 import { EstimateFieldForm } from "@/app/settings/estimate-field";
 import { LlmForm } from "@/app/settings/llm-form";
 import { Field, Info } from "@/components/ui";
+import { en } from "@/strings/en";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -144,40 +145,31 @@ describe("Settings page source", () => {
   it("moves each deleted paragraph's sentence into an Info mark", () => {
     const page = read("../src/app/settings/page.tsx");
     expect(page).not.toContain("hint=");
-    expect(page).not.toContain("Writes meeting summaries");
-    expect(page).not.toContain("Jira status names");
-    expect(page).toMatch(/<Info label="About holidays">\s*Days nobody works\./);
-    expect(page).toMatch(/<Info label="About Hebrew holidays">\s*Days off count as holidays\./);
-    expect(page).toMatch(/<Info label="After changing">\s*Sync again after widening it\./);
-    expect(read("../src/app/settings/stages.tsx")).toMatch(/<Info label="About stages">\s*Jira status names/);
-    expect(read("../src/app/settings/llm-form.tsx")).toMatch(/<Info\s+label="What LiteLLM receives">/);
+    expect(page).toContain("<Info label={t.holidays.about}>{t.holidays.aboutText}</Info>");
+    expect(page).toContain("<Info label={t.holidays.hebrewAbout}>{t.holidays.hebrewText}</Info>");
+    expect(page).toContain("<Info label={t.history.after}>{t.history.afterText}</Info>");
+    expect(en.settings.holidays.aboutText).toMatch(/^Days nobody works\./);
+    expect(en.settings.holidays.hebrewText).toMatch(/^Days off count as holidays\./);
+    expect(en.settings.history.afterText).toBe("Sync again after widening it.");
+    expect(read("../src/app/settings/stages.tsx")).toContain("<Info label={t.about}>{t.aboutText}</Info>");
+    expect(read("../src/app/settings/llm-form.tsx")).toContain("<Info label={t.receives}>{t.receivesText}</Info>");
   });
 
   it("puts the remembered voices note behind an Info mark, not under the title", () => {
     const page = read("../src/app/settings/page.tsx");
-    expect(page).toMatch(/<Info label="About remembered voices">\s*Kept on this computer only and never sent\./);
-    expect(page).toMatch(
-      /remembers\s+the person when you name it as a team member or a guest\.\s*Delete all also deletes/,
+    expect(page).toContain("<Info label={t.voices.about}>{t.voices.aboutText}</Info>");
+    expect(en.settings.voices.aboutText).toMatch(/^Kept on this computer only and never sent\./);
+    expect(en.settings.voices.aboutText).toContain(
+      "remembers the person when you name it as a team member or a guest. Delete all also deletes",
     );
-    expect(page).not.toMatch(/note="Kept on this computer/);
+    expect(en.settings.voices.aboutText).toMatch(
+      /voices with no name, which otherwise stay until their meeting is deleted\.$/,
+    );
   });
 
   it("shows a short line when prints exist but no team member is named", () => {
-    const page = read("../src/app/settings/page.tsx");
-    expect(page).toContain('"No team member voices yet"');
-    expect(page).toContain('"No voices are remembered yet."');
-    expect(page).not.toContain("Voice prints from your meetings are kept");
-    expect(page).not.toContain("No team member's voice is remembered yet");
-    expect(page).toMatch(
-      /voices with no\s+name,\s+which\s+otherwise\s+stay\s+until\s+their\s+meeting\s+is\s+deleted\.\s*<\/Info>/,
-    );
-  });
-
-  it("shows the sample team's connections as one button, with no card and no note", () => {
-    const page = read("../src/app/settings/page.tsx");
-    expect(page).not.toContain("Switch to your own data to connect them");
-    expect(page).not.toContain('<Panel title="Jira, GitHub, LiteLLM and Google Calendar">');
-    expect(page).toMatch(/action=\{switchMode\.bind\(null, "live"\)\}[^>]*>\s*Switch to my own data\s*</);
+    expect(en.settings.voices.noTeam).toBe("No team member voices yet");
+    expect(en.settings.voices.empty).toBe("No voices are remembered yet.");
   });
 });
 

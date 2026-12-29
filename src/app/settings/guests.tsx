@@ -1,5 +1,6 @@
 "use client";
 import { type FormEvent, type MouseEvent, useLayoutEffect, useRef, useState } from "react";
+import { useStrings } from "@/components/strings";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { Guest } from "@/lib/meetings/store";
@@ -8,6 +9,8 @@ import { Status, useAction } from "./form";
 
 function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode: Mode }) {
   const { pending, result, run } = useAction();
+  const s = useStrings().settings;
+  const t = s.guests;
   const [name, setName] = useState(guest.name);
   const [into, setInto] = useState("");
   const [asking, setAsking] = useState(false);
@@ -49,7 +52,7 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
       <div className="flex flex-wrap items-center gap-2">
         <form onSubmit={rename} className="flex min-w-60 flex-1 gap-2">
           <input
-            aria-label={`Name of ${guest.name}`}
+            aria-label={t.nameOf(guest.name)}
             dir="auto"
             value={name}
             maxLength={80}
@@ -59,23 +62,21 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
           />
           {name !== guest.name && (
             <Button type="submit" disabled={pending || !name.trim()}>
-              Save
+              {s.save}
             </Button>
           )}
         </form>
-        <span className="text-sm text-dim">
-          {guest.meetings} {guest.meetings === 1 ? "meeting" : "meetings"}
-        </span>
-        {guest.voice && <span className="rounded-sm bg-sunk px-1.5 text-sm">Voice</span>}
+        <span className="text-sm text-dim">{t.meetings(guest.meetings)}</span>
+        {guest.voice && <span className="rounded-sm bg-sunk px-1.5 text-sm">{t.voice}</span>}
         {others.length > 0 && (
           <select
-            aria-label={`Same person as ${guest.name}`}
+            aria-label={t.sameAs(guest.name)}
             value={chosen}
             disabled={pending}
             onChange={(e) => setInto(e.target.value)}
             className={`${inputClass} w-auto! max-w-full`}
           >
-            <option value="">Same person as…</option>
+            <option value="">{t.same}</option>
             {others.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name}
@@ -94,15 +95,15 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
                 run("merge", () => mergeGuests(mode, guest.id, Number(chosen)), refused);
               }}
             >
-              Merge
+              {t.merge}
             </Button>
-            <span className="text-sm text-dim">Cannot be undone</span>
+            <span className="text-sm text-dim">{t.final}</span>
           </>
         )}
         <Button
           data-forget
           aria-disabled={pending}
-          aria-label={asking ? `Yes, forget ${guest.name}` : `Forget ${guest.name}`}
+          aria-label={asking ? t.yesForgetName(guest.name) : t.forgetName(guest.name)}
           onClick={(e: MouseEvent<HTMLButtonElement>) => {
             if (pending) return;
             if (!asking) return setAsking(true);
@@ -112,7 +113,7 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
           onBlur={() => setAsking(false)}
           className={`${asking ? "bg-bad-soft! " : ""}aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
         >
-          {asking ? "Yes, forget" : "Forget"}
+          {asking ? t.yesForget : t.forget}
         </Button>
       </div>
       <Status result={result} />
@@ -122,6 +123,7 @@ function GuestRow({ guest, others, mode }: { guest: Guest; others: Guest[]; mode
 
 /** People outside the team whose names were typed in meetings. */
 export function Guests({ guests, mode }: { guests: Guest[]; mode: Mode }) {
+  const t = useStrings().settings.guests;
   return guests.length > 0 ? (
     <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">
       {guests.map((g) => (
@@ -130,6 +132,6 @@ export function Guests({ guests, mode }: { guests: Guest[]; mode: Mode }) {
       ))}
     </ul>
   ) : (
-    <p className="text-dim">No guests yet</p>
+    <p className="text-dim">{t.empty}</p>
   );
 }

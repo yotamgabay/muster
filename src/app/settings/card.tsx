@@ -3,28 +3,29 @@ import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { Button } from "@/components/ui";
-import type { LastSync } from "./connections";
 
 /**
- * One connection as a row in the list: its icon, name, state and one button that opens the existing form in a dialog.
- * Leave `last` out for a connection that does not sync (LiteLLM).
+ * One connection opened beside the list: its name, who it is, what it does, and buttons that open the existing form
+ * in a dialog. The words come in as props, so this calls no context.
  */
 export function ConnectionCard({
   id,
   name,
-  icon,
+  who,
+  summary,
   connected,
-  last,
-  note,
+  labels,
+  disconnect,
   children,
 }: {
   id?: string;
   name: string;
-  icon: ReactNode;
+  who?: string;
+  summary: string;
   connected: boolean;
-  last?: LastSync | null;
-  /** Shown instead of Connected / Not connected. */
-  note?: string;
+  labels: { connect: string; disconnect: string; manage: string };
+  /** The button that disconnects, shown while connected. */
+  disconnect?: ReactNode;
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -43,35 +44,29 @@ export function ConnectionCard({
     }
   };
   return (
-    <li id={id} className="flex flex-wrap items-center gap-3 px-3 py-2 scroll-mt-8">
-      {icon}
-      <span className="font-semibold">{name}</span>
-      <span className="text-sm text-dim">
-        {note ?? (connected ? "Connected" : "Not connected")}
-        {last !== undefined && (last || connected) && (
+    <div id={id} className="flex scroll-mt-8 flex-col gap-[30px]">
+      <div>
+        <h1 className="text-[30px] font-semibold leading-[1.2] tracking-[-0.015em]">{name}</h1>
+        {who && <div className="mt-1.5 text-dim [overflow-wrap:anywhere]">{who}</div>}
+      </div>
+      <p className="max-w-[60ch] text-[17px]">{summary}</p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        {connected ? (
           <>
-            {" · "}
-            {last ? (
-              <>
-                Last sync {last.at}
-                {last.ok ? "" : <span className="font-medium text-accent">: failed.</span>}
-              </>
-            ) : (
-              "Not synced yet."
-            )}
+            {disconnect}
+            <Button className="min-h-11" onClick={() => setOpen(true)}>
+              {labels.manage}
+            </Button>
           </>
+        ) : (
+          <Button kind="primary" className="min-h-11" onClick={() => setOpen(true)}>
+            {labels.connect}
+          </Button>
         )}
-      </span>
-      <Button
-        className="ms-auto"
-        aria-label={`${connected ? "Manage" : "Set up"} ${name}`}
-        onClick={() => setOpen(true)}
-      >
-        {connected ? "Manage" : "Set up"}
-      </Button>
+      </div>
       <Dialog open={open} onClose={close} title={name} keepMounted>
         {children}
       </Dialog>
-    </li>
+    </div>
   );
 }

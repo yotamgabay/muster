@@ -4,6 +4,7 @@ import { Bar } from "@/app/meetings/bar";
 import { useRecorder } from "@/app/meetings/recorder";
 import type { Result } from "@/app/settings/actions";
 import type { UpdateCheck } from "@/app/settings/check";
+import { said } from "@/app/settings/said";
 import { useStrings } from "@/components/strings";
 import type { Failure, Progress, UpdateStatus } from "@/lib/update";
 import { en } from "@/strings/en";
@@ -38,6 +39,22 @@ async function readStatus(): Promise<UpdateStatus | null> {
 }
 
 const MB = (bytes: number) => Math.round(bytes / 1_000_000);
+
+/**
+ * A line from the update module in the screen's language. Lines with a number or a time in them come from their
+ * function; the fixed ones go through said(), and any other is shown as written.
+ */
+function shown(text: string, t: typeof en.update): string {
+  const until = /^GitHub is limiting requests until (.+)\.$/.exec(text);
+  if (until) return t.limitedUntil(until[1] ?? "");
+  const proxy = /^A proxy refused the connection \((\d+)\)\.$/.exec(text);
+  if (proxy) return t.proxyRefused(Number(proxy[1]));
+  const answered = /^GitHub answered (\d+)\.$/.exec(text);
+  if (answered) return t.answered(Number(answered[1]));
+  const stopped = /^It stopped right away(?: \(code (\d+)\))?\.$/.exec(text);
+  if (stopped) return t.stoppedRightAway(stopped[1] === undefined ? undefined : Number(stopped[1]));
+  return said(text, t);
+}
 
 /** The bar's share and the words under it for a progress step. Unknown sizes show MB only. */
 function progressOf(p: Progress | undefined, u: typeof en.update): { share: number; label: string } {
@@ -242,9 +259,7 @@ function Close({ onClose, label }: { onClose: () => void; label: string }) {
  */
 function Install({ tone, bar = false, offer = true }: { tone: string; bar?: boolean; offer?: boolean }) {
   const recorder = useRecorder("status");
-  // The sidebar's version follows the language; Settings is not translated yet, so it stays English.
-  const t = useStrings();
-  const u = bar ? t : en;
+  const u = useStrings();
   const TR = u.update;
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState<UpdateStatus>({ running: false });
@@ -317,8 +332,8 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
           <div className={note}>
             {bar && <Close onClose={() => setStatus({ running: false })} label={u.close} />}
             <p className="font-medium">{TR.failedWhile(TR.verb[failure.step])}</p>
-            <p>{failure.reason}</p>
-            {failure.advice && <p>{failure.advice}</p>}
+            <p>{shown(failure.reason, TR)}</p>
+            {failure.advice && <p>{shown(failure.advice, TR)}</p>}
             {selectable && <code className="mt-2 block select-all break-all text-xs">{failure.details}</code>}
             <div className="mt-2 flex gap-2">
               <Button onClick={() => copy(failure.details)}>{copied ? TR.copied : TR.copyDetails}</Button>
@@ -331,7 +346,7 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
         {phase === "idle" && !failure && status.message && (
           <div className={note}>
             {bar && <Close onClose={() => setStatus({ running: false })} label={u.close} />}
-            <p>{status.message === REQUEST_FAILED ? u.requestFailed : status.message}</p>
+            <p>{status.message === REQUEST_FAILED ? u.requestFailed : shown(status.message, TR)}</p>
           </div>
         )}
       </div>
@@ -388,12 +403,14 @@ export function UpdatePanel() {
     }
   }
 
-  const heading = <h2 className={`${labelClass} mb-3`}>Updates</h2>;
+  const t = useStrings();
+  const TR = t.update;
+  const heading = <h2 className={`${labelClass} mb-3`}>{TR.title}</h2>;
   if (!info)
     return problem ? (
       <div className="mt-6 border-t border-line pt-4">
         {heading}
-        <p className="text-dim">{problem}</p>
+        <p className="text-dim">{problem === REQUEST_FAILED ? t.requestFailed : problem}</p>
         <div className="max-w-xs" aria-live="polite">
           <Install tone="text-dim" offer={false} />
         </div>
@@ -404,29 +421,33 @@ export function UpdatePanel() {
     return (
       <div className="mt-6 border-t border-line pt-4">
         {heading}
-        <p className="text-dim">Running from source</p>
+        <p className="text-dim">{TR.fromSource}</p>
       </div>
     );
   const offer = !error && latest !== null && latest > build && latest !== failed;
   return (
     <div className="mt-6 border-t border-line pt-4">
       {heading}
-      <p className="mb-4">Version {build}</p>
+      <p className="mb-4">{TR.version(build)}</p>
       <Button onClick={check} disabled={checking}>
-        {checking ? "Checking…" : "Check for updates"}
+        {checking ? TR.checkingNow : TR.check}
       </Button>
       <div className="mt-3 space-y-2" aria-live="polite">
-        {problem && <p className="text-dim">{problem}</p>}
-        {error && <p className="text-dim">{error}</p>}
+        {problem && <p className="text-dim">{problem === REQUEST_FAILED ? t.requestFailed : problem}</p>}
+        {error && <p className="text-dim">{shown(error, TR)}</p>}
         {failed !== null && failed !== build && (
           <div>
-            {why ? <Note label={`Version ${failed} failed`}>{why}</Note> : <Chip>{`Version ${failed} failed`}</Chip>}
+            {why ? (
+              <Note label={TR.versionFailed(failed)}>{shown(why, TR)}</Note>
+            ) : (
+              <Chip>{TR.versionFailed(failed)}</Chip>
+            )}
           </div>
         )}
-        {offer && <p>Version {latest} is ready.</p>}
+        {offer && <p>{TR.ready(latest)}</p>}
         {!error && latest !== null && latest <= build && (
           <div>
-            <Chip>Latest</Chip>
+            <Chip>{TR.latest}</Chip>
           </div>
         )}
         <div className="max-w-xs">
