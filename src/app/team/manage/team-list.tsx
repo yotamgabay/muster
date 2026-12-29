@@ -356,6 +356,7 @@ export function MemberForm({
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (pending) return;
     // A picked name becomes its account id; anything else is taken as typed.
     const match = accounts("jira").find((u) => label(u, directory) === jira.trim());
     onSave({
@@ -465,7 +466,12 @@ export function MemberForm({
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" kind="primary" disabled={pending}>
+          <Button
+            type="submit"
+            kind="primary"
+            aria-disabled={pending}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          >
             {member ? "Save changes" : "Add member"}
           </Button>
           <Button onClick={onCancel}>Cancel</Button>
