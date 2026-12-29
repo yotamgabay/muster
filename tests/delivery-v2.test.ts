@@ -252,13 +252,15 @@ describe("Delivery times in the v2 look", () => {
   });
 
   it("with no timed tickets: no 85% figure and no NaN in the bars", async () => {
+    // The "How this is measured" drawer explains "85% ≤" in words, so the test looks for a figure: "85% ≤ time · n".
+    const figure = /85% ≤ [^<]+ · \d+/;
     cookieLang("en");
     const html = await page();
-    expect(html).not.toContain("85% ≤");
+    expect(html).not.toMatch(figure);
     expect(html).not.toContain("NaN");
     cookieLang("he");
     const hebrew = await page();
-    expect(hebrew).not.toContain("85% ≤");
+    expect(hebrew).not.toMatch(figure);
     expect(hebrew).not.toContain("NaN");
     cookieLang("en");
   });

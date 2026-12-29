@@ -196,8 +196,9 @@ afterAll(() => {
 it("delivery times: the note sits behind the i mark, rows lead with figures, and the link reads Reviews", async () => {
   const html = renderToStaticMarkup(await FlowPage({ searchParams: Promise.resolve({}) }));
   expect(html).toContain("85% ≤");
-  expect(inPopover(html, "Median dev plus median review. Listed by name.")).toBe(true);
-  expect(count(html, "Listed by name")).toBe(1);
+  // The list is visibly by name, so the note no longer says so.
+  expect(inPopover(html, "Median dev + median review.")).toBe(true);
+  expect(count(html, "Listed by name")).toBe(0);
   expect(html).not.toContain("Code review figures are on");
 });
 

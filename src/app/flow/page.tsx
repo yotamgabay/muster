@@ -144,6 +144,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
               title={t.recent}
               mark={<SourceMark from="jira" labels={src} />}
               variant="wide"
+              keepMounted
             >
               <p className="mb-3 text-sm text-dim">
                 {finished.length > 20 ? t.latest(finished.length) : t.inRange(finished.length)}
