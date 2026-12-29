@@ -407,6 +407,25 @@ describe("a suggested name in a Hebrew meeting", () => {
     store.deleteMeeting(id);
     db.deleteMember(dana);
   });
+
+  it("says לא נבדק in the 'Same person as' choices, as the rest of the meeting does", async () => {
+    const id = store.addMeeting(
+      { title: "תכנון", day: "2026-01-06", kind: "planning" as const },
+      { voices: ["Speaker 1", "Speaker 2"], lines: [{ voice: 0, at: 0, text: "לכתוב את המסמכים" }], seconds: 10 },
+    );
+    const dana = danaVoice(id);
+
+    const tabs = await pageTabs(id);
+    const voices = elements(tabs.find((t) => t.id === "summary")!.content).find(
+      (el) => typeof el.type === "function" && el.type.name === "Voices",
+    )!;
+    const html = renderToStaticMarkup(voices);
+    expect(html).toContain(">Speaker 1 · Dana, לא נבדק</option>");
+    expect(html).not.toContain("not checked");
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+  });
 });
 
 describe("a suggested namesake in Who said this", () => {

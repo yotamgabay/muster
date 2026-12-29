@@ -132,7 +132,7 @@ export function VoiceName({
  * "Same person as": this voice's lines and tasks go into the chosen one. Nothing brings the voice back, so the button
  * says so.
  */
-function Merge({ voice, others, from }: { voice: VoiceRow; others: VoiceRow[]; from: Mode }) {
+function Merge({ voice, others, from, word }: { voice: VoiceRow; others: VoiceRow[]; from: Mode; word: string }) {
   const [into, setInto] = useState("");
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
@@ -159,7 +159,7 @@ function Merge({ voice, others, from }: { voice: VoiceRow; others: VoiceRow[]; f
           <option value="">Same person as…</option>
           {others.map((o) => (
             <option key={o.id} value={o.id}>
-              {o.name ? `${o.label} · ${o.name}${o.suggested ? ", not checked" : ""}` : o.label}
+              {o.name ? `${o.label} · ${o.name}${o.suggested ? `, ${word}` : ""}` : o.label}
             </option>
           ))}
         </select>
@@ -211,6 +211,7 @@ export function Voices({
   guests,
   sound,
   from,
+  word,
 }: {
   voices: VoiceRow[];
   team: Person[];
@@ -219,6 +220,8 @@ export function Voices({
   sound: boolean;
   /** The data the page was drawn from. */
   from: Mode;
+  /** "not checked" in the meeting's language. */
+  word: string;
 }) {
   return (
     <ul className="@container divide-y divide-line">
@@ -241,7 +244,7 @@ export function Voices({
             />
             {voices.length > 1 && (
               <div className="mt-3">
-                <Merge voice={v} others={voices.filter((x) => x.id !== v.id)} from={from} />
+                <Merge voice={v} others={voices.filter((x) => x.id !== v.id)} from={from} word={word} />
               </div>
             )}
           </div>
