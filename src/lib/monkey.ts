@@ -69,13 +69,6 @@ export function tiltFor(dx: number, dy: number): { x: number; y: number } {
   return { x: clamp(-dy / 40, 8), y: clamp(dx / 40, 10) };
 }
 
-/** The mood of the Ask Shlomi panel: thinking while a question is answered, talking once answered. */
-export function panelMood({ thinking, answered }: { thinking: boolean; answered: boolean }): Mood {
-  if (thinking) return "thinking";
-  if (answered) return "talking";
-  return "idle";
-}
-
 /** What a page element looks like to the monkey: enough to find it and to measure it. */
 export interface PageHit {
   getAttribute(name: string): string | null;

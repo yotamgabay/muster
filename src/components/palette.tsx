@@ -1,5 +1,6 @@
 "use client";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
@@ -7,10 +8,14 @@ import { ShlomiNotes, useShlomi } from "@/components/monkey";
 import { useDemo } from "@/components/shell-context";
 import { useStrings } from "@/components/strings";
 import { inputClass } from "@/components/ui";
-import { ASK_EVENT } from "@/lib/ask-panel";
+import { handOver } from "@/lib/ask-recent";
 import { filterItems, type Item, isPaletteKey, moveIndex, paletteItems } from "@/lib/palette";
 import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
 import type { Ticket } from "@/lib/tickets";
+
+/** The Ask icon, drawn as the nav's icons are (docs/v2/design-source.txt). */
+const ASK_ICON =
+  "M3.5 5A1.5 1.5 0 0 1 5 3.5h10A1.5 1.5 0 0 1 16.5 5v7a1.5 1.5 0 0 1-1.5 1.5H9L5.5 16.5v-3H5A1.5 1.5 0 0 1 3.5 12z";
 
 /**
  * The Ask Shlomi row in the sidebar and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, starts
@@ -29,7 +34,8 @@ export function Palette({
   const t = useStrings();
   const { id: recordingId, status } = useRecorder("status");
   const demo = useDemo();
-  const box = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLAnchorElement>(null);
+  const on = usePathname() === "/ask";
   const { party } = useShlomi();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -45,11 +51,6 @@ export function Palette({
   const list = shown.length === 0 && query.trim() !== "" ? [asked] : shown;
 
   // Every open starts with an empty search and the first item highlighted.
-  const show = () => {
-    setQuery("");
-    setIndex(0);
-    setOpen(true);
-  };
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (!isPaletteKey(e)) return;
@@ -71,10 +72,10 @@ export function Palette({
   const choose = (it: Item) => {
     setOpen(false);
     if (it.id === "ask" || it.id === "ask-typed") {
-      // After the palette has closed, so the panel's own focus handling is not fought over.
-      // A typed question goes along as the detail; Ask Shlomi starts empty.
+      // A typed question goes along to the Ask screen; "Ask Shlomi" goes with none.
       const detail = it.id === "ask-typed" ? query : "";
-      window.setTimeout(() => window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail })), 0);
+      handOver(detail);
+      router.push("/ask");
       return;
     }
     if (it.href === SAMPLE_HREF) {
@@ -103,20 +104,26 @@ export function Palette({
   return (
     <>
       <div className="relative">
-        <button
+        <Link
           ref={box}
-          type="button"
-          onClick={show}
-          className="flex h-11 w-full items-center gap-2 rounded-lg px-2 text-side-ink hover:bg-sel/55"
+          href="/ask"
+          aria-current={on ? "page" : undefined}
+          className={`flex min-h-11 w-full items-center gap-[11px] rounded-lg px-2.5 ${on ? "bg-sel font-semibold text-brand" : "font-medium text-side-dim hover:bg-sel/55 hover:text-side-ink"}`}
         >
-          <img
-            src="/shlomi/happy.webp"
-            alt=""
-            className={`size-[26px] shrink-0 rounded-md bg-white object-cover object-[50%_18%]${party ? " face-party" : ""}`}
-          />
+          <svg
+            aria-hidden
+            viewBox="0 0 20 20"
+            width={19}
+            height={19}
+            className={`shrink-0 fill-none stroke-current${party ? " face-party" : ""}`}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d={ASK_ICON} />
+          </svg>
           <span className="min-w-0 flex-1 truncate text-start">{t.askShlomi}</span>
-          <kbd className="rounded border border-side-dim/40 px-1.5 text-xs text-side-dim max-sm:hidden">Ctrl K</kbd>
-        </button>
+        </Link>
         <ShlomiNotes box={box} />
       </div>
       <Dialog open={open} onClose={() => setOpen(false)} title="Ask Shlomi" bare>

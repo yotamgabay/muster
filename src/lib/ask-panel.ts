@@ -20,7 +20,7 @@ import { addDays, isDay, toDay } from "./dates";
 import { isWorkingDay } from "./metrics";
 import type { Snapshot } from "./types";
 
-/** Opens the panel. Dispatched on window. */
+/** A question was handed over to the Ask screen (see ask-recent.ts). Dispatched on window. */
 export const ASK_EVENT = "muster:ask";
 /** Starts the tour of open items. Dispatched on window; the monkey listens. */
 export const TOUR_EVENT = "muster:tour";

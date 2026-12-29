@@ -1,5 +1,8 @@
 import type { en } from "./en";
 
+/** "to" before a name, as Hebrew writes it: "לצוות", "לדנה", "ל-John". */
+const to = (n: string) => (n === "הצוות" ? "לצוות" : /^[א-ת]/.test(n) ? `ל${n}` : `ל-${n}`);
+
 /** The same words in Hebrew. Same keys as en.ts; the type makes a missing or extra key a compile error. */
 export const he: typeof en = {
   home: "troop, היום",
@@ -12,7 +15,243 @@ export const he: typeof en = {
     knowledge: "ידע",
     settings: "הגדרות",
   },
-  askShlomi: "שלומי",
+  askShlomi: "שאל את שלומי",
+  ask: {
+    name: "שלומי",
+    subtitle: "תשובות מהפגישות, המשימות והקוד",
+    from: "מקורות",
+    box: "שאל את שלומי",
+    placeholder: "שאלה על משימה, אדם או החלטה",
+    submit: "שאל",
+    what: {
+      work: "טיקטים ו-PRs",
+      tickets: "טיקטים",
+      pulls: "PRs",
+      reviews: "סקירות",
+      presence: "נוכחות",
+      meetings: "פגישות",
+      tasks: "משימות",
+    },
+    whatShort: {
+      work: "עבודה",
+      tickets: "טיקטים",
+      pulls: "PRs",
+      reviews: "סקירות",
+      presence: "נוכחות",
+      meetings: "פגישות",
+      tasks: "משימות",
+    },
+    period: {
+      today: "היום",
+      d5: "5 ימי העבודה האחרונים",
+      d10: "10 ימי העבודה האחרונים",
+      d30: "30 הימים האחרונים",
+      d90: "90 הימים האחרונים",
+      sprint: "מתחילת הספרינט",
+    },
+    untilNow: (from) => `${from} – עכשיו`,
+    sort: { longest: "הארוכים ביותר", oldest: "הישנים ביותר", recent: "האחרונים" },
+    filter: { all: "הכול", finished: "הושלם", inProgress: "בעבודה", blocked: "חסום", quiet: "שקט 3+ ימי עבודה" },
+    view: { list: "רשימה", sideBySide: "זה לצד זה", timeline: "ציר זמן", chart: "תרשים" },
+    viewGroup: "תצוגה",
+    team: "הצוות",
+    and: (names) => names.reduce((all, name) => `${all}${/^[א-ת]/.test(name) ? " ו" : " ו-"}${name}`),
+    removeSort: "הסרת המיון",
+    removePerson: (name) => `הסרת ${name}`,
+    addPerson: (name) => `הוספת ${name}`,
+    back: "חזרה לסקירה הכללית",
+    sent: "נשלח לשרת LiteLLM שלך",
+    thinking: "חושב…",
+    noAnswer: "Troop לא ענה.",
+    retry: "לנסות שוב",
+    sample: "נתוני דוגמה לא נשלחים למודל",
+    noModel: "לא הוגדר מודל",
+    connect: "חיבור LiteLLM",
+    notUnderstood: (part) => `לא הובן: “${part}”`,
+    suggestion: (question) => {
+      const days = (words: string) =>
+        words
+          .replace(/^ today$/, " היום")
+          .replace(/^ in the last (\d+) working days$/, " ב-$1 ימי העבודה האחרונים")
+          .replace(/^ in the last (\d+) days$/, " ב-$1 הימים האחרונים")
+          .replace(/^ in the sprint$/, " בספרינט")
+          .replace(/^ on (.+)$/, " ב-$1")
+          .replace(/^ since (.+)$/, " מאז $1")
+          .replace(/^ from (.+) to (.+)$/, " מ-$1 עד $2");
+      if (question === "the longest task") return "המשימה הארוכה ביותר";
+      const sorted = question.match(/^what is (?:the|(.+)'s) (longest|oldest|most recent) task(.*)$/);
+      if (sorted) {
+        const [, who, sort, rest = ""] = sorted;
+        const word = sort === "longest" ? "הארוכה" : sort === "oldest" ? "הישנה" : "האחרונה";
+        return `מה המשימה ${word} ביותר${who ? ` של ${who}` : ""}${days(rest)}`;
+      }
+      const did = question.match(/^what did (.+?) do( .*)?$/);
+      if (did) return `על מה ${did[1] === "the team" ? "הצוות" : did[1]} עבד${days(did[2] ?? "")}`;
+      return question;
+    },
+    running: "כבר יש הקלטה פעילה.",
+    goToRecording: "מעבר להקלטה",
+    startRecording: "להתחיל הקלטה? ייפתח טופס של פגישה חדשה. שום דבר לא מוקלט עד שלוחצים שם על הקלטה.",
+    setUp: "כן, להכין",
+    cancel: "ביטול",
+    looking: "מחפש…",
+    about: "על התשובה",
+    since: (day) => `מאז ${day}`,
+    syncSettings: "סנכרון בהגדרות",
+    lookBack: "להסתכל רחוק יותר",
+    tour: "להראות לי",
+    copy: "העתקה כטקסט",
+    copyLink: "העתקת קישור",
+    copied: "הועתק",
+    noCopy: "ההעתקה לא הצליחה",
+    details: "פרטים",
+
+    state: { finished: "הושלם", inProgress: "בעבודה", blocked: "חסום" },
+    open: "פתוח",
+    done: "בוצע",
+    presence: { office: "במשרד", remote: "מהבית", vacation: "חופשה", sick: "מחלה", other: "היעדרות אחרת" },
+    word: (key) =>
+      (<Record<string, string>>{
+        office: "במשרד",
+        remote: "מהבית",
+        vacation: "חופשה",
+        sick: "מחלה",
+        other: "היעדרות אחרת",
+        unmarked: "לא סומן",
+        finished: "הושלם",
+        inProgress: "בעבודה",
+        blocked: "חסום",
+        open: "פתוח",
+        done: "בוצע",
+      })[key] ?? key,
+    formerMember: "חבר צוות לשעבר",
+    nobody: "אף אחד",
+    noData: (sources) => `אין עדיין נתונים מ-${sources.join(" ומ-")} לשאלה הזו.`,
+    noGithub: "GitHub לא מחובר.",
+    partialHistory: "תחילת התקופה לא נשמרה ב-Troop, ולכן ייתכן שחסרה עבודה מוקדמת.",
+    currentOnly: "על עבודה פתוחה ידוע רק המצב הנוכחי, ולכן בימים שעברו מוצגת רק עבודה שהושלמה.",
+    jiraAccount: "חשבון Jira",
+    githubLogin: "משתמש GitHub",
+    notShown: (who, account) => `${who.map(to).join(" ו")} אין ${account} מקושר, ולכן העבודה לא מוצגת.`,
+    unknownUpdate: (count, pulls) =>
+      `מספר ה-${pulls ? "PRs" : "טיקטים"} ללא עדכון אחרון ידוע: ${count}. הם לא נכללים בסינון השקטים.`,
+    undated: (count) => `מספר הפריטים ללא תאריך, שאינם בציר הזמן: ${count}.`,
+    partialActivity: (count) => `מספר ה-PRs שעדיין אין להם נתוני סקירה: ${count}. ייתכן שנתוני הסקירה חסרים.`,
+    byMeetingDay: "תאריך של משימה הוא יום הפגישה שלה.",
+    activityOnly: "שקט פירושו שלא הייתה פעילות ב-PR במשך מספר ימי העבודה שהוגדר.",
+    quietFor: (days) => (days === 1 ? "שקט יום עבודה אחד" : `שקט ${days} ימי עבודה`),
+    status: (value) => `מצב: ${value}`,
+    owner: (name) => `אחראי: ${name}`,
+    merged: (day) => `מוזג ב-${day}`,
+    finishedOn: (day) => `הושלם ב-${day}`,
+    opened: (day) => `נפתח ב-${day}`,
+    blockedSince: (day) => `חסום מאז ${day}`,
+    started: (day) => `התחיל ב-${day}`,
+    lastUpdated: (day) => `עודכן לאחרונה ב-${day}`,
+    pull: "PR:",
+    openMeeting: "פתיחת הפגישה",
+    openJira: "פתיחה ב-Jira",
+    openGithub: "פתיחה ב-GitHub",
+    noDate: "ללא תאריך",
+    daysShort: (n) => `${n} י׳`,
+    underDay: "<1 י׳",
+    workingDays: (n) => (n === 1 ? "יום עבודה אחד" : `${n} ימי עבודה`),
+    lessThanDay: "פחות מיום עבודה",
+    took: (amount) => `לקח ${amount}`,
+    inState: (state, amount) => `${state} ${amount}`,
+    more: (n) => `עוד ${n}`,
+    andMore: (n) => `ועוד ${n}`,
+    reviewLine: (given, comments, unanswered) =>
+      `${given === 1 ? "סקירה אחת" : `${given} סקירות`} · ${comments === 1 ? "הערה אחת" : `${comments} הערות`} · ${unanswered} ללא מענה`,
+    noFigures: "אין נתונים",
+    none: "אין",
+
+    reviewsGiven: (n) => (n === 1 ? "ניתנה סקירה אחת" : `ניתנו ${n} סקירות`),
+    commentsGiven: (n) => (n === 1 ? "ניתנה הערה אחת" : `ניתנו ${n} הערות`),
+    commentsReceived: (n) => (n === 1 ? "התקבלה הערה אחת" : `התקבלו ${n} הערות`),
+    unanswered: (n) => `${n} ללא מענה`,
+    finishedCount: (n) => (n === 1 ? "אחד הושלם" : `${n} הושלמו`),
+    openCount: (n) => (n === 1 ? "אחת פתוחה" : `${n} פתוחות`),
+    stateCount: (n, state) => {
+      if (state === "finished") return n === 1 ? "אחד הושלם" : `${n} הושלמו`;
+      if (state === "blocked") return n === 1 ? "אחד חסום" : `${n} חסומים`;
+      return `${n} בעבודה`;
+    },
+    presenceDays: (status, n) => {
+      const names: Record<string, string> = {
+        office: "במשרד",
+        remote: "מהבית",
+        vacation: "חופשה",
+        sick: "מחלה",
+        other: "היעדרות אחרת",
+      };
+      return `${n === 1 ? "יום אחד" : `${n} ימים`} ${names[status] ?? status}`;
+    },
+    meetingCount: (n) => (n === 1 ? "פגישה אחת" : `${n} פגישות`),
+    taskCount: (n) => (n === 1 ? "משימה אחת" : `${n} משימות`),
+    toDo: (n) => `${n} לביצוע`,
+    nothingFound: "לא נמצא דבר בתקופה הזו.",
+    nothingOpen: "אין כרגע דבר פתוח.",
+    noStartDate: "אין עבודה עם תאריך התחלה ידוע.",
+    sortWord: { longest: "הארוכים ביותר", oldest: "הישנים ביותר", recent: "האחרונים" },
+    sortedMany: (head, n, word) => `${head}: ${n} ${word}.`,
+    sortedOne: (head, sort, name, extra) =>
+      `${head}, ${{ longest: "הארוך ביותר", oldest: "הישן ביותר", recent: "האחרון" }[sort]}: ${name}${extra}.`,
+    startedExtra: (day) => `, התחיל ב-${day}`,
+    notLinked: (head, _one, account) => `${to(head)} אין ${account} מקושר.`,
+    stuck: (key) => `למה ${key} תקוע?`,
+    compare: (name) => `השוואה עם ${name}`,
+
+    item: "פריט",
+    count: "מספר",
+    yes: "כן",
+    no: "לא",
+    openCard: "פתיחה",
+    field: (field) =>
+      (<Record<string, string>>{
+        key: "מפתח",
+        title: "כותרת",
+        status: "מצב",
+        state: "מצב",
+        person: "אדם",
+        name: "שם",
+        role: "תפקיד",
+        day: "יום",
+        date: "תאריך",
+        started: "התחלה",
+        done: "סיום",
+        finished: "סיום",
+        opened: "נפתח",
+        blockedSince: "חסום מאז",
+        devDays: "ימי פיתוח",
+        cycleDays: "ימי מחזור",
+        ageDays: "גיל בימים",
+        additions: "שורות שנוספו",
+        deletions: "שורות שנמחקו",
+        author: "מחבר",
+        meeting: "פגישה",
+        text: "טקסט",
+        who: "מי",
+        kind: "סוג",
+        people: "אנשים",
+        reviewsGiven: "סקירות שניתנו",
+        commentsGiven: "הערות שניתנו",
+        commentsReceived: "הערות שהתקבלו",
+        responseMedianHours: "שעות תגובה (חציון)",
+        answered: "נענו",
+      })[field] ?? null,
+
+    holdToTalk: "לחיצה ארוכה לדיבור",
+    noMicrophone: "לא נמצא מיקרופון.",
+    microphoneDenied:
+      "ל-Troop אין הרשאה למיקרופון. אפשרו אותה בהגדרות הפרטיות של המחשב, או פתחו את http://127.0.0.1:4747 בדפדפן ואשרו שם.",
+    notStarted: "ההקלטה לא התחילה. טענו מחדש את הדף ונסו שוב.",
+    whileRecording: "אי אפשר לדבר עם שלומי בזמן שפגישה מוקלטת.",
+    noSpeech: "לא נשמע דיבור.",
+    holdWhile: "יש להחזיק את הכפתור בזמן הדיבור.",
+    writing: "כותב…",
+    listening: "מקשיב…",
+  },
   onTeam: "הצוות",
   notMarked: "לא סומן",
   presence: {

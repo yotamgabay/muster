@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isValidElement, type ReactElement } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { Explain } from "@/components/explain";
 import { Button } from "@/components/ui";
 import type { Offer } from "@/lib/meetings/models";
 
@@ -157,8 +158,9 @@ describe("a LiteLLM problem shows next to the local models", () => {
       },
       slots,
     );
-    expect(text(page)).toContain("Could not reach LiteLLM.");
     const all = elements(page);
+    // The problem is shown by the Explain component, which is not run here: its text prop is what the screen shows.
+    expect(all.some((el) => el.type === Explain && el.props.text === "Could not reach LiteLLM.")).toBe(true);
     const again = all.find((el) => el.type === Button && text(el.props.children) === "Check again")!;
     expect(again).toBeDefined();
     (again.props.onClick as () => void)();

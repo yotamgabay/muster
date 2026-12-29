@@ -75,12 +75,6 @@ describe("Troop look: in-page tabs", () => {
 });
 
 describe("Troop look: Ask windows", () => {
-  it("puts the Ask panel's box in a purple band", () => {
-    const src = read("../src/components/ask-panel.tsx");
-    expect(src).toMatch(/data-ask-band[\s\S]*?bg-side/);
-    expect(src).toContain("[&_[role=status]]:text-side-dim");
-  });
-
   it("puts the palette's search box in the same purple band", () => {
     const src = read("../src/components/palette.tsx");
     expect(src).toMatch(/data-ask-band[\s\S]*?bg-side/);
