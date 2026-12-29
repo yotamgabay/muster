@@ -660,6 +660,7 @@ export const en = {
       done: { days: "Estimated days finished per week", tickets: "Tickets finished per week" },
       cycle: "Cycle time, days",
       partialWeeks: "The first and last columns may be partial weeks.",
+      measure: "How this is measured",
       none: "Nothing finished in this range.",
       noWork: "no finished work",
       noCycle: (n: number) => `no cycle time for the ${n} finished`,
@@ -741,6 +742,7 @@ export const en = {
     from: (value: string) => `from ${value}`,
     notEnough: "Not enough finished work in the last four weeks.",
     team: "Team",
+    measure: "How this is measured",
     medianOf: (n: number) => `Median of ${n} ${n === 1 ? "ticket" : "tickets"} in the last 4 weeks`,
   },
   /** Where a figure comes from, shown as a small mark. */

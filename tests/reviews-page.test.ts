@@ -10,6 +10,7 @@ import { type PeriodKey, pickPeriod, reviewPage } from "@/lib/reviews";
 import { type RawDetail, type RawReview, toActivity } from "@/lib/sync/github";
 import type { Issue, Member, PullActivity, PullRequest, Snapshot, Sprint } from "@/lib/types";
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},

@@ -11,6 +11,7 @@ import type { ReviewPeriods } from "@/lib/reviews";
 import type { TrendPoint } from "@/lib/trends";
 import type { ReviewTotals } from "@/lib/types";
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},

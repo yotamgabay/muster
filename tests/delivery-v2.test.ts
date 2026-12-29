@@ -130,6 +130,17 @@ describe("Delivery times in the v2 look", () => {
     cookieLang("en");
   });
 
+  it("in Hebrew: every i mark on the page carries the Hebrew label, not the English one", async () => {
+    cookieLang("he");
+    const html = await page();
+    expect(html).toContain(`aria-label="${he.delivery.measure}"`);
+    expect(html).toContain(`aria-label="${he.delivery.weekly.measure}"`);
+    expect(html).not.toContain(`aria-label="${en.delivery.measure}"`);
+    expect(html).not.toContain(`aria-label="${en.trends.measure}"`);
+    expect(html).not.toContain(`title="${en.trends.measure}"`);
+    cookieLang("en");
+  });
+
   it("in English: keeps the labels the page has always had, under the Delivery times heading", async () => {
     cookieLang("en");
     const html = await page();

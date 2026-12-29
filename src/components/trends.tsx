@@ -80,7 +80,7 @@ export function Trends({
                 <SourceMark from={from} labels={src} />
               </>
             }
-            actions={<Info>{base}</Info>}
+            actions={<Info label={t.measure}>{base}</Info>}
             note={counts?.[m.key]}
           >
             <div>

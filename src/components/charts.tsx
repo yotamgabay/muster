@@ -134,7 +134,7 @@ export function WeeklyTrend({
       <div>
         <div className="mb-2 flex items-center gap-2">
           <h3 className="text-sm font-medium">{t.cycle}</h3>
-          <Info>{t.partialWeeks}</Info>
+          <Info label={t.measure}>{t.partialWeeks}</Info>
         </div>
         <Columns
           points={points}
