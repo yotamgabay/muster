@@ -96,6 +96,12 @@ const storyRaw = {
     updated: "2026-01-06T10:00:00.000Z",
   },
 };
+const initiativeRaw = {
+  ...storyRaw,
+  id: "600",
+  key: "ORB-600",
+  fields: { ...storyRaw.fields, summary: "Initiative", issuetype: { name: "Initiative", hierarchyLevel: 2 } },
+};
 type Child = {
   key: string;
   parent: string;
@@ -156,7 +162,7 @@ function jiraWith(epics: string[], children: Child[], epicPage = 100) {
         const keys = [...jql.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
         return json({ issues: children.filter((c) => keys.includes(c.parent)).map(childRaw), isLast: true });
       }
-      return json({ issues: [storyRaw], isLast: true });
+      return json({ issues: [storyRaw, initiativeRaw], isLast: true });
     }
     return json({}, 500);
   }) as typeof globalThis.fetch;

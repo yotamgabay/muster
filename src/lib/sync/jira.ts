@@ -129,8 +129,9 @@ export function sprintsOf(raw: RawIssue, fields: Fields): Sprint[] {
   return Array.isArray(v) ? v.map((x: RawSprint) => toSprint(x)).filter((s) => s !== null) : [];
 }
 
+/** An epic, or anything above it (an initiative): never counted as a ticket. */
 export const isEpic = (raw: RawIssue) =>
-  raw.fields.issuetype?.hierarchyLevel === 1 || raw.fields.issuetype?.name?.toLowerCase() === "epic";
+  (raw.fields.issuetype?.hierarchyLevel ?? 0) >= 1 || raw.fields.issuetype?.name?.toLowerCase() === "epic";
 
 /** Jira's status category key as the app's three stages. */
 const toCategory = (key: string | undefined): Issue["statusCategory"] =>
