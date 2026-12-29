@@ -13,14 +13,15 @@ export function BrushBar({ brush, onPick }: { brush: Brush; onPick: (brush: Brus
           key={b ?? "clear"}
           type="button"
           aria-pressed={brush === b}
+          title={`Key: ${b ? PRESENCE_META[b].letter : "Backspace"}`}
           onClick={() => onPick(b)}
           className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-2.5 font-medium ${brush === b ? "border-brand bg-sunk ring-1 ring-brand" : "border-line hover:border-ink"}`}
         >
           <span
             aria-hidden
-            className={`grid size-6 place-items-center rounded-sm text-sm ${b ? `${PRESENCE_META[b].bg} ${LETTER[b]}` : "border border-dim"}`}
+            className={`grid size-6 place-items-center rounded-sm text-sm ${b ? `${PRESENCE_META[b].bg} ${LETTER[b]}` : "border border-dim text-dim"}`}
           >
-            {b ? PRESENCE_META[b].letter : ""}
+            {b ? PRESENCE_META[b].letter : "⌫"}
           </span>
           {b ? PRESENCE_META[b].label : "Clear"}
         </button>

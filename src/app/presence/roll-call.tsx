@@ -93,6 +93,7 @@ export function RollCall({
         // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: ARIA grid pattern, arrow keys move between cells
         role="grid"
         aria-label="Roll call"
+        aria-keyshortcuts="O R V S L Backspace Delete"
         className="w-full table-fixed select-none border-separate border-spacing-0"
         style={{ minWidth: `calc(var(--name) + ${days.length} * var(--cell))` }}
       >

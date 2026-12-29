@@ -154,10 +154,6 @@ export function Board({
               Mark everyone in the office today
             </Button>
           </div>
-          <p className="mb-3 text-sm text-dim">
-            Pick a brush, then click or drag across days. Keys: arrows move, O, R, V, S and L set a status, Backspace
-            clears.
-          </p>
           <div aria-live="polite">
             {marks.error && (
               <p role="alert" className="mb-3 rounded-[10px] border-2 border-accent px-3 py-2 font-medium">
