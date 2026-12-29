@@ -226,8 +226,23 @@ export function FinishedTable({
   jiraNames?: Map<string, string>;
   unit: Unit;
 }) {
-  const size = unit === "days" ? "Estimate" : null;
-  const sizeOf = (f: IssueFlow) => (typeof f.issue.estimate === "number" ? `${oneDecimal(f.issue.estimate)}d` : "–");
+  type Col = { head: string; value: (f: IssueFlow) => number | null; text: (n: number) => string };
+  const cols: Col[] = [
+    ...(unit === "days"
+      ? [
+          {
+            head: "Estimate",
+            value: (f: IssueFlow) => (typeof f.issue.estimate === "number" ? f.issue.estimate : null),
+            text: (n: number) => `${oneDecimal(n)}d`,
+          },
+        ]
+      : []),
+    { head: "Dev", value: (f) => f.devDays, text: formatDays },
+    { head: "Review", value: (f) => f.reviewDays, text: formatDays },
+    { head: "Cycle", value: (f) => f.cycleDays, text: formatDays },
+  ];
+  // A column stays only when at least one listed ticket has a value in it (0 counts as a value).
+  const shown = cols.filter((c) => flows.some((f) => c.value(f) !== null));
   const num = "whitespace-nowrap py-2 pl-3 text-right tabular-nums";
   const from: Record<string, From> = { Dev: reviewFrom(flows, "devDays"), Review: reviewFrom(flows, "reviewDays") };
   return (
@@ -241,10 +256,10 @@ export function FinishedTable({
             </th>
             {names && <th className="py-2 pr-3">Person</th>}
             <th className="py-2">Finished</th>
-            {[...(size ? [size] : []), "Dev", "Review", "Cycle"].map((h) => (
-              <th key={h} className="whitespace-nowrap py-2 pl-3 text-right">
-                {h}
-                {(h === "Dev" || h === "Review") && from[h] === "both" && <SourceMark from="github" />}
+            {shown.map((c) => (
+              <th key={c.head} className="whitespace-nowrap py-2 pl-3 text-right">
+                {c.head}
+                {(c.head === "Dev" || c.head === "Review") && from[c.head] === "both" && <SourceMark from="github" />}
               </th>
             ))}
           </tr>
@@ -274,10 +289,14 @@ export function FinishedTable({
                 </td>
               )}
               <td className="whitespace-nowrap py-2">{formatDay(f.doneDay)}</td>
-              {size && <td className={num}>{sizeOf(f)}</td>}
-              <td className={num}>{formatDays(f.devDays)}</td>
-              <td className={num}>{formatDays(f.reviewDays)}</td>
-              <td className={num}>{formatDays(f.cycleDays)}</td>
+              {shown.map((c) => {
+                const v = c.value(f);
+                return (
+                  <td key={c.head} className={num}>
+                    {v === null ? "–" : c.text(v)}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
