@@ -426,7 +426,7 @@ describe("design tokens and DESIGN.md", () => {
 
   it("gives the buttons 44px height and 8px corners, and the panel title 18px semibold", () => {
     const ui = read("../src/components/ui.tsx");
-    expect(ui).toMatch(/const BTN = "[^"]*min-h-11[^"]*rounded-lg[^"]*"/);
+    expect(ui).toMatch(/const BTN\s*=\s*"[^"]*min-h-11[^"]*rounded-lg[^"]*"/);
     expect(ui).toContain('headingClass = "text-lg font-semibold"');
   });
 });
