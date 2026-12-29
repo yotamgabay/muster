@@ -365,10 +365,11 @@ describe("a page left open on the other data set", () => {
       await presence.markOfficeToday("demo"),
     ];
     // The reason matters: some of these would be refused anyway here (no directory account, a day off today).
-    for (const result of results) {
+    for (const [i, result] of results.entries()) {
       expect(result.ok).toBe(false);
       // Notes answer with the code "stale" (the page shows its words); the other saves still answer in English.
-      expect(JSON.stringify(result)).toMatch(/"stale"|Troop now shows other data than this page\./);
+      const isNote = i >= 5 && i <= 7;
+      expect(JSON.stringify(result)).toContain(isNote ? '"stale"' : "Troop now shows other data than this page.");
     }
     expect(db.listMembers()).toEqual(people);
     expect(db.listNotes(ana)).toEqual(ourNotes);

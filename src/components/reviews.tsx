@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type From, SourceMark } from "@/components/source";
+import { SourceMark } from "@/components/source";
 import { Chip, figureClass, Info, Note, Panel } from "@/components/ui";
 import { dayRange, formatDays, formatSpan } from "@/lib/dates";
 import { allUnread, type Coverage, type ReviewPeriods } from "@/lib/reviews";

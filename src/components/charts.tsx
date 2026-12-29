@@ -169,6 +169,7 @@ export function SizeChart({
   unit,
   t = en.person.sizes,
   day = formatDays,
+  amount = en.delivery.weekly.amount,
 }: {
   rows: SizeRow[];
   unit: Unit;
@@ -176,6 +177,8 @@ export function SizeChart({
   t?: typeof en.person.sizes;
   /** Days in the page's words. Left out, as formatDays. */
   day?: (n: number | null) => string;
+  /** A size in the page's words, such as "2.5 estimated days". Left out, English. */
+  amount?: (n: number, unit: Unit) => string;
 }) {
   const max = Math.max(0, ...rows.map((r) => r.cycle.p85 ?? 0));
   return (
@@ -190,7 +193,7 @@ export function SizeChart({
       )}
       <ul className="grid gap-3">
         {rows.map((r) => {
-          const text = t.line(t.amount(r.points, unit), day(r.cycle.median), day(r.cycle.p85));
+          const text = t.line(amount(r.points, unit), day(r.cycle.median), day(r.cycle.p85));
           return (
             <li key={r.points} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3">
               <span className="text-lg font-medium tabular-nums">

@@ -131,8 +131,6 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
-  const unread = (me.mergedPulls ?? 0) - me.readPulls;
-  const unreadNote = unread > 0 ? t.figures.unread(unread, me.mergedPulls ?? 0) : "";
   const durations: { key: string; label: string; d: Dist; team: number | null; from: From }[] = (
     [
       ["dev", "devDays", me.dev, reviewFrom(teamDone, "devDays")],
@@ -329,7 +327,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
                         note={t.sections.sizeChartNote}
                       >
                         {sizes.length ? (
-                          <SizeChart rows={sizes} unit={sz.unit} t={t.sizes} day={dur} />
+                          <SizeChart rows={sizes} unit={sz.unit} t={t.sizes} day={dur} amount={d.weekly.amount} />
                         ) : (
                           <p className="text-dim">{t.empty.noEstimated}</p>
                         )}
@@ -392,17 +390,11 @@ export default async function PersonPage({ params, searchParams }: Props) {
                       <span className="col-span-2 text-sm text-dim">
                         {t.figures.within(dur(x.d.p85))},{" "}
                         {x.d.n < 5 ? (
-                          <strong className="font-medium text-ink">
-                            {t.figures.only(x.d.n, noun(x.key))}
-                            {x.key === "firstReview" && unreadNote}
-                          </strong>
+                          <strong className="font-medium text-ink">{t.figures.only(x.d.n, noun(x.key))}</strong>
                         ) : (
-                          <>
-                            {t.figures.count(x.d.n, noun(x.key))}
-                            {x.key === "firstReview" && unreadNote}
-                          </>
+                          <>{t.figures.count(x.d.n, noun(x.key))}</>
                         )}
-                        . {t.figures.teamMedian(dur(x.team))}.
+                        . {t.figures.teamValue(dur(x.team))}.
                       </span>
                     )}
                     {x.key === "firstReview" && x.d.median === null && !activity.length && (
@@ -427,17 +419,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
                     <dd className={`text-3xl ${figureClass}`}>{value}</dd>
                     {value !== "–" && (
                       <dd className="col-span-2 text-sm text-dim">
-                        {t.figures.teamMedian(team)}
+                        {t.figures.teamValue(team)}
                         {unit && `, ${unit}`}
-                        {from === "jira"
-                          ? me.doneIssues === null
-                            ? ""
-                            : me.doneIssues === 0
-                              ? t.figures.noneFinished
-                              : me.doneIssues < 5
-                                ? t.figures.onlyFinished(me.doneIssues)
-                                : ""
-                          : ""}
                       </dd>
                     )}
                     {from === "github" && value === "–" && !activity.length && (

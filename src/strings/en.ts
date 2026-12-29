@@ -672,11 +672,8 @@ export const en = {
       count: (n: number, word: string) => `${n} ${word}`,
       only: (n: number, word: string) => `only ${n} ${word}`,
       within: (v: string) => `85% within ${v}`,
-      teamMedian: (v: string | number) => `Team median ${v}`,
-      unread: (a: number, b: number) => `, no review data for ${a} of ${b}`,
+      teamValue: (v: string | number) => `team ${v}`,
       bar: (dev: string, review: string) => `Development ${dev}, review ${review}`,
-      noneFinished: ". None finished",
-      onlyFinished: (n: number) => `. Only ${n} finished`,
       availableDays: (n: number) => `${n} available days`,
       finishedIn: (days: number, n: number) => `Last ${days} days · ${n} finished`,
       timedIn: (days: number, n: number) => `Last ${days} days · ${n} timed`,
@@ -708,7 +705,7 @@ export const en = {
     },
     table: { ticket: "Ticket", summary: "Summary", timeUnder: "Time under way" },
     talk: {
-      finished: (key: string, summary: string) => `Finished ${key}, ${summary}. Worth a mention.`,
+      finished: (key: string, summary: string) => `Finished ${key}, ${summary}.`,
       overdue: (key: string, summary: string) => `${key}, ${summary}, is taking longer than usual. What is in the way?`,
       inReview: (theirs: string, usual: string) =>
         `Their tickets wait in review ${theirs} days, the team’s usual is ${usual}. Are reviewers hard to find?`,
@@ -724,11 +721,6 @@ export const en = {
       line: (amount: string, median: string, p85: string) => `${amount}: median ${median}, 85% within ${p85}`,
       detail: (median: string, p85: string) => `Median ${median}, 85% within ${p85}`,
       timed: (n: number) => (n < 5 ? `(only ${n} timed)` : `(${n} timed)`),
-      amount: (n: number, unit: "days" | "tickets") => {
-        const v = Math.round(n * 10) / 10;
-        if (unit === "days") return `${v} estimated ${v === 1 ? "day" : "days"}`;
-        return `${v} ${v === 1 ? "ticket" : "tickets"}`;
-      },
     },
     /** The GitHub review panel on the person page. */
     review: {

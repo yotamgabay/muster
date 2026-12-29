@@ -772,11 +772,8 @@ export const he: typeof en = {
       count: (n, word) => `${n} ${word}`,
       only: (n, word) => `רק ${n} ${word}`,
       within: (v) => `85% עד ${v}`,
-      teamMedian: (v) => `חציון הצוות ${v}`,
-      unread: (a, b) => `, אין נתוני סקירה ל-${a} מתוך ${b}`,
+      teamValue: (v) => `צוות ${v}`,
       bar: (dev, review) => `פיתוח ${dev}, סקירה ${review}`,
-      noneFinished: ". לא הושלם דבר",
-      onlyFinished: (n) => `. הושלמו רק ${n}`,
       availableDays: (n) => `${n} ימים זמינים`,
       finishedIn: (days, n) => `${days} ימים אחרונים · ${n} הושלמו`,
       timedIn: (days, n) => `${days} ימים אחרונים · ${n} נמדדו`,
@@ -808,7 +805,7 @@ export const he: typeof en = {
     },
     table: { ticket: "כרטיס", summary: "תיאור", timeUnder: "זמן בעבודה" },
     talk: {
-      finished: (key, summary) => `הושלם ${key}, ${summary}. שווה לציין.`,
+      finished: (key, summary) => `הושלם ${key}, ${summary}.`,
       overdue: (key, summary) => `${key}, ${summary}, לוקח יותר מהרגיל. מה מעכב?`,
       inReview: (theirs, usual) =>
         `הכרטיסים שלהם ממתינים לסקירה ${theirs} ימים, הרגיל בצוות הוא ${usual}. האם קשה למצוא סוקרים?`,
@@ -823,11 +820,6 @@ export const he: typeof en = {
       line: (amount, median, p85) => `${amount}: חציון ${median}, 85% עד ${p85}`,
       detail: (median, p85) => `חציון ${median}, 85% עד ${p85}`,
       timed: (n) => (n < 5 ? `(רק ${n} נמדדו)` : `(${n} נמדדו)`),
-      amount: (n, unit) => {
-        const v = Math.round(n * 10) / 10;
-        if (unit === "days") return v === 1 ? "יום מוערך אחד" : `${v} ימים מוערכים`;
-        return v === 1 ? "טיקט אחד" : `${v} טיקטים`;
-      },
     },
     review: {
       title: "סקירות",
