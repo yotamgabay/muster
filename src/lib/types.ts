@@ -221,6 +221,12 @@ export interface Settings {
   taskLang: TaskLang;
   /** True once Google ended a sign-in that had worked. Shown as "Sign-in expired" until the next sign-in. */
   googleExpired?: boolean;
+  /** The lead's own private repository for approved brain notes, "owner/repo". "" = Brain is off. */
+  brainRepo?: string;
+  /** The GitHub host the repository was saved for. Brain is off while githubHost differs. */
+  brainHost?: string;
+  /** The lead confirmed a repository that everyone in the company can see. */
+  brainInternal?: boolean;
 }
 export type SecretName = "jiraToken" | "githubToken" | "llmKey" | "googleSecret" | "googleRefresh" | "googleAccess";
 

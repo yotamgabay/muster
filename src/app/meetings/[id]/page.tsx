@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
+import { countProposed } from "@/lib/brain/store";
 import { formatDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers } from "@/lib/db";
 import { assigneeOf, type Bucket, bucketOf, isMe, leadOf } from "@/lib/meetings/mine";
@@ -519,6 +521,7 @@ export default async function MeetingPage({ params }: Props) {
   }));
   const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
 
+  const proposed = from === "live" ? countProposed(from, m.id) : 0;
   // Only the content follows the meeting's language. Panels, headings and buttons stay left to right.
   const summaryTab = (
     <div className="grid gap-4">
@@ -574,6 +577,14 @@ export default async function MeetingPage({ params }: Props) {
         >
           {naming}
         </Fold>
+      )}
+      {proposed > 0 && (
+        <Link
+          href="/knowledge#proposed"
+          className="mx-auto w-full max-w-3xl text-sm font-medium underline underline-offset-2"
+        >
+          {proposed} proposed {proposed === 1 ? "note" : "notes"}
+        </Link>
       )}
       <article
         dir={dir}

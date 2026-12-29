@@ -9,7 +9,19 @@ const MAX_BYTES = 32 * 1024 * 1024;
  * is never read here. gh's stderr is only inspected, never shown.
  */
 export function ghFetch(host: string): Net["fetch"] {
-  return ((_url: unknown, init: RequestInit = {}) =>
+  return ghSend(host, () => ["graphql"]);
+}
+
+/** The same for a REST address under /repos/: `gh api <path> --method X`. */
+export function ghRest(host: string): Net["fetch"] {
+  return ghSend(host, (url, init) => {
+    const { pathname, search } = new URL(url);
+    return [pathname.slice(pathname.indexOf("/repos/") + 1) + search, "--method", init.method ?? "GET"];
+  });
+}
+
+function ghSend(host: string, target: (url: string, init: RequestInit) => string[]): Net["fetch"] {
+  return ((url: unknown, init: RequestInit = {}) =>
     new Promise<Response>((resolve, reject) => {
       // Forced colour or debug logging would corrupt the output we parse.
       const env: NodeJS.ProcessEnv = {
@@ -21,10 +33,9 @@ export function ghFetch(host: string): Net["fetch"] {
       };
       delete env.GH_FORCE_TTY;
       delete env.GH_DEBUG;
-      const child = spawn("gh", ["api", "graphql", "--hostname", host, "--include", "--input", "-"], {
-        env,
-        windowsHide: true,
-      });
+      const input = typeof init.body === "string" ? ["--input", "-"] : [];
+      const args = ["api", ...target(String(url), init), "--hostname", host, "--include", ...input];
+      const child = spawn("gh", args, { env, windowsHide: true });
       const out: Buffer[] = [];
       let size = 0,
         errors = "";

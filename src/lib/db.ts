@@ -81,6 +81,9 @@ CREATE TABLE IF NOT EXISTS jira_task (pointId INTEGER PRIMARY KEY REFERENCES mee
 CREATE TABLE IF NOT EXISTS team_word (id INTEGER PRIMARY KEY AUTOINCREMENT, heard TEXT NOT NULL DEFAULT '', word TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS word_undo (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS knowledge (id INTEGER PRIMARY KEY, day TEXT NOT NULL, at INTEGER NOT NULL, topic TEXT NOT NULL, text TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS brain_note (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, meetingId INTEGER NOT NULL, meeting TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, line INTEGER, speaker TEXT, quote TEXT NOT NULL, at REAL, replaces INTEGER, status TEXT NOT NULL DEFAULT 'proposed', repo TEXT NOT NULL DEFAULT '', path TEXT NOT NULL DEFAULT '', pushedAt TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS brain_run (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, model TEXT NOT NULL, message TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS meeting_brain AFTER DELETE ON meeting BEGIN DELETE FROM brain_note WHERE meetingId = OLD.id AND status <> 'approved'; END;
 `;
 
 const open = new Map<string, DatabaseSync>();
@@ -106,6 +109,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addVoiceGuestColumn(d);
     addMeetingUnwrittenColumn(d);
     addMeetingWithColumns(d);
+    addBrainLineColumn(d);
     // Merges made by an earlier version left prints on voices with a typed name: nothing is learnt of those people.
     // A guest's voice keeps its print: it is learnt for that guest.
     d.exec(
@@ -254,6 +258,14 @@ function addMeetingUnwrittenColumn(d: DatabaseSync) {
     const cols = d.prepare("PRAGMA table_info(meeting)").all();
     if (!cols.some((c) => c.name === "unwritten"))
       d.exec("ALTER TABLE meeting ADD COLUMN unwritten TEXT NOT NULL DEFAULT ''");
+  });
+}
+
+/** Brain notes made before they named their line get the column; the speaker is read from that line from now on. */
+function addBrainLineColumn(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(brain_note)").all();
+    if (!cols.some((c) => c.name === "line")) d.exec("ALTER TABLE brain_note ADD COLUMN line INTEGER");
   });
 }
 
@@ -442,6 +454,9 @@ export const DEFAULT_SETTINGS: Settings = {
   taskProject: "",
   taskType: "Task",
   taskLang: "meeting",
+  brainRepo: "",
+  brainHost: "",
+  brainInternal: false,
 };
 export function getSettings(mode: Mode = getMode()): Settings {
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
