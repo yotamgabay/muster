@@ -191,8 +191,7 @@ function addMomentColumns(d: DatabaseSync) {
     const meetings = d.prepare("PRAGMA table_info(meeting)").all();
     if (!has(meetings, "summaryEdited"))
       d.exec("ALTER TABLE meeting ADD COLUMN summaryEdited INTEGER NOT NULL DEFAULT 0");
-    if (!has(meetings, "tasksUnread"))
-      d.exec("ALTER TABLE meeting ADD COLUMN tasksUnread INTEGER NOT NULL DEFAULT 0");
+    if (!has(meetings, "tasksUnread")) d.exec("ALTER TABLE meeting ADD COLUMN tasksUnread INTEGER NOT NULL DEFAULT 0");
     const lines = d.prepare("PRAGMA table_info(meeting_line)").all();
     if (!has(lines, "originalText")) d.exec("ALTER TABLE meeting_line ADD COLUMN originalText TEXT");
   });

@@ -59,9 +59,7 @@ const MONTHS = new Map<string, number>(
     דצמבר: 12,
   }),
 );
-const COUNTS = new Map<string, number>(
-  Object.entries({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }),
-);
+const COUNTS = new Map<string, number>(Object.entries({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }));
 
 /** The date of a day and month in the meeting's year, or in the next year when that day has passed. Null when no such day. */
 function dateOf(day: string, month: number, date: number): string | null {
@@ -96,8 +94,8 @@ export function resolveDue(words: string, day: string): string | null {
     return addDays(day, ahead);
   }
 
-  const span = /^in (\d+|a|an|one|two|three|four|five) (day|days|week|weeks)$/.exec(s) ??
-    /^בעוד (\d+) (ימים|שבועות)$/.exec(s);
+  const span =
+    /^in (\d+|a|an|one|two|three|four|five) (day|days|week|weeks)$/.exec(s) ?? /^בעוד (\d+) (ימים|שבועות)$/.exec(s);
   if (span) {
     const [, amount = "", unit = ""] = span;
     const count = /^\d+$/.test(amount) ? Number(amount) : (COUNTS.get(amount) ?? 0);

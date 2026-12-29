@@ -347,7 +347,8 @@ function points(
     const memberId = owner?.memberId ?? null;
     const name = owner?.owner ?? "";
     // A task nobody is named for is flagged, so the lead sees it before it is sent anywhere.
-    const flag: PointFlag | null = kind === "todo" && voiceId === null && memberId === null && name === "" ? "no_owner" : null;
+    const flag: PointFlag | null =
+      kind === "todo" && voiceId === null && memberId === null && name === "" ? "no_owner" : null;
     return {
       kind,
       text: i.text,
@@ -655,7 +656,9 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   const notes = await inLanes(parts, isRemote(m.model) ? LANES : 1, (lines) => readPartOf(job, lines));
   const good = notes.filter((p) => p !== null);
   if (!good.length)
-    throw new ModelError("The tasks could not be read from this meeting. The transcript is still here. Try another model.");
+    throw new ModelError(
+      "The tasks could not be read from this meeting. The transcript is still here. Try another model.",
+    );
   const { summary, results, unwritten } = await conclude(job, good);
   checkRun(job);
   const voices = new Map(m.lines.map((l) => [l.who, l.voiceId]));
@@ -664,9 +667,11 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   // A task is kept only when its line is one the model was sent; old saved parts may hold lines that are gone.
   const lineNo = new Set(m.lines.map((l) => l.n));
   const day = getMeeting(m.meetingId, mode)?.day ?? "";
-  const tasks = good.flatMap((p) => p.todos ?? []).flatMap((t) =>
-    t.line === null || !lineNo.has(t.line) ? [] : [{ ...t, due: dueOn(t.due ?? "", t.line, m.lines, day) }],
-  );
+  const tasks = good
+    .flatMap((p) => p.todos ?? [])
+    .flatMap((t) =>
+      t.line === null || !lineNo.has(t.line) ? [] : [{ ...t, due: dueOn(t.due ?? "", t.line, m.lines, day) }],
+    );
   // Topics take the start of their line; a title repeated straight after itself is one topic.
   const starts = new Map(m.lines.map((l) => [l.n, l.at]));
   const found = good

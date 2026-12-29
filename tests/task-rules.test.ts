@@ -43,7 +43,13 @@ beforeEach(() => {
 const DAY = "2026-01-05";
 const LINES = ["We ship the build on Thursday.", "Then the review.", "Last one."];
 const todo = (text: string, line: number, who = "Speaker 1", due = "") => ({ text, who, due, line });
-const reply = (todos: unknown, extra: object = {}) => ({ notes: "Talk.", decisions: [], problems: [], todos, ...extra });
+const reply = (todos: unknown, extra: object = {}) => ({
+  notes: "Talk.",
+  decisions: [],
+  problems: [],
+  todos,
+  ...extra,
+});
 /** Asks for parts only, not the final summary or the notes after it. */
 const partCalls = () => mocks.ask.mock.calls.filter(([a]) => !a.last && !a.system.includes("shared memory")).length;
 
@@ -54,7 +60,10 @@ async function run(texts: string[], ats: number[] = texts.map((_, i) => 5 + i * 
     { voices: ["S1"], lines: texts.map((text, i) => ({ voice: 0, at: ats[i] ?? 0, text })), seconds: 100 },
   );
   const lines = meetings.listLines(meetingId).map((l) => ({ ...l, who: "Speaker 1" }));
-  await summary.summarise({ meetingId, kind: "retro", model: "litellm:team/chat", lines, fix: false, people: [] }, true);
+  await summary.summarise(
+    { meetingId, kind: "retro", model: "litellm:team/chat", lines, fix: false, people: [] },
+    true,
+  );
   return meetingId;
 }
 const tasks = (id: number) => meetings.listPoints(id).filter((p) => p.kind === "todo");
@@ -99,7 +108,12 @@ describe("task rules", () => {
   });
 
   it("keeps two alike tasks and flags the later one against the earlier; numbers that differ are not alike", async () => {
-    const more = ["Update the staging config.", "Update staging config.", "Ship release 2 notes.", "Ship release 3 notes."];
+    const more = [
+      "Update the staging config.",
+      "Update staging config.",
+      "Ship release 2 notes.",
+      "Ship release 3 notes.",
+    ];
     part = () =>
       reply([
         todo("Update the staging config", 1),
@@ -138,7 +152,12 @@ describe("task rules", () => {
     const id = await run(LINES);
     expect(partCalls()).toBe(2);
     expect(meetings.getMeeting(id)).toMatchObject({ summary: "We talked.", tasksUnread: 1 });
-    expect(meetings.listPoints(id).filter((p) => p.kind === "decision").map((p) => p.text)).toEqual(["Ship it"]);
+    expect(
+      meetings
+        .listPoints(id)
+        .filter((p) => p.kind === "decision")
+        .map((p) => p.text),
+    ).toEqual(["Ship it"]);
     expect(await shown(id)).toContain("The tasks could not be read. Check the transcript.");
   });
 
