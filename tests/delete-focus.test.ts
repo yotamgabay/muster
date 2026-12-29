@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { expect, it, vi } from "vitest";
+import { removeMeeting } from "@/app/meetings/actions";
 import { Deleting } from "@/app/meetings/[id]/deleting";
 
 // There is no DOM here, so Ask is called by hand. Its state lives in its own slots, which the mocked hooks reuse.
@@ -15,7 +16,7 @@ vi.mock("react", async (original) => ({
     };
     return [slots[i], set];
   },
-  useTransition: () => [false, vi.fn()],
+  useTransition: () => [false, (job: () => unknown) => job()],
 }));
 vi.mock("@/app/meetings/actions", () => ({ removeMeeting: vi.fn(), removeSound: vi.fn() }));
 vi.mock("@/app/meetings/recorder", () => ({ useRecorder: () => ({ id: null }) }));
@@ -76,6 +77,20 @@ it("after Keep, the opening button takes the focus back from the removed Keep", 
 
   const tree = draw(ask());
   expect(button(tree, "Delete meeting").props.autoFocus).toBe(true);
+});
+
+it("asking again after a failed delete shows the question, not the old error", async () => {
+  hooks.slots = [];
+  vi.mocked(removeMeeting).mockResolvedValueOnce({ ok: false, message: "Nope" });
+  button(draw(ask()), "Delete meeting").props.onClick?.();
+  await button(draw(ask()), "Delete").props.onClick?.();
+
+  const span = (tree: ReactElement) => elements(tree).find((el) => el.type === "span");
+  expect(span(draw(ask()))?.props.children).toBe("Nope");
+
+  button(draw(ask()), "Keep").props.onClick?.();
+  button(draw(ask()), "Delete meeting").props.onClick?.();
+  expect(span(draw(ask()))?.props.children).toBe("Delete the transcript and everything here?");
 });
 
 it("after the recording is deleted, focus moves to the last button left in the row", () => {
