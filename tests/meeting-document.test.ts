@@ -43,7 +43,7 @@ describe("the summary as Markdown, in English", () => {
     expect(blocks[3]).toBe("## Summary\nWe shipped.");
     expect(blocks[4]).toBe("Two left.");
     expect(blocks[5]).toBe("## Decisions\n- Use the new pipeline");
-    expect(blocks[6]).toBe("## Action items\n- Ship the build (Dana, 9 Jan)\n- Write the docs (done)");
+    expect(blocks[6]).toBe("## Action items\n- Ship the build (Dana · 9 Jan)\n- Write the docs (done)");
     // Each heading and each list is its own block, separated by a blank line.
     expect(blocks[7]).toBe("## Follow-ups");
     expect(blocks[8]).toBe("### What to change\n- Slow reviews");
@@ -84,7 +84,7 @@ describe("the summary as Markdown, in Hebrew", () => {
   it("marks a Hebrew line that starts in English, and keeps a ticket key's hyphen plain", () => {
     const md = toMarkdown(hebrew);
     const date = formatDay("2026-01-09", undefined, "he-IL");
-    expect(md).toContain(`- \u200fPR 12 מחכה לסקירה.\u200f (Dana, לא נבדק, \u200f${date})`);
+    expect(md).toContain(`- \u200fPR 12 מחכה לסקירה.\u200f (Dana, לא נבדק · \u200f${date})`);
     expect(md).toContain("ORB-412");
     expect(md).not.toContain("ORB\u2060-412");
   });
@@ -106,7 +106,7 @@ describe("items without an owner, a date or a done mark", () => {
       items: [{ kind: "todo", text: "Check the build", who: "רונית", day: "2026-01-09", done: false }],
     });
     const date = formatDay("2026-01-09", undefined, "en-GB");
-    expect(md).toContain(`- Check the build (רונית, \u200e${date})`);
+    expect(md).toContain(`- Check the build (רונית · \u200e${date})`);
   });
 
   it("marks a done item and keeps the owner", () => {
@@ -114,7 +114,13 @@ describe("items without an owner, a date or a done mark", () => {
       ...english,
       items: [{ kind: "todo", text: "Ship it", who: "Noor", day: "", done: true }],
     });
-    expect(md).toContain("- Ship it (Noor, done)");
+    expect(md).toContain("- Ship it (Noor · done)");
+  });
+
+  it("keeps an owner with a comma apart from the date and done mark", () => {
+    const item = { kind: "todo" as const, text: "Ship the build", who: "Cohen, Dana", day: "2026-01-09", done: true };
+    expect(toMarkdown({ ...english, items: [item] })).toContain("- Ship the build (Cohen, Dana · 9 Jan · done)");
+    expect(toHtml({ ...english, items: [item] })).toContain("<span>(Cohen, Dana · 9 Jan · done)</span>");
   });
 });
 
@@ -151,7 +157,7 @@ describe("the summary as HTML", () => {
       items: [{ kind: "todo", text: "Check the build", who: "רונית", day: "2026-01-09", done: false }],
     });
     const date = formatDay("2026-01-09", undefined, "en-GB");
-    expect(html).toContain(`<span>(רונית, \u200e${date})</span>`);
+    expect(html).toContain(`<span>(רונית · \u200e${date})</span>`);
   });
 });
 

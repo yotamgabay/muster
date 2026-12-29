@@ -68,7 +68,7 @@ export interface Doc {
 }
 
 const SUFFIX = ", not checked";
-/** Between two people. A comma can be in a name, so the list does not use one. */
+/** Between two people, and between the owner, date and done of one item. A comma can be in a name, so neither uses one. */
 export const BETWEEN = " · ";
 
 /** A 1:1's labels: what was decided is "Agreed", and the open list is "To follow up". Other kinds keep LABELS. */
@@ -114,7 +114,7 @@ function itemLine(it: Item, lang: Lang): string {
   const text = lead(oneLine(copied(it.text)), dirOf(it.text));
   // A Hebrew line takes the same mark before its brackets as on screen, so the owner and date stay after the text.
   const mark = parts.length && dirOf(it.text) === "rtl" ? "\u200f" : "";
-  return `- ${text}${parts.length ? `${mark} (${parts.join(", ")})` : ""}`;
+  return `- ${text}${parts.length ? `${mark} (${parts.join(BETWEEN)})` : ""}`;
 }
 
 export function toMarkdown(doc: Doc): string {
@@ -162,7 +162,7 @@ export function toHtml(doc: Doc): string {
   const itemHtml = (it: Item) => {
     const parts = partsOf(it, doc.lang);
     const text = oneLine(copied(it.text));
-    return `<li dir="${dirOf(it.text)}">${esc(text)}${parts.length ? ` <span>(${esc(parts.join(", "))})</span>` : ""}</li>`;
+    return `<li dir="${dirOf(it.text)}">${esc(text)}${parts.length ? ` <span>(${esc(parts.join(BETWEEN))})</span>` : ""}</li>`;
   };
   const list = (kind: PointKind) => {
     const rows = doc.items.filter((it) => it.kind === kind);
