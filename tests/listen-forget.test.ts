@@ -135,7 +135,7 @@ function draw(): ReactElement {
 function buttons(node: unknown): ReactElement<{ onClick?: () => void; children?: unknown }>[] {
   if (Array.isArray(node)) return node.flatMap(buttons);
   if (!node || typeof node !== "object") return [];
-  if ("containerInfo" in node) return buttons((node as { children: unknown }).children);
+  if ("containerInfo" in node) return buttons((node as unknown as { children: unknown }).children);
   if (!isValidElement(node)) return [];
   if (typeof node.type === "function") return buttons((node.type as (p: unknown) => unknown)(node.props));
   const own = node.type === "button" ? [node as ReactElement<{ onClick?: () => void; children?: unknown }>] : [];
@@ -151,6 +151,12 @@ async function flush() {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 const sent = (url: string, method = "POST") => calls.filter((c) => c.url === url && c.method === method);
+/** The first such request. Fails the test when it was never made. */
+function only(url: string, method = "POST"): Call {
+  const call = sent(url, method)[0];
+  if (!call) throw new Error(`no ${method} ${url}`);
+  return call;
+}
 
 /** Switch on, overlay open, microphone open: the state Forget is pressed in. */
 async function listen() {
@@ -175,10 +181,10 @@ it("waits for a sound that is still on its way before it forgets", async () => {
   const done = forgetLast();
   await flush();
   expect(sent(FORGET, "DELETE")).toHaveLength(0);
-  sent(POST)[0].ok();
+  only(POST).ok();
   await flush();
   expect(sent(FORGET, "DELETE")).toHaveLength(1);
-  sent(FORGET, "DELETE")[0].ok();
+  only(FORGET, "DELETE").ok();
   expect(await done).toBe(true);
 });
 
@@ -190,10 +196,10 @@ it("still waits when listening is paused after the sound was sent", async () => 
   const done = forgetLast();
   await flush();
   expect(sent(FORGET, "DELETE")).toHaveLength(0);
-  sent(POST)[0].ok();
+  only(POST).ok();
   await flush();
   expect(sent(FORGET, "DELETE")).toHaveLength(1);
-  sent(FORGET, "DELETE")[0].ok();
+  only(FORGET, "DELETE").ok();
   expect(await done).toBe(true);
 });
 
@@ -203,9 +209,9 @@ it("still sends Forget when the sound does not arrive", async () => {
   const done = forgetLast();
   await flush();
   expect(sent(FORGET, "DELETE")).toHaveLength(0);
-  sent(POST)[0].fail();
+  only(POST).fail();
   await flush();
   expect(sent(FORGET, "DELETE")).toHaveLength(1);
-  sent(FORGET, "DELETE")[0].ok();
+  only(FORGET, "DELETE").ok();
   expect(await done).toBe(true);
 });
