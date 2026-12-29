@@ -34,7 +34,6 @@ function Ask({
   if (!asking)
     return (
       <Button
-        // biome-ignore lint/a11y/noAutofocus: it takes back the focus its Keep button had when Keep removed it
         autoFocus={asking === false}
         onClick={() => setAsking(true)}
       >
@@ -49,7 +48,6 @@ function Ask({
       </Button>
       <Button
         disabled={busy}
-        // biome-ignore lint/a11y/noAutofocus: it replaces the button that was just pressed
         autoFocus
         onClick={() => setAsking(false)}
       >
