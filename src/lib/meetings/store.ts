@@ -761,7 +761,7 @@ export function finishJob(
     ).run(meetingId);
     const has = new Set(
       d
-        .prepare(`SELECT kind, text FROM meeting_point WHERE meetingId=? AND (id IN (${SENT}) OR mine IS NOT NULL)`)
+        .prepare("SELECT kind, text FROM meeting_point WHERE meetingId=?")
         .all(meetingId)
         .map((r) => `${r.kind}\n${r.text}`),
     );
