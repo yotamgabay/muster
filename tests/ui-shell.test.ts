@@ -133,7 +133,7 @@ describe("ConnectionCard", () => {
           summary: "SUMMARY",
           connected,
           labels,
-          disconnect: createElement("button", null, "OFF-HERE"),
+          disconnect: createElement("button", { type: "button" }, "OFF-HERE"),
         },
         createElement("p", null, "FORM-INSIDE"),
       ),
