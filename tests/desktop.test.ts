@@ -69,6 +69,13 @@ describe("desktop shell", () => {
     expect(existsSync(join(root, "desktop/src-tauri", config.build.frontendDist, "index.html"))).toBe(true);
   });
 
+  it("keeps watching the server after showing Troop, and says when it stopped", () => {
+    const main = read("desktop/src-tauri/src/main.rs");
+    const follow = main.split("fn follow(")[1]?.split("\n/// ")[0] ?? "";
+    expect(follow).not.toMatch(/window\.navigate\(url\);\s*\}\s*return;/);
+    expect(main).toContain("Troop stopped.");
+  });
+
   it("has no capabilities folder: the webview gets no IPC", () => {
     expect(existsSync(join(root, "desktop/src-tauri/capabilities"))).toBe(false);
   });
