@@ -38,6 +38,13 @@ describe("fill", () => {
   it("keeps Hebrew text as it is", () => {
     expect(fill("{title} - {owner}", { ...base, title: "לתקן התחברות", owner: "דנה" })).toBe("לתקן התחברות - דנה");
   });
+
+  it("drops the brackets around a blank value", () => {
+    expect(fill("[{owner}] {title}", { ...base, owner: "" })).toBe("Fix login");
+    expect(fill("{title} ({owner}, {date})", { ...base, owner: "", date: "" })).toBe("Fix login");
+    expect(fill("[{owner}] {title}", base)).toBe("[Dana] Fix login");
+    expect(fill("{title}", { ...base, title: "Fix main() and []", owner: "" })).toBe("Fix main() and []");
+  });
 });
 
 describe("similar", () => {
