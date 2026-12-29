@@ -279,3 +279,20 @@ it("after Link account, focus goes to that member's row", () => {
   commit();
   expect(focus).toHaveBeenCalled();
 });
+
+it("after Delete, then Deactivate, the delete question is closed", () => {
+  hooks.slots = [];
+  summary(team()).props.onDelete?.(pressed(vi.fn()));
+  button(team(), "Deactivate").props.onClick?.(pressed(vi.fn()));
+  const drawn = team({ members: [{ ...ana, active: false }] });
+  expect(elements(drawn).some((el) => el.type === ConfirmDelete)).toBe(false);
+});
+
+it("after Delete, then Reactivate, the delete question is closed", () => {
+  hooks.slots = [];
+  const inactive = [{ ...ana, active: false }];
+  summary(team({ members: inactive })).props.onDelete?.(pressed(vi.fn()));
+  button(team({ members: inactive }), "Reactivate").props.onClick?.(pressed(vi.fn()));
+  const drawn = team();
+  expect(elements(drawn).some((el) => el.type === ConfirmDelete)).toBe(false);
+});
