@@ -251,6 +251,30 @@ describe("Nav", () => {
     expect(html.slice(at("/meetings"), at("BADGE-HERE"))).toContain("</a>");
   });
 
+  it("puts the Meetings link and the badge in one row, and Reviews outside that row", () => {
+    nav.path = "/";
+    const html = renderToStaticMarkup(createElement(Nav, { badge: createElement("span", null, "BADGE-HERE") }));
+    const at = (s: string) => html.indexOf(s);
+    const rowStart = html.lastIndexOf("<div", at("/meetings"));
+    const rowEnd = html.indexOf("</div>", at("BADGE-HERE"));
+    expect(html.slice(rowStart, at("/meetings"))).toContain('class="flex items-center"');
+    expect(html.slice(rowStart, at("BADGE-HERE"))).not.toContain("</div>");
+    expect(rowEnd).toBeGreaterThan(at("BADGE-HERE"));
+    expect(at("/reviews")).toBeGreaterThan(rowEnd);
+    const meetingsTag = html.slice(html.lastIndexOf("<a ", at("/meetings")), html.indexOf(">", at("/meetings")));
+    expect(meetingsTag).toContain("flex-1");
+  });
+
+  it("colours the lit link with the accent only, not the dim text colour", () => {
+    nav.path = "/reviews";
+    const html = renderToStaticMarkup(createElement(Nav));
+    const lit = links(html).find((l) => l.includes('aria-current="page"')) ?? "";
+    const cls = lit.match(/class="([^"]*)"/)?.[1] ?? "";
+    expect(cls).toContain("text-brand");
+    expect(cls).not.toContain("text-side-dim");
+    expect(cls).not.toContain("hover:bg-sel/55");
+  });
+
   it("shows no badge and no ask slot when none is given", () => {
     nav.path = "/";
     const html = renderToStaticMarkup(createElement(Nav));

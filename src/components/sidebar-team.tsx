@@ -18,7 +18,10 @@ export function SidebarTeam({ people }: { people: SidebarPerson[] }) {
   if (!people.length) return null;
   return (
     <section aria-label="On the team" className="min-h-24 flex-1 overflow-y-auto max-[900px]:hidden">
-      <Link href="/presence" className="block px-2.5 pb-2 text-[13px] text-dim hover:text-side-ink">
+      <Link
+        href="/presence"
+        className="block px-2.5 pb-2 text-[13px] text-dim hover:text-side-ink focus-visible:-outline-offset-2"
+      >
         On the team
       </Link>
       <ul className="flex flex-col gap-0.5">
@@ -28,7 +31,7 @@ export function SidebarTeam({ people }: { people: SidebarPerson[] }) {
             <li key={p.id}>
               <Link
                 href={`/people/${p.id}`}
-                className="flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-side-ink hover:bg-sel/55"
+                className="flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-side-ink hover:bg-sel/55 focus-visible:-outline-offset-2"
               >
                 <span
                   aria-hidden

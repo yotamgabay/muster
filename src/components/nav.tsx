@@ -39,28 +39,37 @@ export function Nav({ badge, ask }: { badge?: ReactNode; ask?: ReactNode }) {
         // On Delivery times and Presence, Team stays lit as a section, not as the page.
         const current =
           href === "/team" && (path.startsWith("/flow") || path.startsWith("/presence")) ? "true" : "page";
+        const link = (
+          <Link
+            href={href}
+            aria-current={on ? current : undefined}
+            className={`flex min-h-11 shrink-0 items-center gap-[11px] rounded-lg px-2.5 ${href === "/meetings" ? "flex-1" : ""} ${on ? "bg-sel font-semibold text-brand" : "font-medium text-side-dim hover:bg-sel/55 hover:text-side-ink"}`}
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              width={19}
+              height={19}
+              className="shrink-0 fill-none stroke-current"
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={ICON[icon]} />
+            </svg>
+            {label}
+          </Link>
+        );
         return (
           <Fragment key={href}>
-            <Link
-              href={href}
-              aria-current={on ? current : undefined}
-              className={`flex min-h-11 shrink-0 items-center gap-[11px] rounded-lg px-2.5 font-medium text-side-dim hover:bg-sel/55 hover:text-side-ink ${on ? "bg-sel font-semibold text-brand" : ""}`}
-            >
-              <svg
-                aria-hidden
-                viewBox="0 0 20 20"
-                width={19}
-                height={19}
-                className="shrink-0 fill-none stroke-current"
-                strokeWidth={1.6}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d={ICON[icon]} />
-              </svg>
-              {label}
-            </Link>
-            {href === "/meetings" && badge}
+            {href === "/meetings" ? (
+              <div className="flex items-center">
+                {link}
+                {badge}
+              </div>
+            ) : (
+              link
+            )}
             {href === "/knowledge" && ask}
           </Fragment>
         );
