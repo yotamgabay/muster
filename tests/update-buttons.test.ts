@@ -643,7 +643,12 @@ it("a top bar that offers no update still follows an update started in Settings"
   const noticeStops = mount(UpdateNotice, {}, noticeSlots);
   const panelStops = mount(UpdatePanel, {}, panelSlots);
   await settle();
-  expect(draw(UpdateNotice, {}, noticeSlots)).toBeNull();
+  // The top bar's Install is mounted before the start, and draws nothing while no update is offered or running.
+  const top = elements(draw(UpdateNotice, {}, noticeSlots)).find(isInstall)!;
+  const TopInstall = top.type as (props: Record<string, unknown>) => unknown;
+  const topStops = mount(TopInstall, top.props, topSlots);
+  await settle();
+  expect(draw(TopInstall, top.props, topSlots)).toBeNull();
   const offered = elements(draw(UpdatePanel, {}, panelSlots)).find(isInstall)!;
   const Settings = offered.type as (props: Record<string, unknown>) => unknown;
   const settingsStops = mount(Settings, offered.props, settingsSlots);
@@ -651,15 +656,12 @@ it("a top bar that offers no update still follows an update started in Settings"
   await settle();
 
   vi.useFakeTimers();
-  let topStops: ((() => void) | undefined)[] = [];
   try {
     void (elements(settings()).find((el) => el.type === Button)!.props.onClick as () => Promise<void>)();
     status = { running: true, build: 38, progress: { step: "download", received: 42_000_000, total: 203_000_000 } };
-    // The top bar's notice hears the start and draws its Install, which follows the update when it mounts.
-    const top = elements(draw(UpdateNotice, {}, noticeSlots)).find(isInstall)!;
-    topStops = mount(top.type as (props: Record<string, unknown>) => unknown, top.props, topSlots);
+    // The top bar's Install hears the start, and follows the update.
     await vi.advanceTimersByTimeAsync(1000);
-    const shown = draw(top.type as (props: Record<string, unknown>) => unknown, top.props, topSlots);
+    const shown = draw(TopInstall, top.props, topSlots);
     expect(text(elements(shown).find((el) => el.type === Button)!.props.children)).toBe("Updating…");
     expect(elements(shown).find((el) => el.type === Bar)!.props).toMatchObject({
       label: "Downloading 21% · 42 of 203 MB",
@@ -671,3 +673,47 @@ it("a top bar that offers no update still follows an update started in Settings"
     vi.useRealTimers();
   }
 });
+
+/** The top bar with a check that fails as `check` says, while Troop still holds a running download. */
+async function expectTopBarFollowsWhenCheckFails(check: () => Promise<Response>) {
+  fetched.mockImplementation(async (url: string) => {
+    if (url === "/api/check") return check();
+    if (url === "/api/update")
+      return Response.json({
+        running: true,
+        build: 38,
+        progress: { step: "download", received: 42_000_000, total: 203_000_000 },
+      });
+    throw new Error("Muster is not running");
+  });
+  const noticeSlots: unknown[] = [];
+  const topSlots: unknown[] = [];
+  const noticeStops = mount(UpdateNotice, {}, noticeSlots);
+  await settle();
+  const top = elements(draw(UpdateNotice, {}, noticeSlots)).find(isInstall)!;
+  const TopInstall = top.type as (props: Record<string, unknown>) => unknown;
+  const topStops = mount(TopInstall, top.props, topSlots);
+  vi.useFakeTimers();
+  try {
+    await vi.advanceTimersByTimeAsync(1000);
+    const shown = draw(TopInstall, top.props, topSlots);
+    expect(text(elements(shown).find((el) => el.type === Button)!.props.children)).toBe("Updating…");
+    expect(elements(shown).find((el) => el.type === Bar)!.props).toMatchObject({
+      label: "Downloading 21% · 42 of 203 MB",
+    });
+  } finally {
+    for (const stop of [...noticeStops, ...topStops]) stop?.();
+    stopTimers(topSlots);
+    vi.useRealTimers();
+  }
+}
+
+it("the top bar shows a running update after a reload when the check rejects", () =>
+  expectTopBarFollowsWhenCheckFails(async () => {
+    throw new Error("Muster is not running");
+  }));
+
+it("the top bar shows a running update after a reload when the check answers with an error", () =>
+  expectTopBarFollowsWhenCheckFails(async () =>
+    Response.json({ build: 37, latest: null, failed: null, error: "Could not check for updates." }),
+  ));

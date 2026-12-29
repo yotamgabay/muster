@@ -75,7 +75,7 @@ type Ctl = {
   follow: () => void;
 };
 
-/** Who hears that an update was started on this page: each mounted Install, and the top bar's notice. */
+/** Who hears that an update was started on this page: each mounted Install. */
 const starts = new Set<() => void>();
 
 /**
@@ -340,17 +340,9 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
   );
 }
 
-/** The top bar's quiet notice. Shows nothing unless a newer build is out, or an update was started on this page. */
+/** The top bar's quiet notice: an offer of a newer build, or a running update, failure or message. Else empty. */
 export function UpdateNotice() {
   const [info, setInfo] = useState<UpdateCheck | null>(null);
-  const [started, setStarted] = useState(false);
-  useEffect(() => {
-    const heard = () => setStarted(true);
-    starts.add(heard);
-    return () => {
-      starts.delete(heard);
-    };
-  }, []);
   useEffect(() => {
     let alive = true;
     const look = () =>
@@ -369,9 +361,8 @@ export function UpdateNotice() {
   }, []);
   const latest = info?.latest;
   const newer = info !== null && info.build !== null && latest != null && latest > info.build && latest !== info.failed;
-  if (!newer && !started) return null;
   return (
-    <div className="flex items-center text-sm">
+    <div className="flex items-center text-sm empty:hidden">
       <Install tone="text-side-dim" bar offer={newer} />
     </div>
   );
