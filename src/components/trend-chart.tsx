@@ -40,11 +40,14 @@ export function TrendChart({
   series,
   unit,
   label,
+  daily = false,
 }: {
   days: string[];
   series: Series[];
   unit: string;
   label: string;
+  /** Each value belongs to its own day. Otherwise it is the four weeks up to that day, read week by week. */
+  daily?: boolean;
 }) {
   const [at, setAt] = useState<number | null>(null);
   const last = days.length - 1;
@@ -68,11 +71,11 @@ export function TrendChart({
       <div
         role="slider"
         tabIndex={0}
-        aria-label={`${label}, week by week`}
+        aria-label={daily ? `${label}, day by day` : `${label}, week by week`}
         aria-valuemin={0}
         aria-valuemax={last}
         aria-valuenow={shown}
-        aria-valuetext={readout(days[shown] ?? "", series, shown, unit)}
+        aria-valuetext={readout(days[shown] ?? "", series, shown, unit, daily)}
         onPointerMove={follow}
         onPointerDown={follow}
         onPointerLeave={() => setAt(null)}
@@ -119,7 +122,10 @@ export function TrendChart({
             className={`pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-md border border-line bg-panel px-2 py-1 text-sm shadow-lg ${x(at) > 50 ? "-translate-x-full" : ""}`}
             style={{ left: `calc(${x(at)}% ${x(at) > 50 ? "-" : "+"} 10px)` }}
           >
-            <span className="block text-dim">4 weeks to {formatDay(days[at] ?? "")}</span>
+            <span className="block text-dim">
+              {daily ? "" : "4 weeks to "}
+              {formatDay(days[at] ?? "")}
+            </span>
             {series.map((s) => (
               <span key={s.name} className="flex items-center gap-2">
                 <span className={`h-0.5 w-3 ${FILL[s.tone]}`} />
@@ -138,7 +144,7 @@ export function TrendChart({
   );
 }
 
-function readout(day: string, series: Series[], i: number, unit: string): string {
+function readout(day: string, series: Series[], i: number, unit: string, daily: boolean): string {
   const values = series.map((s) => `${s.name} ${s.values[i]?.toFixed(1) ?? "no reading"}`);
-  return `Four weeks to ${formatDay(day)}: ${values.join(", ")} ${unit}`;
+  return `${daily ? "" : "Four weeks to "}${formatDay(day)}: ${values.join(", ")} ${unit}`;
 }

@@ -23,7 +23,7 @@ let routes: Record<string, Reply> = {};
 let hits: string[] = [];
 let db: typeof import("@/lib/db");
 let check: typeof import("@/app/settings/check");
-let free: typeof import("@/lib/ask-free");
+let asked: typeof import("@/lib/ask-chat");
 let GET: typeof import("@/app/api/models/route").GET;
 let validate: typeof import("@/lib/sync/validate");
 
@@ -46,7 +46,7 @@ beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
   check = await import("@/app/settings/check");
-  free = await import("@/lib/ask-free");
+  asked = await import("@/lib/ask-chat");
   ({ GET } = await import("@/app/api/models/route"));
   validate = await import("@/lib/sync/validate");
   db.setMode("live");
@@ -73,8 +73,6 @@ const form = (o: Record<string, string>) => {
   for (const [k, v] of Object.entries(o)) f.set(k, v);
   return f;
 };
-const team = [{ id: 1, name: "Ana Levi", active: true }];
-
 describe("checkLlm says what the server answered", () => {
   it("names the list that is not a model list, with its status and start", async () => {
     routes["/v1/models"] = { status: 200, body: '{"models":["gpt-4o"]}' };
@@ -227,14 +225,14 @@ describe("the model list says which case it is", () => {
   it("gives the same facts to the Ask Shlomi question", async () => {
     db.saveSettings({ summaryModel: "" });
     routes["/v1/models"] = { status: 200, body: '{"data":[]}' };
-    const r = await free.freeQuery("how is the team", team);
+    const r = await asked.chat("how is the team", []);
     expect(r).toMatchObject({ kind: "failed", message: expect.stringContaining("This key has no models assigned.") });
     expect(hits).toEqual(["/model/info", "/v1/models", "/model/info", "/v1/models"]);
   });
 
   it("says when a chat reply has no choices", async () => {
     routes["/v1/chat/completions"] = { status: 200, body: '{"id":"x"}' };
-    const r = await free.freeQuery("how is the team", team);
+    const r = await asked.chat("how is the team", []);
     expect(r.kind).toBe("failed");
     if (r.kind !== "failed") return;
     expect(r.message).toContain("LiteLLM answered, but not with a chat reply.");
@@ -244,7 +242,7 @@ describe("the model list says which case it is", () => {
 
   it("says when Ask Shlomi's answer comes too late, with the facts", async () => {
     routes["/v1/chat/completions"] = "hang";
-    const r = await free.freeQuery("how is the team", team, 300);
+    const r = await asked.chat("how is the team", [], { timeoutMs: 300 });
     expect(r.kind).toBe("failed");
     if (r.kind !== "failed") return;
     expect(r.message.startsWith("LiteLLM took too long to answer.\n\n")).toBe(true);
