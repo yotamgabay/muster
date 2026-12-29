@@ -280,6 +280,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
             memberId: memberOf(issue),
             pull: null,
             devStartedAt: null,
+            startedAt: null,
             doneAt: null,
             blockedSince: null,
             devDays: null,
@@ -299,7 +300,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
               if (key && f.issue.key.toLowerCase() !== key) return false;
               if (words && !f.issue.summary.toLowerCase().includes(words)) return false;
               // Finished work is placed by the day it finished; other work by the day it started or finished.
-              const days = state === "finished" ? [dayOf(f.doneAt)] : [dayOf(f.devStartedAt), dayOf(f.doneAt)];
+              const days = state === "finished" ? [dayOf(f.doneAt)] : [dayOf(f.startedAt), dayOf(f.doneAt)];
               return days.some((d) => within(d, from, to));
             })
             .map((f) =>
@@ -308,7 +309,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
                 title: f.issue.summary,
                 status: f.issue.status,
                 person: nameOf(f.memberId),
-                started: dayOf(f.devStartedAt),
+                started: dayOf(f.startedAt),
                 done: dayOf(f.doneAt),
                 blockedSince: dayOf(f.blockedSince),
                 devDays: tenth(f.devDays),

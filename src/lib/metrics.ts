@@ -350,6 +350,7 @@ function settle(s: Snapshot, ix: FlowIndex, issue: Issue): Settled | null {
       memberId,
       pull: lastMerged ?? pulls.at(-1) ?? null,
       devStartedAt,
+      startedAt,
       doneAt,
       blockedSince,
       devDays: devStartedAt && handedOver ? days(devStartedAt, handedOver) : null,
