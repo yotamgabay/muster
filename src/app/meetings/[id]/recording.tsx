@@ -10,7 +10,7 @@ import { pause, stop, useRecorder } from "../recorder";
 import { dirOf, length, shown, stamp, timeLeft } from "../shared";
 import { useProgress } from "../use-progress";
 
-/** The last half minute, a bar for every piece of sound. */
+/** The last quarter of a minute: a bar for every half second of sound, as the meter is drawn. */
 const BARS = 30;
 const height = (level: number) => Math.max(4, Math.min(100, Math.sqrt(level) * 100));
 
