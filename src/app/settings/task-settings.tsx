@@ -51,86 +51,83 @@ export function TaskSettings({
   const values = EXAMPLE[l === "he" ? "he" : "en"];
   const preview = { title: fill(t, values), body: fill(b, values) };
   return (
-    <details className="min-w-0 border-b border-line py-4">
-      <summary className="py-1 font-semibold">Jira tasks</summary>
-      <SaveForm action={action} className="pt-4">
-        <div className="grid gap-4">
-          <Field label="Instructions" htmlFor="task-how">
-            <textarea
-              id="task-how"
-              name="how"
-              rows={3}
-              maxLength={2000}
-              dir={dirOf(instructions)}
-              value={instructions}
-              onChange={(e) => setHow(e.target.value)}
-              className={`${inputClass} py-2`}
-            />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            {PLACEHOLDERS.map((p) => (
-              <Chip key={p}>{p}</Chip>
-            ))}
-          </div>
-          <Field label="Title" htmlFor="task-title">
-            <input
-              id="task-title"
-              name="title"
-              maxLength={255}
-              dir={dirOf(t)}
-              value={t}
-              onChange={(e) => setTitle(e.target.value)}
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Description" htmlFor="task-body">
-            <textarea
-              id="task-body"
-              name="body"
-              rows={4}
-              maxLength={5000}
-              dir={dirOf(b)}
-              value={b}
-              onChange={(e) => setBody(e.target.value)}
-              className={`${inputClass} py-2`}
-            />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Default project" htmlFor="task-project">
-              <select id="task-project" name="project" defaultValue={project} className={inputClass}>
-                <option value="">First project</option>
-                {projects.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Issue type" htmlFor="task-type">
-              <input id="task-type" name="type" maxLength={80} defaultValue={type} className={inputClass} />
-            </Field>
-            <Field label="Language" htmlFor="task-lang">
-              <select
-                id="task-lang"
-                name="lang"
-                value={l}
-                onChange={(e) => setLang(e.target.value as TaskLang)}
-                className={inputClass}
-              >
-                <option value="meeting">As the meeting</option>
-                <option value="he">Hebrew</option>
-                <option value="en">English</option>
-              </select>
-            </Field>
-          </div>
-          <figure aria-label="Preview" className="min-w-0 rounded-lg bg-sunk p-3 break-words">
-            <p dir={dirOf(preview.title)} className="font-medium">
-              <bdi>{shown(preview.title)}</bdi>
-            </p>
-            <p dir={dirOf(preview.body)} className="mt-1 whitespace-pre-line">
-              {shown(preview.body)}
-            </p>
-          </figure>
+    <SaveForm action={action}>
+      <div className="grid gap-4">
+        <Field label="Instructions" htmlFor="task-how">
+          <textarea
+            id="task-how"
+            name="how"
+            rows={3}
+            maxLength={2000}
+            dir={dirOf(instructions)}
+            value={instructions}
+            onChange={(e) => setHow(e.target.value)}
+            className={`${inputClass} py-2`}
+          />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          {PLACEHOLDERS.map((p) => (
+            <Chip key={p}>{p}</Chip>
+          ))}
         </div>
-      </SaveForm>
-    </details>
+        <Field label="Title" htmlFor="task-title">
+          <input
+            id="task-title"
+            name="title"
+            maxLength={255}
+            dir={dirOf(t)}
+            value={t}
+            onChange={(e) => setTitle(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Description" htmlFor="task-body">
+          <textarea
+            id="task-body"
+            name="body"
+            rows={4}
+            maxLength={5000}
+            dir={dirOf(b)}
+            value={b}
+            onChange={(e) => setBody(e.target.value)}
+            className={`${inputClass} py-2`}
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Default project" htmlFor="task-project">
+            <select id="task-project" name="project" defaultValue={project} className={inputClass}>
+              <option value="">First project</option>
+              {projects.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Issue type" htmlFor="task-type">
+            <input id="task-type" name="type" maxLength={80} defaultValue={type} className={inputClass} />
+          </Field>
+          <Field label="Language" htmlFor="task-lang">
+            <select
+              id="task-lang"
+              name="lang"
+              value={l}
+              onChange={(e) => setLang(e.target.value as TaskLang)}
+              className={inputClass}
+            >
+              <option value="meeting">As the meeting</option>
+              <option value="he">Hebrew</option>
+              <option value="en">English</option>
+            </select>
+          </Field>
+        </div>
+        <figure aria-label="Preview" className="min-w-0 rounded-lg bg-sunk p-3 break-words">
+          <p dir={dirOf(preview.title)} className="font-medium">
+            <bdi>{shown(preview.title)}</bdi>
+          </p>
+          <p dir={dirOf(preview.body)} className="mt-1 whitespace-pre-line">
+            {shown(preview.body)}
+          </p>
+        </figure>
+      </div>
+    </SaveForm>
   );
 }

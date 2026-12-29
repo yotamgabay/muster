@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import { SourceMark } from "@/components/source";
 import { Tabs } from "@/components/tabs";
 import { Field, Info, inputClass, PageHead } from "@/components/ui";
@@ -44,7 +44,7 @@ import { EstimateFieldForm } from "./estimate-field";
 import { fieldLabels } from "./field-labels";
 import { ActionButton, SaveForm } from "./form";
 import { GoogleForm } from "./google-form";
-import { Group } from "./group";
+import { Section } from "./group";
 import { Guests } from "./guests";
 import { LlmForm } from "./llm-form";
 import { OpenOnHash } from "./open-hash";
@@ -65,18 +65,6 @@ function weekText(days: number[]) {
   if (days.length > 2 && starts.length === 1 && start !== undefined)
     return `${short(start)} to ${short((start + days.length - 1) % 7)}`;
   return days.map(short).join(", ");
-}
-
-/** A closed section whose summary row already shows the current value. */
-function Section({ title, value, children }: { title: string; value: string; children: ReactNode }) {
-  return (
-    <details className="min-w-0 border-b border-line">
-      <summary className="py-3 break-words">
-        <span className="font-semibold">{title}:</span> <span className="text-dim">{value}</span>
-      </summary>
-      <div className="pb-4">{children}</div>
-    </details>
-  );
 }
 
 function DataPanel({ mode }: { mode: Mode }) {
@@ -150,7 +138,10 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
       <ConnectionCard
         name="Jira"
         icon={
-          <span aria-hidden className="-ms-1">
+          <span
+            aria-hidden
+            className="pointer-events-none flex size-4 shrink-0 items-center [&>span]:flex [&>span]:items-center [&_svg]:ms-0"
+          >
             <SourceMark from="jira" large />
           </span>
         }
@@ -169,7 +160,10 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
       <ConnectionCard
         name="GitHub"
         icon={
-          <span aria-hidden className="-ms-1">
+          <span
+            aria-hidden
+            className="pointer-events-none flex size-4 shrink-0 items-center [&>span]:flex [&>span]:items-center [&_svg]:ms-0"
+          >
             <SourceMark from="github" large />
           </span>
         }
@@ -238,9 +232,9 @@ function LanguageModel({ url, saved, model, failed }: { url: string; saved: bool
 
 function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" | "after"; mode: Mode }) {
   return (
-    <section className="min-w-0 border-b border-line pb-4">
+    <div className="min-w-0">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="mb-2 font-medium">Transcript words</legend>
+        <legend className="mb-2 font-medium">Words</legend>
         {(
           [
             ["fast", "Fast"],
@@ -277,7 +271,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
           </ActionButton>
         ))}
       </fieldset>
-    </section>
+    </div>
   );
 }
 
@@ -285,17 +279,15 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
 function RememberedVoices({ mode }: { mode: Mode }) {
   const people = rememberedVoices();
   const stored = hasPrints();
+  const info = (
+    <Info label="About remembered voices">
+      Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and
+      remembers the person when you name it as a team member or a guest. Delete all also deletes the prints of voices
+      with no name, which otherwise stay until their meeting is deleted.
+    </Info>
+  );
   return (
-    <Group
-      title="Remembered voices"
-      actions={
-        <Info label="About remembered voices">
-          Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and
-          remembers the person when you name it as a team member or a guest. Delete all also deletes the prints of
-          voices with no name, which otherwise stay until their meeting is deleted.
-        </Info>
-      }
-    >
+    <Section title="Remembered voices" value={people.length}>
       {people.length > 0 ? (
         <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">
           {people.map((p) => (
@@ -315,16 +307,20 @@ function RememberedVoices({ mode }: { mode: Mode }) {
           ))}
         </ul>
       ) : (
-        <p className="text-dim">{stored ? "No team member voices yet" : "No voices are remembered yet."}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-dim">{stored ? "No team member voices yet" : "No voices are remembered yet."}</p>
+          {!stored && info}
+        </div>
       )}
       {stored && (
-        <div className="mt-4">
+        <div className="mt-4 flex items-center gap-2">
           <ActionButton action={forgetVoices.bind(null, mode)} pendingLabel="Deleting…">
             Delete all
           </ActionButton>
+          {info}
         </div>
       )}
-    </Group>
+    </Section>
   );
 }
 
@@ -498,6 +494,12 @@ export default function Page() {
     .filter(Boolean)
     .sort();
   const unlisted = unlistedStatuses(snapshot);
+  const model = s.wordsModel === "accurate" ? "Accurate" : "Fast";
+  const timing = s.liveWords === "after" ? "after recording" : "while recording";
+  const transcript = `${model}, ${timing}`;
+  const words = listTeamWords(mode);
+  const me = leadOf(s.me, snapshot.members)?.name ?? "";
+  const guests = listGuests();
 
   return (
     // Keyed so forms drop their typed values when the data set changes.
@@ -512,28 +514,30 @@ export default function Page() {
             label: "Meetings",
             content: (
               <div>
-                <WordsPanel choice={s.wordsModel} live={s.liveWords ?? "live"} mode={mode} />
-                <TeamWords words={listTeamWords(mode)} mode={mode} />
-                <TaskSettings
-                  how={s.taskHow}
-                  title={s.taskTitle}
-                  body={s.taskBody}
-                  project={s.taskProject}
-                  type={s.taskType}
-                  lang={s.taskLang}
-                  projects={s.jiraProjects}
-                  action={saveTaskSettings.bind(null, mode)}
-                />
-                <Group title="Your name">
-                  <WhoAmI
-                    from={mode}
-                    names={pickNames()}
-                    current={leadOf(s.me, snapshot.members)?.name ?? ""}
-                    label="Your name"
-                    visibleLabel={false}
+                <Section title="Transcript" value={transcript}>
+                  <WordsPanel choice={s.wordsModel} live={s.liveWords ?? "live"} mode={mode} />
+                </Section>
+                <Section title="Team words" value={words.length}>
+                  <TeamWords words={words} mode={mode} />
+                </Section>
+                <Section title="Jira tasks">
+                  <TaskSettings
+                    how={s.taskHow}
+                    title={s.taskTitle}
+                    body={s.taskBody}
+                    project={s.taskProject}
+                    type={s.taskType}
+                    lang={s.taskLang}
+                    projects={s.jiraProjects}
+                    action={saveTaskSettings.bind(null, mode)}
                   />
-                </Group>
-                <Guests guests={listGuests()} mode={mode} />
+                </Section>
+                <Section title="Your name" value={<bdi>{me || "none"}</bdi>}>
+                  <WhoAmI from={mode} names={pickNames()} current={me} label="Your name" visibleLabel={false} />
+                </Section>
+                <Section title="Guests" value={guests.length}>
+                  <Guests guests={guests} mode={mode} />
+                </Section>
                 <RememberedVoices mode={mode} />
               </div>
             ),

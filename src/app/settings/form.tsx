@@ -104,6 +104,7 @@ export function SaveForm({
   className = "",
   reset = false,
   check = false,
+  inline = false,
 }: {
   action: (form: FormData) => Promise<Result>;
   children: ReactNode;
@@ -111,6 +112,8 @@ export function SaveForm({
   className?: string;
   reset?: boolean;
   check?: boolean;
+  /** Children, then the button, share one row: two equal columns and the button. */
+  inline?: boolean;
 }) {
   const { result, run, runSync, busy } = useAction();
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -136,13 +139,18 @@ export function SaveForm({
     };
     void saveAndCheck();
   };
+  const status = <Status result={busy("check") ? { ok: true, message: "Saved. Checking the server…" } : result} />;
   return (
-    <form onSubmit={submit} className={className} noValidate>
+    <form
+      onSubmit={submit}
+      className={`${inline ? "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-x-2 " : ""}${className}`}
+      noValidate
+    >
       {children}
-      <Button type="submit" kind="primary" disabled={busy("save")} className="mt-4">
+      <Button type="submit" kind="primary" disabled={busy("save")} className={inline ? "min-h-10" : "mt-4"}>
         {busy("save") ? "Saving…" : label}
       </Button>
-      <Status result={busy("check") ? { ok: true, message: "Saved. Checking the server…" } : result} />
+      {inline ? <div className="col-span-full">{status}</div> : status}
     </form>
   );
 }
