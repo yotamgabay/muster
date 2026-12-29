@@ -221,7 +221,11 @@ describe("the timeline panel", () => {
 describe("jumping to a moment from the marks", () => {
   it("moves to the moment and plays from there when there is sound", () => {
     const calls: string[] = [];
-    jumpTo((t) => calls.push(`seek ${t}`), 30, () => calls.push("play"));
+    jumpTo(
+      (t) => calls.push(`seek ${t}`),
+      30,
+      () => calls.push("play"),
+    );
     expect(calls).toEqual(["seek 30", "play"]);
   });
 

@@ -380,7 +380,16 @@ export function Timeline({
                   key={m.id}
                   type="button"
                   onClick={() => {
-                    jumpTo(seek, m.at, sound ? () => player()?.play().catch(() => {}) : null);
+                    jumpTo(
+                      seek,
+                      m.at,
+                      sound
+                        ? () =>
+                            player()
+                              ?.play()
+                              .catch(() => {})
+                        : null,
+                    );
                     setSelected(m.id);
                   }}
                   aria-label={text}
