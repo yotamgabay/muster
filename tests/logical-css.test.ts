@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 /** A physical left or right class: margin, padding, position, alignment, float, border or corner, in any variant. */
 const PHYSICAL =
-  /(?:^|[\s"'`{:!(\[])(?:[a-z-]+:)*(?:-?(?:ml|mr|pl|pr)-|-?(?:left|right)-|text-(?:left|right)\b|float-right\b|border-[lr](?:-|\b)|rounded-[lr](?:-|\b)|rtl:(?:ml|mr))/;
+  /(?:^|[\s"'`{:!([])(?:[a-z-]+:)*(?:-?(?:ml|mr|pl|pr)-|-?(?:left|right)-|text-(?:left|right)\b|float-right\b|border-[lr](?:-|\b)|rounded-[lr](?:-|\b)|rtl:(?:ml|mr))/;
 
 /** Lines that stay physical on purpose: the date labels of the column charts, the trend plot's label, the sticky name column of roll-call. */
 const KEPT_LINES = [/dateAlign/, /sticky left-0/, /bottom-0\.5 left-0 text-xs/];

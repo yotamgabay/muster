@@ -311,12 +311,7 @@ function Mark({ s, dark = false }: { s: Listen; dark?: boolean }) {
     <span className="inline-flex items-center gap-1.5 text-sm">
       <span aria-hidden className={`size-2.5 rounded-full ${tone}`} />
       {reason && why && !s.running && (
-        <svg
-          role="img"
-          aria-label={why}
-          viewBox="0 0 24 24"
-          className="size-3.5 fill-none stroke-current stroke-2"
-        >
+        <svg role="img" aria-label={why} viewBox="0 0 24 24" className="size-3.5 fill-none stroke-current stroke-2">
           <title>{why}</title>
           <path d={ICON[reason]} strokeLinecap="round" strokeLinejoin="round" />
         </svg>

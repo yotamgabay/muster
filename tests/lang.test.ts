@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { LanguageSwitch } from "@/components/lang-switch";
 import { Nav } from "@/components/nav";
-import { SidebarTeam, type SidebarPerson } from "@/components/sidebar-team";
+import { type SidebarPerson, SidebarTeam } from "@/components/sidebar-team";
 import { StringsProvider } from "@/components/strings";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { LANG_COOKIE, LANGS, langDir, parseLang } from "@/lib/lang";
