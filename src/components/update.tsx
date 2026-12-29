@@ -68,7 +68,15 @@ function progressOf(p: Progress | undefined): { share: number; label: string } {
 }
 
 type Phase = "idle" | "working" | "restarting" | "late";
-type Ctl = { start: () => Promise<void>; resume: (onlyRunning: boolean) => Promise<void>; stop: () => void };
+type Ctl = {
+  start: () => Promise<void>;
+  resume: (onlyRunning: boolean) => Promise<void>;
+  stop: () => void;
+  follow: () => void;
+};
+
+/** Who hears that an update was started on this page: each mounted Install, and the top bar's notice. */
+const starts = new Set<() => void>();
 
 /**
  * The update's steps as plain functions, so the timers live outside the drawing. It polls Troop once a second while
@@ -174,15 +182,25 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
     }
   }
 
+  /** Another part of this page started the update: follow it here too, unless this one already does. */
+  function follow() {
+    if (timer !== undefined) return;
+    show({ running: true, progress: { step: "check" } });
+    watch();
+  }
+
   async function start() {
     stop();
     posting = true;
     show({ running: true, progress: { step: "check" } });
     watch();
     const mine = round;
+    const sent = fetch("/api/update", { method: "POST" });
+    // After the request is sent, so a status read cannot overtake the start.
+    for (const heard of starts) heard();
     let result: Result & { build?: number; failure?: Failure };
     try {
-      result = (await (await fetch("/api/update", { method: "POST" })).json()) as typeof result;
+      result = (await (await sent).json()) as typeof result;
     } catch {
       // Still posting while the status is read, so a tick answering in between does not stop this start.
       const s = await readStatus();
@@ -209,7 +227,7 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
     waitFor(result.build);
   }
 
-  return { start, resume, stop };
+  return { start, resume, stop, follow };
 }
 
 /** The × on the top bar's notes: hides the note here until the next try. */
@@ -239,7 +257,11 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
 
   useEffect(() => {
     void c.resume(bar);
-    return () => c.stop();
+    starts.add(c.follow);
+    return () => {
+      starts.delete(c.follow);
+      c.stop();
+    };
   }, [c, bar]);
 
   /** Starts an update, from Update or Try again, with the copy state of the last failure cleared. */
@@ -316,9 +338,17 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
   );
 }
 
-/** The top bar's quiet notice. Shows nothing unless a newer build is out and it has not just failed to start. */
+/** The top bar's quiet notice. Shows nothing unless a newer build is out, or an update was started on this page. */
 export function UpdateNotice() {
   const [info, setInfo] = useState<UpdateCheck | null>(null);
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const heard = () => setStarted(true);
+    starts.add(heard);
+    return () => {
+      starts.delete(heard);
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     const look = () =>
@@ -336,10 +366,13 @@ export function UpdateNotice() {
     };
   }, []);
   const latest = info?.latest;
-  if (!info || info.build === null || latest == null || latest <= info.build || latest === info.failed) return null;
+  const newer =
+    info !== null && info.build !== null && latest != null && latest > info.build && latest !== info.failed;
+  // Once an update started here, the bar shows its progress even when no newer build is offered.
+  if (!newer && !started) return null;
   return (
     <div className="flex items-center text-sm">
-      <Install tone="text-side-dim" bar />
+      <Install tone="text-side-dim" bar offer={newer} />
     </div>
   );
 }

@@ -449,3 +449,122 @@ it("unmounting before the first status answers starts no timer", async () => {
     vi.useRealTimers();
   }
 });
+
+/** Mounts a component as React does: its effects run, and their cleanups are returned to unmount it. */
+function mount<P>(component: (props: P) => unknown, props: P, slots: unknown[]) {
+  render(component, props, slots);
+  return hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+}
+
+/** Draws a component again with its slots, as React does after a state change. Its effects are not run. */
+function draw<P>(component: (props: P) => unknown, props: P, slots: unknown[]): ReactElement {
+  const out = render(component, props, slots);
+  hooks.effects.length = 0;
+  return out;
+}
+
+const isInstall = (el: ReactElement<Record<string, unknown>>) => typeof el.type === "function" && "tone" in el.props;
+
+it("the top bar follows an update started in Settings, and reloads when the new version answers", async () => {
+  let status: unknown = { running: false };
+  fetched.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === "/api/check") return Response.json(info);
+    if (url === "/api/update" && init?.method === "POST") return new Promise<Response>(() => {});
+    if (url === "/api/update") return Response.json(status);
+    if (url === "/api/version") return Response.json({ build: 38, failed: null });
+    throw new Error("Muster is not running");
+  });
+  const reload = vi.fn();
+  vi.stubGlobal("location", { reload });
+
+  const noticeSlots: unknown[] = [];
+  const topSlots: unknown[] = [];
+  const panelSlots: unknown[] = [];
+  const settingsSlots: unknown[] = [];
+  const noticeStops = mount(UpdateNotice, {}, noticeSlots);
+  const panelStops = mount(UpdatePanel, {}, panelSlots);
+  await settle();
+  const top = elements(draw(UpdateNotice, {}, noticeSlots)).find(isInstall)!;
+  const topStops = mount(top.type as (props: Record<string, unknown>) => unknown, top.props, topSlots);
+  const topBar = () => draw(top.type as (props: Record<string, unknown>) => unknown, top.props, topSlots);
+  const offered = elements(draw(UpdatePanel, {}, panelSlots)).find(isInstall)!;
+  const Settings = offered.type as (props: Record<string, unknown>) => unknown;
+  const settingsStops = mount(Settings, offered.props, settingsSlots);
+  const settings = () => draw(Settings, offered.props, settingsSlots);
+  const button = (tree: ReactElement) => elements(tree).find((el) => el.type === Button)!;
+  await settle();
+  expect(text(button(topBar()).props.children)).toBe("Update");
+
+  vi.useFakeTimers();
+  try {
+    void (button(settings()).props.onClick as () => Promise<void>)();
+    // Troop now runs the download, and the user leaves Settings.
+    status = { running: true, build: 38, progress: { step: "download", received: 42_000_000, total: 203_000_000 } };
+    for (const stop of settingsStops) stop?.();
+    await vi.advanceTimersByTimeAsync(1000);
+    const shown = topBar();
+    expect(text(button(shown).props.children)).toBe("Updating…");
+    expect(elements(shown).find((el) => el.type === Bar)!.props).toMatchObject({
+      label: "Downloading 21% · 42 of 203 MB",
+    });
+
+    // The download ends and the new version starts; the top bar asks for the build it waits for.
+    status = { running: true, build: 38, progress: { step: "restart" } };
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(reload).toHaveBeenCalled();
+  } finally {
+    for (const stop of [...noticeStops, ...panelStops, ...topStops, ...settingsStops]) stop?.();
+    stopTimers(topSlots);
+    stopTimers(settingsSlots);
+    vi.useRealTimers();
+  }
+});
+
+it("a top bar that offers no update still follows an update started in Settings", async () => {
+  let status: unknown = { running: false };
+  let checks = 0;
+  fetched.mockImplementation(async (url: string, init?: RequestInit) => {
+    // The top bar's check is asked first and finds no newer build; Settings' check finds 38.
+    if (url === "/api/check") return Response.json(checks++ === 0 ? { build: 37, latest: 37, failed: null } : info);
+    if (url === "/api/update" && init?.method === "POST") return new Promise<Response>(() => {});
+    if (url === "/api/update") return Response.json(status);
+    throw new Error("Muster is not running");
+  });
+
+  const noticeSlots: unknown[] = [];
+  const topSlots: unknown[] = [];
+  const panelSlots: unknown[] = [];
+  const settingsSlots: unknown[] = [];
+  const noticeStops = mount(UpdateNotice, {}, noticeSlots);
+  const panelStops = mount(UpdatePanel, {}, panelSlots);
+  await settle();
+  expect(draw(UpdateNotice, {}, noticeSlots)).toBeNull();
+  const offered = elements(draw(UpdatePanel, {}, panelSlots)).find(isInstall)!;
+  const Settings = offered.type as (props: Record<string, unknown>) => unknown;
+  const settingsStops = mount(Settings, offered.props, settingsSlots);
+  const settings = () => draw(Settings, offered.props, settingsSlots);
+  await settle();
+
+  vi.useFakeTimers();
+  let topStops: ((() => void) | undefined)[] = [];
+  try {
+    void (elements(settings()).find((el) => el.type === Button)!.props.onClick as () => Promise<void>)();
+    status = { running: true, build: 38, progress: { step: "download", received: 42_000_000, total: 203_000_000 } };
+    // The top bar's notice hears the start and draws its Install, which follows the update when it mounts.
+    const top = elements(draw(UpdateNotice, {}, noticeSlots)).find(isInstall)!;
+    topStops = mount(top.type as (props: Record<string, unknown>) => unknown, top.props, topSlots);
+    await vi.advanceTimersByTimeAsync(1000);
+    const shown = draw(top.type as (props: Record<string, unknown>) => unknown, top.props, topSlots);
+    expect(text(elements(shown).find((el) => el.type === Button)!.props.children)).toBe("Updating…");
+    expect(elements(shown).find((el) => el.type === Bar)!.props).toMatchObject({
+      label: "Downloading 21% · 42 of 203 MB",
+    });
+  } finally {
+    for (const stop of [...noticeStops, ...panelStops, ...topStops, ...settingsStops]) stop?.();
+    stopTimers(topSlots);
+    stopTimers(settingsSlots);
+    vi.useRealTimers();
+  }
+});
