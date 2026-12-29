@@ -58,6 +58,8 @@ enum Port {
 
 fn main() {
     tauri::Builder::default()
+        // Managed here, not in setup: a second copy can call show() or quit() before setup has run.
+        .manage(Arc::new(Shared::default()))
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|arg| arg == "--quit") {
                 quit(app);
@@ -72,8 +74,7 @@ fn main() {
                 std::process::exit(0);
             }
             let hidden = std::env::args().any(|arg| arg == "--hidden");
-            let shared = Arc::new(Shared::default());
-            app.manage(shared.clone());
+            let shared = app.state::<Arc<Shared>>().inner().clone();
             let window = build_window(app.handle(), hidden)?;
             guard_close(&window);
             #[cfg(target_os = "linux")]
@@ -412,8 +413,9 @@ fn add_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let open = MenuItem::with_id(app, "open", "Open Troop", true, None::<&str>)?;
     let on = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(app, "autostart", "Start with computer", true, on, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &autostart, &quit])?;
+    // Not named `quit`: that would hide the function the menu handler below calls.
+    let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &autostart, &quit_item])?;
     let icon = app.default_window_icon().cloned().ok_or("no window icon")?;
     let tick = autostart.clone();
     TrayIconBuilder::new()
