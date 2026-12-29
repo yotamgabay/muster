@@ -306,13 +306,26 @@ function dropGuestIfUnused(d: DatabaseSync, id: number) {
  * False when no voice has that id, so an old page can be told so.
  * `onlySuggested`: the change is made only while the voice is still a suggestion, checked before anything is written.
  */
-export function nameVoice(id: number, who: { member: Member } | { name: string }, onlySuggested = false): boolean {
+export function nameVoice(
+  id: number,
+  who: { member: Member } | { name: string; guestId?: number },
+  onlySuggested = false,
+): boolean {
   const d = db();
   return tx(d, () => {
     const voice = d.prepare("SELECT guestId, suggested FROM voice WHERE id=?").get(id);
     if (!voice || (onlySuggested && !Number(voice.suggested))) return false;
     const previous = voice.guestId === null ? null : Number(voice.guestId);
-    const guest = "name" in who && who.name.trim() ? guestFor(d, who.name) : null;
+    let guest: { id: number; name: string } | null = null;
+    if ("name" in who && who.name.trim()) {
+      if (who.guestId === undefined) guest = guestFor(d, who.name);
+      else {
+        // A guest picked from the list keeps its link, even when a team member has the same name.
+        const picked = d.prepare("SELECT id, name FROM guest WHERE id=?").get(who.guestId);
+        if (!picked) return false;
+        guest = { id: Number(picked.id), name: String(picked.name) };
+      }
+    }
     const [memberId, name] = "member" in who ? [who.member.id, who.member.name] : [null, guest ? guest.name : who.name];
     d.prepare("UPDATE voice SET memberId=?, name=?, guestId=?, suggested=0 WHERE id=?").run(
       memberId,

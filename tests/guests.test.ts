@@ -82,6 +82,19 @@ describe("guests", () => {
     expect(voicesOf(id)[0]).toMatchObject({ memberId: null, guestId: null });
   });
 
+  it("keeps the guest picked from the list when a member has the same name", async () => {
+    const actions = await import("@/app/meetings/actions");
+    const id = meeting(talk([P([1, 0, 0]), P([0, 1, 0])]));
+    const [a, b] = voicesOf(id);
+    store.nameVoice(a!.id, { name: "Tal Bar" });
+    const guestId = guestNamed("Tal Bar").id;
+    person("Tal Bar");
+    expect(await actions.setVoice(b!.id, null, "Tal Bar", "live", guestId)).toMatchObject({ ok: true });
+    expect(voicesOf(id)[1]).toMatchObject({ memberId: null, guestId, name: "Tal Bar" });
+    expect(printRows()).toBe(2);
+    expect(store.listGuests()).toHaveLength(1);
+  });
+
   it("leaves no orphan guest when a typo is corrected (criterion 3)", () => {
     const id = meeting(talk([P([1, 0, 0])]));
     const v = voicesOf(id)[0]!;
