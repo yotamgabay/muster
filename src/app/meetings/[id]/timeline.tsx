@@ -347,7 +347,9 @@ export function Timeline({
                     >
                       <bdi>{name}</bdi>
                     </span>
-                    {lane.unchecked && <span className="whitespace-nowrap text-[13px] leading-4 text-dim">{t.unchecked}</span>}
+                    {lane.unchecked && (
+                      <span className="whitespace-nowrap text-[13px] leading-4 text-dim">{t.unchecked}</span>
+                    )}
                   </span>
                   <span className="shrink-0 text-[13px] text-dim">
                     <bdi>{minutes}</bdi>
