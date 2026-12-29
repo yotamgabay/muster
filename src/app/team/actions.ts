@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { deleteMember, getMode, listDirectory, listMembers, saveMember } from "@/lib/db";
+import { memberName } from "@/lib/member-name";
 import { loginKey } from "@/lib/metrics";
 import type { Member } from "@/lib/types";
 
@@ -27,12 +28,13 @@ const STALE = "Troop now shows other data than this page. Reload the page.";
 
 /** Names the other member holding a Jira account or GitHub login, if any. */
 function clash(m: { id?: number; jiraAccountId: string | null; githubLogin: string | null }): string | null {
-  for (const o of listMembers()) {
+  const members = listMembers();
+  for (const o of members) {
     if (o.id === m.id) continue;
     if (m.jiraAccountId && o.jiraAccountId === m.jiraAccountId)
-      return `That Jira account is already linked to ${o.name}.`;
+      return `That Jira account is already linked to ${memberName(o, members)}.`;
     if (m.githubLogin && o.githubLogin && loginKey(o.githubLogin) === loginKey(m.githubLogin))
-      return `That GitHub login is already linked to ${o.name}.`;
+      return `That GitHub login is already linked to ${memberName(o, members)}.`;
   }
   return null;
 }
