@@ -12,6 +12,7 @@ import {
   writeSound,
 } from "@/lib/meetings/recording";
 import { getMeeting, getRecording } from "@/lib/meetings/store";
+import { onBattery } from "@/lib/power";
 
 type Context = { params: Promise<{ id: string }> };
 const MAX_PIECE = 8_000_000;
@@ -39,10 +40,13 @@ export async function POST(req: Request, c: Context) {
   if (at + bytes.length > MAX_BYTES) return say(413, "A recording can be 6 hours long at most.");
   if (!writeSound(id, at, bytes, RECORDED)) return say(409, "A piece is missing.");
   // Sent with ?quiet=1 while the page is hidden or on battery; the captions then wait.
-  setQuiet(id, new URL(req.url).searchParams.get("quiet") === "1", RECORDED);
+  // A page whose browser cannot tell the power sends x-ask-power; then the server says so with x-on-battery.
+  const battery = req.headers.has("x-ask-power") && onBattery();
+  setQuiet(id, new URL(req.url).searchParams.get("quiet") === "1" || battery, RECORDED);
   // The answer carries the last words made out, for the recording screen.
   const words = lastWords(id, RECORDED);
-  return words ? Response.json({ words }) : new Response(null, { status: 204 });
+  const headers: Record<string, string> = battery ? { "x-on-battery": "1" } : {};
+  return words ? Response.json({ words }, { headers }) : new Response(null, { status: 204, headers });
 }
 
 function wavHeader(bytes: number) {
