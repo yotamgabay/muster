@@ -29,8 +29,8 @@ export interface Row {
   /** The Jira ticket made from this point. */
   ticket?: { key: string; url: string };
   /**
-   * The lead's task: true gets a tick box (when ticking is on). false or unassigned rows get a "Mine" button. Undefined =
-   * no button and no box, as for decisions.
+   * A task: true is the lead's (tick box when ticking is on); false is not theirs (no box, a "Mine" button). Undefined
+   * has no button, and its box follows ticking, as for questions and changes.
    */
   mine?: boolean;
 }
@@ -103,8 +103,8 @@ export function Points({
     <>
       <ul dir={dir} className="-my-1 divide-y divide-line">
         {rows.map((r) => {
-          // Only the lead's own tasks can be ticked: someone else's stays as it is.
-          const ticking = tick && r.mine === true;
+          // Only the lead's own tasks can be ticked: someone else's stays as it is. Questions and changes keep their box.
+          const ticking = tick && r.mine !== false;
           return (
             <li key={r.id} className="group flex items-start gap-3 py-2.5">
               {ticking && (

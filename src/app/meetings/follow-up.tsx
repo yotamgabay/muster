@@ -35,7 +35,7 @@ function ByMeeting({ points, dirs, from }: { points: OpenPoint[]; dirs: Map<numb
             who: p.who,
             done: false,
             source: null,
-            mine: p.bucket === "mine",
+            mine: p.kind === "todo" ? p.bucket === "mine" : undefined,
           }))}
         />
       </div>

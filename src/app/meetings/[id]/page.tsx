@@ -302,8 +302,8 @@ export default async function MeetingPage({ params }: Props) {
       calendar,
       ticket: tickets.get(p.id),
       due: p.kind === "todo" && !calendar?.url && day ? formatDay(day, undefined, localeOf(lang)) : undefined,
-      // Decisions have no one to claim them; the others get a Mine button. Only a task can be the lead's by its owner.
-      mine: p.kind === "decision" ? undefined : bucketOf(p, p.kind === "todo" ? assignee(p) : null, me) === "mine",
+      // Only a task has an owner to claim: decisions, questions and changes get no Mine button.
+      mine: p.kind === "todo" ? bucketOf(p, assignee(p), me) === "mine" : undefined,
     };
   };
   const job = jobView(m.id);

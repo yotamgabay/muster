@@ -50,7 +50,7 @@ export function WhoAmI({
         maxLength={80}
         autoComplete="off"
         onChange={(e) => setName(e.target.value)}
-        className={`${inputClass} w-56`}
+        className={inputClass.replace("w-full", "w-56")}
       />
       <datalist id={`${id}-names`}>
         {names.map((n) => (
