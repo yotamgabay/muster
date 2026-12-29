@@ -166,6 +166,32 @@ describe("the timeline panel", () => {
     expect(render()).toContain('aria-label="Speed 1×"');
   });
 
+  it("places each mark at its own time, even when it shares a group with an earlier one", () => {
+    // 10 s and 11 s in a 120 s meeting: close enough to share a group, but not the same spot.
+    const html = render({
+      marks: [
+        { id: 1, kind: "todo", text: "a", at: 10 },
+        { id: 2, kind: "todo", text: "b", at: 11 },
+      ],
+    });
+    expect(html).toMatch(/calc\(8\.33\d*% \+ -24px\)/);
+    expect(html).toMatch(/calc\(9\.16\d*% \+ 0px\)/);
+  });
+
+  it("disables Previous and Next only when there is no moment to go to", () => {
+    // The default marks are at 0, 30 and 90 s: at 0 s nothing is before, and 30 s is after.
+    const html = render();
+    expect(html).toMatch(/<button type="button" disabled="" class="[^"]*"><bdi>Previous moment<\/bdi>/);
+    expect(html).toMatch(/<button type="button" class="[^"]*"><bdi>Next moment<\/bdi>/);
+    const none = render({ marks: [] });
+    expect(none).toMatch(/disabled="" class="[^"]*"><bdi>Next moment<\/bdi>/);
+  });
+
+  it("lets a long lane name wrap onto two lines instead of cutting it", () => {
+    expect(render()).toContain("line-clamp-2 text-[14px] leading-4");
+    expect(render()).not.toContain("truncate text-[14px]");
+  });
+
   it("asks who an unknown voice is, with a button for each guess", () => {
     const html = render();
     expect(html).toContain("Who is Voice 4?");

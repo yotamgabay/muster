@@ -265,12 +265,9 @@ export function Timeline({
     if (audio) audio.playbackRate = next;
     setRate(next);
   };
+  const times = marks.map((m) => m.at);
   const move = (dir: "prev" | "next") => {
-    const at = step(
-      marks.map((m) => m.at),
-      time,
-      dir,
-    );
+    const at = step(times, time, dir);
     if (at === undefined) return;
     seek(at);
     setSelected(marks.find((m) => m.at === at)?.id ?? null);
@@ -285,7 +282,7 @@ export function Timeline({
   const percent = (at: number) => Math.min(100, (at / span) * 100);
   const played = Math.max(0, Math.min(BARS, Math.ceil((time / span) * BARS - 0.5)));
   const kind = { todo: t.task, decision: t.decision, question: t.question };
-  const quiet = "min-h-11 rounded-[8px] px-[10px] hover:bg-sel";
+  const quiet = "min-h-11 rounded-[8px] px-[10px] hover:bg-sel disabled:opacity-40";
 
   return (
     <div dir="ltr" lang={lang} className="overflow-x-auto rounded-[14px] bg-side px-5 pt-[14px] pb-3">
@@ -336,7 +333,7 @@ export function Timeline({
                     {lane.unknown ? "?" : initials(lane.name)}
                   </span>
                   <bdi
-                    className={`min-w-0 flex-1 truncate text-[14px] font-medium ${lane.unknown ? "text-accent" : ""}`}
+                    className={`min-w-0 flex-1 line-clamp-2 text-[14px] leading-4 font-medium [overflow-wrap:anywhere] ${lane.unknown ? "text-accent" : ""}`}
                   >
                     {name}
                   </bdi>
@@ -379,7 +376,7 @@ export function Timeline({
                   aria-pressed={selected === m.id}
                   title={text}
                   className={`absolute top-[2px] grid h-[26px] w-6 place-items-center rounded-[6px] ${selected === m.id ? "bg-sel ring-2 ring-brand" : ""}`}
-                  style={{ left: `calc(${percent(group[0]?.at ?? m.at)}% + ${j * 24 - group.length * 12}px)` }}
+                  style={{ left: `calc(${percent(m.at)}% + ${j * 24 - group.length * 12}px)` }}
                 >
                   <svg aria-hidden width="17" height="17" viewBox="0 0 16 16">
                     <path
@@ -419,10 +416,20 @@ export function Timeline({
             {rate}×
           </button>
         )}
-        <button type="button" onClick={() => move("prev")} className={quiet}>
+        <button
+          type="button"
+          onClick={() => move("prev")}
+          disabled={step(times, time, "prev") === undefined}
+          className={quiet}
+        >
           <bdi>{t.prevM}</bdi>
         </button>
-        <button type="button" onClick={() => move("next")} className={quiet}>
+        <button
+          type="button"
+          onClick={() => move("next")}
+          disabled={step(times, time, "next") === undefined}
+          className={quiet}
+        >
           <bdi>{t.nextM}</bdi>
         </button>
         <span className="flex-1" />
