@@ -141,7 +141,7 @@ function windowsPowerRows() {
 }
 
 /** The power rows of the process trees of the given pids; each process is listed once. */
-function powerSample(pids) {
+export function powerSample(pids) {
   const all = process.platform === "win32" ? windowsPowerRows() : linuxPowerRows();
   const want = new Set(pids.flatMap((pid) => treePids(all, pid)));
   return all.filter((row) => want.has(row.pid));
