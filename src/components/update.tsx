@@ -78,8 +78,11 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
   let timer: ReturnType<typeof setInterval> | undefined;
   let last: UpdateStatus = { running: false };
   let posting = false;
+  // Counts every stop(). An answer that was asked before the last stop belongs to a round that is over, so it is ignored.
+  let round = 0;
 
   const stop = () => {
+    round++;
     clearInterval(timer);
     timer = undefined;
   };
@@ -99,9 +102,11 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
         setPhase("late");
         return;
       }
+      const mine = round;
       try {
         const res = await fetch("/api/version", { cache: "no-store" });
         const { build: now, failed } = (await res.json()) as { build: number | null; failed: number | null };
+        if (mine !== round) return;
         // Reloading either way: the page then shows the new version, or the old one with a note that the new one did not start.
         if (now === build || failed === build) {
           stop();
@@ -121,7 +126,9 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
   }
 
   async function tick() {
+    const mine = round;
     const s = await readStatus();
+    if (mine !== round) return;
     if (s === null) {
       if (posting) return; // the start request will say how it went
       const step = last.progress?.step;
@@ -156,8 +163,9 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
    * `onlyRunning` (the top bar), which would otherwise cover every page with the old failure.
    */
   async function resume(onlyRunning: boolean) {
+    const mine = round;
     const s = await readStatus();
-    if (s === null) return;
+    if (s === null || mine !== round) return;
     if (s.running) {
       show(s);
       watch();
@@ -171,12 +179,15 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
     posting = true;
     show({ running: true, progress: { step: "check" } });
     watch();
+    const mine = round;
     let result: Result & { build?: number; failure?: Failure };
     try {
       result = (await (await fetch("/api/update", { method: "POST" })).json()) as typeof result;
     } catch {
-      posting = false;
+      // Still posting while the status is read, so a tick answering in between does not stop this start.
       const s = await readStatus();
+      posting = false;
+      if (mine !== round) return;
       if (s?.running) {
         show(s);
         return;
@@ -187,6 +198,7 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
       return;
     }
     posting = false;
+    if (mine !== round) return;
     if (!result.ok && result.message === ALREADY_RUNNING) return; // already followed
     if (!result.ok || result.build === undefined) {
       stop();
