@@ -114,7 +114,9 @@ export async function saveLlm(form: FormData): Promise<Result> {
   const moved = previous !== url;
   saveSettings({
     llmUrl: url,
-    ...(moved ? { llmModel: "", ...(summaryModel.startsWith(LITE) ? { summaryModel: "" } : {}) } : {}),
+    ...(moved
+      ? { llmModel: "", llmFailed: false, ...(summaryModel.startsWith(LITE) ? { summaryModel: "" } : {}) }
+      : {}),
   });
   if (key) setSecret("llmKey", key);
   return { ...done("Saved."), saved: true };
