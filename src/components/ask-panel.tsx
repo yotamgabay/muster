@@ -217,7 +217,7 @@ export function AskFrame({
   recents: { id: string; q: string }[];
   selected: string | null;
   onPick: (id: string) => void;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const strings = useStrings();
   return (

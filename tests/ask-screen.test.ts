@@ -27,18 +27,16 @@ const turn = {
 
 const screen = (lang: "en" | "he", sources = turn.sources) =>
   renderToStaticMarkup(
-    createElement(StringsProvider, {
-      lang,
-      children: createElement(AskFrame, {
-        recents: [{ id: "a", q: turn.q }],
-        selected: "a",
-        onPick: () => {},
-        children: [
-          createElement(ChatAnswer, { key: "answer", turn: { ...turn, sources } }),
-          createElement("form", { key: "form" }),
-        ],
-      }),
-    }),
+    createElement(
+      StringsProvider,
+      { lang },
+      createElement(
+        AskFrame,
+        { recents: [{ id: "a", q: turn.q }], selected: "a", onPick: () => {} },
+        createElement(ChatAnswer, { turn: { ...turn, sources } }),
+        createElement("form"),
+      ),
+    ),
   );
 
 describe("the /ask screen", () => {
