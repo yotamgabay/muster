@@ -804,10 +804,7 @@ describe("the summary", () => {
     expect(points.filter((p) => p.kind === "decision")).toHaveLength(1);
     const todos = points.filter((p) => p.kind === "todo");
     const dana = store.listVoices(id)[1]!.id;
-    expect(todos.map((t) => [t.text, t.voiceId, t.line])).toEqual([
-      ["Add an alert", dana, 2],
-      ["Invented", null, null],
-    ]);
+    expect(todos.map((t) => [t.text, t.voiceId, t.line])).toEqual([["Add an alert", dana, 2]]);
   });
   it("keeps every part's problem in the final request of a long local meeting", async () => {
     const id = await add(80);

@@ -482,6 +482,11 @@ export default async function MeetingPage({ params }: Props) {
         : [[undefined, "", kind !== "decision"]];
     return (
       <Section title={L[kind]} nested={nested}>
+        {kind === "todo" && !!m.tasksUnread && (
+          <p dir="ltr" className="mb-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
+            {`${points.some((p) => p.kind === "todo") ? "Some tasks" : "The tasks"} could not be read. Check the transcript.${job || writing ? "" : " Write the summary again from ⋯."}`}
+          </p>
+        )}
         {m.unwritten === kind && (
           <p dir="ltr" className="mb-2 w-fit rounded-md bg-warn-soft px-2 py-0.5 text-sm">
             {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}

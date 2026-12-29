@@ -3,7 +3,8 @@ import { prepare } from "../brain/run";
 import { getMode, type Mode } from "../db";
 import { foldName } from "../names";
 import { SyncError } from "../sync/http";
-import type { MeetingKind, MeetingLine, MeetingPoint } from "../types";
+import type { MeetingKind, MeetingLine, MeetingPoint, PointFlag } from "../types";
+import { dueWords, resolveDue } from "./due";
 import { type Asker, asker, isRemote } from "./models";
 import { ModelError } from "./ollama";
 import {
@@ -11,9 +12,11 @@ import {
   failJob,
   finishJob,
   fixLines,
+  getMeeting,
   savedParts,
   savePart,
   setRecording,
+  setTopics,
   startJob,
   stillRunning,
 } from "./store";
@@ -59,8 +62,19 @@ const item = (extra: object = {}) => ({
   },
 });
 const object = (properties: object) => ({ type: "object", properties, required: Object.keys(properties) });
+const topicList = {
+  type: "array",
+  maxItems: 4,
+  items: object({ title: string, line: { type: "integer" } }),
+};
 const partSchema = (raised: string) =>
-  object({ notes: string, decisions: item(), todos: item({ who: string }), [raised]: item() });
+  object({
+    notes: string,
+    decisions: item(),
+    todos: item({ who: string, due: string }),
+    [raised]: item(),
+    topics: topicList,
+  });
 const finalSchema = (result: string) => object({ summary: string, [result]: item() });
 
 const RULES = `Write in the main language of the transcript. If people speak Hebrew, write Hebrew and keep English technical terms in English.
@@ -129,8 +143,9 @@ const partPrompt = (
 Return JSON:
 - notes: 2 to 4 short sentences on what was discussed.
 - decisions: ${focus(kind).agreed}
-- todos: work someone promised or was given. "who" is the person the meeting says will do it or was given it: the speaker's label exactly as written when they take it on themselves, or the name as said when it is given to someone else. "" when the meeting does not say who. Raising or mentioning a task does not make it the speaker's.
+- todos: a task is something a person agreed to do or was asked to do, not an idea, opinion or decision. Write it as a short instruction starting with a verb, and keep technical terms in English, also in a Hebrew sentence. "who" is the person the meeting says will do it or was given it: the speaker's label exactly as written when they take it on themselves, or the name as said when it is given to someone else. "" when the meeting does not say who; never guess. "due" is the date or time words exactly as said ("tomorrow", "יום חמישי"), "" when none is said; never guess. Raising or mentioning a task does not make it the speaker's.
 - ${focus(kind).raised}: ${focus(kind).ask}
+- topics: what this part talks about, in order, each with a short title and the number of the line it starts at.
 Give each item the number of the line it comes from.
 ${RULES}`;
 const finalPrompt = (
@@ -176,12 +191,21 @@ interface Item {
   text: string;
   line: number | null;
   who: string;
+  /** The words the meeting said for the due day; for a task that is kept, the day itself, or "". */
+  due: string;
+}
+/** A topic the part starts, and the line it starts at. */
+interface PartTopic {
+  title: string;
+  line: number;
 }
 interface Part {
   notes: string;
   decisions: Item[];
-  todos: Item[];
+  /** Null when the answer's to-dos were not readable: the notes and decisions are kept all the same. */
+  todos: Item[] | null;
   raised: Item[];
+  topics: PartTopic[];
 }
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const words = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -194,17 +218,49 @@ function items(v: unknown, known: Set<number>): Item[] {
       text: words(x.text, 400),
       line: known.has(x.line as number) ? (x.line as number) : null,
       who: words(x.who, 200),
+      due: "",
     }))
     .filter((x) => x.text)
     .slice(0, 6);
+}
+/**
+ * The to-dos of a part. Null when the answer is not usable: not a list, an item that is not an object, a text or line
+ * of the wrong kind, or a who or due that is not text. A to-do with no text, or citing a line the model was not sent,
+ * is dropped. Capped at 6.
+ */
+export function readTodos(v: unknown, known: Set<number>): Item[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: Item[] = [];
+  for (const x of v) {
+    if (!isObj(x) || typeof x.text !== "string" || !Number.isInteger(x.line)) return null;
+    if ((x.who !== undefined && typeof x.who !== "string") || (x.due !== undefined && typeof x.due !== "string"))
+      return null;
+    const text = words(x.text, 400);
+    const line = x.line as number;
+    if (text && known.has(line)) out.push({ text, line, who: words(x.who, 200), due: words(x.due, 40) });
+  }
+  return out.slice(0, 6);
+}
+/** Topics with a title and a line the model was sent; others are dropped. A bad topic is never asked again. */
+function topicsOf(v: unknown, known: Set<number>): PartTopic[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter(isObj)
+    .flatMap((x) => {
+      const title = words(x.title, 120);
+      const line = x.line;
+      return title && typeof line === "number" && known.has(line) ? [{ title, line }] : [];
+    })
+    .slice(0, 4);
 }
 function readPart(v: unknown, known: Set<number>, raised: string): Part {
   if (!isObj(v) || !words(v.notes, 2000)) throw new SyntaxError("no notes");
   return {
     notes: words(v.notes, 2000),
     decisions: items(v.decisions, known),
-    todos: items(v.todos, known),
+    todos: readTodos(v.todos, known),
     raised: items(v[raised], known),
+    topics: topicsOf(v.topics, known),
   };
 }
 
@@ -246,10 +302,12 @@ export function namedOwner(
   const pick = (p: Person) => ({ memberId: p.memberId, owner: p.name });
   // The lead is often a member or a guest too: listed twice, they are still one person.
   const known = [...new Map(people.map((p) => [p.memberId ?? foldName(p.name), p])).values()];
+  // A known person is named only when the meeting says their name, or their first name, as a word of its own.
+  const claimed = (p: Person) => saidAsWord(k, said) || saidAsWord(foldName(p.name).split(" ")[0] ?? "", said);
   const full = known.filter((p) => foldName(p.name) === k);
-  if (full.length) return full.length === 1 ? pick(full[0] as Person) : null;
+  if (full.length) return full.length === 1 && claimed(full[0] as Person) ? pick(full[0] as Person) : null;
   const first = known.filter((p) => foldName(p.name).split(" ")[0] === k);
-  if (first.length) return first.length === 1 ? pick(first[0] as Person) : null;
+  if (first.length) return first.length === 1 && claimed(first[0] as Person) ? pick(first[0] as Person) : null;
   return saidAsWord(k, said) ? { memberId: null, owner: typed } : null;
 }
 /** The name as a word of its own, not part of another. Hebrew joins "to", "and" and the like to the front of a name. */
@@ -258,6 +316,19 @@ function saidAsWord(name: string, said: string): boolean {
   const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?<![\\p{L}\\p{N}])${prefix}${literal}(?![\\p{L}\\p{N}])`, "u").test(said);
 }
+/**
+ * The due day of a task: the day the model's words stand for, but only when those words are said within two lines of
+ * the task's line. Otherwise "". Nothing is guessed.
+ */
+function dueOn(words: string, line: number, lines: Said[], day: string): string {
+  const resolved = day ? resolveDue(words, day) : null;
+  if (!resolved) return "";
+  const near = lines
+    .filter((l) => Math.abs(l.n - line) <= 2)
+    .map((l) => l.text.toLowerCase())
+    .join("\n");
+  return saidAsWord(dueWords(words), near) ? resolved : "";
+}
 function points(
   kind: MeetingPoint["kind"],
   list: Item[],
@@ -265,17 +336,27 @@ function points(
   /** For tasks only: who a name that is not a speaker's label stands for. */
   named?: (who: string) => Pick<MeetingPoint, "memberId" | "owner"> | null,
 ) {
-  const seen = new Map(list.toReversed().map((i) => [key(i.text), i]));
-  return [...seen.values()].toReversed().map((i) => {
+  // A task repeated on another line is a task of its own: it is flagged later, not dropped.
+  const id = (i: Item) => (kind === "todo" ? `${key(i.text)}\n${i.line}` : key(i.text));
+  const seen = new Map(list.toReversed().map((i) => [id(i), i]));
+  const kept = [...seen.values()].toReversed();
+  const ordered = kind === "todo" ? kept.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0)) : kept;
+  return ordered.map((i) => {
     const voiceId = voices.get(i.who) ?? null;
     const owner = voiceId === null && kind === "todo" && named ? named(i.who) : null;
+    const memberId = owner?.memberId ?? null;
+    const name = owner?.owner ?? "";
+    // A task nobody is named for is flagged, so the lead sees it before it is sent anywhere.
+    const flag: PointFlag | null = kind === "todo" && voiceId === null && memberId === null && name === "" ? "no_owner" : null;
     return {
       kind,
       text: i.text,
       line: i.line,
       voiceId,
-      memberId: owner?.memberId ?? null,
-      owner: owner?.owner ?? "",
+      memberId,
+      owner: name,
+      due: kind === "todo" ? i.due || null : null,
+      flag,
     };
   });
 }
@@ -440,9 +521,14 @@ async function readPartOf(job: Job, lines: Said[]): Promise<Part | null> {
   const known = new Set(lines.map((l) => l.n));
   const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
   const system = withTerms(partPrompt(m.kind), m.terms ?? []);
-  const part = await twice(async () =>
-    readPart(await ask({ system, text, schema: partSchema(raised), signal }), known, raised),
-  );
+  let tries = 0;
+  const part = await twice(async () => {
+    tries++;
+    const p = readPart(await ask({ system, text, schema: partSchema(raised), signal }), known, raised);
+    // Unreadable to-dos are asked for once more; if they are still unreadable, the notes and decisions are kept.
+    if (p.todos === null && tries === 1) throw new SyntaxError("no to-dos");
+    return p;
+  });
   checkRun(job);
   keep(job, first(lines), lines, part);
   return part;
@@ -568,24 +654,38 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   // A model on this computer answers one at a time; a server takes several at once.
   const notes = await inLanes(parts, isRemote(m.model) ? LANES : 1, (lines) => readPartOf(job, lines));
   const good = notes.filter((p) => p !== null);
-  if (!good.length) throw new ModelError("This model could not summarise the meeting. Try another one.");
+  if (!good.length)
+    throw new ModelError("The tasks could not be read from this meeting. The transcript is still here. Try another model.");
   const { summary, results, unwritten } = await conclude(job, good);
   checkRun(job);
   const voices = new Map(m.lines.map((l) => [l.who, l.voiceId]));
   const said = foldName(m.lines.map((l) => `${l.who} ${l.text}`).join(" "));
   const named = (who: string) => namedOwner(who, m.people, said);
+  // A task is kept only when its line is one the model was sent; old saved parts may hold lines that are gone.
+  const lineNo = new Set(m.lines.map((l) => l.n));
+  const day = getMeeting(m.meetingId, mode)?.day ?? "";
+  const tasks = good.flatMap((p) => p.todos ?? []).flatMap((t) =>
+    t.line === null || !lineNo.has(t.line) ? [] : [{ ...t, due: dueOn(t.due ?? "", t.line, m.lines, day) }],
+  );
+  // Topics take the start of their line; a title repeated straight after itself is one topic.
+  const starts = new Map(m.lines.map((l) => [l.n, l.at]));
+  const found = good
+    .flatMap((p) => p.topics ?? [])
+    .flatMap((t) => {
+      const startSec = starts.get(t.line);
+      return startSec == null ? [] : [{ title: t.title, startSec }];
+    })
+    .toSorted((a, b) => a.startSec - b.startSec);
+  const topics = found.filter((t, i, all) => i === 0 || key(all[i - 1]?.title ?? "") !== key(t.title));
   finishJob(mode, m.meetingId, {
     summary,
     missed: notes.length - good.length,
     unwritten: unwritten ? (focus(m.kind).result === "changes" ? "change" : "question") : "",
+    // A part with unreadable to-dos, or none readable at all, leaves its tasks unlisted.
+    tasksUnread: notes.some((p) => p === null || p.todos === null),
     points: [
       ...points(focus(m.kind).kind, results, voices),
-      ...points(
-        "todo",
-        good.flatMap((p) => p.todos),
-        voices,
-        named,
-      ),
+      ...points("todo", tasks, voices, named),
       ...points(
         "decision",
         good.flatMap((p) => p.decisions),
@@ -593,6 +693,8 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
       ),
     ],
   });
+  // After the summary is saved: an empty list clears the topics of an earlier run.
+  setTopics(mode, m.meetingId, topics);
 }
 
 /** Starts the job and returns its promise; callers in the app do not wait for it. */
