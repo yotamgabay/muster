@@ -38,7 +38,7 @@ const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
   summary: `Work ${key}`,
   type: "Story",
   status: "To Do",
-  statusCategory: "new",
+  statusCategory: "todo",
   assigneeId: "j1",
   points: 8,
   createdAt: "2026-01-02T10:00:00.000Z",
