@@ -343,6 +343,21 @@ describe("runTool reads tickets, pulls and reviews", () => {
     expect(keys({ state: "todo", from: "2026-03-01", to: "2026-03-31" })).toEqual([]);
   });
 
+  it("finds a done ticket with no dates by key, and does not count it as todo", () => {
+    const withUndated = fixture();
+    withUndated.snapshot.issues.push(issue("ORB-7", "Done", "jira-ana", "2026-03-02T12:00:00Z"));
+    const undated = (args: Record<string, unknown>) =>
+      rowsOf(tools.runTool("tickets", args, withUndated, now))
+        .map((x) => String(x.key))
+        .sort();
+    expect(rowsOf(tools.runTool("tickets", { key: "ORB-7" }, withUndated, now))).toMatchObject([
+      { key: "ORB-7", status: "Done", person: "Ana Levi", started: null, done: null },
+    ]);
+    expect(undated({ state: "todo" })).toEqual(["ORB-4"]);
+    expect(undated({ state: "finished" })).toEqual(["ORB-2", "ORB-3"]);
+    expect(undated({ key: "ORB-7", from: "2026-03-01", to: "2026-03-31" })).toEqual([]);
+  });
+
   it("counts in progress as under way now, so a ticket moved back to To Do is out and one sent to review is in", () => {
     expect(keys({ state: "inProgress" })).toEqual(["ORB-1", "ORB-6"]);
   });
