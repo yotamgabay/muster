@@ -16,7 +16,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: ubuntu-latest
+          # The oldest Ubuntu with WebKitGTK 4.1, so that the AppImage runs on older systems (glibc).
+          - os: ubuntu-22.04
             system: linux
           - os: windows-latest
             system: win
@@ -43,6 +44,55 @@ jobs:
 
       - name: Pack
         run: node release/pack.mjs ${{ github.run_number }}
+
+      # The single download: the desktop shell with the archive inside. A failure here blocks the release.
+      - name: Linux libraries
+        if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev xvfb libfuse2
+
+      - name: Icons
+        working-directory: desktop/src-tauri
+        run: npx --yes @tauri-apps/cli@2 icon ../../src/app/icon.svg -o icons
+
+      - name: Payload
+        shell: bash
+        run: |
+          mkdir -p desktop/src-tauri/payload
+          cp "release-out/muster-${{ matrix.system }}-x64.tar.gz" desktop/src-tauri/payload/muster.tar.gz
+          echo "${{ github.run_number }}" > desktop/src-tauri/payload/build
+
+      - name: Installer
+        working-directory: desktop/src-tauri
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npx --yes @tauri-apps/cli@2 build --config tauri.bundle.conf.json
+
+      - name: Name and checksum
+        shell: bash
+        run: |
+          if [ "${{ matrix.system }}" = linux ]; then
+            file=Troop-linux-x64.AppImage
+            cp desktop/src-tauri/target/release/bundle/appimage/*.AppImage "release-out/$file"
+            chmod +x "release-out/$file"
+          else
+            file=Troop-win-x64-setup.exe
+            cp desktop/src-tauri/target/release/bundle/nsis/*-setup.exe "release-out/$file"
+          fi
+          cd release-out
+          sha256sum "$file" > "$file.sha256"
+
+      - name: Smoke test (Linux)
+        if: matrix.system == 'linux'
+        run: xvfb-run -a dbus-run-session -- node release/smoke.mjs release-out/Troop-linux-x64.AppImage ${{ github.run_number }}
+
+      - name: Smoke test (Windows)
+        if: matrix.system == 'win'
+        shell: pwsh
+        run: |
+          Start-Process release-out\Troop-win-x64-setup.exe -ArgumentList '/S' -Wait
+          node release/smoke.mjs "$env:LOCALAPPDATA\Troop\Troop.exe" ${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -73,55 +123,8 @@ jobs:
             exit 0
           fi
           gh release create "$BUILD" \
+            out/Troop-linux-x64.AppImage out/Troop-linux-x64.AppImage.sha256 \
+            out/Troop-win-x64-setup.exe out/Troop-win-x64-setup.exe.sha256 \
             out/muster-linux-x64.tar.gz out/muster-linux-x64.tar.gz.sha256 \
             out/muster-win-x64.tar.gz out/muster-win-x64.tar.gz.sha256 \
             --target "$GITHUB_SHA" --title "Troop version ${{ github.run_number }}" --latest
-
-  # The desktop app is a trial: it never blocks the release above.
-  desktop:
-    needs: publish
-    continue-on-error: true
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            built: desktop/src-tauri/target/release/troop-desktop
-            program: troop-linux-x64
-          - os: windows-latest
-            built: desktop/src-tauri/target/release/troop-desktop.exe
-            program: troop-win-x64.exe
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Linux libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
-
-      - name: Icons
-        working-directory: desktop/src-tauri
-        run: npx --yes @tauri-apps/cli@2 icon ../../src/app/icon.svg -o icons
-
-      - name: Build
-        working-directory: desktop/src-tauri
-        run: cargo build --release
-
-      - name: Checksum and upload
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BUILD: build-${{ github.run_number }}
-          BUILT: ${{ matrix.built }}
-          PROGRAM: ${{ matrix.program }}
-        run: |
-          cp "$BUILT" "$PROGRAM"
-          sha256sum "$PROGRAM" > "$PROGRAM.sha256"
-          gh release upload "$BUILD" "$PROGRAM" "$PROGRAM.sha256" --clobber

@@ -1,0 +1,17 @@
+{
+  "mainBinaryName": "Troop",
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "appimage"],
+    "resources": {
+      "payload/muster.tar.gz": "muster.tar.gz",
+      "payload/build": "build-number"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "hooks.nsh"
+      }
+    }
+  }
+}

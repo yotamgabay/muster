@@ -114,25 +114,41 @@ describe("desktop shell", () => {
 describe("desktop release job", () => {
   const workflow = read(".github/workflows/release.yml");
 
-  it("leaves publish after build, and runs the desktop job after publish without blocking the release", () => {
-    const publish = workflow.split("\n  publish:")[1]?.split("\n  desktop:")[0] ?? "";
+  it("builds both single downloads and smokes each before publish, which nothing bypasses", () => {
+    const [build, publish] = workflow.split("\n  publish:");
+    expect(build).toContain("build --config tauri.bundle.conf.json");
+    expect(build).toContain("node release/smoke.mjs release-out/Troop-linux-x64.AppImage");
+    expect(build).toContain('node release/smoke.mjs "$env:LOCALAPPDATA\\Troop\\Troop.exe"');
+    expect(build?.indexOf("release/smoke.mjs")).toBeLessThan(build?.indexOf("upload-artifact") ?? 0);
     expect(publish).toContain("needs: build");
-    const desktop = workflow.split("\n  desktop:")[1] ?? "";
-    expect(desktop).toContain("needs: publish");
-    expect(desktop).toContain("continue-on-error: true");
+    expect(workflow).not.toContain("continue-on-error");
   });
 
-  it("uploads a .sha256 beside each desktop program", () => {
-    const desktop = workflow.split("\n  desktop:")[1] ?? "";
-    expect(desktop).toContain("program: troop-linux-x64");
-    expect(desktop).toContain("program: troop-win-x64.exe");
-    expect(desktop).toContain('sha256sum "$PROGRAM" > "$PROGRAM.sha256"');
-    expect(desktop).toContain('gh release upload "$BUILD" "$PROGRAM" "$PROGRAM.sha256" --clobber');
+  it("publishes each single download with its .sha256", () => {
+    const publish = workflow.split("\n  publish:")[1] ?? "";
+    for (const file of ["Troop-linux-x64.AppImage", "Troop-win-x64-setup.exe"]) {
+      expect(publish).toContain(`out/${file} out/${file}.sha256`);
+    }
+  });
+
+  it("bundles the release archive and sets it up in a per-user folder", () => {
+    const config = JSON.parse(read("desktop/src-tauri/tauri.bundle.conf.json"));
+    expect(config.mainBinaryName).toBe("Troop");
+    expect(Object.values(config.bundle.resources)).toEqual(["muster.tar.gz", "build-number"]);
+    const main = read("desktop/src-tauri/src/main.rs");
+    expect(main).toContain('"TroopData"');
+    expect(main).toContain('"setup.mjs"');
+    expect(read("release/pack.mjs")).toContain('join(muster, "setup.mjs")');
   });
 
   it("keeps the generated icons and build output out of git", () => {
     const ignore = read(".gitignore");
-    for (const folder of ["desktop/src-tauri/target", "desktop/src-tauri/icons", "desktop/src-tauri/gen"]) {
+    for (const folder of [
+      "desktop/src-tauri/target",
+      "desktop/src-tauri/icons",
+      "desktop/src-tauri/gen",
+      "desktop/src-tauri/payload",
+    ]) {
       expect(ignore).toContain(folder);
     }
   });
