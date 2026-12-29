@@ -48,10 +48,7 @@ it("hides Estimate when no listed ticket has an estimate", () => {
 });
 
 it("keeps Estimate when one ticket has one, and shows a dash for the others", () => {
-  const html = render(
-    [flow({ estimate: 2, devDays: 1 }), flow({ key: "A-2", estimate: null, devDays: 1 })],
-    "days",
-  );
+  const html = render([flow({ estimate: 2, devDays: 1 }), flow({ key: "A-2", estimate: null, devDays: 1 })], "days");
   expect(hasHeader(html, "Estimate")).toBe(true);
   expect(html.match(/>2d</g)?.length).toBe(1);
   expect(html.match(/>–</g)?.length).toBe(1);
