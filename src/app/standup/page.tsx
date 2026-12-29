@@ -43,13 +43,7 @@ function Line({
     <li className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 py-1">
       <span className={TONE[tone]}>{tag}</span>
       <span className="min-w-0">
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          dir="auto"
-          className="[overflow-wrap:anywhere] hover:underline"
-        >
+        <a href={href} target="_blank" rel="noreferrer" dir="auto" className="[overflow-wrap:anywhere] hover:underline">
           {name}
         </a>
         <SourceMark from={from} />
