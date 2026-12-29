@@ -204,28 +204,46 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
     const d = card(p, { title: p.text, details: p.text, project: project.key, type: typeIn(project, "") });
     return { ...d, title: mark.summary, pending: true };
   });
+  const listed = () => {
+    const tickets: DraftAnswer["tickets"] = {};
+    for (const d of drafts) {
+      const found = open.find((i) => i.key === d.duplicate);
+      if (found) tickets[found.key] = { url: found.url, summary: found.summary };
+    }
+    return answer({
+      drafts,
+      projects: projects.map((p) => ({ key: p.key, name: p.name, types: p.types.map((t) => t.name) })),
+      people: assignees(),
+      problem: problems.join(" "),
+      tickets,
+    });
+  };
+  // A model failure keeps the cards already built for unanswered sends.
+  const failed = (message: string, needs?: DraftAnswer["needs"]) =>
+    drafts.length ? { ...listed(), ok: false, message, needs } : fail(message, needs);
 
   if (items.length) {
     const offer = await listModels(s.summaryModel);
     const model = offer.models.find((x) => x.id === s.summaryModel)?.id ?? offer.models[0]?.id;
-    if (!model) return fail(offer.problem || "Connect a language model first.", "model");
-    const listed = open.slice(0, model.startsWith(LITE) ? 60 : 20);
+    if (!model) return failed(offer.problem || "Connect a language model first.", "model");
+    const candidates = open.slice(0, model.startsWith(LITE) ? 60 : 20);
     const text = [
       `Meeting: ${m.title} (${m.kind}), ${m.day}`,
       `Summary: ${m.summary.slice(0, 3000)}`,
       `Items:\n${items.map((p, i) => `${i + 1}. [${p.kind}] ${p.text}`).join("\n")}`,
       `Projects:\n${projects.map((p) => `${p.key} (${p.name}): ${p.types.map((t) => t.name).join(", ")}`).join("\n")}`,
-      `Open tickets:\n${listed.map((i) => `${i.key}: ${i.summary}`).join("\n") || "none"}`,
+      `Open tickets:\n${candidates.map((i) => `${i.key}: ${i.summary}`).join("\n") || "none"}`,
     ].join("\n\n");
     let reply: unknown;
     try {
       reply = await asker(model)({ system: prompt(s), text, schema: SCHEMA, signal: AbortSignal.timeout(280_000) });
     } catch (e) {
-      if (e instanceof SyncError || e instanceof ModelError) return fail(e.message);
-      if (e instanceof SyntaxError) return fail("The model's answer could not be read. Draft again.");
-      return fail("The model did not answer. Draft again.");
+      if (e instanceof SyncError || e instanceof ModelError) return failed(e.message);
+      if (e instanceof SyntaxError) return failed("The model's answer could not be read. Draft again.");
+      return failed("The model did not answer. Draft again.");
     }
-    if (!isObj(reply) || !Array.isArray(reply.tasks)) return fail("The model's answer could not be read. Draft again.");
+    if (!isObj(reply) || !Array.isArray(reply.tasks))
+      return failed("The model's answer could not be read. Draft again.");
 
     const used = new Set<number>();
     for (const t of reply.tasks.filter(isObj)) {
@@ -241,21 +259,10 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
         project: project.key,
         type: typeIn(project, words(t.type, 100)),
       });
-      d.duplicate = listed.some((i) => i.key === t.duplicateOf) ? String(t.duplicateOf) : similar(title, open);
+      d.duplicate = candidates.some((i) => i.key === t.duplicateOf) ? String(t.duplicateOf) : similar(title, open);
       drafts.push(d);
     }
   }
 
-  const tickets: DraftAnswer["tickets"] = {};
-  for (const d of drafts) {
-    const found = open.find((i) => i.key === d.duplicate);
-    if (found) tickets[found.key] = { url: found.url, summary: found.summary };
-  }
-  return answer({
-    drafts,
-    projects: projects.map((p) => ({ key: p.key, name: p.name, types: p.types.map((t) => t.name) })),
-    people: assignees(),
-    problem: problems.join(" "),
-    tickets,
-  });
+  return listed();
 }

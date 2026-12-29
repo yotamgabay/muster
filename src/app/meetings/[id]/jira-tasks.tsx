@@ -33,7 +33,8 @@ export function JiraTasks({ meetingId, from }: { meetingId: number; from: Mode }
       const r = await ask<DraftAnswer>({ action: "draft", meetingId, from });
       if (!r.ok && cards.length) {
         // A failed draft must not throw away what the lead has already edited.
-        setError(r.message);
+        if (answer && !answer.ok) setAnswer({ ...answer, message: r.message, needs: r.needs });
+        else setError(r.message);
       } else {
         setAnswer(r);
         setCards((r.drafts ?? []).map((d) => ({ ...d, ticked: !d.duplicate })));
