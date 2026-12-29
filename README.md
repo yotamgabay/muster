@@ -34,7 +34,7 @@ To run Troop in your browser instead, download `muster-win-x64.tar.gz` or `muste
 
 Files and folders keep the old name, `muster`. Open <http://localhost:4747>.
 
-Troop checks for new releases a few times a day. When one is out, the top bar shows **Update**; **Settings > Updates** shows the version in use and checks on demand. An update never touches your data, and a new version that does not start brings the previous one back. While it runs, a bar shows each step; if it fails, the notice names the step and the reason, and **Copy details** copies them.
+Troop checks for new releases a few times a day. When one is out, the sidebar shows **Update**; **Settings > Updates** shows the version in use and checks on demand. An update never touches your data, and a new version that does not start brings the previous one back. While it runs, a bar shows each step; if it fails, the notice names the step and the reason, and **Copy details** copies them.
 
 With the folder archive, if you already used Troop from source, copy your `data` folder into the `muster` folder before the first start, so your meetings and connections come with you.
 

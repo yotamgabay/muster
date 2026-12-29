@@ -642,7 +642,7 @@ export default async function MeetingPage({ params }: Props) {
   );
   const transcript = (
     <Panel>
-      <div className="sticky top-0 lg:top-14 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
+      <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
         {sound && <Sound meetingId={m.id} />}
         <Find people={people} unchecked={onlySuggested} />
       </div>

@@ -27,6 +27,7 @@ let db: typeof import("@/lib/db");
 let TeamPage: typeof import("@/app/team/page").default;
 let FlowPage: typeof import("@/app/flow/page").default;
 let PersonPage: typeof import("@/app/people/[id]/page").default;
+let PresencePage: typeof import("@/app/presence/page").default;
 let ana: number;
 
 /** A Jira sync with one ticket for Ana, or with no tickets at all. */
@@ -61,6 +62,7 @@ beforeAll(async () => {
   TeamPage = (await import("@/app/team/page")).default;
   FlowPage = (await import("@/app/flow/page")).default;
   PersonPage = (await import("@/app/people/[id]/page")).default;
+  PresencePage = (await import("@/app/presence/page")).default;
   db.setMode("live");
   ana = db.saveMember({
     name: "Ana",
@@ -91,6 +93,16 @@ describe("Delivery times is a visible tab beside the team list", () => {
     expect(linkTo(html, "Team list")).toContain('href="/team"');
     expect(linkTo(html, "Delivery times")).toContain('href="/flow"');
     expect(linkTo(html, "Delivery times")).not.toContain("aria-current");
+  });
+
+  it("shows Presence as a third tab on /team, /flow and /presence, and Presence is current on its own page", async () => {
+    expect(linkTo(team(), "Presence")).toContain('href="/presence"');
+    expect(linkTo(team(), "Presence")).not.toContain("aria-current");
+    expect(linkTo(await flow(), "Presence")).toContain('href="/presence"');
+    const presence = renderToStaticMarkup(await PresencePage({ searchParams: Promise.resolve({}) }));
+    expect(linkTo(presence, "Presence")).toContain('aria-current="page"');
+    expect(linkTo(presence, "Team list")).toContain('href="/team"');
+    expect(linkTo(presence, "Delivery times")).toContain('href="/flow"');
   });
 
   it("drops the old subtitle text and its link from /team", () => {

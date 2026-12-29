@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConnectionCard } from "@/app/settings/card";
 import { LastSyncLine } from "@/app/settings/connections";
 import { Dialog } from "@/components/dialog";
-import { Nav, SettingsLink } from "@/components/nav";
+import { Nav } from "@/components/nav";
 import { ShellProvider } from "@/components/shell-context";
 import { nextTab, pickTab, Tabs } from "@/components/tabs";
 import { Initials, PageHead } from "@/components/ui";
@@ -219,22 +219,67 @@ describe("Nav", () => {
       .filter((l) => l.includes("aria-current="))
       .map((l) => l.match(/href="([^"]+)"/)?.[1]);
 
-  it("renders six plain tabs in order, with no icons and no sub-item", () => {
+  it("renders the five pages and Settings in order, each with an icon and a label, and no Presence", () => {
+    nav.path = "/";
+    const html = renderToStaticMarkup(createElement(Nav));
+    expect(hrefs(html)).toEqual(["/", "/meetings", "/reviews", "/team", "/knowledge", "/settings"]);
+    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(6);
+    expect([...html.matchAll(/>([A-Za-z ]+)<\/a>/g)].map((m) => m[1])).toEqual([
+      "Today",
+      "Meetings",
+      "Reviews",
+      "Team",
+      "Knowledge",
+      "Settings",
+    ]);
+    expect(html).not.toContain("Presence");
+  });
+
+  it("puts the Ask Shlomi slot between Knowledge and Settings, and the badge after Meetings, outside its link", () => {
+    nav.path = "/";
+    const html = renderToStaticMarkup(
+      createElement(Nav, {
+        badge: createElement("span", null, "BADGE-HERE"),
+        ask: createElement("button", { type: "button" }, "ASK-HERE"),
+      }),
+    );
+    const at = (s: string) => html.indexOf(s);
+    expect(at("/knowledge")).toBeLessThan(at("ASK-HERE"));
+    expect(at("ASK-HERE")).toBeLessThan(at("/settings"));
+    expect(at("/meetings")).toBeLessThan(at("BADGE-HERE"));
+    expect(at("BADGE-HERE")).toBeLessThan(at("/reviews"));
+    expect(html.slice(at("/meetings"), at("BADGE-HERE"))).toContain("</a>");
+  });
+
+  it("puts the Meetings link and the badge in one row, and Reviews outside that row", () => {
+    nav.path = "/";
+    const html = renderToStaticMarkup(createElement(Nav, { badge: createElement("span", null, "BADGE-HERE") }));
+    const at = (s: string) => html.indexOf(s);
+    const rowStart = html.lastIndexOf("<div", at("/meetings"));
+    const rowEnd = html.indexOf("</div>", at("BADGE-HERE"));
+    expect(html.slice(rowStart, at("/meetings"))).toContain('class="flex items-center"');
+    expect(html.slice(rowStart, at("BADGE-HERE"))).not.toContain("</div>");
+    expect(rowEnd).toBeGreaterThan(at("BADGE-HERE"));
+    expect(at("/reviews")).toBeGreaterThan(rowEnd);
+    const meetingsTag = html.slice(html.lastIndexOf("<a ", at("/meetings")), html.indexOf(">", at("/meetings")));
+    expect(meetingsTag).toContain("flex-1");
+  });
+
+  it("colours the lit link with the accent only, not the dim text colour", () => {
+    nav.path = "/reviews";
+    const html = renderToStaticMarkup(createElement(Nav));
+    const lit = links(html).find((l) => l.includes('aria-current="page"')) ?? "";
+    const cls = lit.match(/class="([^"]*)"/)?.[1] ?? "";
+    expect(cls).toContain("text-brand");
+    expect(cls).not.toContain("text-side-dim");
+    expect(cls).not.toContain("hover:bg-sel/55");
+  });
+
+  it("shows no badge and no ask slot when none is given", () => {
     nav.path = "/";
     const html = renderToStaticMarkup(createElement(Nav));
     expect(links(html)).toHaveLength(6);
-    expect(html).not.toContain("<svg");
-    expect(html).not.toContain("Delivery times");
-    expect(html).not.toContain("max-lg:hidden");
-    expect(hrefs(html)).toEqual(["/", "/presence", "/reviews", "/meetings", "/knowledge", "/team"]);
-    expect([...html.matchAll(/>([A-Za-z ]+)<\/a>/g)].map((m) => m[1])).toEqual([
-      "Today",
-      "Presence",
-      "Reviews",
-      "Meetings",
-      "Knowledge",
-      "Team",
-    ]);
+    expect(html).not.toContain("BADGE");
   });
 
   it("lights the right tab on each page", () => {
@@ -244,7 +289,8 @@ describe("Nav", () => {
       "/team": ["/team"],
       "/people/1": ["/team"],
       "/flow": ["/team"],
-      "/presence": ["/presence"],
+      "/presence": ["/team"],
+      "/settings": ["/settings"],
     };
     for (const [path, tabs] of Object.entries(expected)) {
       nav.path = path;
@@ -252,11 +298,13 @@ describe("Nav", () => {
     }
   });
 
-  it("marks Team as a section, not the page, on /flow", () => {
-    nav.path = "/flow";
-    const html = renderToStaticMarkup(createElement(Nav));
-    expect(html).not.toContain('aria-current="page"');
-    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
+  it("marks Team as a section, not the page, on /flow and /presence", () => {
+    for (const path of ["/flow", "/presence"]) {
+      nav.path = path;
+      const html = renderToStaticMarkup(createElement(Nav));
+      expect(html).not.toContain('aria-current="page"');
+      expect(html.match(/aria-current="true"/g)).toHaveLength(1);
+    }
   });
 
   it("marks Team as the page on /team and on a person page", () => {
@@ -266,19 +314,6 @@ describe("Nav", () => {
       expect(html.match(/aria-current="page"/g)).toHaveLength(1);
       expect(lit(html)).toEqual(["/team"]);
     }
-  });
-
-  it("renders Settings as an icon-only link, labelled and titled, marked on /settings only", () => {
-    nav.path = "/settings";
-    const html = renderToStaticMarkup(createElement(SettingsLink));
-    expect(html.split("<a ")).toHaveLength(2);
-    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
-    expect(html).toContain('aria-label="Settings"');
-    expect(html).toContain('title="Settings"');
-    expect(html).toContain("bg-side-raised text-side-ink");
-    expect(html).toContain('aria-current="page"');
-    nav.path = "/";
-    expect(renderToStaticMarkup(createElement(SettingsLink))).not.toContain("aria-current");
   });
 });
 
@@ -401,15 +436,20 @@ describe("settings and shell source", () => {
     }
   });
 
-  it("keeps the purple top bar sticky on large screens, and has no sidebar left", () => {
+  it("builds a 216px sidebar beside the page, with no top bar left", () => {
     const layout = read("../src/app/layout.tsx");
-    expect(layout).toContain('<header data-topbar className="bg-side text-side-ink lg:sticky lg:top-0 z-30">');
-    expect(layout).not.toContain("<aside");
+    expect(layout).toContain("<aside");
+    expect(layout).toContain("data-sidebar");
+    expect(layout).toContain("min-[901px]:w-[216px]");
+    expect(layout).toContain("min-[901px]:flex-row");
+    expect(layout).not.toContain("data-topbar");
+    expect(layout).not.toContain("<header");
+    expect(layout).not.toContain("SettingsLink");
     expect(layout).not.toContain("224px");
     expect(layout).not.toContain("lg:grid");
   });
 
-  it("builds the top bar in the agreed order: wordmark, tabs, then the right group, each once, with no meeting list", () => {
+  it("builds the sidebar in the agreed order: wordmark, nav, team, then the bottom block, each once, before the page", () => {
     const layout = read("../src/app/layout.tsx");
     expect(layout).toContain("troop<span");
     expect(layout).toContain('aria-label="troop, Today"');
@@ -418,17 +458,32 @@ describe("settings and shell source", () => {
     expect(layout).not.toContain("href={`/meetings/");
     expect(layout).not.toContain("./meetings/shared");
     expect(layout).toContain("meetings={palette}");
-    for (const part of ["<Nav", "<RecorderBadge", "<UpdateNotice", "<Palette", "<SettingsLink", "<ThemeSwitch"]) {
+    for (const part of [
+      "<Nav",
+      "<RecorderBadge",
+      "<Palette",
+      "<SidebarTeam",
+      "<Listening",
+      "<UpdateNotice",
+      "<ThemeSwitch",
+    ]) {
       expect(layout.split(part)).toHaveLength(2);
     }
     const at = (s: string) => layout.indexOf(s);
     expect(at("troop<span")).toBeLessThan(at("<Nav"));
     expect(at("<Nav")).toBeLessThan(at("<RecorderBadge"));
-    expect(at("<RecorderBadge")).toBeLessThan(at("<UpdateNotice"));
-    expect(at("<UpdateNotice")).toBeLessThan(at("<Palette"));
-    expect(at("<Palette")).toBeLessThan(at("<SettingsLink"));
-    expect(at("<SettingsLink")).toBeLessThan(at("<ThemeSwitch"));
+    expect(at("<RecorderBadge")).toBeLessThan(at("<Palette"));
+    expect(at("<Palette")).toBeLessThan(at("<SidebarTeam"));
+    expect(at("<SidebarTeam")).toBeLessThan(at("<Listening"));
+    expect(at("<Listening")).toBeLessThan(at("<UpdateNotice"));
+    expect(at("<UpdateNotice")).toBeLessThan(at("<ThemeSwitch"));
     expect(at("<ThemeSwitch")).toBeLessThan(at("<main"));
+  });
+
+  it("opens the update note upward from the sidebar, so it is not cut off at the bottom", () => {
+    const src = read("../src/components/update.tsx");
+    expect(src).toContain("left-0 bottom-full");
+    expect(src).not.toContain("top-full");
   });
 
   it("gives the Data panel no note, only its title and the two buttons", () => {

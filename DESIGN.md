@@ -7,13 +7,13 @@ The rules every page follows. Colours come only from the tokens in `src/app/glob
 | Token | Light | Dark | Tailwind name | Used for |
 | --- | --- | --- | --- | --- |
 | `--bg` | #ffffff | #1a1723 | `ground`, `panel` | page and card background |
-| `--side` | #f4f2f9 | #13101b | `side`, `sunk` | the top bar, quiet fills |
+| `--side` | #f4f2f9 | #13101b | `side`, `sunk` | the sidebar, quiet fills |
 | `--ink` | #1b1726 | #efecf6 | `ink`, `review`, `side-ink` | text |
 | `--mut` | #625c73 | #a9a2bb | `dim`, `side-dim` | secondary text, labels |
 | `--line` | #e5e1ee | #302a3e | `line` | hairline borders |
 | `--acc` | #6235d9 | #ab8fff | `brand` | primary buttons, active tab, focus ring |
 | `--on` | #ffffff | #17131f | `on-brand` | text on `acc` |
-| `--sel` | #eee8fd | #2e254a | `side-raised`, `sel` | selected rows, pressed top bar items |
+| `--sel` | #eee8fd | #2e254a | `side-raised`, `sel` | selected rows, pressed sidebar items |
 | `--warn` | #a84300 | #ffb07a | `accent`, `spark` | warnings, failures, the recording and heads-up dots |
 | `--wbg` | #fdeee2 | #3b2618 | `warn-soft`, `bad-soft`, `blocked-soft` | tint behind a warning or a blocked row |
 | `--ok` | #0c6b6b | #72d3c8 | `good-soft` (`--ok` at 14%, on `--bg`) | done, good |
@@ -71,12 +71,12 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 
 ## Focus and motion
 
-- Focus ring: 2px `acc` outline. Inside the top bar it is `ink`.
+- Focus ring: 2px `acc` outline. Inside the sidebar it is `ink`.
 - Dialogs and drawers fade or slide in, and only when reduced motion is not requested.
 
 ## Ask Shlomi box and command palette
 
-- The top bar holds the Ask Shlomi box: his face, the words "Ask Shlomi", and "Ctrl K" at the right on wide screens. Clicking it, or pressing Ctrl+K or Cmd+K, opens the palette dialog titled "Ask Shlomi". Ctrl+K toggles it when it is already open.
+- The sidebar holds the Ask Shlomi row: his face, the words "Ask Shlomi", and "Ctrl K" at the right on wide screens. Clicking it, or pressing Ctrl+K or Cmd+K, opens the palette dialog titled "Ask Shlomi". Ctrl+K toggles it when it is already open.
 - A `warn` dot on his face means a note. Clicking the face opens it as a card under the box. He is always awake; while a meeting is recorded he shows no notes.
 - The dialog is a search field and a list that moves with the arrow keys, Home and End. Enter or a click opens the chosen item.
 - Items, in order: Ask Shlomi (so Enter on an empty box opens Ask), start a standup, a new recording (or "Go to recording" while one runs), every page, every team member, every meeting.

@@ -4,21 +4,25 @@ import { useDemo } from "@/components/shell-context";
 import { useRecorder } from "./recorder";
 import { stamp } from "./shared";
 
-/** Shown on every page while a meeting is being recorded. */
+/**
+ * Shown in the sidebar, after Meetings, while a meeting is being recorded. The time replaces the count: "on" shows the
+ * time, "paused" and "saving" show their word. The words that are not drawn are still read out.
+ */
 export function RecorderBadge() {
   const { id, status, seconds, problem } = useRecorder("badge");
   const demo = useDemo();
   if (!id) return null;
-  const words = { on: "Recording", paused: "Paused", saving: "Saving", idle: "", starting: "" }[status];
+  const word = { on: "Recording", paused: "Paused", saving: "Saving", idle: "", starting: "" }[status];
+  const live = status === "on";
   return (
     <Link
       href={demo ? "/settings" : `/meetings/${id}`}
       title={demo && status !== "saving" ? "Switch to your own data to stop" : undefined}
-      className="flex min-h-9 items-center gap-2 rounded-lg bg-side-raised px-3 text-side-ink"
+      className="flex min-h-11 shrink-0 items-center gap-1.5 px-1.5 text-[13px] font-semibold tabular-nums text-accent"
     >
       <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-spark" />
-      <span className="font-medium">{words}</span>
-      <span className="tabular-nums">{stamp(seconds)}</span>
+      {live ? <span className="sr-only">{word}</span> : <span>{word}</span>}
+      {live ? <span>{stamp(seconds)}</span> : <span className="sr-only">{stamp(seconds)}</span>}
       {demo && status !== "saving" && <span className="sr-only">Switch to your own data to stop</span>}
       {problem && <span className="sr-only">{problem}</span>}
     </Link>

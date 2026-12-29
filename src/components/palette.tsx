@@ -12,7 +12,7 @@ import { SAMPLE_EVENT, SAMPLE_HREF } from "@/lib/sample-link";
 import type { Ticket } from "@/lib/tickets";
 
 /**
- * The Ask Shlomi box in the top bar and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, starts
+ * The Ask Shlomi row in the sidebar and the Ctrl/Cmd+K dialog that jumps to any page, person or meeting, starts
  * something, or opens a ticket in Jira in a new tab. A search with no match is offered as a question for Ask Shlomi.
  */
 export function Palette({
@@ -105,7 +105,7 @@ export function Palette({
           ref={box}
           type="button"
           onClick={show}
-          className="flex h-10 w-32 items-center gap-2 rounded-lg bg-side-raised px-2 text-side-ink hover:bg-side-raised/80 sm:w-44 xl:w-[270px]"
+          className="flex h-11 w-full items-center gap-2 rounded-lg px-2 text-side-ink hover:bg-sel/55"
         >
           <img
             src="/shlomi/happy.webp"

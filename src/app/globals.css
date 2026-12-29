@@ -101,13 +101,13 @@
     outline: 2px solid var(--acc);
     outline-offset: 2px;
   }
-  [data-topbar] :focus-visible {
+  [data-sidebar] :focus-visible {
     outline-color: var(--ink);
   }
-  [data-topbar] dialog :focus-visible {
+  [data-sidebar] dialog :focus-visible {
     outline-color: var(--acc);
   }
-  [data-topbar] [data-note] :focus-visible {
+  [data-sidebar] [data-note] :focus-visible {
     outline-color: var(--acc);
   }
   h1,
@@ -122,12 +122,6 @@ main > :not(dialog, [data-shlomi]) {
   width: 100%;
   max-width: 1392px;
   margin-inline: auto;
-}
-/* The top bar is 56px tall, so a jump to an anchor lands below it. */
-@media (min-width: 1024px) {
-  html {
-    scroll-padding-top: 56px;
-  }
 }
 /* Words found in a transcript; see meetings/[id]/find.tsx. */
 ::highlight(found) {

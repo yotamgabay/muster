@@ -77,6 +77,7 @@ export function Board({
   mode,
   title,
   nav,
+  tabs,
   days,
   members,
   entries,
@@ -88,6 +89,8 @@ export function Board({
   /** The month's name, for the header and the totals. */
   title: string;
   nav: ReactNode;
+  /** The Team views tabs, drawn right after the page head. */
+  tabs?: ReactNode;
   days: Day[];
   members: Person[];
   entries: PresenceEntry[];
@@ -146,6 +149,7 @@ export function Board({
           </>
         }
       />
+      {tabs}
       <div className="space-y-4">
         <Panel>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
