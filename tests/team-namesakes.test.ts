@@ -186,8 +186,9 @@ describe("namesakes on the person page", () => {
   it("names the QA Dana in the tab title, the heading and the Trends legend", async () => {
     const id = String(db.listMembers().find((m) => m.role === "QA")?.id);
     const params = Promise.resolve({ id });
-    expect((await generateMetadata({ params })).title).toBe("Dana (QA)");
-    const html = renderToStaticMarkup(await PersonPage({ params, searchParams: Promise.resolve({}) }));
+    const searchParams = Promise.resolve({});
+    expect((await generateMetadata({ params, searchParams })).title).toBe("Dana (QA)");
+    const html = renderToStaticMarkup(await PersonPage({ params, searchParams }));
     expect(html).toContain("Dana (QA)");
     expect(html).not.toContain(">Dana<");
   });
