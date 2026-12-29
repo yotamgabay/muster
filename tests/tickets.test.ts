@@ -110,6 +110,41 @@ describe("findTickets", () => {
     expect(owner("ORB-6")).toBe("Unassigned");
   });
 
+  it("tells members with the same name apart in the owner, as the palette people rows do", () => {
+    const namesakes: Member[] = [
+      {
+        id: 1,
+        name: "Dana Cohen",
+        role: "",
+        groupName: "",
+        focus: 100,
+        jiraAccountId: "acc-dana-1",
+        githubLogin: null,
+        active: true,
+      },
+      {
+        id: 2,
+        name: "Dana Cohen",
+        role: "",
+        groupName: "",
+        focus: 100,
+        jiraAccountId: "acc-dana-2",
+        githubLogin: null,
+        active: true,
+      },
+    ];
+    const out = findTickets(
+      [issue({ key: "ORB-1", assigneeId: "acc-dana-1" }), issue({ key: "ORB-2", assigneeId: "acc-dana-2" })],
+      settings,
+      namesakes,
+      directory,
+    );
+    expect(out.map((t) => [t.key, t.owner])).toEqual([
+      ["ORB-1", "Dana Cohen (1)"],
+      ["ORB-2", "Dana Cohen (2)"],
+    ]);
+  });
+
   it("keeps only issues whose url starts with https://", () => {
     const out = run([
       issue({ key: "ORB-1", url: "http://acme.atlassian.net/browse/ORB-1" }),
