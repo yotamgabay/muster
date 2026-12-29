@@ -427,7 +427,9 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
       if (size !== null) return `estimate ${Math.round(size * 10) / 10}d`;
       if (state === "finished") return null;
       const limit = usual(issue).usual;
-      return limit === null ? null : `usually up to ${plural(Math.round(limit * 10) / 10, "day")}`;
+      if (limit === null) return null;
+      const days = Math.round(limit * 10) / 10;
+      return days === 0 ? "usually less than a day" : `usually up to ${plural(days, "day")}`;
     };
     for (const f of flows) {
       const { issue } = f;
