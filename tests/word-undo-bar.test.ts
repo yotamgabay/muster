@@ -24,7 +24,7 @@ it("the Undo bar has no bottom margin, so the page's gap is the only space under
   hooks.slots = [false, "", "", "", { heard: "a", word: "b", undo: "t" }];
   hooks.cursor = 0;
   const out = FixWords({ meetingId: 1, from: "live" }) as ReactElement<{
-    children: ReactElement<{ className: string; role: string }>[];
+    children: [ReactElement<{ className: string; role: string }>, ReactElement];
   }>;
   const bar = out.props.children[0];
   expect(bar.props.role).toBe("status");
