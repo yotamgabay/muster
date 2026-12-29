@@ -72,6 +72,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
     <TeamTabs
       current="delivery"
       labels={{ list: strings.team.teamList, delivery: strings.team.delivery, presence: strings.team.presence }}
+      navLabel={strings.team.views}
     />
   );
   const reviewsLink = <TextLink href="/reviews">{t.reviewsLink}</TextLink>;
@@ -137,7 +138,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         sub={t.sub(formatDay(start, undefined, locale), formatDay(end, undefined, locale))}
         actions={
           <>
-            <RangeSwitch base="/flow" days={days} label={t.range} />
+            <RangeSwitch base="/flow" days={days} label={t.range} navLabel={t.rangeNav} />
             <DialogButton
               label={t.recent}
               title={t.recent}

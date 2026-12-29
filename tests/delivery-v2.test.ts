@@ -171,6 +171,19 @@ describe("Delivery times in the v2 look", () => {
     cookieLang("en");
   });
 
+  it("names the Hebrew tab group and range group in Hebrew, and English in English", async () => {
+    cookieLang("he");
+    let html = await page();
+    expect(html).toContain(`aria-label="${he.team.views}"`);
+    expect(html).toContain(`aria-label="${he.delivery.rangeNav}"`);
+    expect(html).not.toContain(`aria-label="${en.team.views}"`);
+    expect(html).not.toContain(`aria-label="${en.delivery.rangeNav}"`);
+    cookieLang("en");
+    html = await page();
+    expect(html).toContain(`aria-label="${en.team.views}"`);
+    expect(html).toContain(`aria-label="${en.delivery.rangeNav}"`);
+  });
+
   it("with old data: the sync note shows in Hebrew, and the partial note for a longer range", async () => {
     // Widening history to 90 days without a new sync leaves the stored Jira history at 30 days.
     db.saveJira({ issues: [issue("WEB-1")], transitions: [], sprints: [], users: [], historyDays: 30 });

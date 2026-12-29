@@ -722,6 +722,7 @@ export const he: typeof en = {
     teamList: "רשימת הצוות",
     delivery: "זמני אספקה",
     presence: "נוכחות",
+    views: "תצוגות הצוות",
     manage: "ניהול הצוות",
     page: "לעמוד האישי",
     notes: (n) => `הערות 1:1 (${n})`,
@@ -737,6 +738,7 @@ export const he: typeof en = {
     nothing: "לא הושלם דבר בטווח הזה.",
     noJiraYet: "עדיין לא סונכרנו נתוני Jira",
     range: (days) => `${days} ימים`,
+    rangeNav: "טווח",
     measure: "איך זה נמדד",
     measureIntro: "כמה זמן לקחה העבודה. כל משך הוא בימי עבודה.",
     measureRules: [

@@ -619,6 +619,7 @@ export const en = {
     teamList: "Team list",
     delivery: "Delivery times",
     presence: "Presence",
+    views: "Team views",
     manage: "Manage team",
     page: "Open their page",
     notes: (n: number) => `1:1 notes (${n})`,
@@ -635,6 +636,7 @@ export const en = {
     nothing: "Nothing finished in this range.",
     noJiraYet: "No Jira data synced yet",
     range: (days: number) => `${days} days`,
+    rangeNav: "Range",
     measure: "How this is measured",
     measureIntro: "How long work took. All durations are working days.",
     measureRules: [

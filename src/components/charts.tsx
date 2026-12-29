@@ -337,14 +337,17 @@ export function RangeSwitch({
   base,
   days,
   label = (d) => en.delivery.range(d),
+  navLabel = en.delivery.rangeNav,
 }: {
   base: string;
   days: number;
   /** The words for a range of N days. Left out, English. */
   label?: (d: number) => string;
+  /** The name of the range group for screen readers, in the page's language. Left out, English. */
+  navLabel?: string;
 }) {
   return (
-    <nav aria-label="Range" className="flex gap-1 rounded-md bg-panel p-1">
+    <nav aria-label={navLabel} className="flex gap-1 rounded-md bg-panel p-1">
       {[30, 60, 90].map((d) => (
         <Link
           key={d}
