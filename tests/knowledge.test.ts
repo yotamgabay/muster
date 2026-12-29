@@ -126,6 +126,10 @@ describe("judge", () => {
     "יפוטר",
     "פיטורו",
     "ושפיטרו",
+    "מפוטרים",
+    "יפוטרו",
+    "תפטר",
+    "שכרי",
   ])("drops the Hebrew form %s", (w) => {
     expect(judge(`החלטנו כי ${w} בצוות`, terms)).toBeNull();
   });
