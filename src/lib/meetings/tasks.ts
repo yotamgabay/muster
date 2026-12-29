@@ -189,10 +189,20 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
       problems.push(e.message);
     }
   }
-  const [first] = projects;
+  // With no project readable, each sent card gets a stand-in project for its key and type, so the cards still show.
+  const home = access.projects[0] ?? "";
+  const standIns = new Map<string, ProjectMeta>();
+  if (!projects.length) {
+    for (const { mark } of unanswered) {
+      const key = access.projects.includes(mark.project) ? mark.project : home;
+      standIns.set(key, { key, name: key, canCreate: true, types: [{ id: "", name: s.taskType || "Task" }] });
+    }
+  }
+  const shown = projects.length ? projects : [...standIns.values()];
+  const [first] = shown;
   if (!first) return fail(problems.join(" "));
 
-  const fallback = projects.find((p) => p.key === s.taskProject.toUpperCase()) ?? first;
+  const fallback = shown.find((p) => p.key === s.taskProject.toUpperCase()) ?? first;
   const typeIn = (p: ProjectMeta, wanted: string) =>
     [wanted, s.taskType, p.types[0]?.name ?? ""].find((t) => p.types.some((x) => x.name === t)) ?? "";
   const card = cards(m, s, mode);
@@ -200,7 +210,7 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
     .filter((i) => i.statusCategory !== "done")
     .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt));
   const drafts: DraftCard[] = unanswered.map(({ p, mark }) => {
-    const project = projects.find((x) => x.key === mark.project) ?? fallback;
+    const project = shown.find((x) => x.key === mark.project) ?? fallback;
     const d = card(p, { title: p.text, details: p.text, project: project.key, type: typeIn(project, "") });
     return { ...d, title: mark.summary, pending: true };
   });
@@ -212,7 +222,7 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
     }
     return answer({
       drafts,
-      projects: projects.map((p) => ({ key: p.key, name: p.name, types: p.types.map((t) => t.name) })),
+      projects: shown.map((p) => ({ key: p.key, name: p.name, types: p.types.map((t) => t.name) })),
       people: assignees(),
       problem: problems.join(" "),
       tickets,
@@ -221,6 +231,9 @@ export async function draftTasks(meetingId: number, net: Net): Promise<DraftAnsw
   // A model failure keeps the cards already built for unanswered sends.
   const failed = (message: string, needs?: DraftAnswer["needs"]) =>
     drafts.length ? { ...listed(), ok: false, message, needs } : fail(message, needs);
+
+  // No project can be read, so the model is not asked: the sent cards are shown with the reason.
+  if (!projects.length) return { ...listed(), ok: false, message: problems.join(" "), problem: "" };
 
   if (items.length) {
     const offer = await listModels(s.summaryModel);
