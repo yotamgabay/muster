@@ -50,6 +50,11 @@ function Ask({
   );
 }
 
+/** Focus the last button still in the delete row, so a removed question does not drop focus to the page. */
+function focusLastDeleteButton() {
+  [...document.querySelectorAll<HTMLButtonElement>("#delete-row button")].at(-1)?.focus();
+}
+
 export function Deleting({ meetingId, sound, from }: { meetingId: number; sound: boolean; from: Mode }) {
   const router = useRouter();
   const recorder = useRecorder("id");
@@ -58,12 +63,13 @@ export function Deleting({ meetingId, sound, from }: { meetingId: number; sound:
   return (
     <section className="py-5 first:pt-0 last:pb-0">
       <h3 className="mb-3 font-medium">Delete</h3>
-      <div className="flex flex-wrap gap-2">
+      <div id="delete-row" className="flex flex-wrap gap-2">
         {sound && (
           <Ask
             label="Delete the recording"
             question="Delete the recording and keep the text?"
             action={() => removeSound(meetingId, from)}
+            after={focusLastDeleteButton}
           />
         )}
         <Ask
