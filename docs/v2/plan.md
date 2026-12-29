@@ -40,3 +40,11 @@ Pages the design does not list (Presence, Delivery times, Standup, Planner, 1:1 
 6. Remove old interface code.
 
 One difference from the spec: in step 1 the shell is translated, and each screen gets its Hebrew strings when it is rebuilt, so old screens are not translated twice.
+
+## Where the design and the app differ
+
+The owner (29 Dec): use judgment, and report only what is out of the ordinary.
+
+- Kept although the design does not show them: Shlomi's rich answers (tiles, charts) and Ctrl+K, listening, Brain note approval, updates, Jira drafting, calendar, 1:1 meetings, presence, delivery times. They get the new look.
+- Buttons that would write outside the app (Merge, Nudge, Message): not built. They become "Open in GitHub" or "Open in Jira".
+- Tasks detected while recording: not built until the owner agrees, because it sends text to the model during a recording. The live screen shows the timeline, marks and transcript.
