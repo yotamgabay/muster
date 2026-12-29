@@ -574,7 +574,35 @@ export const en = {
     connect: "Connect GitHub in Settings",
     unknown: "–",
   },
-  /** The Team screen. It shares some words with Today. */
+  /** The Standup screen, and the text copied for a chat. */
+  standup: {
+    title: "Standup",
+    since: (day: string) => `What changed since ${day}`,
+    tags: {
+      finished: "Finished",
+      opened: "Opened",
+      blocked: "Blocked",
+      slow: "Slow",
+      inReview: "In review",
+      doing: "Doing",
+    },
+    pullRequest: "pull request",
+    noTracked: "No tracked work",
+    slowNote: "Longer than 85% of similar finished work took.",
+    away: (names: string) => `Away: ${names}`,
+    noOne: "No one on the team yet",
+    addYourPeople: "Add your people",
+    text: {
+      header: (date: string) => `Standup, ${date}`,
+      blockedFor: (time: string) => `blocked for ${time}`,
+      inReview: "in review",
+      soFar: "so far",
+      longer: "(longer than usual)",
+      inProgress: "In progress",
+      openedPr: "Opened pull request",
+      away: (names: string) => `Away: ${names}`,
+    },
+  },
   team: {
     load: "This sprint",
     tasks: "Open tasks",

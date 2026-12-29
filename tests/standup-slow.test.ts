@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@/lib/types";
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   notFound: () => {},
@@ -44,7 +45,7 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const standup = () => renderToStaticMarkup(StandupPage());
+const standup = async () => renderToStaticMarkup(await StandupPage());
 /** The markup with the popover texts removed, so only what the page shows remains. */
 const withoutPopovers = (html: string) => html.replace(/<span[^>]*popover="auto"[^>]*>.*?<\/span>/g, "");
 
@@ -69,7 +70,7 @@ function issue(key: string, over: Partial<Issue> = {}): Issue {
 }
 
 describe("Standup: Slow is explained behind an info mark", () => {
-  it("with no slow ticket: no Slow mark and no 85% anywhere", () => {
+  it("with no slow ticket: no Slow mark and no 85% anywhere", async () => {
     db.saveJira({
       issues: [issue("WEB-1")],
       transitions: [],
@@ -77,13 +78,13 @@ describe("Standup: Slow is explained behind an info mark", () => {
       users: [],
       historyDays: 90,
     });
-    const html = standup();
+    const html = await standup();
     expect(html).toContain("Doing");
     expect(html).not.toContain('aria-label="Slow"');
     expect(html).not.toContain("85%");
   });
 
-  it("with a slow ticket: one Slow chip and info mark, and the explanation sits in a popover", () => {
+  it("with a slow ticket: one Slow chip and info mark, and the explanation sits in a popover", async () => {
     const usual = ["S-1", "S-2", "S-3"].map((key) =>
       issue(key, { status: "Done", statusCategory: "done", resolvedAt: at(5, 17) }),
     );
@@ -98,7 +99,7 @@ describe("Standup: Slow is explained behind an info mark", () => {
       users: [],
       historyDays: 90,
     });
-    const html = standup();
+    const html = await standup();
 
     // 1. The old footnote sentence is gone.
     expect(html).not.toContain("Slow: under way longer than");
@@ -112,7 +113,7 @@ describe("Standup: Slow is explained behind an info mark", () => {
     expect(withoutPopovers(html)).not.toContain("85%");
   });
 
-  it("with many slow tickets: still exactly one Slow mark", () => {
+  it("with many slow tickets: still exactly one Slow mark", async () => {
     const usual = ["S-1", "S-2", "S-3"].map((key) =>
       issue(key, { status: "Done", statusCategory: "done", resolvedAt: at(5, 17) }),
     );
@@ -131,7 +132,7 @@ describe("Standup: Slow is explained behind an info mark", () => {
       users: [],
       historyDays: 90,
     });
-    const html = standup();
+    const html = await standup();
     expect(html.split('aria-label="Slow"').length - 1).toBe(1);
     expect(html.split(SLOW_SENTENCE).length - 1).toBe(1);
   });
