@@ -127,7 +127,9 @@ describe("Settings v2", () => {
     // Every plain English sentence in these files is read here, so a new fixed message cannot miss its Hebrew line.
     const sources = ["../src/app/settings/actions.ts", "../src/app/settings/check.ts", "../src/app/api/brain/route.ts"];
     const sentences = sources.flatMap((file) =>
-      [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/"([A-Z][^"\n]*[.…?])"/g)].map((m) => m[1] ?? ""),
+      [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/"([A-Z][^"\n]*[.…?])"/g)].map(
+        (m) => m[1] ?? "",
+      ),
     );
     const fixed = [...new Set(sentences)].filter((s) => !NOT_TRANSLATED.includes(s));
     expect(fixed.length).toBeGreaterThan(50);
