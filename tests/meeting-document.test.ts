@@ -80,11 +80,16 @@ describe("the summary as Markdown, in English", () => {
     });
     expect(md).toContain("# Fix \\<Button>");
     expect(md).toContain("\\<div> breaks.");
-    expect(md).toContain("Keep `<Link>` as is.");
+    expect(md).toContain("Keep \\`\\<Link>\\` as is.");
     expect(md).toContain("People: Dana \\<QA>");
     expect(md).toContain("- Drop \\<Modal> (\\<ops>)");
-    // Backticks of different lengths make no code span, so the tag between them still needs the backslash.
-    expect(toMarkdown({ ...english, title: "Odd ` <Tab> ``" })).toContain("# Odd ` \\<Tab> ``");
+    // Backticks are escaped too, so no code span forms around the tag.
+    expect(toMarkdown({ ...english, title: "Odd ` <Tab> ``" })).toContain("# Odd \\` \\<Tab> \\`\\`");
+  });
+
+  it("does not let an escaped backtick open raw HTML", () => {
+    const md = toMarkdown({ ...english, title: "\\` <img src=\"https://attacker.example/p.png\"> `" });
+    expect(md).not.toContain("<img");
   });
 });
 

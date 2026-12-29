@@ -117,11 +117,8 @@ function itemLine(it: Item, lang: Lang): string {
   return `- ${text}${parts.length ? `${mark} (${parts.join(BETWEEN)})` : ""}`;
 }
 
-/** A "<" would start an HTML tag in a viewer. Inside `code` it already shows as typed, and a backslash would show too. */
-const literal = (md: string) =>
-  md.replace(/(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)|(\\*)</g, (m, ticks, slashes) =>
-    ticks ? m : `${slashes}${slashes}\\<`,
-  );
+/** A "<" would start an HTML tag in a viewer. Backticks are escaped too, so no code span can form and everything shows as typed. */
+const literal = (md: string) => md.replace(/(\\*)([<`])/g, (_, slashes, c) => `${slashes}${slashes}\\${c}`);
 
 export function toMarkdown(doc: Doc): string {
   const L = labelsFor(doc.lang, !!doc.oneOnOne);
