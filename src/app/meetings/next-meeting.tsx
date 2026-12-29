@@ -34,6 +34,31 @@ export function NextCard({ next, carry }: { next: NextMeeting | null; carry: Car
       {armed.problem}
     </p>
   );
+  // Armed for an event the calendar no longer shows first (moved, deleted, or the read failed): its button stays,
+  // so the recording can still be cancelled before it starts.
+  if (armed.event && (!next || eventKey(next) !== armed.key)) {
+    const waiting = armed.event;
+    return (
+      <>
+        <div className="mt-[26px] flex flex-wrap items-center gap-7 rounded-[14px] bg-side px-6 py-5">
+          <div className="min-w-0 flex-[1_1_300px]">
+            <div className="text-lg font-semibold [overflow-wrap:anywhere]">
+              <bdi>{shown(waiting.title)}</bdi>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-pressed={true}
+            onClick={() => toggle(waiting, t.kinds.other)}
+            className={`${buttonClass.plain} whitespace-nowrap`}
+          >
+            {t.willRecord(waiting.time)}
+          </button>
+        </div>
+        {problem}
+      </>
+    );
+  }
   if (!next || next.minutes - passed <= 0) return problem || null;
   const on = armed.key === eventKey(next);
   return (

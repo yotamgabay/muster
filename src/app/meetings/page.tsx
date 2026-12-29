@@ -73,11 +73,11 @@ function Found({ words, only, lang }: { words: string; only?: number[]; lang: La
               {h.at !== null && `, ${mmss(h.at)}`}
             </span>
           </span>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <span dir={dirOf(h.text)} className="min-w-0 flex-1 text-start [overflow-wrap:anywhere]">
             <span className="block text-sm text-dim">
               <bdi>{speakerName(h.who, strings)}</bdi>
             </span>
-            <span dir={dirOf(h.text)} className="line-clamp-3 text-start text-[17px]">
+            <span className="line-clamp-3 text-[17px]">
               <Marked text={h.text} words={words} />
             </span>
           </span>

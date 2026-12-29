@@ -13,10 +13,12 @@ const LATE = 5 * 60_000;
 export interface Armed {
   /** The event waited for, or "". */
   key: string;
+  /** The event waited for, kept here so it can still be cancelled after the calendar no longer shows it. */
+  event: Upcoming | null;
   /** Why the recording did not start, or "". */
   problem: string;
 }
-const IDLE: Armed = { key: "", problem: "" };
+const IDLE: Armed = { key: "", event: null, problem: "" };
 let state = IDLE;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
@@ -44,11 +46,11 @@ export function toggle(event: Upcoming, untitled: string) {
       const title = event.title.trim().slice(0, 120) || untitled;
       // While something else is being recorded, record() starts nothing and says so.
       const r = await record({ title, day: event.day, kind: "other", withId: null }, 0);
-      if (typeof r === "string") set({ key: "", problem: r });
+      if (typeof r === "string") set({ key: "", event: null, problem: r });
     },
     Math.max(0, at.getTime() - Date.now()),
   );
-  set({ key, problem: "" });
+  set({ key, event, problem: "" });
 }
 
 export function useArmed(): Armed {

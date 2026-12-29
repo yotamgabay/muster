@@ -29,6 +29,11 @@ vi.mock("@/app/meetings/recorder", () => ({
   record: env.record,
   sendFile: vi.fn(),
 }));
+vi.mock("@/app/meetings/auto-record", async (original) => {
+  const actual = await original<typeof import("@/app/meetings/auto-record")>();
+  // A server render has no client store, so the card reads the armed state directly.
+  return { ...actual, useArmed: () => actual.armed() };
+});
 
 const dir = mkdtempSync(join(tmpdir(), "troop-library-"));
 let db: typeof import("@/lib/db");
@@ -129,6 +134,19 @@ describe("the library", () => {
     expect(await render({ q: "nothinglikethis" })).toContain("Nothing said matches. Try a tool or a name.");
   });
 
+  it("draws a Hebrew hit's speaker and words in one right-to-left column", async () => {
+    env.lang = "he";
+    const id = store.addMeeting(
+      { title: "פגישה לבדיקה", day: "2026-12-20", kind: "other" },
+      { seconds: 60, voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "נבדוק את המערכת zqhe עד יום חמישי." }] },
+    );
+    const out = await render({ q: "zqhe" });
+    expect(out).toMatch(/<span dir="rtl" class="min-w-0 flex-1 text-start[^"]*"><span class="block text-sm text-dim">/);
+    expect(out).not.toMatch(/<span dir="rtl" class="line-clamp-3/);
+    store.deleteMeeting(id);
+    env.lang = "en";
+  });
+
   it("has no English interface words in Hebrew", async () => {
     env.lang = "he";
     let out = await render();
@@ -197,5 +215,25 @@ describe("the next meeting", () => {
     await vi.advanceTimersByTimeAsync(2 * 60_000);
     expect(env.record).toHaveBeenCalledTimes(1);
     expect(env.record).toHaveBeenCalledWith({ title: "Design", day: "2026-12-29", kind: "other", withId: null }, 0);
+  });
+
+  it("keeps the cancel button when the armed event leaves the calendar", async () => {
+    const { armed, toggle } = await import("@/app/meetings/auto-record");
+    const { NextCard } = await import("@/app/meetings/next-meeting");
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 29, 14, 0));
+    const event = { day: "2026-12-29", time: "14:30", title: "Design" };
+    toggle(event, "Meeting");
+    expect(armed().event).toEqual(event);
+    const card = () =>
+      renderToStaticMarkup(
+        createElement(strings.StringsProvider, { lang: "en" }, createElement(NextCard, { next: null, carry: null })),
+      );
+    // The calendar now shows nothing at all: the armed event still has its button, pressed.
+    expect(card()).toContain("<bdi>Design</bdi>");
+    expect(card()).toMatch(/aria-pressed="true"[^>]*>Will record at 14:30</);
+    toggle(event, "Meeting");
+    expect(armed().event).toBeNull();
+    expect(card()).toBe("");
   });
 });
