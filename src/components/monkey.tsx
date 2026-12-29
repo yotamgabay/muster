@@ -32,6 +32,7 @@ import {
   tiltFor,
 } from "@/lib/monkey";
 import { isPaletteKey } from "@/lib/palette";
+import { watchAwake } from "@/lib/rest";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 
 type MonkeyState = {
@@ -129,12 +130,18 @@ export function MonkeyProvider({
   const tour = quiet ? [] : openItems(items, memory).slice(0, 3);
   const cheerId = cheer?.id ?? null;
 
-  // Shlomi moves while the page is shown, and rests while it is hidden.
+  // Shlomi moves while the page is shown and someone is using it. Hidden or idle, he rests: no timer runs for him.
   useEffect(() => {
-    const sync = () => setMoving(!document.hidden);
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => document.removeEventListener("visibilitychange", sync);
+    const rest = (awake: boolean) => {
+      setMoving(awake);
+      document.documentElement.toggleAttribute("data-rest", !awake);
+    };
+    rest(!document.hidden);
+    const stop = watchAwake(window, document, rest);
+    return () => {
+      stop();
+      document.documentElement.removeAttribute("data-rest");
+    };
   }, []);
 
   // Renews the mute cookie of a muted Shlomi and the cheered sprint, and picks up a mute or wake made in another tab.
@@ -158,16 +165,19 @@ export function MonkeyProvider({
     window.setTimeout(() => setParty(false), CHEER_PARTY_MS);
   }, [cheerId, muted]);
 
-  // Asks for the heads-ups on load, on each page change, when the tab is shown again, and every few minutes while
-  // it is visible. A failed request keeps what was there before.
+  // Asks for the heads-ups on load and on each page change. While Shlomi is awake it asks every few minutes; on waking
+  // from rest it asks only when the last answer is older than that. Nothing is asked while he rests or the tab is
+  // hidden. A failed request keeps what was there before.
+  const asked = useRef({ path: "", at: 0 });
   useEffect(() => {
-    let live = true;
     const load = () => {
       if (document.hidden) return;
+      asked.current = { path, at: Date.now() };
       fetch(`/api/headsup?page=${encodeURIComponent(path)}`, { cache: "no-store" })
         .then((r) => (r.ok ? (r.json() as Promise<{ recording?: unknown; items?: unknown }>) : null))
         .then((data) => {
-          if (!live || !data || !Array.isArray(data.items)) return;
+          // An answer for a page that has been left is dropped. Re-running on wake does not drop it.
+          if (asked.current.path !== path || !data || !Array.isArray(data.items)) return;
           // Another tab may have shown or snoozed something since.
           const stored = readStored(memoryNow.current);
           memoryNow.current = stored;
@@ -177,15 +187,11 @@ export function MonkeyProvider({
         })
         .catch(() => {});
     };
-    load();
-    const timer = setInterval(load, HEADS_UP_EVERY_MS);
-    document.addEventListener("visibilitychange", load);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", load);
-    };
-  }, [path]);
+    const pageChanged = asked.current.path !== path;
+    if (pageChanged || (moving && Date.now() - asked.current.at >= HEADS_UP_EVERY_MS)) load();
+    const timer = moving ? setInterval(load, HEADS_UP_EVERY_MS) : undefined;
+    return () => clearInterval(timer);
+  }, [path, moving]);
 
   // Reads the memory the browser kept, once the page is in the browser.
   useEffect(() => {

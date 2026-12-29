@@ -48,12 +48,28 @@ export const MICROPHONE_DENIED =
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The meeting was deleted, or is as long as it may be. Sending again would not help. */
 class Refused extends Error {}
-/** Resolves with the last words said, when Troop writes them down as the meeting goes. */
-async function send(id: number, at: number, bytes: Blob | Int16Array<ArrayBuffer>): Promise<string[] | null> {
-  const res = await fetch(`/api/sound/${id}?at=${at}`, { method: "POST", body: bytes });
+/** Resolves with the last words said, when Troop writes them down as the meeting goes. `quiet` tells Troop not to. */
+async function send(
+  id: number,
+  at: number,
+  bytes: Blob | Int16Array<ArrayBuffer>,
+  quiet = false,
+): Promise<string[] | null> {
+  const res = await fetch(`/api/sound/${id}?at=${at}${quiet ? "&quiet=1" : ""}`, { method: "POST", body: bytes });
   if (res.ok) return res.status === 204 ? null : ((await res.json()) as { words: string[] }).words;
   if (res.status === 404 || res.status === 413) throw new Refused();
   throw new Error(`Troop answered ${res.status}`);
+}
+
+/** The computer's battery, when the browser tells it. Without one, or when the browser refuses, it counts as charging. */
+type Battery = EventTarget & { charging: boolean };
+async function batteryOf(): Promise<Battery | null> {
+  const get = (navigator as unknown as { getBattery?: () => Promise<Battery> }).getBattery;
+  try {
+    return (await get?.call(navigator)) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 interface Session {
@@ -65,12 +81,29 @@ interface Session {
   waiting: Int16Array<ArrayBuffer>[];
   sent: number;
   sending: Promise<void> | null;
-  timer: ReturnType<typeof setInterval>;
+  timer?: ReturnType<typeof setInterval>;
   lock: WakeLockSentinel | null;
   /** Set while stop() waits for the worklet to hand over its part-filled block. */
   handed: (() => void) | null;
+  /** Seconds heard so far, counted even while the page is hidden. */
+  heard: number;
+  battery: Battery | null;
+  charging: boolean;
+  /** Hidden or on battery: sends are slower, Troop writes no captions, and the words are not shown. */
+  quiet: boolean;
+  view(): void;
+  power(): void;
 }
 let session: Session | null = null;
+
+/** Sends every second with the page shown on mains; every five seconds when it is hidden or on battery. */
+function pace(s: Session) {
+  const quiet = document.hidden || !s.charging;
+  if (s.timer !== undefined && quiet === s.quiet) return;
+  s.quiet = quiet;
+  clearInterval(s.timer);
+  s.timer = setInterval(() => flush(s), quiet ? 5000 : 1000);
+}
 
 /** Sends what is waiting. Whatever fails to arrive stays in the queue for the next time. */
 function flush(s: Session): Promise<void> {
@@ -79,10 +112,12 @@ function flush(s: Session): Promise<void> {
       while (s.waiting.length) {
         const count = Math.min(s.waiting.length, 400);
         const body = new Blob(s.waiting.slice(0, count));
-        const words = await send(s.id, s.sent, body);
+        // After Stop everything is sent at once, so the captions are not asked for any more.
+        const quiet = s.quiet && state.status !== "saving";
+        const words = await send(s.id, s.sent, body, quiet);
         s.waiting.splice(0, count);
         s.sent += body.size;
-        set({ saved: s.sent / 2 / RATE, words });
+        set({ saved: s.sent / 2 / RATE, words: s.charging ? words : null });
       }
       if (state.problem) set({ problem: "" });
     } catch (e) {
@@ -138,6 +173,7 @@ export async function record(about: About, people: number): Promise<number | str
     if (!made.ok || !made.id) return giveUp(made.message);
     const node = new AudioWorkletNode(context, "recorder", { numberOfOutputs: 0 });
     context.createMediaStreamSource(stream).connect(node);
+    const battery = await batteryOf();
     const s: Session = {
       id: made.id,
       people,
@@ -147,21 +183,33 @@ export async function record(about: About, people: number): Promise<number | str
       waiting: [],
       sent: 0,
       sending: null,
-      // Every second, so that the words on screen keep up with the talk.
-      timer: setInterval(() => flush(s), 1000),
       lock: null,
       handed: null,
+      heard: 0,
+      battery,
+      charging: battery?.charging ?? true,
+      quiet: false,
+      // Hidden or on battery, the page stops asking for words and seconds; they are shown again when it is shown.
+      view() {
+        pace(s);
+        if (!document.hidden) set({ seconds: s.heard / RATE });
+      },
+      power() {
+        s.charging = battery?.charging ?? true;
+        if (!s.charging) set({ words: null });
+        pace(s);
+      },
     };
+    pace(s);
     session = s;
-    let heard = 0;
     node.port.onmessage = ({
       data,
     }: MessageEvent<{ samples: Int16Array<ArrayBuffer>; peak: number; last?: boolean }>) => {
       // An empty block cannot be sent: Troop answers it with 400.
       if (data.samples.length > 0) {
         s.waiting.push(data.samples);
-        heard += data.samples.length;
-        set({ seconds: heard / RATE, level: data.peak });
+        s.heard += data.samples.length;
+        if (!document.hidden) set({ seconds: s.heard / RATE, level: data.peak });
       }
       if (data.last) s.handed?.();
     };
@@ -170,6 +218,8 @@ export async function record(about: About, people: number): Promise<number | str
     });
     addEventListener("beforeunload", warn);
     document.addEventListener("visibilitychange", stayAwake);
+    document.addEventListener("visibilitychange", s.view);
+    battery?.addEventListener("chargingchange", s.power);
     void stayAwake();
     set({ id: made.id, status: "on" });
     return made.id;
@@ -210,6 +260,8 @@ export async function stop(): Promise<void> {
   void s.context.close();
   void s.lock?.release();
   document.removeEventListener("visibilitychange", stayAwake);
+  document.removeEventListener("visibilitychange", s.view);
+  s.battery?.removeEventListener("chargingchange", s.power);
   // Never gives up by itself: the rest of the meeting exists only here.
   for (await flush(s); s.waiting.length; await flush(s)) await wait(2000);
   removeEventListener("beforeunload", warn);

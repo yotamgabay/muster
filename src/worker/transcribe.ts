@@ -258,6 +258,8 @@ function read(fd: number, from: number, to: number): Float32Array {
 const IDLE = 30 * 60_000;
 /** Written next to a recording once it is complete. Holds how many people talked. */
 export const doneFile = (file: string) => `${file}.done`;
+/** Written next to a recording while the page is hidden or on battery: the live captions wait, the transcript does not. */
+export const quietFile = (file: string) => `${file}.quiet`;
 
 const samplesIn = (file: string) => (statSync(file, { throwIfNoEntry: false })?.size ?? 0) >> 1;
 const blockCountOf = (size: number) => Math.max(1, Math.ceil(size / RATE / BLOCK));
@@ -284,8 +286,8 @@ async function arrival(file: string, live: boolean, enough: number, tick?: Tick)
   let size = samplesIn(file);
   let grown = Date.now();
   while (!complete(file, live) && size <= enough) {
-    await tick?.();
-    await setTimeout(tick ? 700 : 2000);
+    const quiet = (await tick?.()) === "quiet";
+    await setTimeout(tick ? (quiet ? 2000 : 700) : 2000);
     const now = samplesIn(file);
     if (now !== size) grown = Date.now();
     else if (Date.now() - grown > IDLE) throw new Told("The recording stood still for too long.");
@@ -383,12 +385,14 @@ export const SHOWN = 14;
  * Follows the end of a growing recording a second at a time, for showing on screen only. It uses its own stream of the
  * same model, so it costs no memory, and it has no say in the transcript.
  */
-function captions(recognizer: InstanceType<Sherpa["OnlineRecognizer"]>, file: string) {
+export function captions(recognizer: InstanceType<Sherpa["OnlineRecognizer"]>, file: string) {
   const stream = recognizer.createStream();
   const said: string[] = [];
   let heard = 0;
   let shown = "";
   return async () => {
+    // Hidden or on battery: nothing is decoded, and no words are reported.
+    if (existsSync(quietFile(file))) return "quiet";
     const size = samplesIn(file);
     // Never far behind: after a wait, only the last few seconds are worth showing.
     heard = Math.max(heard, size - 10 * RATE);
@@ -508,8 +512,8 @@ export async function during<T>(work: Promise<T>, tick?: Tick): Promise<T> {
     finished = true;
   });
   while (!finished) {
-    await tick();
-    await Promise.race([settled, setTimeout(700)]);
+    const quiet = (await tick()) === "quiet";
+    await Promise.race([settled, setTimeout(quiet ? 2000 : 700)]);
   }
   return work;
 }

@@ -333,3 +333,8 @@ main > :not(dialog, [data-shlomi]) {
     transform: translateY(-18px) scale(0.97, 1.04);
   }
 }
+
+/* While Shlomi rests, the pulsing dots stop too. Other animations (dialogs) keep running. */
+html[data-rest] [class*="animate-pulse"] {
+  animation: none;
+}

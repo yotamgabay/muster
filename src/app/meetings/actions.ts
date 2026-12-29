@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { isDay } from "@/lib/dates";
-import { getMode, listMembers } from "@/lib/db";
+import { getMode, getSettings, listMembers } from "@/lib/db";
 import { deleteSound, follow, RECORDED, soundBytes, stopTranscribing, transcribe } from "@/lib/meetings/recording";
 import * as store from "@/lib/meetings/store";
 import {
@@ -85,7 +85,7 @@ export async function startRecording(about: unknown, people: unknown, listen: un
   if (!isCount(people)) return fail("Choose how many people spoke.");
   const id = store.addRecording(a, people);
   deleteSound(id); // clears any sound file already under this number
-  if (listen === true && !store.transcribing()) follow(id, people);
+  if (listen === true && !store.transcribing() && getSettings().liveWords !== "after") follow(id, people);
   return { ...done(), id };
 }
 /** Also used to finish a recording whose browser went away, and to try again. */

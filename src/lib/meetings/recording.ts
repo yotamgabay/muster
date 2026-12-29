@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import {
   closeSync,
   constants,
+  existsSync,
   ftruncateSync,
   mkdirSync,
   openSync,
@@ -45,9 +46,19 @@ export function writeSound(id: number, offset: number, bytes: Uint8Array, mode: 
 export function soundBytes(id: number, mode?: Mode): number {
   return statSync(soundFile(id, mode), { throwIfNoEntry: false })?.size ?? 0;
 }
+/** The flag beside a recording that is sent while the page is hidden or on battery: no captions are made for it. */
+const quietOf = (id: number, mode: Mode) => `${soundFile(id, mode)}.quiet`;
+/** Sets or clears the flag. The disk is touched only when it changes. */
+export function setQuiet(id: number, quiet: boolean, mode: Mode = getMode()) {
+  const file = quietOf(id, mode);
+  if (quiet === existsSync(file)) return;
+  if (quiet) writeFileSync(file, "", { mode: 0o600 });
+  else rmSync(file, { force: true });
+}
 export function deleteSound(id: number) {
   rmSync(soundFile(id), { force: true });
   rmSync(doneFile(soundFile(id)), { force: true });
+  rmSync(quietOf(id, getMode()), { force: true });
 }
 
 /** Speakers are numbered from 1, in the order they are first heard. */

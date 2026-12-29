@@ -19,6 +19,7 @@ import {
   saveEstimateField,
   saveHebrewHolidays,
   saveHistory,
+  saveLiveWords,
   saveTaskSettings,
   saveWordsModel,
   saveWorkWeek,
@@ -172,7 +173,7 @@ function LanguageModel({ url, saved, model }: { url: string; saved: boolean; mod
   );
 }
 
-function WordsPanel({ choice, mode }: { choice: WordsModel; mode: Mode }) {
+function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" | "after"; mode: Mode }) {
   return (
     <Panel title="Meetings">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
@@ -188,6 +189,25 @@ function WordsPanel({ choice, mode }: { choice: WordsModel; mode: Mode }) {
             action={saveWordsModel.bind(null, mode, v)}
             kind={choice === v ? "primary" : "plain"}
             aria-pressed={choice === v}
+            pendingLabel="Saving…"
+          >
+            {label}
+          </ActionButton>
+        ))}
+      </fieldset>
+      <fieldset className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
+        <legend className="mb-2 font-medium">Write the words</legend>
+        {(
+          [
+            ["live", "While recording"],
+            ["after", "After Stop"],
+          ] as const
+        ).map(([v, label]) => (
+          <ActionButton
+            key={v}
+            action={saveLiveWords.bind(null, mode, v)}
+            kind={live === v ? "primary" : "plain"}
+            aria-pressed={live === v}
             pendingLabel="Saving…"
           >
             {label}
@@ -418,7 +438,7 @@ export default function Page() {
             label: "Meetings",
             content: (
               <div className="grid gap-4">
-                <WordsPanel choice={s.wordsModel} mode={mode} />
+                <WordsPanel choice={s.wordsModel} live={s.liveWords ?? "live"} mode={mode} />
                 <TeamWords words={listTeamWords(mode)} mode={mode} />
                 <TaskSettings
                   how={s.taskHow}
