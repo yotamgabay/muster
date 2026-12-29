@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { type SidebarPerson, shortNames, SidebarTeam } from "@/components/sidebar-team";
+import { type SidebarPerson, SidebarTeam, shortNames } from "@/components/sidebar-team";
 import type { PresenceStatus } from "@/lib/types";
 
 const person = (id: number, short: string, status: PresenceStatus | null, name = short): SidebarPerson => ({

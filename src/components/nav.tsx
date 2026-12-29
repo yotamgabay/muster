@@ -5,13 +5,13 @@ import { Fragment, type ReactNode } from "react";
 
 // The nav icons: 20 x 20 paths, drawn with a 1.6 stroke (docs/v2/design-source.txt).
 const ICON = {
-  today: "M10 3v1.5M10 15.5V17M3 10h1.5M15.5 10H17M5 5l1 1M14 14l1 1M15 5l-1 1M6 14l-1 1M7 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  today:
+    "M10 3v1.5M10 15.5V17M3 10h1.5M15.5 10H17M5 5l1 1M14 14l1 1M15 5l-1 1M6 14l-1 1M7 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
   meetings: "M7.5 5.5a2.5 2.5 0 0 1 5 0v4a2.5 2.5 0 0 1-5 0zM4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5",
   reviews:
     "M5.5 7v6M5.5 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M5.5 13a2 2 0 1 0 0 4a2 2 0 0 0 0-4M14.5 13a2 2 0 1 0 0 4a2 2 0 0 0 0-4M14.5 13V8a2.5 2.5 0 0 0-2.5-2.5h-2",
   team: "M7.5 4a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4M2.5 16c0-3 2-4.5 5-4.5s5 1.5 5 4.5M13 4.5a2.5 2.5 0 0 1 0 4.7M14.5 11.8c2 .5 3 1.9 3 4.2",
-  knowledge:
-    "M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5zM4 14.5A1.5 1.5 0 0 1 5.5 13H16M8 6.5h4.5",
+  knowledge: "M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5zM4 14.5A1.5 1.5 0 0 1 5.5 13H16M8 6.5h4.5",
   settings: "M3 6h8M15 6h2M3 14h2M9 14h8M11 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
 } as const;
 const LINKS: readonly [string, string, keyof typeof ICON][] = [
@@ -37,7 +37,8 @@ export function Nav({ badge, ask }: { badge?: ReactNode; ask?: ReactNode }) {
         const on =
           (href === "/" ? path === "/" : path.startsWith(href)) || !!UNDER[href]?.some((x) => path.startsWith(x));
         // On Delivery times and Presence, Team stays lit as a section, not as the page.
-        const current = href === "/team" && (path.startsWith("/flow") || path.startsWith("/presence")) ? "true" : "page";
+        const current =
+          href === "/team" && (path.startsWith("/flow") || path.startsWith("/presence")) ? "true" : "page";
         return (
           <Fragment key={href}>
             <Link
