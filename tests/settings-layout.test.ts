@@ -204,6 +204,22 @@ describe("Settings: the Meetings tab", () => {
       expect(button?.[1]).not.toContain("mt-4");
     }
   });
+
+  it("keeps the add form first in a div, with zero words and with one word", () => {
+    /** The opening tag of the element the add form sits in, if the form is its first child. */
+    const addFormParent = (html: string) => {
+      const form = wordForms(html).at(-1) ?? "";
+      return /<div[^>]*>$/.exec(html.slice(0, html.indexOf(form)))?.[0] ?? null;
+    };
+    for (const w of store.listTeamWords()) store.removeTeamWord(w.id);
+    const none = addFormParent(page());
+    store.saveTeamWord(null, "sprynt", "sprint");
+    const one = addFormParent(page());
+    expect(none).not.toBeNull();
+    expect(one).not.toBeNull();
+    expect(none).toMatch(/^<div[ >]/);
+    expect(one).toMatch(/^<div[ >]/);
+  });
 });
 
 describe("Settings: the Connections icons", () => {

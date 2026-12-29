@@ -71,20 +71,16 @@ export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
           </ul>
         </div>
       )}
-      {listed ? (
-        <div className="mt-4 flex items-start gap-x-3">
-          <SaveForm inline action={saveTeamWord.bind(null, mode, null)} label="Add" reset className="min-w-0 flex-1">
-            {fields("", "", false)}
-          </SaveForm>
+      <div className={listed ? "mt-4 flex items-start gap-x-3" : undefined}>
+        <SaveForm inline action={saveTeamWord.bind(null, mode, null)} label="Add" reset className="min-w-0 flex-1">
+          {fields("", "", !listed)}
+        </SaveForm>
+        {listed && (
           <div className="invisible h-0 overflow-hidden">
             <Button disabled>Remove</Button>
           </div>
-        </div>
-      ) : (
-        <SaveForm inline action={saveTeamWord.bind(null, mode, null)} label="Add" reset>
-          {fields("", "", true)}
-        </SaveForm>
-      )}
+        )}
+      </div>
     </div>
   );
 }
