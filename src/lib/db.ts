@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS voice_print (voiceId INTEGER PRIMARY KEY REFERENCES v
 CREATE TABLE IF NOT EXISTS meeting_line (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, voiceId INTEGER NOT NULL REFERENCES voice(id) ON DELETE CASCADE, at REAL, text TEXT NOT NULL, PRIMARY KEY (meetingId, n));
 CREATE TABLE IF NOT EXISTS meeting_point (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, kind TEXT NOT NULL, text TEXT NOT NULL, voiceId INTEGER REFERENCES voice(id) ON DELETE SET NULL, line INTEGER, auto INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS point_meeting ON meeting_point (meetingId);
+CREATE TABLE IF NOT EXISTS meeting_topic (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, startSec REAL NOT NULL, title TEXT NOT NULL, PRIMARY KEY (meetingId, startSec));
 CREATE TABLE IF NOT EXISTS summary_job (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, runner TEXT NOT NULL, total INTEGER NOT NULL, message TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS summary_part (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY (meetingId, n));
 CREATE TABLE IF NOT EXISTS recording (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, people INTEGER NOT NULL DEFAULT 0, runner TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT '', share REAL NOT NULL DEFAULT 0, message TEXT NOT NULL DEFAULT '');
@@ -101,6 +102,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addGroupColumn(d);
     addPointOwnerColumns(d);
     pointIdsNeverReused(d);
+    addMomentColumns(d);
     addSprintCompletedColumn(d);
     addSprintCleanColumn(d);
     addIssueUpdatedColumn(d);
@@ -167,6 +169,30 @@ function pointIdsNeverReused(d: DatabaseSync) {
     d.exec("DROP TABLE meeting_point");
     d.exec("ALTER TABLE meeting_point_new RENAME TO meeting_point");
     d.exec("CREATE INDEX IF NOT EXISTS point_meeting ON meeting_point (meetingId)");
+  });
+}
+
+/**
+ * Points, meetings and lines made before the meeting data of v2 get the columns. Nothing is invented for them: their
+ * points start as suggestions with no due day, flag, duplicate or original, and no summary counts as edited.
+ */
+function addMomentColumns(d: DatabaseSync) {
+  tx(d, () => {
+    const points = d.prepare("PRAGMA table_info(meeting_point)").all();
+    const has = (cols: Record<string, unknown>[], name: string) => cols.some((c) => c.name === name);
+    if (!has(points, "state")) d.exec("ALTER TABLE meeting_point ADD COLUMN state TEXT NOT NULL DEFAULT 'suggested'");
+    if (!has(points, "due")) d.exec("ALTER TABLE meeting_point ADD COLUMN due TEXT");
+    if (!has(points, "flag")) d.exec("ALTER TABLE meeting_point ADD COLUMN flag TEXT");
+    if (!has(points, "duplicateOf"))
+      d.exec(
+        "ALTER TABLE meeting_point ADD COLUMN duplicateOf INTEGER REFERENCES meeting_point(id) ON DELETE SET NULL",
+      );
+    if (!has(points, "original")) d.exec("ALTER TABLE meeting_point ADD COLUMN original TEXT");
+    const meetings = d.prepare("PRAGMA table_info(meeting)").all();
+    if (!has(meetings, "summaryEdited"))
+      d.exec("ALTER TABLE meeting ADD COLUMN summaryEdited INTEGER NOT NULL DEFAULT 0");
+    const lines = d.prepare("PRAGMA table_info(meeting_line)").all();
+    if (!has(lines, "originalText")) d.exec("ALTER TABLE meeting_line ADD COLUMN originalText TEXT");
   });
 }
 

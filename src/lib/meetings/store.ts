@@ -1,6 +1,7 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { isDay } from "../dates";
 import {
   all,
   allIn,
@@ -24,7 +25,9 @@ import type {
   MeetingPoint,
   Member,
   PointKind,
+  PointState,
   Recording,
+  Topic,
   Transcript,
   Voice,
 } from "../types";
@@ -52,7 +55,7 @@ const peopleByMeeting = () => {
        SELECT meetingId, memberId FROM voice WHERE suggested = 0
        UNION
        SELECT p.meetingId, COALESCE(p.memberId, CASE WHEN p.owner = '' AND v.suggested = 0 THEN v.memberId END) AS memberId
-       FROM meeting_point p LEFT JOIN voice v ON v.id = p.voiceId WHERE p.kind = 'todo'
+       FROM meeting_point p LEFT JOIN voice v ON v.id = p.voiceId WHERE p.kind = 'todo' AND p.state <> 'dismissed'
        UNION
        SELECT id, withId FROM meeting WHERE kind = 'oneonone'
      ) WHERE memberId IS NOT NULL ORDER BY memberId`,
@@ -101,22 +104,43 @@ export function editMeeting(
 }
 export const listVoices = (meetingId: number) =>
   all<Voice>("SELECT * FROM voice WHERE meetingId=? ORDER BY id", meetingId);
-export const listLines = (meetingId: number) =>
-  all<MeetingLine>("SELECT n, voiceId, at, text FROM meeting_line WHERE meetingId=? ORDER BY n", meetingId);
+/** Only a line the lead has fixed carries its first words: `originalText` is left out otherwise. */
+export const listLines = (meetingId: number): MeetingLine[] =>
+  all<Omit<MeetingLine, "originalText"> & { originalText: string | null }>(
+    "SELECT n, voiceId, at, text, originalText FROM meeting_line WHERE meetingId=? ORDER BY n",
+    meetingId,
+  ).map(({ originalText, ...l }) => (originalText === null ? l : { ...l, originalText }));
 
 /** `mine` is stored as 1, 0 or NULL; read as true, false or null. */
 const mineOf = (v: unknown): boolean | null => (v === null || v === undefined ? null : !!v);
-const point = (p: MeetingPoint): MeetingPoint => ({
+/** A point as the table holds it: `original` is JSON text. */
+type PointRow = Omit<MeetingPoint, "original"> & { original: string | null };
+/** Null when the point was never edited by the lead. */
+const parseOriginal = (v: unknown): MeetingPoint["original"] =>
+  typeof v === "string" ? (JSON.parse(v) as MeetingPoint["original"]) : null;
+const point = (p: PointRow): MeetingPoint => ({
   ...p,
   auto: !!p.auto,
   done: !!p.done,
   mine: mineOf(p.mine),
+  original: parseOriginal(p.original),
 });
+/** Dismissed points are taken off the lists; they are kept for listDismissed. */
 export const listPoints = (meetingId: number) =>
-  all<MeetingPoint>("SELECT * FROM meeting_point WHERE meetingId=? ORDER BY done, id", meetingId).map(point);
+  all<PointRow>(
+    "SELECT * FROM meeting_point WHERE meetingId=? AND state <> 'dismissed' ORDER BY done, id",
+    meetingId,
+  ).map(point);
+export const listDismissed = (meetingId: number) =>
+  all<PointRow>("SELECT * FROM meeting_point WHERE meetingId=? AND state = 'dismissed' ORDER BY id", meetingId).map(
+    point,
+  );
 /** Every voice and every to-do point, for Ask Shlomi. Read only. */
 export const listAllVoices = () => all<Voice>("SELECT * FROM voice ORDER BY id");
-export const listAllPoints = () => all<MeetingPoint>("SELECT * FROM meeting_point ORDER BY id").map(point);
+export const listAllPoints = () =>
+  all<PointRow>("SELECT * FROM meeting_point WHERE state <> 'dismissed' ORDER BY id").map(point);
+/** Where a point came from: Troop wrote it (ai) or a person did (user). `auto` is the only record of it. */
+export const sourceOf = (p: { auto: boolean | number }): "ai" | "user" => (p.auto ? "ai" : "user");
 
 export type OpenPoint = MeetingPoint & {
   title: string;
@@ -136,8 +160,9 @@ const open = (kind: PointKind): OpenPoint[] => {
   const members = listMembers();
   const me = leadOf(getSettings().me, members);
   return all<
-    Omit<OpenPoint, "mine" | "bucket"> & {
+    Omit<OpenPoint, "mine" | "bucket" | "original"> & {
       mine: number | null;
+      original: string | null;
       voiceMember: number | null;
       voiceName: string | null;
       suggested: number | null;
@@ -147,9 +172,9 @@ const open = (kind: PointKind): OpenPoint[] => {
        COALESCE(pm.name, NULLIF(p.owner, ''), CASE WHEN v.suggested = 1 THEN COALESCE(mb.name, NULLIF(v.name, '')) || ', not checked' ELSE COALESCE(mb.name, NULLIF(v.name, '')) END, CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      LEFT JOIN member pm ON pm.id = p.memberId
-     WHERE p.kind = ? AND p.done = 0 ORDER BY m.day DESC, m.id DESC, p.id`,
+     WHERE p.kind = ? AND p.done = 0 AND p.state <> 'dismissed' ORDER BY m.day DESC, m.id DESC, p.id`,
     kind,
-  ).map(({ voiceMember, voiceName, suggested, mine, ...p }) => {
+  ).map(({ voiceMember, voiceName, suggested, mine, original, ...p }) => {
     // The point's own member, or else the member of its voice when the point names no one.
     const fromVoice = p.memberId === null && p.owner === "";
     const member = members.find((m) => m.id === (fromVoice ? voiceMember : p.memberId));
@@ -162,7 +187,7 @@ const open = (kind: PointKind): OpenPoint[] => {
     // A claimed task names the lead; one the lead gave back names nobody they are.
     if (bucket === "mine" && me) who = me.name;
     else if (mineOf(mine) === false && isMe(a, me)) who = "";
-    return { ...p, mine: mineOf(mine), done: false, auto: !!p.auto, who, bucket };
+    return { ...p, mine: mineOf(mine), original: parseOriginal(original), done: false, auto: !!p.auto, who, bucket };
   });
 };
 export const openTodos = () => open("todo");
@@ -170,20 +195,28 @@ export const openQuestions = () => open("question");
 /** What the last team meeting and the last outside meeting that suggested changes wanted to change, without what is ticked off. */
 export const openChanges = (): OpenPoint[] => {
   const me = leadOf(getSettings().me, listMembers());
-  return all<Omit<OpenPoint, "mine" | "bucket"> & { mine: number | null }>(
+  return all<Omit<OpenPoint, "mine" | "bucket" | "original"> & { mine: number | null; original: string | null }>(
     `SELECT p.*, m.title, m.day, m.kind AS meetingKind, m.withId, m.withName, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
-     WHERE p.kind = 'change' AND p.done = 0 AND m.id IN (
+     WHERE p.kind = 'change' AND p.done = 0 AND p.state <> 'dismissed' AND m.id IN (
        SELECT id FROM (
          SELECT x.id, ROW_NUMBER() OVER (PARTITION BY x.kind = 'outside' ORDER BY x.day DESC, x.id DESC) AS place
          FROM meeting x
          WHERE x.kind <> 'oneonone'
-           AND EXISTS (SELECT 1 FROM meeting_point c WHERE c.meetingId = x.id AND c.kind = 'change'))
+           AND EXISTS (SELECT 1 FROM meeting_point c WHERE c.meetingId = x.id AND c.kind = 'change' AND c.state <> 'dismissed'))
        WHERE place = 1)
      ORDER BY m.day DESC, m.id DESC, p.id`,
-  ).map(({ mine, ...p }) => {
+  ).map(({ mine, original, ...p }) => {
     // Changes and questions have no assignee: mine when claimed, otherwise unassigned.
     const bucket = bucketOf({ ...p, mine: mineOf(mine) }, null, me);
-    return { ...p, mine: mineOf(mine), auto: !!p.auto, done: false, bucket, who: bucket === "mine" ? whoIsMe(me) : "" };
+    return {
+      ...p,
+      mine: mineOf(mine),
+      original: parseOriginal(original),
+      auto: !!p.auto,
+      done: false,
+      bucket,
+      who: bucket === "mine" ? whoIsMe(me) : "",
+    };
   });
 };
 /** Lead's claim on a point: true = mine, false = not mine. False when no point has that id. */
@@ -609,6 +642,117 @@ export function deletePoint(id: number): boolean {
   return Number(db().prepare("DELETE FROM meeting_point WHERE id=?").run(id).changes) > 0;
 }
 
+/** Whose a point is, read as the meeting pages read it (mine.ts). A voice with no confirmed name gives nobody. */
+function bucketOfPoint(p: Pick<MeetingPoint, "memberId" | "owner" | "mine" | "voiceId">): Bucket {
+  const voice =
+    p.voiceId === null
+      ? undefined
+      : all<{ memberId: number | null; name: string; suggested: number }>(
+          "SELECT memberId, name, suggested FROM voice WHERE id=?",
+          p.voiceId,
+        )[0];
+  return bucketOf(p, assigneeOf(p, voice), leadOf(getSettings().me, listMembers()));
+}
+
+type Original = NonNullable<MeetingPoint["original"]>;
+/**
+ * A point Troop wrote keeps what it said the first time a person changes it. Later changes leave that record alone,
+ * and a point a person made has none.
+ */
+function keepOriginal(d: DatabaseSync, id: number) {
+  const r = d
+    .prepare("SELECT auto, original, text, voiceId, memberId, owner, due FROM meeting_point WHERE id=?")
+    .get(id);
+  if (!r || r.original !== null || sourceOf({ auto: Number(r.auto) }) !== "ai") return;
+  const before: Original = {
+    text: String(r.text),
+    voiceId: r.voiceId === null ? null : Number(r.voiceId),
+    memberId: r.memberId === null ? null : Number(r.memberId),
+    owner: String(r.owner),
+    due: r.due === null ? null : String(r.due),
+  };
+  d.prepare("UPDATE meeting_point SET original=? WHERE id=?").run(JSON.stringify(before), id);
+}
+/** Back to the words Troop wrote, with its owner and due day too: the point is as it was, so its record goes. */
+function clearOriginal(d: DatabaseSync, id: number, text: string) {
+  const p = pointById(id);
+  if (!p || !p.original || p.original.text !== text) return;
+  const o = p.original;
+  if (o.voiceId === p.voiceId && o.memberId === p.memberId && o.owner === p.owner && o.due === (p.due ?? null))
+    d.prepare("UPDATE meeting_point SET original=NULL WHERE id=?").run(id);
+}
+
+/** False when no point has that id, or when a to-do nobody is down for would be checked: someone has to own it first. */
+export function setPointState(id: number, state: PointState): boolean {
+  const d = db();
+  return tx(d, () => {
+    const p = pointById(id);
+    if (!p) return false;
+    if (state === "checked" && p.kind === "todo" && bucketOfPoint(p) === "unassigned") return false;
+    d.prepare("UPDATE meeting_point SET state=? WHERE id=?").run(state, id);
+    return true;
+  });
+}
+
+/**
+ * The lead's words, due day and owner for a point. A due day or an owner is only for a to-do. False when the text is
+ * empty, the due day is not a day, the voice is not of this meeting, the member is unknown, or no point has the id.
+ * Saying the same again saves nothing.
+ */
+export function editPoint(
+  id: number,
+  edit: {
+    text?: string;
+    due?: string | null;
+    who?: { voiceId: number | null; memberId: number | null; owner: string };
+  },
+): boolean {
+  const d = db();
+  return tx(d, () => {
+    const p = pointById(id);
+    if (!p) return false;
+    if (p.kind !== "todo" && (edit.due !== undefined || edit.who !== undefined)) return false;
+    const text = edit.text === undefined ? p.text : edit.text.trim();
+    if (!text) return false;
+    if (edit.due !== undefined && edit.due !== null && !isDay(edit.due)) return false;
+    const due = edit.due === undefined ? (p.due ?? null) : edit.due;
+    const who = edit.who ?? { voiceId: p.voiceId, memberId: p.memberId, owner: p.owner };
+    if (edit.who) {
+      const inMeeting = d.prepare("SELECT 1 FROM voice WHERE id=? AND meetingId=?");
+      const voiceOk = who.voiceId === null || inMeeting.get(who.voiceId, p.meetingId);
+      const memberOk = who.memberId === null || d.prepare("SELECT 1 FROM member WHERE id=?").get(who.memberId);
+      if (!voiceOk || !memberOk) return false;
+    }
+    const whoChanged = who.voiceId !== p.voiceId || who.memberId !== p.memberId || who.owner !== p.owner;
+    if (text === p.text && due === (p.due ?? null) && !whoChanged) return true;
+    keepOriginal(d, id);
+    // Someone named now: the "no owner" flag goes. A new owner also takes the lead's claim off the task.
+    const named = bucketOfPoint({ ...who, mine: null }) !== "unassigned";
+    const flag = whoChanged && named && p.flag === "no_owner" ? null : (p.flag ?? null);
+    d.prepare(
+      "UPDATE meeting_point SET text=?, due=?, voiceId=?, memberId=?, owner=?, flag=?, mine=CASE WHEN ? THEN NULL ELSE mine END WHERE id=?",
+    ).run(text, due, who.voiceId, who.memberId, who.owner, flag, Number(whoChanged), id);
+    const after = pointById(id);
+    // A checked task that lost its owner is open again.
+    if (whoChanged && after?.state === "checked" && after.kind === "todo" && bucketOfPoint(after) === "unassigned")
+      d.prepare("UPDATE meeting_point SET state='suggested' WHERE id=?").run(id);
+    return true;
+  });
+}
+
+/** The lead's own summary. Trimmed; empty text is refused. Marked as edited only when the text really differs. */
+export function editSummary(meetingId: number, text: string): boolean {
+  const d = db();
+  return tx(d, () => {
+    const m = d.prepare("SELECT summary FROM meeting WHERE id=?").get(meetingId);
+    const next = text.trim();
+    if (!m || !next) return false;
+    if (next !== String(m.summary))
+      d.prepare("UPDATE meeting SET summary=?, summaryEdited=1 WHERE id=?").run(next, meetingId);
+    return true;
+  });
+}
+
 /* Calendar marks: a point that became a Google Calendar event keeps its mark and is never added twice. */
 export type PointEvent = { pointId: number; eventId: string; url: string; at: string };
 export const pointEvents = (meetingId: number) =>
@@ -630,7 +774,7 @@ export function reserveEvent(pointId: number): string {
   });
 }
 export const pointById = (id: number) =>
-  all<MeetingPoint>("SELECT * FROM meeting_point WHERE id=?", id).map(point)[0] ?? null;
+  all<PointRow>("SELECT * FROM meeting_point WHERE id=?", id).map(point)[0] ?? null;
 export function saveEventUrl(pointId: number, url: string, at: string) {
   db().prepare("UPDATE point_event SET url=?, at=? WHERE pointId=?").run(url, at, pointId);
 }
@@ -765,22 +909,25 @@ export function finishJob(
 ) {
   const d = db(mode);
   tx(d, () => {
-    d.prepare("UPDATE meeting SET summary=?, missed=?, unwritten=? WHERE id=?").run(
+    d.prepare("UPDATE meeting SET summary=?, missed=?, unwritten=?, summaryEdited=0 WHERE id=?").run(
       result.summary,
       result.missed,
       result.unwritten ?? "",
       meetingId,
     );
-    // A point sent to the calendar or to Jira stays with its mark, as a ticked one does. So does one the lead claimed.
+    // A point sent to the calendar or to Jira stays with its mark, as a ticked one does. So does one the lead claimed,
+    // checked, dismissed or edited.
     d.prepare(
-      `DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0 AND mine IS NULL AND id NOT IN (${SENT})`,
+      `DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND done=0 AND mine IS NULL AND id NOT IN (${SENT})
+       AND state = 'suggested' AND original IS NULL`,
     ).run(meetingId);
-    const has = new Set(
-      d
-        .prepare("SELECT kind, text FROM meeting_point WHERE meetingId=?")
-        .all(meetingId)
-        .map((r) => `${r.kind}\n${r.text}`),
-    );
+    // A kept point stands for the words it had and the words Troop first wrote, so neither comes back as a copy.
+    const has = new Set<string>();
+    for (const r of d.prepare("SELECT kind, text, original FROM meeting_point WHERE meetingId=?").all(meetingId)) {
+      has.add(`${r.kind}\n${r.text}`);
+      const first = parseOriginal(r.original);
+      if (first) has.add(`${r.kind}\n${first.text}`);
+    }
     const add = d.prepare(
       // A member deleted while the summary was being written leaves the name, not a broken link.
       "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, memberId, owner, auto) VALUES (?,?,?,?,?,(SELECT id FROM member WHERE id=?),?,1)",
@@ -852,10 +999,12 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
   tx(d, () => {
     // The voices are replaced below, which unlinks their tasks: the owner moves onto the task first. Marked tasks too,
     // since they stay.
-    const marked = `(meeting_point.auto = 0 OR meeting_point.mine IS NOT NULL OR meeting_point.id IN (${SENT}))`;
+    const marked = `(meeting_point.auto = 0 OR meeting_point.mine IS NOT NULL OR meeting_point.id IN (${SENT})
+      OR meeting_point.state <> 'suggested' OR meeting_point.original IS NOT NULL)`;
     d.prepare(
       `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
-       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND ${marked} AND v.name <> '' AND v.suggested = 0`,
+       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND ${marked} AND v.name <> '' AND v.suggested = 0
+         AND meeting_point.memberId IS NULL AND meeting_point.owner = ''`,
     ).run(meetingId);
     // Read before the voices are replaced, so that writing again can still match this meeting's own names.
     const matches = match(t.prints ?? [], remembered(learnt(d)));
@@ -882,13 +1031,16 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     });
     // A marked task keeps its link, but the line it was read from is an old one now: it points nowhere.
     d.prepare("UPDATE meeting_point SET line=NULL WHERE meetingId=? AND auto=1").run(meetingId);
-    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND mine IS NULL AND id NOT IN (${SENT})`).run(
-      meetingId,
-    );
+    d.prepare(
+      `DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND mine IS NULL AND id NOT IN (${SENT})
+       AND state = 'suggested' AND original IS NULL`,
+    ).run(meetingId);
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM word_undo WHERE meetingId=?").run(meetingId);
-    d.prepare("UPDATE meeting SET summary='', missed=0, unwritten='' WHERE id=?").run(meetingId);
+    // The topics were read from the old transcript, so they go with it.
+    d.prepare("DELETE FROM meeting_topic WHERE meetingId=?").run(meetingId);
+    d.prepare("UPDATE meeting SET summary='', missed=0, unwritten='', summaryEdited=0 WHERE id=?").run(meetingId);
     d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
   });
 }
@@ -899,8 +1051,9 @@ export function ownerWarning(meetingId: number): string {
   const lead = leadOf(getSettings().me, members);
   const rows = all<Voice>(
     `SELECT v.* FROM meeting_point p JOIN voice v ON v.id = p.voiceId
-     WHERE p.meetingId = ? AND p.kind = 'todo' AND (p.auto = 0 OR p.mine IS NOT NULL) AND (p.mine IS NOT 1 OR ?)
-       AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
+     WHERE p.meetingId = ? AND p.kind = 'todo' AND p.state <> 'dismissed'
+       AND (p.auto = 0 OR p.mine IS NOT NULL OR p.state = 'checked' OR p.original IS NOT NULL) AND (p.mine IS NOT 1 OR ?)
+       AND p.memberId IS NULL AND p.owner = '' AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
     meetingId,
     Number(!lead),
   );
@@ -910,19 +1063,66 @@ export function ownerWarning(meetingId: number): string {
   const many = labels.length > 1;
   return `${n === 1 ? "1 task loses its owner" : `${n} tasks lose their owner`}. Name or confirm ${many ? "these voices" : "this voice"} on the Summary tab first: ${labels.join(" · ")}.`;
 }
-/** Changes words of lines. A note whose part holds a changed line was made from the old words, so it goes too. */
-export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text: string }[]): number[] {
+/**
+ * A line's new words. The words it had before stay as its original, unless the new words are those again, which clears it.
+ * Parameters: the new text twice, the meeting, the line.
+ */
+const LINE_FIX =
+  "UPDATE meeting_line SET originalText=CASE WHEN ? = COALESCE(originalText, text) THEN NULL ELSE COALESCE(originalText, text) END, text=? WHERE meetingId=? AND n=?";
+
+/**
+ * Changes words of lines. A note whose part holds a changed line was made from the old words, so it goes too.
+ * `byPerson`: the lead's own fix, which keeps the first words. Without it, a model's correction: it leaves alone
+ * any line the lead has fixed.
+ */
+export function fixLines(
+  mode: Mode,
+  meetingId: number,
+  lines: { n: number; text: string }[],
+  byPerson = false,
+): number[] {
   const d = db(mode);
-  const q = d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=?");
+  const byLead = d.prepare(LINE_FIX);
+  const byModel = d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=? AND originalText IS NULL");
   const drop = d.prepare(
     "DELETE FROM summary_part WHERE meetingId=? AND n<? AND n<=? AND json_extract(value,'$.to')>=? RETURNING n",
   );
   return tx(d, () =>
     lines.flatMap((l) => {
-      q.run(l.text, meetingId, l.n);
+      const hit = byPerson ? byLead.run(l.text, l.text, meetingId, l.n) : byModel.run(l.text, meetingId, l.n);
+      if (!Number(hit.changes)) return [];
       return drop.all(meetingId, FIX_FROM, l.n, l.n).map((r) => Number(r.n));
     }),
   );
+}
+
+/** The lead's fix of one line. False for no such line, or empty text. */
+export function fixLine(meetingId: number, n: number, text: string): boolean {
+  const next = text.trim();
+  if (!next) return false;
+  const d = db();
+  if (!d.prepare("SELECT 1 FROM meeting_line WHERE meetingId=? AND n=?").get(meetingId, n)) return false;
+  fixLines(getMode(), meetingId, [{ n, text: next }], true);
+  return true;
+}
+
+/** The topics of a meeting, in the order they come in the recording. */
+export const listTopics = (meetingId: number) =>
+  all<Topic>("SELECT startSec, title FROM meeting_topic WHERE meetingId=? ORDER BY startSec", meetingId);
+/**
+ * Replaces the topics of a meeting. Blank titles, and starts that are negative or not finite, are skipped.
+ */
+export function setTopics(mode: Mode, meetingId: number, topics: Topic[]) {
+  const d = db(mode);
+  tx(d, () => {
+    d.prepare("DELETE FROM meeting_topic WHERE meetingId=?").run(meetingId);
+    const put = d.prepare("INSERT OR REPLACE INTO meeting_topic (meetingId, startSec, title) VALUES (?,?,?)");
+    for (const t of topics) {
+      const title = t.title.trim();
+      if (!title || !Number.isFinite(t.startSec) || t.startSec < 0) continue;
+      put.run(meetingId, t.startSec, title);
+    }
+  });
 }
 
 /* Team words: a mistake the transcript makes, and its right spelling. Kept on this computer, one list per data set. */
@@ -995,6 +1195,8 @@ interface WordUndo {
   changes: WordChange[];
   words: TeamWord[];
   added: number[];
+  /** summaryEdited before the fix. Absent in undo records made before it was kept. */
+  edited?: number;
 }
 
 /**
@@ -1004,7 +1206,7 @@ interface WordUndo {
 export function fixWordInMeeting(meetingId: number, heard: string, word: string): string | null {
   const d = db();
   return tx(d, () => {
-    const meeting = d.prepare("SELECT summary FROM meeting WHERE id=?").get(meetingId);
+    const meeting = d.prepare("SELECT summary, summaryEdited FROM meeting WHERE id=?").get(meetingId);
     if (!meeting) return null;
     const pairs = [{ heard, word }];
     const changes: WordChange[] = [];
@@ -1019,9 +1221,12 @@ export function fixWordInMeeting(meetingId: number, heard: string, word: string)
       check("meeting_line", Number(l.n), String(l.text));
     if (!changes.length) return null;
     for (const c of changes) {
-      if (c.table === "meeting") d.prepare("UPDATE meeting SET summary=? WHERE id=?").run(c.after, c.key);
-      else if (c.table === "meeting_point") d.prepare("UPDATE meeting_point SET text=? WHERE id=?").run(c.after, c.key);
-      else d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=?").run(c.after, meetingId, c.key);
+      if (c.table === "meeting")
+        d.prepare("UPDATE meeting SET summary=?, summaryEdited=1 WHERE id=?").run(c.after, c.key);
+      else if (c.table === "meeting_point") {
+        keepOriginal(d, c.key);
+        d.prepare("UPDATE meeting_point SET text=? WHERE id=?").run(c.after, c.key);
+      } else d.prepare(LINE_FIX).run(c.after, c.after, meetingId, c.key);
     }
     const before = teamRows(d);
     saveWord(d, null, heard, word);
@@ -1034,7 +1239,7 @@ export function fixWordInMeeting(meetingId: number, heard: string, word: string)
     // Notes written from the old words are not right any more; corrections of the lines stay.
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
     const token = randomBytes(12).toString("hex");
-    const undo: WordUndo = { token, changes, words, added };
+    const undo: WordUndo = { token, changes, words, added, edited: Number(meeting.summaryEdited ?? 0) };
     upsert(d, "word_undo", ["meetingId"], [{ meetingId, data: JSON.stringify(undo) }]);
     return token;
   });
@@ -1050,16 +1255,23 @@ export function undoWordFix(meetingId: number, token: string): boolean {
     if (undo.token !== token) return false;
     for (const c of undo.changes) {
       if (c.table === "meeting")
-        d.prepare("UPDATE meeting SET summary=? WHERE id=? AND summary=?").run(c.before, meetingId, c.after);
-      else if (c.table === "meeting_point")
-        d.prepare("UPDATE meeting_point SET text=? WHERE id=? AND text=?").run(c.before, c.key, c.after);
-      else
-        d.prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=? AND text=?").run(
-          c.before,
-          meetingId,
-          c.key,
-          c.after,
-        );
+        d.prepare(
+          "UPDATE meeting SET summary=?, summaryEdited=COALESCE(?, summaryEdited) WHERE id=? AND summary=?",
+        ).run(c.before, undo.edited ?? null, meetingId, c.after);
+      else if (c.table === "meeting_point") {
+        const back = d.prepare("UPDATE meeting_point SET text=? WHERE id=? AND text=?").run(c.before, c.key, c.after);
+        if (Number(back.changes)) clearOriginal(d, c.key, c.before);
+      } else {
+        const back = d
+          .prepare("UPDATE meeting_line SET text=? WHERE meetingId=? AND n=? AND text=?")
+          .run(c.before, meetingId, c.key, c.after);
+        if (Number(back.changes))
+          d.prepare("UPDATE meeting_line SET originalText=NULL WHERE meetingId=? AND n=? AND originalText=?").run(
+            meetingId,
+            c.key,
+            c.before,
+          );
+      }
     }
     for (const id of undo.added) d.prepare("DELETE FROM team_word WHERE id=?").run(id);
     for (const w of undo.words) {

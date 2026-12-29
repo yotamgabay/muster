@@ -1297,6 +1297,26 @@ describe("LiteLLM", () => {
     await settled(id);
     expect(asked.some((a) => a.system.startsWith("You correct"))).toBe(false);
   });
+  it("does not take the model's words over a line the lead fixed", async () => {
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
+    store.saveTranscript("live", id, {
+      voices: ["Speaker 1", "Speaker 2"],
+      lines: ["פתחתי פול ריקווסט אתמול", "בסדר גמור"].map((text, i) => ({ voice: i, at: i * 5, text })),
+      seconds: 10,
+    });
+    expect(store.fixLine(id, 1, "פתחתי pull request היום")).toBe(true);
+    reply = (a) => {
+      if (a.text.startsWith("Notes:")) return FINAL;
+      if (!a.system.startsWith("You correct")) return PART;
+      return JSON.stringify({ lines: [{ line: 1, text: "פתחתי pull request אתמול" }] });
+    };
+    asked = [];
+    expect(await summaries.startSummary(id, "litellm:team/chat", true, "live")).toMatchObject({ ok: true });
+    await settled(id);
+    expect(store.listLines(id)[0]).toMatchObject({ text: "פתחתי pull request היום" });
+    expect(asked.some((a) => a.text.includes("פתחתי pull request היום"))).toBe(true);
+    expect(asked.some((a) => a.text.includes("פתחתי pull request אתמול"))).toBe(false);
+  });
   it("asks for a word correction again when its answer could not be read", async () => {
     const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 2);
     store.saveTranscript("live", id, {

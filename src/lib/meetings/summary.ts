@@ -411,7 +411,7 @@ async function fixPart(job: Job, lines: Said[]): Promise<boolean> {
   const fixed = rows.flatMap((r) => {
     const line = lines.find((l) => l.n === r.line);
     const to = words(r.text, 5000);
-    if (!line || to === line.text || !isCorrection(line.text, to)) return [];
+    if (!line || line.originalText !== undefined || to === line.text || !isCorrection(line.text, to)) return [];
     // The team's known mistakes are fixed in the correction too, so the summary reads the team's spellings.
     const next = replaceWords(to, m.pairs ?? []);
     line.text = next; // the summary reads the corrected words

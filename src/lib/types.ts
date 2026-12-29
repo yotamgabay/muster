@@ -249,6 +249,13 @@ export interface Meeting {
   withId?: number | null;
   /** Their name at the time, kept when the member is deleted. "" for other kinds. */
   withName?: string;
+  /** True once the lead has changed the summary by hand. Absent or 0 for a summary Troop wrote. */
+  summaryEdited?: boolean | number;
+}
+/** A heading on the transcript: where a topic starts, and what it is called. */
+export interface Topic {
+  startSec: number;
+  title: string;
 }
 /** One voice the transcription tool told apart. Two voices may be the same person. */
 export interface Voice {
@@ -276,9 +283,15 @@ export interface MeetingLine {
   /** Seconds from the start, null when the transcript has no times. */
   at: number | null;
   text: string;
+  /** The words as first written, once the lead has fixed them. Absent when never fixed. */
+  originalText?: string;
 }
 export const POINT_KINDS = ["change", "question", "todo", "decision"] as const;
 export type PointKind = (typeof POINT_KINDS)[number];
+/** suggested: Troop's, not yet looked at. checked: the lead has ticked it. dismissed: the lead has taken it off. */
+export type PointState = "suggested" | "checked" | "dismissed";
+/** no_owner: a task with nobody to do it. possible_duplicate: it may say what another point says. */
+export type PointFlag = "no_owner" | "possible_duplicate";
 export interface MeetingPoint {
   id: number;
   meetingId: number;
@@ -296,6 +309,21 @@ export interface MeetingPoint {
   done: boolean;
   /** The lead's own claim: true = mine, false = not mine, null = automatic (decided by the owner field). */
   mine?: boolean | null;
+  /** Absent or "suggested" until the lead checks or dismisses it. */
+  state?: PointState;
+  /** Day the task is due, "YYYY-MM-DD". Null or absent when none. */
+  due?: string | null;
+  flag?: PointFlag | null;
+  /** The point this one repeats. Null when it repeats none, or its target was deleted. */
+  duplicateOf?: number | null;
+  /** What Troop first wrote, kept once a person edits the point. Null or absent when never edited. */
+  original?: {
+    text: string;
+    voiceId: number | null;
+    memberId: number | null;
+    owner: string;
+    due: string | null;
+  } | null;
 }
 /** The sound of a meeting. It stays on this computer; see meetings/recording.ts. */
 export interface Recording {
