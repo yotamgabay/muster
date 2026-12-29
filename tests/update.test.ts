@@ -8,6 +8,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -171,13 +172,41 @@ describe("install", () => {
 });
 
 describe("install steps and failures", () => {
-  const tiny = { waits: [0, 0], stallMs: 50 };
+  const tiny = { waits: [0, 0], stallMs: 10_000 };
   const archive38 = archiveOf(38);
   /** Counts the requests for one path, then answers with `answer`. */
   function counted(path: string, answer: (res: ServerResponse, req: IncomingMessage, n: number) => void) {
     let hits = 0;
     routes.set(path, (res, req) => answer(res, req, ++hits));
     return () => hits;
+  }
+  /** Sends half the archive, then drops the connection once the client has those bytes on disk. */
+  function cutter(root: string) {
+    let open: ServerResponse | undefined;
+    let count = 0;
+    const half = Math.floor(archive38.length / 2);
+    const file = join(root, "tmp", ARCHIVE);
+    const cut = (res: ServerResponse) => {
+      res.writeHead(200, { "content-length": archive38.length });
+      open = res;
+      res.write(archive38.subarray(0, half));
+    };
+    const onProgress = (p: { received?: number }) => {
+      if (!open || (p.received ?? 0) < half) return;
+      const res = open;
+      open = undefined;
+      const drop = () => {
+        if (res.destroyed) return;
+        if (!existsSync(file) || statSync(file).size < half) {
+          setImmediate(drop);
+          return;
+        }
+        res.destroy();
+        count += 1;
+      };
+      drop();
+    };
+    return { cut, onProgress, drops: () => count, half };
   }
   const archivePath = `/downloads/build-38/${ARCHIVE}`;
   const whole = (res: ServerResponse) => {
@@ -224,12 +253,12 @@ describe("install steps and failures", () => {
     const half = Math.floor(archive38.length / 2);
     const ranges: string[] = [];
     publish(38, archive38);
+    const root = freshRoot();
+    const first = cutter(root);
     counted(archivePath, (res, req, n) => {
       ranges.push(req.headers.range ?? "");
       if (n === 1) {
-        res.writeHead(200, { "content-length": archive38.length });
-        res.write(archive38.subarray(0, half));
-        setTimeout(() => res.destroy(), 20);
+        first.cut(res);
         return;
       }
       const from = Number(/bytes=(\d+)-/.exec(req.headers.range ?? "")?.[1]);
@@ -239,23 +268,22 @@ describe("install steps and failures", () => {
       });
       res.end(archive38.subarray(from));
     });
-    const root = freshRoot();
-    await install(root, readState(root), 38, source, "linux", tiny);
+    await install(root, readState(root), 38, source, "linux", { ...tiny, onProgress: first.onProgress });
+    expect(first.drops()).toBe(1);
     expect(ranges[1]).toBe(`bytes=${half}-`);
     expect(readState(root)).toEqual({ version: 38, previous: 37, pending: true });
 
     // Same cut, but the server ignores Range and sends everything again.
     routes.clear();
     publish(38, archive38);
-    counted(archivePath, (res, _req, n) => {
-      if (n === 1) {
-        res.writeHead(200, { "content-length": archive38.length });
-        res.write(archive38.subarray(0, half));
-        setTimeout(() => res.destroy(), 20);
-      } else whole(res);
-    });
     const again = freshRoot();
-    await install(again, readState(again), 38, source, "linux", tiny);
+    const second = cutter(again);
+    counted(archivePath, (res, _req, n) => {
+      if (n === 1) second.cut(res);
+      else whole(res);
+    });
+    await install(again, readState(again), 38, source, "linux", { ...tiny, onProgress: second.onProgress });
+    expect(second.drops()).toBe(1);
     expect(readState(again)).toEqual({ version: 38, previous: 37, pending: true });
   });
 
@@ -263,10 +291,10 @@ describe("install steps and failures", () => {
     publish(38, archive38);
     const stall = counted(archivePath, (res) => {
       res.writeHead(200, { "content-length": archive38.length });
-      setTimeout(() => res.destroy(), 500);
+      setTimeout(() => res.destroy(), 5000);
     });
     const root = freshRoot();
-    const error = await caught(install(root, readState(root), 38, source, "linux", tiny));
+    const error = await caught(install(root, readState(root), 38, source, "linux", { ...tiny, stallMs: 500 }));
     expect(explain(error, "download").reason).toMatch(/stopped responding/);
     expect(stall()).toBe(3);
     expect(readState(root)).toEqual({ version: 37 });
@@ -274,15 +302,15 @@ describe("install steps and failures", () => {
 
   it("says the download was cut short when the connection drops after some bytes, every try", async () => {
     publish(38, archive38);
-    const hits = counted(archivePath, (res) => {
-      res.writeHead(200, { "content-length": archive38.length });
-      res.write(archive38.subarray(0, Math.floor(archive38.length / 2)));
-      setTimeout(() => res.destroy(), 20);
-    });
     const root = freshRoot();
-    const error = await caught(install(root, readState(root), 38, source, "linux", tiny));
+    const cut = cutter(root);
+    const hits = counted(archivePath, (res) => cut.cut(res));
+    const error = await caught(
+      install(root, readState(root), 38, source, "linux", { ...tiny, onProgress: cut.onProgress }),
+    );
     expect(explain(error, "download").reason).toBe("The download was cut short.");
     expect(hits()).toBe(3);
+    expect(cut.drops()).toBe(3);
     expect(readState(root)).toEqual({ version: 37 });
   });
 
