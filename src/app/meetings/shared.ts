@@ -11,6 +11,10 @@ export const KIND_LABEL: Record<MeetingKind, string> = {
 /** The mark a suggested voice's name ends with on the page, which is said in the screen's language where it is shown. */
 export const UNCHECKED = ", not checked";
 
+/** The recorder's problems that the live screen says in its own language. */
+export const NOT_ANSWERING = "Troop does not answer. Still recording; it is saved once Troop is back.";
+export const NOT_SAVED = "The mark was not saved. Is Troop still running?";
+
 /** 3725 -> "1:02:05" */
 export function stamp(seconds: number): string {
   const s = Math.floor(seconds);

@@ -133,13 +133,13 @@ describe("wave", () => {
   });
 
   it("gives a block too short to hold a sample one bar", () => {
-    expect(bars(wave([{ n: 1, from: 100, to: 101 }], 7200, 0, Number.POSITIVE_INFINITY))).toBe(1);
-    expect(bars(wave([{ n: 1, from: 7200, to: 7200 }], 7200, 0, Number.POSITIVE_INFINITY))).toBe(1);
+    expect(bars(wave([{ from: 100, to: 101 }], 7200, 0, Number.POSITIVE_INFINITY))).toBe(1);
+    expect(bars(wave([{ from: 7200, to: 7200 }], 7200, 0, Number.POSITIVE_INFINITY))).toBe(1);
   });
 
   it("is an empty path when there is nothing to draw", () => {
     expect(wave([], 100, 0, 100)).toBe("M0 0");
-    expect(wave([{ n: 1, from: 50, to: 60 }], 100, 0, 10)).toBe("M0 0");
+    expect(wave([{ from: 50, to: 60 }], 100, 0, 10)).toBe("M0 0");
     expect(wave([], 0, 0, 0)).toBe("M0 0");
   });
 });

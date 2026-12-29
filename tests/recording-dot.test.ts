@@ -15,6 +15,10 @@ vi.mock("@/app/meetings/recorder", () => ({
     level: 0,
     words: undefined,
     problem: "",
+    lines: [],
+    now: "",
+    blocks: [],
+    marks: [],
   }),
   pause: vi.fn(),
   stop: vi.fn(),
@@ -22,13 +26,20 @@ vi.mock("@/app/meetings/recorder", () => ({
 vi.mock("@/app/meetings/actions", () => ({ startTranscript: vi.fn(), stopTranscript: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-/** The class names of the dot beside the heading, one entry per name so that `dark:animate-pulse` is not `animate-pulse`. */
+/** The class names of the dot beside the clock, one entry per name so that `dark:animate-pulse` is not `animate-pulse`. */
 function dot(status: string): string[] {
   recorder.status = status;
   const html = renderToStaticMarkup(
-    createElement(RecordingPanel, { rec: { meetingId: 1 } as Recording, seconds: 5, from: "live" }),
+    createElement(RecordingPanel, {
+      title: "Sprint review",
+      day: "Mon 29 Dec",
+      today: "Mon 29 Dec",
+      rec: { meetingId: 1 } as Recording,
+      seconds: 5,
+      from: "live",
+    }),
   );
-  const cls = html.match(/<h2[^>]*>\s*<span aria-hidden="true" class="([^"]*)"/)?.[1];
+  const cls = html.match(/role="timer"[^>]*>\s*<span aria-hidden="true" class="([^"]*)"/)?.[1];
   expect(cls).toBeDefined();
   return (cls ?? "").split(" ");
 }
@@ -52,6 +63,9 @@ function stepDots(): { current: string[]; html: string } {
   recorder.status = "on";
   const html = renderToStaticMarkup(
     createElement(RecordingPanel, {
+      title: "Sprint review",
+      day: "Mon 29 Dec",
+      today: "Mon 29 Dec",
       rec: { meetingId: 2, state: "working", stage: "words", share: 0, people: 2 } as Recording,
       seconds: 5,
       from: "live",

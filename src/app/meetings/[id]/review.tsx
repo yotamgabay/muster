@@ -124,15 +124,18 @@ function showRow({ id }: Moment) {
   setTimeout(() => document.querySelector(`[data-row="${id}"]`)?.scrollIntoView({ block: "nearest" }), 0);
 }
 
-/** The screen reads in the app's language. `fill` makes it the window's height, with columns that scroll apart. */
-export function Screen({ fill, children }: { fill: boolean; children: ReactNode }) {
+/**
+ * The screen reads in the app's language. `fill` makes it the window's height, with columns that scroll apart.
+ * `inner` is a screen inside another one's padded part: it takes back that padding, not the page's.
+ */
+export function Screen({ fill, inner, children }: { fill: boolean; inner?: boolean; children: ReactNode }) {
   const lang = useLang();
   useEffect(() => onMoment(showRow), []);
   return (
     <div
       dir={langDir(lang)}
       lang={lang}
-      className={`-mx-4 -mb-10 flex flex-col sm:-mx-6 ${fill ? "[@media(min-width:901px)_and_(min-height:781px)]:h-dvh" : "pb-10"}`}
+      className={`flex flex-col ${inner ? "-mx-8 min-w-0" : "-mx-4 -mb-10 sm:-mx-6"} ${fill ? "[@media(min-width:901px)_and_(min-height:781px)]:h-dvh" : "pb-10"}`}
     >
       {children}
     </div>
@@ -159,6 +162,42 @@ export function Columns({ left, right, fill }: { left: ReactNode; right: ReactNo
   );
 }
 
+/** A meeting's day as its header says it. */
+export function useDate(day: string, today: string): string {
+  const t = useStrings().review;
+  const lang = useLang();
+  if (day === today) return t.today;
+  if (day === addDays(today, -1)) return t.yesterday;
+  return formatDay(day, { weekday: "long", day: "numeric", month: "long" }, localeOf(lang));
+}
+
+/** The arrow back to the list of meetings. */
+export function Back() {
+  const t = useStrings().review;
+  const lang = useLang();
+  return (
+    <Link
+      href="/meetings"
+      aria-label={t.allMeetings}
+      className="grid size-11 place-items-center rounded-[8px] border border-line"
+    >
+      <svg
+        aria-hidden
+        width="18"
+        height="18"
+        viewBox="0 0 18 18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={lang === "he" ? "M7 4l5 5-5 5" : "M11 4L6 9l5 5"} />
+      </svg>
+    </Link>
+  );
+}
+
 export function Header({
   title,
   day,
@@ -179,14 +218,8 @@ export function Header({
 }) {
   const strings = useStrings();
   const t = strings.review;
-  const lang = useLang();
   const selected = useSelected();
-  const date =
-    day === today
-      ? t.today
-      : day === addDays(today, -1)
-        ? t.yesterday
-        : formatDay(day, { weekday: "long", day: "numeric", month: "long" }, localeOf(lang));
+  const date = useDate(day, today);
   const sub = [
     date,
     seconds ? strings.timeline.mins(Math.max(1, Math.round(seconds / 60))) : "",
@@ -200,25 +233,7 @@ export function Header({
   };
   return (
     <header className="flex flex-wrap items-center gap-4 px-8 pt-[18px] pb-[14px]">
-      <Link
-        href="/meetings"
-        aria-label={t.allMeetings}
-        className="grid size-11 place-items-center rounded-[8px] border border-line"
-      >
-        <svg
-          aria-hidden
-          width="18"
-          height="18"
-          viewBox="0 0 18 18"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d={lang === "he" ? "M7 4l5 5-5 5" : "M11 4L6 9l5 5"} />
-        </svg>
-      </Link>
+      <Back />
       <div className="min-w-0 flex-[1_1_260px]">
         <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">
           <bdi>{title}</bdi>
