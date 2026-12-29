@@ -101,7 +101,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
             </DialogButton>
             <DialogButton label="How this is measured" title="How this is measured" variant="drawer">
               <p className="mb-3 max-w-[70ch]">How long work took. All durations are working days.</p>
-              <ul className="max-w-[70ch] list-disc space-y-1 pl-5">
+              <ul className="max-w-[70ch] list-disc space-y-1 ps-5">
                 <li>Working days exclude weekends, holidays and the person’s days off.</li>
                 <li>
                   Dev runs from In progress until the pull request is ready for review; Review runs from there to merge.

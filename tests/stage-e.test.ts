@@ -88,7 +88,7 @@ describe("TeamTable", () => {
 
   it("keeps every table row on one line", () => {
     const out = renderToStaticMarkup(createElement(TeamTable, { rows, hasWork: true }));
-    expect(out).toContain("w-full whitespace-nowrap text-left");
+    expect(out).toContain("w-full whitespace-nowrap text-start");
   });
 
   it("cuts names and roles with an ellipsis and keeps the full text in a hover title", () => {

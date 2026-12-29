@@ -37,7 +37,7 @@ function DaysBar({ row }: { row: TodayRow }) {
           <span key={i} className={`h-2 w-3 rounded-sm ${i < filled ? fill : "bg-track"}`} />
         ))}
       </span>
-      <span className="w-9 text-right tabular-nums">{short(days)}</span>
+      <span className="w-9 text-end tabular-nums">{short(days)}</span>
     </div>
   );
 }
@@ -50,7 +50,7 @@ function PresenceBadge({ status }: { status: PresenceStatus | null }) {
       role="img"
       aria-label={label}
       title={label}
-      className={`absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full text-xs font-semibold leading-none ${
+      className={`absolute -bottom-0.5 -end-0.5 grid size-4 place-items-center rounded-full text-xs font-semibold leading-none ${
         status ? `border-2 border-panel ${PRESENCE_META[status].bg} ${LETTER[status]}` : "border border-dim bg-panel"
       }`}
     >
@@ -81,7 +81,7 @@ function RowCells({ row, links }: { row: TodayRow; links?: Record<string, string
   const chip = STATE[row.state];
   return (
     <>
-      <td className="whitespace-nowrap py-2 pr-3 align-middle">
+      <td className="whitespace-nowrap py-2 pe-3 align-middle">
         {row.ticket && (
           <a
             href={row.href}
@@ -93,7 +93,7 @@ function RowCells({ row, links }: { row: TodayRow; links?: Record<string, string
           </a>
         )}
       </td>
-      <td className="w-full max-w-0 py-2 pr-3 align-middle">
+      <td className="w-full max-w-0 py-2 pe-3 align-middle">
         <div className="flex min-w-0 items-center gap-2">
           <bdi title={row.title} className={`min-w-0 truncate ${done ? "text-dim" : ""}`}>
             <TicketText text={row.title} links={links} />
@@ -115,13 +115,13 @@ function RowCells({ row, links }: { row: TodayRow; links?: Record<string, string
           )}
         </div>
       </td>
-      <td className="whitespace-nowrap py-2 pr-3 align-middle">
+      <td className="whitespace-nowrap py-2 pe-3 align-middle">
         <span className={`${statusClass} ${chip.tone}`}>{chip.label}</span>
       </td>
-      <td className="whitespace-nowrap py-2 pr-3 align-middle">
+      <td className="whitespace-nowrap py-2 pe-3 align-middle">
         <DaysBar row={row} />
       </td>
-      <td className="whitespace-nowrap py-2 pr-4 align-middle">
+      <td className="whitespace-nowrap py-2 pe-4 align-middle">
         <div className="flex items-center gap-3">
           {row.over && <span className="text-accent">Slow</span>}
           {row.wait && (
@@ -166,14 +166,14 @@ function PersonRows({
           key={row?.id ?? "none"}
           className={`${work ? "h-12" : ""} ${row?.state === "blocked" ? "bg-blocked-soft" : ""} ${i === 0 && index > 0 ? "border-t border-line" : ""}`}
         >
-          <td className="whitespace-nowrap py-2 pl-4 pr-3 align-middle">
+          <td className="whitespace-nowrap py-2 ps-4 pe-3 align-middle">
             {i === 0 ? <PersonCell person={person} where={where} /> : <span className="sr-only">{name}</span>}
           </td>
           {work &&
             (row ? (
               <RowCells row={row} links={links} />
             ) : (
-              <td colSpan={5} className="py-2 pr-4 text-dim">
+              <td colSpan={5} className="py-2 pe-4 text-dim">
                 {person.member && !person.member.jiraAccountId ? "Jira not linked" : "No ticket"}
               </td>
             ))}
@@ -215,23 +215,23 @@ export function TodayTable({
     <section className="min-w-0">
       <div className="overflow-x-auto rounded-[10px] border border-line bg-panel">
         <table className={`w-full text-sm ${work ? "min-w-[760px]" : ""}`}>
-          <thead className={`${labelClass} text-left`}>
+          <thead className={`${labelClass} text-start`}>
             <tr className="border-b border-line">
-              <th className="py-2 pl-4 pr-3 text-left">Person</th>
+              <th className="py-2 ps-4 pe-3 text-start">Person</th>
               {work && (
                 <>
-                  <th colSpan={2} className="whitespace-nowrap py-2 pr-3 text-left">
+                  <th colSpan={2} className="whitespace-nowrap py-2 pe-3 text-start">
                     Ticket
                     <SourceMark from="jira" />
                   </th>
-                  <th className="py-2 pr-3 text-left">Status</th>
-                  <th className="whitespace-nowrap py-2 pr-3 text-left">
+                  <th className="py-2 pe-3 text-start">Status</th>
+                  <th className="whitespace-nowrap py-2 pe-3 text-start">
                     <span className="inline-flex items-center gap-2">
                       Days
                       {usual && <Info>Slow: longer than 85% of similar finished work took.</Info>}
                     </span>
                   </th>
-                  <th className="py-2 pr-4 text-left">
+                  <th className="py-2 pe-4 text-start">
                     <span className="sr-only">Flags</span>
                   </th>
                 </>
@@ -243,7 +243,7 @@ export function TodayTable({
               {sec.title && (
                 <tbody>
                   <tr className="bg-sunk">
-                    <th colSpan={cols} className={`py-1.5 pl-4 pr-4 text-left ${labelClass}`}>
+                    <th colSpan={cols} className={`py-1.5 ps-4 pe-4 text-start ${labelClass}`}>
                       {sec.title}
                     </th>
                   </tr>

@@ -4,23 +4,18 @@ import { Bar } from "@/app/meetings/bar";
 import { useRecorder } from "@/app/meetings/recorder";
 import type { Result } from "@/app/settings/actions";
 import type { UpdateCheck } from "@/app/settings/check";
-import type { Failure, Progress, Step, UpdateStatus } from "@/lib/update";
+import { useStrings } from "@/components/strings";
+import type { Failure, Progress, UpdateStatus } from "@/lib/update";
+import { en } from "@/strings/en";
 import { Button, Chip, labelClass, Note } from "./ui";
 
 const SIX_HOURS = 6 * 60 * 60_000;
 const POLL_MS = 1000;
 /** A new version that has not answered after this long is probably stuck, and the lead is told how to start it. */
 const GIVE_UP_MS = 3 * 60_000;
-/** Shown when the request itself fails, for example because Troop is closed. */
-const REQUEST_FAILED = "That did not work. Is Troop still running? Reload the page and try again.";
+/** Shown when the request itself fails, for example because Troop is closed. The sidebar shows it translated. */
+const REQUEST_FAILED = en.requestFailed;
 const ALREADY_RUNNING = "An update is already running.";
-const VERB: Record<Step, string> = {
-  check: "checking",
-  download: "downloading",
-  verify: "verifying",
-  unpack: "unpacking",
-  restart: "restarting",
-};
 
 /** Asks Troop for the newest build. A plain request, not a server action, so a save in this tab does not wait for it. Throws unless Troop answered. */
 async function askUpdate(force = false): Promise<UpdateCheck> {
@@ -45,25 +40,25 @@ async function readStatus(): Promise<UpdateStatus | null> {
 const MB = (bytes: number) => Math.round(bytes / 1_000_000);
 
 /** The bar's share and the words under it for a progress step. Unknown sizes show MB only. */
-function progressOf(p: Progress | undefined): { share: number; label: string } {
+function progressOf(p: Progress | undefined, u: typeof en.update): { share: number; label: string } {
   switch (p?.step) {
     case "download": {
-      if (p.received === undefined) return { share: 0.05, label: "Downloading" };
-      if (!p.total) return { share: 0.05, label: `Downloading · ${MB(p.received)} MB` };
+      if (p.received === undefined) return { share: 0.05, label: u.downloading };
+      if (!p.total) return { share: 0.05, label: u.downloadingMb(MB(p.received)) };
       const ratio = Math.min(1, p.received / p.total);
       return {
         share: 0.05 + 0.8 * ratio,
-        label: `Downloading ${Math.round(ratio * 100)}% · ${MB(p.received)} of ${MB(p.total)} MB`,
+        label: u.downloadingPct(Math.round(ratio * 100), MB(p.received), MB(p.total)),
       };
     }
     case "verify":
-      return { share: 0.88, label: "Verifying" };
+      return { share: 0.88, label: u.verifying };
     case "unpack":
-      return { share: 0.94, label: "Unpacking" };
+      return { share: 0.94, label: u.unpacking };
     case "restart":
-      return { share: 1, label: "Restarting" };
+      return { share: 1, label: u.restarting };
     default:
-      return { share: 0.02, label: "Checking" };
+      return { share: 0.02, label: u.checking };
   }
 }
 
@@ -231,9 +226,9 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
 }
 
 /** The × on the sidebar's notes: hides the note here until the next try. */
-function Close({ onClose }: { onClose: () => void }) {
+function Close({ onClose, label }: { onClose: () => void; label: string }) {
   return (
-    <button type="button" aria-label="Close" onClick={onClose} className="float-right ml-2 leading-none">
+    <button type="button" aria-label={label} onClick={onClose} className="float-end ms-2 leading-none">
       ×
     </button>
   );
@@ -247,6 +242,10 @@ function Close({ onClose }: { onClose: () => void }) {
  */
 function Install({ tone, bar = false, offer = true }: { tone: string; bar?: boolean; offer?: boolean }) {
   const recorder = useRecorder("status");
+  // The sidebar's version follows the language; Settings is not translated yet, so it stays English.
+  const t = useStrings();
+  const u = bar ? t : en;
+  const TR = u.update;
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState<UpdateStatus>({ running: false });
   const [copied, setCopied] = useState(false);
@@ -283,9 +282,9 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
   const working = phase === "working" || phase === "restarting";
   const recording = recorder.status !== "idle";
   const { failure } = status;
-  const progress = progressOf(status.progress);
+  const progress = progressOf(status.progress, TR);
   const note = bar
-    ? `absolute left-0 bottom-full z-40 mb-2 w-64 break-words rounded-lg bg-side-raised px-3 py-2 text-sm ${tone}`
+    ? `absolute start-0 bottom-full z-40 mb-2 w-64 break-words rounded-lg bg-side-raised px-3 py-2 text-sm ${tone}`
     : `mt-1 break-words text-sm ${tone}`;
   if (!offer && phase === "idle" && !failure && !status.message) return null;
   return (
@@ -296,9 +295,9 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
           disabled={recording || phase !== "idle"}
           onClick={begin}
           className="w-full"
-          title={bar && recording ? "Finish the recording first." : undefined}
+          title={bar && recording ? TR.finishRecording : undefined}
         >
-          {working ? "Updating…" : "Update"}
+          {working ? TR.updating : TR.install}
         </Button>
       )}
       {/* Changes every second, so it is not read out. The notes below are: in the sidebar's region, or in Settings' region around them. */}
@@ -306,33 +305,33 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
         <div className={note} aria-live="off">
           <Bar
             share={phase === "restarting" ? 1 : progress.share}
-            label={phase === "restarting" ? "Restarting" : progress.label}
+            label={phase === "restarting" ? TR.restarting : progress.label}
           />
-          <p>{phase === "restarting" ? "Restarting" : progress.label}</p>
+          <p>{phase === "restarting" ? TR.restarting : progress.label}</p>
         </div>
       )}
-      {!bar && recording && <p className={note}>Finish the recording first.</p>}
+      {!bar && recording && <p className={note}>{TR.finishRecording}</p>}
       <div aria-live={bar ? "polite" : undefined}>
-        {phase === "late" && <p className={note}>Troop is taking long to start. Run the start file again.</p>}
+        {phase === "late" && <p className={note}>{TR.late}</p>}
         {phase === "idle" && failure && (
           <div className={note}>
-            {bar && <Close onClose={() => setStatus({ running: false })} />}
-            <p className="font-medium">Failed while {VERB[failure.step]}</p>
+            {bar && <Close onClose={() => setStatus({ running: false })} label={u.close} />}
+            <p className="font-medium">{TR.failedWhile(TR.verb[failure.step])}</p>
             <p>{failure.reason}</p>
             {failure.advice && <p>{failure.advice}</p>}
             {selectable && <code className="mt-2 block select-all break-all text-xs">{failure.details}</code>}
             <div className="mt-2 flex gap-2">
-              <Button onClick={() => copy(failure.details)}>{copied ? "Copied" : "Copy details"}</Button>
+              <Button onClick={() => copy(failure.details)}>{copied ? TR.copied : TR.copyDetails}</Button>
               <Button disabled={recording} onClick={begin}>
-                Try again
+                {TR.tryAgain}
               </Button>
             </div>
           </div>
         )}
         {phase === "idle" && !failure && status.message && (
           <div className={note}>
-            {bar && <Close onClose={() => setStatus({ running: false })} />}
-            <p>{status.message}</p>
+            {bar && <Close onClose={() => setStatus({ running: false })} label={u.close} />}
+            <p>{status.message === REQUEST_FAILED ? u.requestFailed : status.message}</p>
           </div>
         )}
       </div>

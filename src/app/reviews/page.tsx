@@ -581,14 +581,14 @@ function PeopleTable({
   const most = Math.max(0, ...figures.map((r) => r.reviewsGiven));
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[40rem] text-left">
+      <table className="w-full min-w-[40rem] text-start">
         <thead className={labelClass}>
           <tr>
-            <th scope="col" className="py-2 pr-4">
+            <th scope="col" className="py-2 pe-4">
               Person
             </th>
             {head.map((h) => (
-              <th key={h} scope="col" className="py-2 pr-4">
+              <th key={h} scope="col" className="py-2 pe-4">
                 {h}
               </th>
             ))}
@@ -600,7 +600,7 @@ function PeopleTable({
             const name = names.get(r.memberId) ?? r.githubLogin;
             return (
               <tr key={r.memberId} className="align-middle">
-                <td className="whitespace-nowrap py-2 pr-4">
+                <td className="whitespace-nowrap py-2 pe-4">
                   <div className="flex items-center gap-3">
                     <Initials name={name} />
                     <Link href={`/people/${r.memberId}`} className="font-medium hover:underline">
@@ -608,9 +608,9 @@ function PeopleTable({
                     </Link>
                   </div>
                 </td>
-                <td className="whitespace-nowrap py-2 pr-4" title={p ? `before ${p.reviewsGiven}` : undefined}>
+                <td className="whitespace-nowrap py-2 pe-4" title={p ? `before ${p.reviewsGiven}` : undefined}>
                   <span className="flex items-center gap-2 tabular-nums">
-                    <span className="w-6 text-right font-medium">{r.reviewsGiven}</span>
+                    <span className="w-6 text-end font-medium">{r.reviewsGiven}</span>
                     <Bar
                       className="h-2 w-24"
                       max={most}
@@ -620,30 +620,30 @@ function PeopleTable({
                   </span>
                 </td>
                 <td
-                  className="whitespace-nowrap py-2 pr-4 tabular-nums"
+                  className="whitespace-nowrap py-2 pe-4 tabular-nums"
                   title={p ? `before ${p.response.n === 0 ? "no data" : formatHours(p.response.median)}` : undefined}
                 >
                   <span className="font-medium">{formatHours(r.response.median)}</span>
                   <span
-                    className="ml-1 text-sm text-dim"
+                    className="ms-1 text-sm text-dim"
                     title={`${r.response.n} answered${few(r.response.n) ? ", too few to judge" : ""}`}
                   >
                     ·{r.response.n}
                   </span>
                   {few(r.response.n) && (
-                    <span className="ml-2">
+                    <span className="ms-2">
                       <Chip title={fewTitle(r.response.n)}>Too few</Chip>
                     </span>
                   )}
                 </td>
                 <td
-                  className="whitespace-nowrap py-2 pr-4 font-medium tabular-nums"
+                  className="whitespace-nowrap py-2 pe-4 font-medium tabular-nums"
                   title={p ? `before ${p.commentsGiven}` : undefined}
                 >
                   {r.commentsGiven}
                 </td>
                 <td
-                  className="whitespace-nowrap py-2 pr-4 font-medium tabular-nums"
+                  className="whitespace-nowrap py-2 pe-4 font-medium tabular-nums"
                   title={p ? `before ${p.unanswered}` : undefined}
                 >
                   {r.unanswered}
@@ -684,7 +684,7 @@ function SizesChart({ page }: { page: ReviewPage }) {
                 </>
               )}
               {few(z.n) && (
-                <span className="ml-2">
+                <span className="ms-2">
                   <Chip title={fewTitle(z.n)}>Too few</Chip>
                 </span>
               )}
@@ -741,7 +741,7 @@ function Slowest({ page }: { page: ReviewPage }) {
                 label={why}
                 segments={[{ value: x.hours, color: REASON_COLOR[x.reason], title: why }]}
               />
-              <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums">{formatHours(x.hours)}</span>
+              <span className="w-20 shrink-0 text-end text-sm font-medium tabular-nums">{formatHours(x.hours)}</span>
               <span className="w-20 shrink-0">
                 <Chip title={why}>{REASON_CHIP[x.reason]}</Chip>
               </span>

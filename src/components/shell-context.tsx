@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { createContext, type PropsWithChildren, useContext } from "react";
+import { useStrings } from "@/components/strings";
 import { toneFor } from "@/lib/palette";
 
 /** What the shell knows about the data set: whether it is the sample team, and the team's names in order. */
@@ -21,13 +22,14 @@ export function useDemo(): boolean {
 /** Below the page header on every page, on the sample team only. */
 export function DemoNotice() {
   const { demo } = useContext(ShellContext);
+  const t = useStrings();
   if (!demo) return null;
   return (
     <Link
       href="/settings"
-      className="-order-1 -mt-2 mb-4 ml-auto block w-fit rounded-md bg-sunk px-3 py-1.5 text-sm font-medium underline underline-offset-2"
+      className="-order-1 -mt-2 mb-4 ms-auto block w-fit rounded-md bg-sunk px-3 py-1.5 text-sm font-medium underline underline-offset-2"
     >
-      Switch to your own data
+      {t.demoNotice}
     </Link>
   );
 }

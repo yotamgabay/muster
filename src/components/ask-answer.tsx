@@ -378,7 +378,7 @@ function Line({ e, showInitials, byDate }: { e: Entry; showInitials: boolean; by
       </bdi>
       {e.from && <SourceMark from={e.from} />}
       {right && (
-        <span className="shrink-0 whitespace-nowrap pl-1 tabular-nums text-dim" title={right.title}>
+        <span className="shrink-0 whitespace-nowrap ps-1 tabular-nums text-dim" title={right.title}>
           {right.text}
         </span>
       )}
@@ -413,7 +413,7 @@ function EntryRow({
         <summary className="flex min-h-8 min-w-0 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
           <Line e={e} showInitials={showInitials} byDate={byDate} />
         </summary>
-        <div className="mb-1 grid gap-2 pl-5 text-sm text-dim">{e.body}</div>
+        <div className="mb-1 grid gap-2 ps-5 text-sm text-dim">{e.body}</div>
       </details>
     </li>
   );

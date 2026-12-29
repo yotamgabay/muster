@@ -9,6 +9,11 @@ vi.mock("react", async (original) => ({
   useEffect: () => {},
   useId: () => "dialog-title",
 }));
+// The words come from a context that a hand-called component cannot read: English, as the default, is used.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 
 type Props = {
   onKeyDown: (e: unknown) => void;

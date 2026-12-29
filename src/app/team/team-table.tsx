@@ -45,7 +45,7 @@ export function TeamTable({
   return (
     <>
       <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel">
-        <table className={`w-full whitespace-nowrap text-left ${hasWork ? "min-w-[56rem]" : "min-w-[36rem]"}`}>
+        <table className={`w-full whitespace-nowrap text-start ${hasWork ? "min-w-[56rem]" : "min-w-[36rem]"}`}>
           <thead className={`border-b border-line ${labelClass}`}>
             <tr>
               <th className="px-4 py-3 sm:px-5">Person</th>
@@ -76,7 +76,7 @@ export function TeamTable({
                       e.stopPropagation();
                       setOpenId(r.id);
                     }}
-                    className="flex min-w-0 items-center gap-3 text-left font-medium hover:underline"
+                    className="flex min-w-0 items-center gap-3 text-start font-medium hover:underline"
                   >
                     <Initials name={r.name} />
                     <bdi className="block max-w-[12rem] truncate" title={r.name}>

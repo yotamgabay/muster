@@ -67,7 +67,7 @@ function Columns({
   const max = Math.max(0, ...points.map((p) => value(p) ?? 0));
   const every = Math.ceil(points.length / 6);
   return (
-    <ol className="flex items-stretch gap-0.5 sm:gap-1">
+    <ol dir="ltr" className="flex items-stretch gap-0.5 sm:gap-1">
       {points.map((p, i) => {
         const v = value(p);
         const text = `Week of ${formatDay(p.weekStart)}: ${describe(p)}`;
@@ -167,7 +167,7 @@ export function SizeChart({ rows, unit }: { rows: SizeRow[]; unit: Unit }) {
             <li key={r.points} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3">
               <span className="text-lg font-medium tabular-nums">
                 {r.points}
-                <span className="ml-1 text-sm font-normal text-dim">d</span>
+                <span className="ms-1 text-sm font-normal text-dim">d</span>
               </span>
               {r.cycle.n === 0 ? (
                 <p className="text-sm text-dim">No data</p>
@@ -243,21 +243,21 @@ export function FinishedTable({
   ];
   // A column stays only when at least one listed ticket has a value in it (0 counts as a value).
   const shown = cols.filter((c) => flows.some((f) => c.value(f) !== null));
-  const num = "whitespace-nowrap py-2 pl-3 text-right tabular-nums";
+  const num = "whitespace-nowrap py-2 ps-3 text-end tabular-nums";
   const from: Record<string, From> = { Dev: reviewFrom(flows, "devDays"), Review: reviewFrom(flows, "reviewDays") };
   return (
     <div className="relative overflow-x-auto">
       <table className="w-full min-w-[560px] text-sm">
-        <thead className={`${labelClass} text-left`}>
+        <thead className={`${labelClass} text-start`}>
           <tr className="border-b border-line">
-            <th className="whitespace-nowrap py-2 pr-3">
+            <th className="whitespace-nowrap py-2 pe-3">
               Ticket
               <SourceMark from="jira" />
             </th>
-            {names && <th className="py-2 pr-3">Person</th>}
+            {names && <th className="py-2 pe-3">Person</th>}
             <th className="py-2">Finished</th>
             {shown.map((c) => (
-              <th key={c.head} className="whitespace-nowrap py-2 pl-3 text-right">
+              <th key={c.head} className="whitespace-nowrap py-2 ps-3 text-end">
                 {c.head}
                 {(c.head === "Dev" || c.head === "Review") && from[c.head] === "both" && <SourceMark from="github" />}
               </th>
@@ -267,14 +267,14 @@ export function FinishedTable({
         <tbody>
           {flows.map((f) => (
             <tr key={f.issue.key} className="border-b border-line last:border-0">
-              <td className="max-w-[20rem] py-2 pr-3">
+              <td className="max-w-[20rem] py-2 pe-3">
                 <IssueLink flow={f} />
                 <span className="block truncate text-dim" title={f.issue.summary}>
                   {f.issue.summary}
                 </span>
               </td>
               {names && (
-                <td className="whitespace-nowrap py-2 pr-3">
+                <td className="whitespace-nowrap py-2 pe-3">
                   {f.memberId === null ? (
                     f.issue.assigneeId ? (
                       (jiraNames?.get(f.issue.assigneeId) ?? "Someone else")

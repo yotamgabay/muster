@@ -86,6 +86,7 @@ export function RollCall({
   return (
     <div
       ref={scroller}
+      dir="ltr"
       className="relative overflow-x-auto overscroll-x-contain pb-2 [--cell:38px] [--name:112px] lg:[--cell:26px] lg:[--name:140px]"
     >
       <table

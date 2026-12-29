@@ -28,6 +28,11 @@ vi.mock("react", async (original) => ({
   },
 }));
 vi.mock("@/app/meetings/recorder", () => ({ useRecorder: () => ({ status: "idle" }) }));
+// The words come from a context, which these hand-called components have no React render to read: English is the default anyway.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 const installAction = vi.hoisted(() => vi.fn(() => Promise.reject(new Error("Muster is not running"))));
 const checkAction = vi.hoisted(() => vi.fn(() => Promise.resolve({ build: 37, latest: 38, failed: null })));
 vi.mock("@/app/settings/actions", () => ({

@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { useStrings } from "@/components/strings";
 import type { PresenceStatus } from "@/lib/types";
-import { PRESENCE_META } from "./ui";
 
 export type SidebarPerson = { id: number; name: string; short: string; status: PresenceStatus | null };
 
@@ -15,14 +15,15 @@ export function shortNames(names: string[]): string[] {
 
 /** Today's team under the nav: a dot and a word per person. Nothing when there is nobody. */
 export function SidebarTeam({ people }: { people: SidebarPerson[] }) {
+  const t = useStrings();
   if (!people.length) return null;
   return (
-    <section aria-label="On the team" className="min-h-24 flex-1 overflow-y-auto max-[900px]:hidden">
+    <section aria-label={t.onTeam} className="min-h-24 flex-1 overflow-y-auto max-[900px]:hidden">
       <Link
         href="/presence"
         className="block px-2.5 pb-2 text-[13px] text-dim hover:text-side-ink focus-visible:-outline-offset-2"
       >
-        On the team
+        {t.onTeam}
       </Link>
       <ul className="flex flex-col gap-0.5">
         {people.map((p) => {
@@ -41,7 +42,7 @@ export function SidebarTeam({ people }: { people: SidebarPerson[] }) {
                   {p.short}
                 </bdi>
                 <span className="shrink-0 text-[13px] text-dim">
-                  {p.status ? PRESENCE_META[p.status].label : <span className="sr-only">Not marked</span>}
+                  {p.status ? t.presence[p.status] : <span className="sr-only">{t.notMarked}</span>}
                 </span>
               </Link>
             </li>

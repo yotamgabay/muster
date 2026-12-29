@@ -96,7 +96,7 @@ export function Trends({
                 <>
                   <p className={`text-3xl ${figureClass}`}>
                     {c.now.toFixed(1)}
-                    <span className="ml-2 text-base font-normal text-dim">{m.unit}</span>
+                    <span className="ms-2 text-base font-normal text-dim">{m.unit}</span>
                   </p>
                   {c.before === null || c.direction === "unknown" ? (
                     <p className="mb-4">

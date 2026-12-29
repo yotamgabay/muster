@@ -41,7 +41,7 @@ export function PageHead({
           {sub && <p className="text-[13px] font-medium text-dim">{sub}</p>}
         </div>
         {actions && (
-          <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>
+          <div className="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>
         )}
       </header>
       <DemoNotice />
@@ -84,14 +84,17 @@ export function Panel({
  * `group-open:rotate-90` or, inside a named group, `group-open/name:rotate-90`.
  */
 export function Chevron({ className = "" }: { className?: string }) {
+  // Points right in English and left in Hebrew, so a closed row points to where its text starts.
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 12 12"
-      className={`size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform motion-reduce:transition-none ${className}`}
-    >
-      <path d="M4 1.5 8.500 6 4 10.500" />
-    </svg>
+    <span className="inline-flex shrink-0 rtl:-scale-x-100">
+      <svg
+        aria-hidden
+        viewBox="0 0 12 12"
+        className={`size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform motion-reduce:transition-none ${className}`}
+      >
+        <path d="M4 1.5 8.500 6 4 10.500" />
+      </svg>
+    </span>
   );
 }
 /** A panel that starts closed. For detail most visits do not need. */
@@ -112,7 +115,7 @@ export function Fold({
         <Chevron className="group-open:rotate-90" />
         <span className="min-w-0">
           <span className="font-medium">{title}</span>
-          {note && <span className="ml-3 text-sm text-dim">{note}</span>}
+          {note && <span className="ms-3 text-sm text-dim">{note}</span>}
         </span>
       </summary>
       <div className="px-4 pb-5 pt-1 sm:px-5">{children}</div>
@@ -184,7 +187,7 @@ export function Info({ label = "How this is measured", children }: { label?: str
       <span
         id={id}
         popover="auto"
-        className="hidden open:block m-auto max-w-sm rounded-[10px] border border-line bg-panel p-4 text-left text-sm font-normal normal-case tracking-normal text-ink"
+        className="hidden open:block m-auto max-w-sm rounded-[10px] border border-line bg-panel p-4 text-start text-sm font-normal normal-case tracking-normal text-ink"
       >
         {children}
       </span>
