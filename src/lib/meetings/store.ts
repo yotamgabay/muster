@@ -1191,7 +1191,9 @@ export function setRecording(mode: Mode, meetingId: number, patch: Partial<Omit<
 }
 /** Whether the lead asked for the summary along with Stop. */
 export function setSummarise(meetingId: number, on: boolean, mode: Mode = getMode()) {
-  db(mode).prepare("UPDATE recording SET summarise=? WHERE meetingId=?").run(on ? 1 : 0, meetingId);
+  db(mode)
+    .prepare("UPDATE recording SET summarise=? WHERE meetingId=?")
+    .run(on ? 1 : 0, meetingId);
 }
 export const wantsSummary = (meetingId: number, mode: Mode = getMode()) =>
   !!db(mode).prepare("SELECT 1 FROM recording WHERE meetingId=? AND summarise=1").get(meetingId);
