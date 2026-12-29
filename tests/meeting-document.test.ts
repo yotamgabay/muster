@@ -89,7 +89,9 @@ describe("the summary as Markdown, in English", () => {
 
   it("does not let an escaped backtick open raw HTML", () => {
     const md = toMarkdown({ ...english, title: '\\` <img src="https://attacker.example/p.png"> `' });
-    expect(md).not.toContain("<img");
+    // The backslash before each "<" and "`" is what a viewer reads as typed text, so the tag is escaped, not bare.
+    expect(md).toContain("\\\\\\` \\<img");
+    expect(md).not.toMatch(/(?<!\\)<img/);
   });
 });
 
