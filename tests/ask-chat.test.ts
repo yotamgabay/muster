@@ -129,8 +129,8 @@ describe("a question is answered from the tools", () => {
 
   it("sends no tools field, and reads fenced or chatty JSON", async () => {
     says(
-      "```json\n" + JSON.stringify(tool("people")) + "\n```",
-      "Here you go: " + JSON.stringify(answer("Two people.")),
+      `\`\`\`json\n${JSON.stringify(tool("people"))}\n\`\`\``,
+      `Here you go: ${JSON.stringify(answer("Two people."))}`,
     );
     const r = await chat.chat("who is here", []);
     expect(r).toMatchObject({ kind: "answer", text: "Two people.", missing: false });
@@ -372,8 +372,6 @@ describe("views are drawn from the stored rows", () => {
     ]);
   });
 });
-
-describe("no model", () => {
 
 describe("no model", () => {
   it("says so without a LiteLLM address, and sends nothing", async () => {
