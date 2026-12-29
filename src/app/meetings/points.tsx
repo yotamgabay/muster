@@ -102,6 +102,100 @@ function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemov
   );
 }
 
+/**
+ * Keeps focus on a task control that a save may redraw: a claim moves its row to another list, and a tick can take it
+ * away. Pressing the control records the task controls nearest to it, its own first. Once its control is gone with
+ * focus on the body, focus goes to the first of those still in the page.
+ */
+function useTaskFocus(task: string) {
+  const near = useRef<string[]>([]);
+  useLayoutEffect(
+    () => () => {
+      if (!near.current.length) return;
+      // The commit that drops the control also enables the buttons beside it, so focus waits until it is done.
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return;
+        for (const name of near.current) {
+          const el = document.querySelector<HTMLElement>(`[data-task="${name}"]`);
+          if (!el) continue;
+          // Focus does nothing inside a closed <details>, such as the follow-up's "N more".
+          const details = el.closest<HTMLDetailsElement>("details");
+          if (details) details.open = true;
+          el.focus();
+          return;
+        }
+      });
+    },
+    [],
+  );
+  return () => {
+    const all = Array.from(document.querySelectorAll<HTMLElement>("[data-task]"), (el) => el.dataset.task ?? "");
+    const at = all.indexOf(task);
+    near.current = at < 0 ? [task] : [task, ...all.slice(at + 1), ...all.slice(0, at).reverse()];
+  };
+}
+
+function TickBox({
+  id,
+  done,
+  busy,
+  onTick,
+}: {
+  id: number;
+  done: boolean;
+  busy: boolean;
+  onTick: (checked: boolean) => void;
+}) {
+  const arm = useTaskFocus(`tick-${id}`);
+  return (
+    <input
+      id={`point-${id}`}
+      data-task={`tick-${id}`}
+      type="checkbox"
+      checked={done}
+      aria-disabled={busy}
+      onChange={(e) => {
+        if (busy) return;
+        arm();
+        onTick(e.target.checked);
+      }}
+      className="mt-0.5 size-5 shrink-0 accent-brand aria-disabled:opacity-50"
+    />
+  );
+}
+
+function ClaimButton({
+  id,
+  text,
+  mine,
+  busy,
+  onClaim,
+}: {
+  id: number;
+  text: string;
+  mine: boolean;
+  busy: boolean;
+  onClaim: () => void;
+}) {
+  const arm = useTaskFocus(`claim-${id}`);
+  return (
+    <button
+      type="button"
+      data-task={`claim-${id}`}
+      aria-disabled={busy}
+      aria-label={`${mine ? "Not mine" : "Mine"}: ${text}`}
+      onClick={() => {
+        if (busy) return;
+        arm();
+        onClaim();
+      }}
+      className="underline underline-offset-2 hover:text-ink aria-disabled:opacity-50"
+    >
+      <bdi dir="ltr">{mine ? "Not mine" : "Mine"}</bdi>
+    </button>
+  );
+}
+
 /** Points with a tick box when they are something to do, and plain otherwise. */
 export function Points({
   rows,
@@ -131,13 +225,11 @@ export function Points({
           return (
             <li key={r.id} className="group flex items-start gap-3 py-2.5">
               {ticking && (
-                <input
-                  id={`point-${r.id}`}
-                  type="checkbox"
-                  checked={r.done}
-                  disabled={busy}
-                  onChange={(e) => run(() => tickPoint(r.id, e.target.checked, from))}
-                  className="mt-0.5 size-5 shrink-0 accent-brand"
+                <TickBox
+                  id={r.id}
+                  done={r.done}
+                  busy={busy}
+                  onTick={(checked) => run(() => tickPoint(r.id, checked, from))}
                 />
               )}
               <div className="min-w-0 flex-1">
@@ -151,15 +243,13 @@ export function Points({
                   <p className="flex flex-wrap gap-x-3 text-sm text-dim">
                     {r.who && <bdi className={r.done ? "" : "font-medium text-ink"}>{r.who}</bdi>}
                     {r.mine !== undefined && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-label={`${r.mine ? "Not mine" : "Mine"}: ${r.text}`}
-                        onClick={() => run(() => claimPoint(r.id, !r.mine, from))}
-                        className="underline underline-offset-2 hover:text-ink"
-                      >
-                        <bdi dir="ltr">{r.mine ? "Not mine" : "Mine"}</bdi>
-                      </button>
+                      <ClaimButton
+                        id={r.id}
+                        text={r.text}
+                        mine={r.mine}
+                        busy={busy}
+                        onClaim={() => run(() => claimPoint(r.id, !r.mine, from))}
+                      />
                     )}
                     {r.due && <span>{r.due}</span>}
                     {r.source && (
