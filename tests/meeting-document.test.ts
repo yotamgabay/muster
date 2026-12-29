@@ -52,6 +52,7 @@ describe("the summary as Markdown, in English", () => {
   });
 
   it("makes each summary line its own paragraph, and skips blank lines", () => {
+    expect(toMarkdown(english)).toContain("## Summary\nWe shipped.\n\nTwo left.");
     const md = toMarkdown({ ...english, summary: "We shipped.\n\n  \nTwo left." });
     expect(md).toContain("## Summary\nWe shipped.\n\nTwo left.");
   });
