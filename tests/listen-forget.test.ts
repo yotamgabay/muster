@@ -170,7 +170,9 @@ async function listen() {
 }
 /** Two seconds of sound, the time it takes for the first piece to go out. */
 function hear() {
-  nodes[0].port.onmessage?.({ data: { samples: new Int16Array(1600) } });
+  const node = nodes[0];
+  if (!node) throw new Error("the microphone did not open");
+  node.port.onmessage?.({ data: { samples: new Int16Array(1600) } });
   vi.advanceTimersByTime(2000);
   expect(sent(POST)).toHaveLength(1);
 }
