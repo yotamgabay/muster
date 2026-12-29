@@ -54,6 +54,8 @@ describe("fill", () => {
     expect(fill("{title} - [{owner}]", none)).toBe("Fix login");
     expect(fill("{title} - {owner} - {date}", none)).toBe("Fix login - 2026-12-28");
     expect(fill("- {title}", none)).toBe("- Fix login");
+    expect(fill("{title} ({owner} - {date})", none)).toBe("Fix login (2026-12-28)");
+    expect(fill("[{owner}:] {title}", none)).toBe("Fix login");
     expect(fill("{title}", { ...base, title: "Fix a | b;" })).toBe("Fix a | b;");
   });
 });

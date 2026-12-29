@@ -46,7 +46,7 @@ export function fill(template: string, values: TaskFields): string {
   const kept = template.replace(PAIR, (pair) => {
     const names = [...pair.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? "");
     const rest = pair.slice(1, -1).replace(/\{\w+\}/g, "");
-    return names.length > 0 && names.every(blank) && /^[\s,;|·]*$/.test(rest) ? `{${names[0]}}` : pair;
+    return names.length > 0 && names.every(blank) && /^[\s,;|·:–—-]*$/.test(rest) ? `{${names[0]}}` : pair;
   });
   // Blank placeholders leave the template with their dash or colon, before any value is filled in.
   const gaps = [...known.keys()].filter(blank);
@@ -57,7 +57,7 @@ export function fill(template: string, values: TaskFields): string {
       ? kept
           .replace(new RegExp(`${gone}${S}:${S}`, "g"), "")
           .replace(new RegExp(`${S}[-–—:]${S}${gone}`, "g"), "")
-          .replace(new RegExp(`^(${S})${gone}${S}[-–—]${S}`, "gm"), "$1")
+          .replace(new RegExp(`(^|[[(])${S}${gone}${S}[-–—]${S}`, "gm"), "$1")
           .replace(new RegExp(gone, "g"), "")
       : kept;
   const filled = bare
