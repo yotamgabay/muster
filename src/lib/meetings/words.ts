@@ -12,6 +12,14 @@ const BEFORE = `(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\p{L}['’׳״"])(?<![A-Za-z0-9][
 const AFTER = `(?![\\p{L}\\p{M}\\p{N}_])(?!['’](?!s(?!\\p{L}))\\p{L})(?![׳״"]\\p{L})(?![.-][A-Za-z0-9])`;
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
 
+/** Whole-word matches of these spellings, longest first. A space in a spelling matches any run of spaces. Null when there are none. */
+function phraseRe(spellings: string[]): RegExp | null {
+  const alts = [...new Set(spellings.map((s) => norm(s.trim())).filter(Boolean))]
+    .sort((a, b) => b.length - a.length)
+    .map((h) => h.split(" ").map(escapeRe).join("\\s+"));
+  return alts.length ? new RegExp(`${BEFORE}(?:${alts.join("|")})${AFTER}`, "giu") : null;
+}
+
 /** One pass over the text, longest `heard` first, so a correction is never corrected again. */
 export function replaceWords(text: string, pairs: Pair[]): string {
   const map = new Map<string, string>();
@@ -19,9 +27,8 @@ export function replaceWords(text: string, pairs: Pair[]): string {
     const heard = p.heard.trim();
     if (heard && !map.has(norm(heard))) map.set(norm(heard), p.word);
   }
-  if (!map.size) return text;
-  const alts = [...map.keys()].sort((a, b) => b.length - a.length).map((h) => h.split(" ").map(escapeRe).join("\\s+"));
-  const re = new RegExp(`${BEFORE}(?:${alts.join("|")})${AFTER}`, "giu");
+  const re = phraseRe([...map.keys()]);
+  if (!re) return text;
   return text.replace(re, (m) => map.get(norm(m)) ?? m);
 }
 
@@ -46,6 +53,11 @@ function marked(clean: string, rtl: boolean, known: Set<string>): boolean {
 /** Splits shown text into words and the rest. Joined, the tokens give the text back exactly. */
 export function tokens(shown: string, rtl: boolean, known: string[]): Token[] {
   const names = new Set(known.map((k) => k.trim().toLowerCase()).filter(Boolean));
+  // Where a known spelling of several words or with a mark inside ("pull request", "CI/CD") is in the text: its words are not marked.
+  const re = phraseRe(known);
+  const spans: [number, number][] = re
+    ? [...shown.matchAll(re)].map((m) => [m.index ?? 0, (m.index ?? 0) + m[0].length])
+    : [];
   const out: Token[] = [];
   let at = 0;
   for (const m of shown.matchAll(TOKEN)) {
@@ -54,7 +66,8 @@ export function tokens(shown: string, rtl: boolean, known: string[]): Token[] {
     const text = m[0];
     const clean = text.replace(/\u2060/g, "");
     const word = !/^\d+$/.test(clean);
-    out.push({ text, word, marked: word && marked(clean, rtl, names) });
+    const inside = spans.some(([from, to]) => i >= from && i + text.length <= to);
+    out.push({ text, word, marked: word && !inside && marked(clean, rtl, names) });
     at = i + text.length;
   }
   if (at < shown.length) out.push({ text: shown.slice(at), word: false, marked: false });
