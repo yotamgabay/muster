@@ -295,6 +295,29 @@ describe("Board", () => {
     expect(out).toMatch(/<th[^>]*bg-sunk/);
     expect(out).toMatch(/<td class="[^"]*bg-sunk/);
   });
+
+  it("explains no keys in text, and keeps them on the brushes and the grid", () => {
+    const out = renderToStaticMarkup(
+      createElement(Board, {
+        mode: "live",
+        title: "December 2026",
+        nav: createElement("nav", null, "Month navigation"),
+        days,
+        members,
+        entries: [],
+        year: [],
+        today: "2026-12-10",
+      }),
+    );
+    expect(out).not.toContain("Pick a brush");
+    expect(out).not.toContain("arrows move");
+    for (const key of ["O", "R", "V", "S", "L"]) {
+      expect(out).toContain(`title="Key: ${key}"`);
+    }
+    expect(out).toContain('title="Key: Backspace"');
+    expect(out).toContain("⌫");
+    expect(out).toContain('aria-keyshortcuts="O R V S L Backspace Delete"');
+  });
 });
 
 describe("RangeForm and Totals", () => {
