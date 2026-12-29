@@ -61,9 +61,11 @@ async function run(host: string): Promise<Result> {
   const system = systemOf();
   if (!me || !system) return fail("Updates are for an installed Troop.");
   if (!onThisComputer(host)) return fail("Update from Troop at localhost:4747.");
+  if (shared.musterUpdating) return fail("An update is already running.");
+  // A new try replaces the last result, so an old failure does not reach the top bar.
+  shared.musterUpdate = undefined;
   if (busy()) return fail("A meeting is being recorded or transcribed. Update when it is finished.");
   if (runningJob() !== null) return fail("A summary is being written. Update when it is finished.");
-  if (shared.musterUpdating) return fail("An update is already running.");
 
   shared.musterUpdating = true;
   shared.musterUpdate = { running: true, progress: { step: "check" } };
