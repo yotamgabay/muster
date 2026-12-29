@@ -273,3 +273,61 @@ INSERT INTO issue (key, summary, type, status, statusCategory, assigneeId, point
   expect(db.listIssues()[0]?.updatedAt).toBe("2026-01-06T08:00:00.000Z");
   rmSync(updatedDir, { recursive: true, force: true });
 });
+
+it("opens meetings from before the meeting data with their points, lines and summary intact, and invents nothing", async () => {
+  vi.resetModules();
+  const momentDir = mkdtempSync(join(tmpdir(), "muster-moment-"));
+  process.env.MUSTER_DATA_DIR = momentDir;
+  const old = new DatabaseSync(join(momentDir, "muster.db"));
+  old.exec(`
+CREATE TABLE meeting (id INTEGER PRIMARY KEY, title TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, summary TEXT NOT NULL DEFAULT '', missed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE member (id INTEGER PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', focus INTEGER NOT NULL DEFAULT 100, jiraAccountId TEXT UNIQUE, githubLogin TEXT UNIQUE COLLATE NOCASE, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE voice (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, label TEXT NOT NULL, memberId INTEGER REFERENCES member(id) ON DELETE SET NULL, name TEXT NOT NULL DEFAULT '');
+CREATE TABLE meeting_line (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, voiceId INTEGER NOT NULL REFERENCES voice(id) ON DELETE CASCADE, at REAL, text TEXT NOT NULL, PRIMARY KEY (meetingId, n));
+CREATE TABLE meeting_point (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, kind TEXT NOT NULL, text TEXT NOT NULL, voiceId INTEGER REFERENCES voice(id) ON DELETE SET NULL, line INTEGER, auto INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, memberId INTEGER REFERENCES member(id) ON DELETE SET NULL, owner TEXT NOT NULL DEFAULT '', mine INTEGER);
+CREATE INDEX point_meeting ON meeting_point (meetingId);
+INSERT INTO meeting (id, title, day, kind, summary) VALUES (1, 'Retro', '2026-01-05', 'retro', 'We shipped.');
+INSERT INTO member (id, name) VALUES (1, 'Ana');
+INSERT INTO voice (id, meetingId, label, memberId, name) VALUES (1, 1, 'Speaker 1', 1, 'Ana');
+INSERT INTO meeting_line (meetingId, n, voiceId, at, text) VALUES (1, 1, 1, 0, 'Ship the build on Friday.'), (1, 2, 1, 5, 'Agreed.');
+INSERT INTO meeting_point (id, meetingId, kind, text, voiceId, line, auto, done, memberId, owner, mine) VALUES
+  (1, 1, 'todo', 'Ship the build', 1, 1, 1, 0, 1, 'Ana', NULL),
+  (2, 1, 'change', 'Shorter standup', NULL, NULL, 0, 0, NULL, '', 1);
+`);
+  old.close();
+
+  const db = await import("@/lib/db");
+  const store = await import("@/lib/meetings/store");
+  db.setMode("live");
+  const read = () => ({
+    meeting: store.getMeeting(1),
+    points: store.listPoints(1),
+    lines: store.listLines(1),
+    topics: store.listTopics(1),
+  });
+  const first = read();
+  expect(first.meeting).toMatchObject({ summary: "We shipped.", summaryEdited: 0 });
+  expect(first.points).toMatchObject([
+    { id: 1, text: "Ship the build", auto: true, state: "suggested", due: null, flag: null, duplicateOf: null },
+    { id: 2, text: "Shorter standup", auto: false, mine: true, state: "suggested", due: null, original: null },
+  ]);
+  expect(first.points.every((p) => p.original === null)).toBe(true);
+  // A line nobody fixed has no original, so the key is left out.
+  expect(first.lines).toEqual([
+    { n: 1, voiceId: 1, at: 0, text: "Ship the build on Friday." },
+    { n: 2, voiceId: 1, at: 5, text: "Agreed." },
+  ]);
+  expect(first.topics).toEqual([]);
+
+  vi.resetModules();
+  const again = await import("@/lib/db");
+  const store2 = await import("@/lib/meetings/store");
+  expect({
+    meeting: store2.getMeeting(1),
+    points: store2.listPoints(1),
+    lines: store2.listLines(1),
+    topics: store2.listTopics(1),
+  }).toEqual(first);
+  expect(again.getMode()).toBe("live");
+  rmSync(momentDir, { recursive: true, force: true });
+});
