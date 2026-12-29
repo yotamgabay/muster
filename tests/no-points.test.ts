@@ -157,6 +157,7 @@ describe("fetchJira with a team estimate field and no story points", () => {
         { id: "summary", name: "Summary", custom: false },
         { id: "customfield_9", name: "Work estimate analysis", custom: true },
       ]);
+    if (p.endsWith("/issuetype")) return json([]);
     if (p.endsWith("/search/jql")) return json({ issues: [raw("1", "2d"), raw("2", "Large")], isLast: true });
     if (p.endsWith("/changelog/bulkfetch")) return json({ issueChangeLogs: [] });
     if (p.endsWith("/multiProjectSearch")) return json([]);

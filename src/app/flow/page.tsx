@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bar, FinishedTable, Legend, RangeSwitch, TextLink, WeeklyTrend } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
+import { EpicsPanel } from "@/components/epics";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { TeamTabs } from "@/components/team-tabs";
 import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
 import { formatDay, formatDays } from "@/lib/dates";
-import { listDirectory, loadSnapshot } from "@/lib/db";
+import { listDirectory, listEpics, listEpicTickets, loadSnapshot } from "@/lib/db";
+import { epicProgress } from "@/lib/epics";
 import { memberName } from "@/lib/member-name";
 import { issueFlows, memberStats, sizing, weeklyTrend } from "@/lib/metrics";
 import { finishedIn, lastDays, parseDays, partialNote, type Search } from "./shared";
@@ -60,6 +62,17 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
     "devDays",
     "reviewDays",
   );
+  const epics = epicProgress(listEpics(), listEpicTickets(), new Date());
+  const epicBlock = epics.length ? (
+    <EpicsPanel rows={epics} />
+  ) : s.settings.epicsSynced ? (
+    <Empty title="No epics in Jira" />
+  ) : (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <Chip>Sync Jira to see epics</Chip>
+      <TextLink href="/settings">Settings</TextLink>
+    </div>
+  );
 
   return (
     <>
@@ -112,6 +125,9 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
         </div>
       )}
       <div className="grid gap-4">
+        <div id="epics" className="grid min-w-0 gap-4">
+          {epicBlock}
+        </div>
         <Panel
           title={
             <>

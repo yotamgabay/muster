@@ -1,5 +1,5 @@
 import { readEstimate } from "../estimate";
-import type { DirectoryUser, Issue, Sprint, Transition } from "../types";
+import type { DirectoryUser, Epic, EpicTicket, Issue, Sprint, Transition } from "../types";
 import { isToken, type Net, request, SyncError } from "./http";
 import { normalizeJiraSite, PROJECT_KEY } from "./validate";
 
@@ -28,6 +28,9 @@ export interface JiraData {
   fields: { id: string; name: string }[];
   /** The estimate field the issues' estimates were read from. */
   estimateReadId: string | null;
+  /** Epics of the projects, and every child ticket of them, whatever its date. */
+  epics: Epic[];
+  epicTickets: EpicTicket[];
 }
 
 export interface RawUser {
@@ -50,7 +53,9 @@ export interface RawFields {
   assignee?: RawUser | null;
   created?: string;
   resolutiondate?: string | null;
+  statuscategorychangedate?: string | null;
   updated?: string | null;
+  parent?: { key?: string } | null;
   /** Custom fields such as story points and sprints, by id. */
   [field: string]: unknown;
 }
@@ -127,9 +132,12 @@ export function sprintsOf(raw: RawIssue, fields: Fields): Sprint[] {
 export const isEpic = (raw: RawIssue) =>
   raw.fields.issuetype?.hierarchyLevel === 1 || raw.fields.issuetype?.name?.toLowerCase() === "epic";
 
+/** Jira's status category key as the app's three stages. */
+const toCategory = (key: string | undefined): Issue["statusCategory"] =>
+  key === "done" ? "done" : key === "indeterminate" ? "doing" : "todo";
+
 export function toIssue(raw: RawIssue, fields: Fields, site: string): Issue {
   const f = raw.fields;
-  const category = f.status?.statusCategory?.key;
   const points = fields.points.map((id) => f[id]).find((v): v is number => typeof v === "number");
   const est = readEstimate(fields.estimate ? f[fields.estimate] : null);
   return {
@@ -137,7 +145,7 @@ export function toIssue(raw: RawIssue, fields: Fields, site: string): Issue {
     summary: f.summary ?? "",
     type: f.issuetype?.name ?? "",
     status: f.status?.name ?? "",
-    statusCategory: category === "done" ? "done" : category === "indeterminate" ? "doing" : "todo",
+    statusCategory: toCategory(f.status?.statusCategory?.key),
     assigneeId: f.assignee?.accountId ?? null,
     points: points ?? null,
     createdAt: toIso(f.created) ?? new Date(0).toISOString(),
@@ -261,7 +269,7 @@ export function client(site: string, email: string, token: string, net: Net): Ca
     );
 }
 
-/** Every issue the query matches, epics left out, once each. */
+/** Every issue the query matches, once each. */
 async function searchIssues(call: Call, jql: string, fields: string[], what: string): Promise<RawIssue[]> {
   const out = new Map<string, RawIssue>();
   const seen = new Set<string>();
@@ -271,7 +279,7 @@ async function searchIssues(call: Call, jql: string, fields: string[], what: str
       what,
       { jql, fields, maxResults: 100, nextPageToken: token },
     );
-    for (const i of page.issues ?? []) if (!isEpic(i)) out.set(i.id, i);
+    for (const i of page.issues ?? []) out.set(i.id, i);
     token = page.nextPageToken;
     // isLast has been unreliable for some sites, so a repeated token also ends the loop.
     if (page.isLast || !token || seen.has(token)) return [...out.values()];
@@ -318,6 +326,66 @@ async function fetchAssignable(call: Call, projects: string[], what: string): Pr
   return out;
 }
 
+const EPIC_KEY = /^[A-Z][A-Z0-9_]*-\d+$/i;
+const CHILD_FIELDS = ["summary", "status", "issuetype", "parent", "resolutiondate", "statuscategorychangedate"];
+
+/**
+ * The epics of the projects that are open or were updated in the window, and every child ticket of them. Children
+ * are not limited by date or project, so the counts match Jira. Without an epic issue type there is nothing to read.
+ */
+async function fetchEpics(
+  call: Call,
+  projects: string[],
+  historyDays: number,
+  site: string,
+  what: string,
+): Promise<{ epics: Epic[]; epicTickets: EpicTicket[] }> {
+  const types = await call<{ id: string; hierarchyLevel?: number }[]>("/rest/api/3/issuetype", what);
+  const ids = types.filter((t) => t.hierarchyLevel === 1 && /^\d+$/.test(String(t.id))).map((t) => `"${t.id}"`);
+  if (!ids.length) return { epics: [], epicTickets: [] };
+  const days = Math.max(1, Math.floor(historyDays));
+  const projectList = projects.map((p) => `"${p.toUpperCase()}"`).join(", ");
+  const jql = `project in (${projectList}) AND issuetype in (${ids.join(", ")}) AND (statusCategory != Done OR updated >= -${days}d) ORDER BY key`;
+  const found = (await searchIssues(call, jql, ["summary", "status", "issuetype"], what)).filter(
+    (r) => isEpic(r) && EPIC_KEY.test(r.key),
+  );
+  const epics: Epic[] = found.map((r) => ({
+    key: r.key,
+    summary: r.fields.summary ?? "",
+    statusCategory: toCategory(r.fields.status?.statusCategory?.key),
+    url: `https://${site}/browse/${r.key}`,
+  }));
+  const known = new Set(epics.map((e) => e.key));
+  const keys = [...known];
+  const children = new Map<string, RawIssue>();
+  for (let n = 0; n < keys.length; n += 100) {
+    const batch = keys.slice(n, n + 100).map((k) => `"${k}"`);
+    for (const c of await searchIssues(call, `parent in (${batch.join(", ")})`, CHILD_FIELDS, what))
+      children.set(c.id, c);
+  }
+  const epicTickets = [...children.values()].flatMap((c): EpicTicket[] => {
+    const epicKey = c.fields.parent?.key;
+    if (!epicKey || !known.has(epicKey) || isEpic(c)) return [];
+    const statusCategory = toCategory(c.fields.status?.statusCategory?.key);
+    return [
+      {
+        key: c.key,
+        epicKey,
+        summary: c.fields.summary ?? "",
+        status: c.fields.status?.name ?? "",
+        statusCategory,
+        // A done ticket without a resolution date was finished when its status category changed.
+        finishedAt:
+          statusCategory === "done"
+            ? (toIso(c.fields.resolutiondate) ?? toIso(c.fields.statuscategorychangedate))
+            : null,
+        url: `https://${site}/browse/${c.key}`,
+      },
+    ];
+  });
+  return { epics, epicTickets };
+}
+
 export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
   const site = normalizeJiraSite(cfg.site);
   if (!site) throw new SyncError("The Jira site must look like yourteam.atlassian.net.");
@@ -347,12 +415,15 @@ export async function fetchJira(cfg: JiraConfig, net: Net): Promise<JiraData> {
     ...(fields.estimate ? [fields.estimate] : []),
   ];
 
-  const raw = await searchIssues(call, jql, want, projectsLabel);
+  const found = await searchIssues(call, jql, want, projectsLabel);
+  const raw = found.filter((r) => !isEpic(r));
   const histories = await fetchHistories(call, raw, ["status", ...(fields.sprint ? [fields.sprint] : [])]);
   const sprints = await fetchSprints(call, cfg.boardId, raw, fields);
   const assignable = await fetchAssignable(call, cfg.projects, projectsLabel);
+  const epicData = await fetchEpics(call, cfg.projects, cfg.historyDays, site, projectsLabel);
 
   return {
+    ...epicData,
     issues: raw.map((r) => toIssue(r, fields, site)),
     transitions: raw.flatMap((r) => toTransitions(r.key, histories.get(r.id) ?? [])),
     // Every sprint gets the flag: the rows are saved with the columns of the first one.
