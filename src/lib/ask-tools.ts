@@ -270,11 +270,11 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
         const { from, to } = period(a, false);
         const flows = issueFlows(snapshot, now);
         const started = new Set(flows.map((f) => f.issue.key));
-        // Tickets never started and not done: they have no flow, so they are added here with no dates.
+        // Tickets with no flow (never started, or done with no dates) are added here with no dates.
         const memberOf = (issue: Issue) =>
           snapshot.members.find((m) => m.jiraAccountId !== null && m.jiraAccountId === issue.assigneeId)?.id ?? null;
         const untouched: IssueFlow[] = snapshot.issues
-          .filter((i) => !started.has(i.key) && !isDoneIssue(snapshot, i))
+          .filter((i) => !started.has(i.key))
           .map((issue) => ({
             issue,
             memberId: memberOf(issue),
@@ -287,7 +287,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
             cycleDays: null,
             ageDays: null,
           }));
-        const todo = new Set(untouched.map((f) => f.issue.key));
+        const todo = new Set(untouched.filter((f) => !isDoneIssue(snapshot, f.issue)).map((f) => f.issue.key));
         return result(
           [...flows, ...untouched]
             .filter((f) => {
