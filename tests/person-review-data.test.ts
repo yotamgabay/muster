@@ -317,7 +317,9 @@ describe("person page: Time taken says timed for tickets with a time", () => {
       sprints: [],
       users: [],
     });
-    const cycle = row(await render(ana), "Cycle time");
+    // The Time taken row, not the "Cycle time, days" chart in All statistics, which also says "Cycle time".
+    const timeTaken = (await render(ana)).split('<li class="grid grid-cols-[minmax(0,1fr)_auto]');
+    const cycle = (timeTaken.find((x) => x.includes("Cycle time")) ?? "").split("</li>")[0];
     expect(cycle).toContain("only 2 timed");
     expect(cycle).not.toContain("finished");
   });

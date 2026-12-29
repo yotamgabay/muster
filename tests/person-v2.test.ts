@@ -6,12 +6,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { dayText } from "@/app/flow/shared";
 import { ReviewPanel } from "@/components/reviews";
+import { StringsProvider } from "@/components/strings";
 import type { ReviewPeriods } from "@/lib/reviews";
 import type { Issue, ReviewTotals } from "@/lib/types";
 import { en } from "@/strings/en";
 import { he } from "@/strings/he";
 
-const env = vi.hoisted(() => ({ lang: "en" }));
+const env = vi.hoisted(() => ({ lang: "en" as "en" | "he" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: env.lang }) }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
@@ -74,8 +75,15 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+// The layout wraps every page in StringsProvider; the client notes form reads its words from there.
 const page = async () =>
-  renderToStaticMarkup(await Page({ params: Promise.resolve({ id: String(ana) }), searchParams: Promise.resolve({}) }));
+  renderToStaticMarkup(
+    createElement(
+      StringsProvider,
+      { lang: env.lang },
+      await Page({ params: Promise.resolve({ id: String(ana) }), searchParams: Promise.resolve({}) }),
+    ),
+  );
 
 /** Every text leaf of a words object, with its key path. Functions are not text. */
 const leaves = (o: Record<string, unknown>, path = ""): [string, unknown][] =>
