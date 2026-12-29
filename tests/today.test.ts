@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { headcount, plural, reviewStat, todayPeople, todayText, workItems } from "@/lib/brief";
 import { issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
+import { en } from "@/strings/en";
 
 /** January 2026: the 5th is a Monday. */
 const at = (d: number, h = 9) => new Date(2026, 0, d, h).toISOString();
@@ -280,9 +280,9 @@ it("leaves out an outsider's draft, reviewed, merged, closed and fresh pull requ
 });
 
 it("says what the delivery page's review median counts, in words that match the number", () => {
-  const source = readFileSync(new URL("../src/app/flow/page.tsx", import.meta.url), "utf8");
-  // The "$" and "{" are joined so this test string is not itself a template placeholder.
-  expect(source).toContain("`Median of $" + '{plural(recent.n, "ticket")} in the last 4 weeks`');
+  // The page shows en.trends.medianOf (through Trends) as the note; its words must match the count.
+  expect(en.trends.medianOf(34)).toBe(`Median of ${plural(34, "ticket")} in the last 4 weeks`);
+  expect(en.trends.medianOf(1)).toBe(`Median of ${plural(1, "ticket")} in the last 4 weeks`);
   expect(plural(34, "ticket")).toBe("34 tickets");
   expect(plural(1, "ticket")).toBe("1 ticket");
 });

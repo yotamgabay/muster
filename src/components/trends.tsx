@@ -2,49 +2,37 @@ import { type From, SourceMark } from "@/components/source";
 import { Chip, figureClass, Info, Panel } from "@/components/ui";
 import type { Unit } from "@/lib/metrics";
 import { type Change, change, type TrendKey, type TrendPoint } from "@/lib/trends";
+import { en } from "@/strings/en";
 import { type Series, TrendChart } from "./trend-chart";
 
-const MEASURES: { key: TrendKey; title: string; unit: string; note: string; up: string; down: string }[] = [
-  {
-    key: "pace",
-    title: "Tickets per week",
-    unit: "tickets",
-    note: "Per person, days off left out",
-    up: "Up from",
-    down: "Down from",
-  },
-  {
-    key: "task",
-    title: "Time per ticket",
-    unit: "days",
-    note: "From start to done",
-    up: "Slower than",
-    down: "Faster than",
-  },
-  {
-    key: "review",
-    title: "Time in review",
-    unit: "days",
-    note: "Pull request to merge, or review status",
-    up: "Slower than",
-    down: "Faster than",
-  },
-];
+type Words = typeof en.trends;
 
-const PACE: Record<Unit, { title: string; unit: string }> = {
-  days: { title: "Estimated days per week", unit: "estimated days" },
-  tickets: { title: "Tickets per week", unit: "tickets" },
-};
+/** The three measures in order, with the unit and wording each one shows. */
+function measures(t: Words, unit: Unit) {
+  return [
+    {
+      key: "pace" as const,
+      title: t.pace[unit].title,
+      unit: t.pace[unit].unit,
+      note: t.pace.note,
+      up: t.pace.up,
+      down: t.pace.down,
+    },
+    { key: "task" as const, ...t.task },
+    { key: "review" as const, ...t.review },
+  ];
+}
 
-function inWords(c: Change, up: string, down: string): string {
-  if (c.before === null || c.direction === "unknown") return "Too little history to compare";
-  if (c.direction === "steady") return "About the same as a month ago";
-  return `${c.direction === "up" ? up : down} ${c.before.toFixed(1)} a month ago`;
+function inWords(c: Change, up: string, down: string, t: Words): string {
+  if (c.before === null || c.direction === "unknown") return t.tooLittle;
+  if (c.direction === "steady") return t.steady;
+  return t.monthAgo(c.direction === "up" ? up : down, c.before.toFixed(1));
 }
 
 /**
  * Three small charts. With `team`, the person is drawn against the team as grey context. `counts` adds a sample size to a note.
  * Review comes from GitHub only in the windows where a linked pull request timed a ticket; otherwise from Jira statuses.
+ * The words are English unless `t` and `src` give the page's own.
  */
 export function Trends({
   points,
@@ -52,24 +40,31 @@ export function Trends({
   team,
   counts,
   unit,
+  t = en.trends,
+  src = en.source,
+  locale = "en-GB",
 }: {
   unit: Unit;
   points: TrendPoint[];
   name: string;
   team?: TrendPoint[];
   counts?: Partial<Record<TrendKey, string>>;
+  t?: Words;
+  src?: { jira: string; github: string };
+  /** The locale for the chart dates. Left out, English. */
+  locale?: string;
 }) {
   const github = [...points, ...(team ?? [])].some((p) => p.linked);
   const review: From = github ? "both" : "jira";
   return (
     <div className="grid gap-4 md:grid-cols-3 md:gap-y-0">
-      {MEASURES.map((x) => (x.key === "pace" ? { ...x, ...PACE[unit] } : x)).map((m) => {
+      {measures(t, unit).map((m) => {
         const c = change(points, m.key);
         const series: Series[] = [{ name, tone: "main", values: points.map((p) => p[m.key]) }];
-        if (team) series.unshift({ name: "Team", tone: "context", values: team.map((p) => p[m.key]) });
-        const base = m.key === "review" && review === "jira" ? "Time in review status" : m.note;
+        if (team) series.unshift({ name: t.team, tone: "context", values: team.map((p) => p[m.key]) });
+        const base = m.key === "review" && review === "jira" ? t.review.statusNote : m.note;
         const from: From = m.key === "review" ? review : "jira";
-        const sentence = c ? inWords(c, m.up, m.down) : "";
+        const sentence = c ? inWords(c, m.up, m.down, t) : "";
         const tone =
           c?.direction === "steady"
             ? "text-dim"
@@ -85,10 +80,10 @@ export function Trends({
             title={
               <>
                 {m.title}
-                <SourceMark from={from} />
+                <SourceMark from={from} labels={src} />
               </>
             }
-            actions={<Info>{base}</Info>}
+            actions={<Info label={t.measure}>{base}</Info>}
             note={counts?.[m.key]}
           >
             <div>
@@ -100,28 +95,34 @@ export function Trends({
                   </p>
                   {c.before === null || c.direction === "unknown" ? (
                     <p className="mb-4">
-                      <Chip title={sentence}>No comparison</Chip>
+                      <Chip title={sentence}>{t.noComparison}</Chip>
                     </p>
                   ) : (
                     <p className={`mb-4 text-lg font-medium tabular-nums ${tone}`} title={sentence}>
                       <span aria-hidden>
-                        {c.direction === "up" ? "▲" : c.direction === "down" ? "▼" : "＝"} from {c.before.toFixed(1)}
+                        {c.direction === "up" ? "▲" : c.direction === "down" ? "▼" : "＝"} {t.from(c.before.toFixed(1))}
                       </span>
                       <span className="sr-only">{sentence}</span>
                     </p>
                   )}
                 </>
               ) : (
-                <p
-                  className={`text-3xl ${figureClass} text-dim`}
-                  title="Not enough finished work in the last four weeks."
-                >
-                  –<span className="sr-only">Not enough finished work in the last four weeks.</span>
+                <p className={`text-3xl ${figureClass} text-dim`} title={t.notEnough}>
+                  –<span className="sr-only">{t.notEnough}</span>
                 </p>
               )}
             </div>
             <div>
-              {c && <TrendChart days={points.map((p) => p.day)} series={series} unit={m.unit} label={m.title} />}
+              {c && (
+                <TrendChart
+                  days={points.map((p) => p.day)}
+                  series={series}
+                  unit={m.unit}
+                  label={m.title}
+                  locale={locale}
+                  words={t}
+                />
+              )}
               {c && team && (
                 <ul className="mt-2 flex gap-4 text-sm text-dim">
                   {[...series].reverse().map((s) => (
