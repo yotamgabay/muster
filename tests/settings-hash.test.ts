@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConnectionCard } from "@/app/settings/card";
 import { OpenOnHash } from "@/app/settings/open-hash";
+import { Dialog } from "@/components/dialog";
 
 // There is no DOM here, so the components are called by hand. Their state lives in slots, and an effect runs again
 // only when its deps change, as in React. A render that sets state runs again, as React does.
@@ -55,11 +56,11 @@ function render<T>(component: () => T): T {
   }
 }
 
-type Rendered = { props: { children: { props: { open: boolean; onClose: () => void } }[] } };
+type Rendered = { props: { children: { type: unknown; props: { open: boolean; onClose: () => void } }[] } };
 
-/** The props of the dialog a card renders, which is its second child. */
+/** The props of the dialog a card renders. Found by its type, since the icon and name come before it in the row. */
 function dialogOf(element: unknown) {
-  const [, dialog] = (element as Rendered).props.children;
+  const dialog = (element as Rendered).props.children.find((child) => child.type === Dialog);
   if (dialog === undefined) throw new Error("no dialog rendered");
   return dialog.props;
 }
