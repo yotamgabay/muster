@@ -46,15 +46,25 @@ export function fill(template: string, values: TaskFields): string {
   const kept = template.replace(PAIR, (pair) => {
     const names = [...pair.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? "");
     const rest = pair.slice(1, -1).replace(/\{\w+\}/g, "");
-    return names.length > 0 && names.every(blank) && /^[\s,;|·]*$/.test(rest) ? "" : pair;
+    return names.length > 0 && names.every(blank) && /^[\s,;|·]*$/.test(rest) ? `{${names[0]}}` : pair;
   });
-  const filled = kept.replace(/\{(\w+)\}/g, (whole, name: string) => known.get(name) ?? whole);
-  return filled
+  // Blank placeholders leave the template with their dash or colon, before any value is filled in.
+  const gaps = [...known.keys()].filter(blank);
+  const gone = `\\{(?:${gaps.join("|")})\\}`;
+  const S = "[^\\S\\n]*";
+  const bare = gaps.length > 0
+    ? kept
+        .replace(new RegExp(`${gone}${S}:${S}`, "g"), "")
+        .replace(new RegExp(`${S}[-–—:]${S}${gone}`, "g"), "")
+        .replace(new RegExp(`^(${S})${gone}${S}[-–—]${S}`, "gm"), "$1")
+        .replace(new RegExp(gone, "g"), "")
+    : kept;
+  const filled = bare
     .split("\n")
     .map((line) => line.replace(/(,\s*){2,}/g, ", ").replace(/^[\s,;|·]+|[\s,;|·]+$/g, ""))
     .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+    .replace(/\{(\w+)\}/g, (whole, name: string) => known.get(name) ?? whole);
+  return filled.replace(/\n{3,}/g, "\n\n").trim();
 }
 
 const PREFIXES = "והבלמשכ";
