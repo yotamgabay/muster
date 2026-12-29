@@ -79,7 +79,8 @@ function dateOf(day: string, month: number, date: number): string | null {
 export function resolveDue(words: string, day: string): string | null {
   const s = dueWords(words);
   if (!s) return null;
-  if (isDay(s)) return s;
+  // isDay is a type guard, so a false answer would narrow s to never: the shape is tested here, and isDay checks the date.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return isDay(s) ? s : null;
   if (["today", "tonight", "end of day", "היום", "סוף היום"].includes(s)) return day;
   if (["tomorrow", "מחר"].includes(s)) return addDays(day, 1);
   if (["day after tomorrow", "מחרתיים"].includes(s)) return addDays(day, 2);
