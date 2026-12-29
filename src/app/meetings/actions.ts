@@ -348,7 +348,7 @@ function ownerOf(who: string, meetingId: number) {
 export async function saveTask(id: unknown, text: unknown, who: unknown, due: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
   const point = isId(id) ? store.pointById(id) : null;
-  if (!point || point.kind !== "todo") return fail(NO_POINT);
+  if (point?.kind !== "todo") return fail(NO_POINT);
   const words = clean(text, 400);
   if (!words) return fail("Write up to 400 characters.");
   if (due !== null && !isDay(due)) return fail("Choose a date, or none.");

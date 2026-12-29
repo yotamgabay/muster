@@ -460,7 +460,6 @@ export function Tasks({
   from,
   known,
   unread,
-  unwritten,
   writing,
   whoAmI,
   add,
@@ -477,7 +476,6 @@ export function Tasks({
   /** The team's correct spellings: when given, the picked task's words can be fixed, see marked.tsx. */
   known?: string[];
   unread: boolean;
-  unwritten: boolean;
   /** A summary or transcript is being written, so the lead is not told to start one. */
   writing: boolean;
   whoAmI?: ReactNode;
@@ -556,12 +554,6 @@ export function Tasks({
         <p className={`mb-2 ${WARN}`}>
           {tasks.length ? t.someUnread : t.tasksUnread}
           {!writing && ` ${t.writeAgain}`}
-        </p>
-      )}
-      {unwritten && (
-        <p className={`mb-2 ${WARN}`}>
-          {t.unwritten}
-          {!writing && `. ${t.writeAgain}`}
         </p>
       )}
       {whoAmI}

@@ -260,7 +260,6 @@ export default async function MeetingPage({ params }: Props) {
   const unnamed = voices.filter((v) => !v.memberId && !v.name).length;
   const suggested = voices.filter((v) => !!v.suggested).length;
   const unchecked = new Set(voices.filter((v) => v.suggested).map((v) => v.id));
-  const at = new Map(lines.map((l) => [l.n, l.at]));
   // Whose each task is: the lead's, someone else's, or nobody's (see lib/meetings/mine.ts).
   const me = leadOf(getSettings().me, members);
   const assignee = (p: MeetingPoint) => {
@@ -660,7 +659,6 @@ export default async function MeetingPage({ params }: Props) {
         from={from}
         known={fixable}
         unread={!!m.tasksUnread}
-        unwritten={m.unwritten === "todo"}
         writing={!!job || writing}
         whoAmI={
           !me && tasks.length > 0 ? (
