@@ -414,6 +414,24 @@ describe("following up", () => {
 
     for (const m of [removed, twice, transcribed, next]) await actions.removeMeeting(m, "live");
   });
+  it("does not add a ticked or hand-written task again when the summary is written again", async () => {
+    const id = await add();
+    const automatic = [{ kind: "todo", text: "Add an alert", voiceId: null, line: null }] as const;
+    store.finishJob("live", id, { summary: "One.", missed: 0, points: [...automatic] });
+    const point = store.listPoints(id)[0]!;
+    store.setPointDone(point.id, true);
+    store.finishJob("live", id, { summary: "Two.", missed: 0, points: [...automatic] });
+    expect(store.listPoints(id)).toEqual([expect.objectContaining({ id: point.id, text: "Add an alert", done: true })]);
+
+    store.addPoint(id, "todo", "Book the room");
+    store.finishJob("live", id, {
+      summary: "Three.",
+      missed: 0,
+      points: [{ kind: "todo", text: "Book the room", voiceId: null, line: null }],
+    });
+    expect(store.listPoints(id).filter((p) => p.text === "Book the room")).toHaveLength(1);
+    await actions.removeMeeting(id, "live");
+  });
   it("renames a meeting, and finds who said something and when", async () => {
     const id = await add();
     for (const [target, title] of [
