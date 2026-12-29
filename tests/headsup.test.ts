@@ -117,6 +117,7 @@ const todo = (over: Partial<OpenPoint> = {}): OpenPoint => ({
   day: day(5),
   meetingKind: "retro",
   who: "Ana Lee",
+  bucket: "others",
   ...over,
 });
 const item = (id: string, over: Partial<HeadsUp> = {}): HeadsUp => ({
