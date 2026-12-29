@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isValidElement, type ReactElement } from "react";
+import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Row } from "@/app/meetings/points";
+import { ShellProvider } from "@/components/shell-context";
 
 const dir = mkdtempSync(join(tmpdir(), "muster-meeting-source-"));
 let db: typeof import("@/lib/db");
@@ -386,6 +387,54 @@ describe("a suggested namesake in Who said this", () => {
     expect(continued).toContain("md:opacity-0");
     expect(continued).toContain("not checked");
     expect(continued).toContain("hidden group-data-found/lines:block");
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+  });
+
+  it("marks a suggested voice's lane and lines in Replay, apart from the confirmed lane of the same name", async () => {
+    const dana = db.saveMember({
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
+      {
+        voices: ["Speaker 1", "Speaker 2"],
+        lines: [
+          { voice: 0, at: 0, text: "Ship the build on Friday." },
+          { voice: 1, at: 5, text: "Agreed." },
+        ],
+        seconds: 10,
+      },
+    );
+    const [voice1, voice2] = store.listVoices(id);
+    const member = db.listMembers().find((m) => m.id === dana)!;
+    store.nameVoice(voice1!.id, { member });
+    store.nameVoice(voice2!.id, { member });
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice2!.id);
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    const replay = renderToStaticMarkup(
+      createElement(ShellProvider, { demo: false, team: [] }, tabs.find((t) => t.id === "replay")!.content as never),
+    );
+    const [lanesHtml, confirmed, suggested] = replay.split("<li");
+    const rows = lanesHtml!.split('class="mt-2 flex items-center"').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).not.toContain("not checked");
+    expect(rows[1]).toContain("not checked");
+    expect(confirmed).not.toContain("not checked");
+    expect(suggested).toContain("not checked");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);

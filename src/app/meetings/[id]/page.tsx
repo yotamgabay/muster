@@ -493,11 +493,17 @@ export default async function MeetingPage({ params }: Props) {
     );
   };
   // Replay: who spoke when, and the decisions and tasks on that timeline.
-  const timeline = lanes(lines, names, m.seconds);
+  const timeline = lanes(lines, names, m.seconds, unchecked);
   const pointWho = new Map(points.map((p) => [p.id, who(p)]));
   const marks = markers(points, lines, timeline.end).map((mk) => ({ ...mk, who: pointWho.get(mk.id) ?? "" }));
   const hasReplay = lines.some((l) => l.at !== null) && voices.length > 0;
-  const replayLines = lines.map((l) => ({ n: l.n, at: l.at, who: names.get(l.voiceId) ?? "", text: l.text }));
+  const replayLines = lines.map((l) => ({
+    n: l.n,
+    at: l.at,
+    who: names.get(l.voiceId) ?? "",
+    text: l.text,
+    unchecked: unchecked.has(l.voiceId),
+  }));
   const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
 
   // Only the content follows the meeting's language. Panels, headings and buttons stay left to right.
