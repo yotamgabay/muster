@@ -488,7 +488,17 @@ function ReadSummary({ issues, t }: { issues: Issue[]; t: Words }) {
   );
 }
 
-function EstimateField({ settings: s, issues, mode, t }: { settings: Settings; issues: Issue[]; mode: Mode; t: Words }) {
+function EstimateField({
+  settings: s,
+  issues,
+  mode,
+  t,
+}: {
+  settings: Settings;
+  issues: Issue[];
+  mode: Mode;
+  t: Words;
+}) {
   const fields = fieldLabels(s.jiraFields ?? []);
   const picked = s.estimateField ?? null;
   return (
