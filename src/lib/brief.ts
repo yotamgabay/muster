@@ -26,6 +26,9 @@ import { WORKING_STATUSES } from "./types";
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Durations in words: "3 hours" would mislead for working time, so under a day is just that. */
 export const inDays = (n: number) => (n < 0.75 ? "less than a day" : plural(Math.round(n), "day"));
+
+/** A usual time after "takes": one that would print as 0.0 is under a day. */
+export const upTo = (n: number) => (n < 0.05 ? "less than a day" : `up to ${n.toFixed(1)} days`);
 const firstName = (m: Member) => m.name.split(" ", 1).join("");
 
 export interface Attention {
@@ -114,7 +117,7 @@ function slowItems(slow: ReturnType<typeof overdue>, names: Map<number, string>)
   return slow.map(({ flow, usual }) => ({
     kind: "slow",
     title: `${flow.issue.key} ${flow.issue.summary}`,
-    detail: `Under way for ${inDays(flow.ageDays)}. Similar work takes up to ${usual.toFixed(1)} days.`,
+    detail: `Under way for ${inDays(flow.ageDays)}. Similar work takes ${upTo(usual)}.`,
     href: flow.issue.url,
     external: true,
     who: names.get(flow.memberId),
