@@ -58,6 +58,17 @@ describe("fill", () => {
     expect(fill("[{owner}:] {title}", none)).toBe("Fix login");
     expect(fill("{title}", { ...base, title: "Fix a | b;" })).toBe("Fix a | b;");
   });
+
+  it("drops the comma tied to a blank value inside brackets", () => {
+    expect(fill("{title} ({owner}, {date})", { ...base, owner: "" })).toBe("Fix login (2026-12-28)");
+    expect(fill("{title} ({owner}, {date})", { ...base, date: "" })).toBe("Fix login (Dana)");
+    expect(fill("{title} ({date}, {owner}, {meeting})", { ...base, owner: "" })).toBe(
+      "Fix login (2026-12-28, Sprint sync)",
+    );
+    expect(fill("{title} ({owner}, {date})", { ...base, title: "Fix (, ) parsing", date: "" })).toBe(
+      "Fix (, ) parsing (Dana)",
+    );
+  });
 });
 
 describe("similar", () => {
