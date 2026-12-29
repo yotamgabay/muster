@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { MICROPHONE_DENIED, NO_MICROPHONE, useRecorder } from "@/app/meetings/recorder";
+import { ALLOW_IDLE, MICROPHONE_DENIED, NO_MICROPHONE, useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
 import { useStrings } from "@/components/strings";
 import { supported as browserSupports, type Gate, mayListen } from "@/lib/knowledge/gate";
@@ -394,10 +394,12 @@ export function ListenSwitch() {
   const s = useListen();
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState(false);
+  const t = useStrings();
+  const name = t.listening.listening;
   if (!s.supported)
     return (
-      <label className="inline-flex items-center gap-2 text-sm text-dim">
-        <input type="checkbox" role="switch" aria-checked={false} disabled aria-label="Listening" /> Listening
+      <label className="inline-flex min-h-11 items-center gap-2 text-sm text-dim">
+        <input type="checkbox" role="switch" aria-checked={false} disabled aria-label={name} /> {name}
       </label>
     );
   // Asks the browser for idle detection. Called straight from the click: the browser allows the question only then.
@@ -410,11 +412,11 @@ export function ListenSwitch() {
   };
   return (
     <>
-      <label className="inline-flex items-center gap-2 text-sm">
+      <label className="inline-flex min-h-11 items-center gap-2 text-sm">
         <input
           type="checkbox"
           role="switch"
-          aria-label="Listening"
+          aria-label={name}
           aria-checked={s.on}
           checked={s.on}
           onChange={() => {
@@ -423,13 +425,13 @@ export function ListenSwitch() {
             else setAsking(true);
           }}
         />
-        Listening
+        {name}
       </label>
       {!s.on && (refused || s.problem) && (
-        <p className="text-sm text-dim">{s.problem || "Allow idle detection in the browser."}</p>
+        <p className="text-sm text-dim">{!s.problem || s.problem === ALLOW_IDLE ? t.knowledge.allowIdle : s.problem}</p>
       )}
-      <Dialog open={asking} onClose={() => setAsking(false)} title="Listening">
-        <p className="mb-4 text-sm">Tell the others present that Troop is listening.</p>
+      <Dialog open={asking} onClose={() => setAsking(false)} title={name}>
+        <p className="mb-4 text-sm">{t.knowledge.listenNotice}</p>
         <button
           type="button"
           className="h-11 rounded-lg bg-brand px-4 text-sm text-on-brand"
@@ -439,7 +441,7 @@ export function ListenSwitch() {
             void turnOn();
           }}
         >
-          OK
+          {t.knowledge.ok}
         </button>
       </Dialog>
     </>
@@ -498,7 +500,7 @@ export function Listening({ demo }: { demo: boolean }) {
       // Stopped on purpose: nothing to say.
       if (ctrl.signal.aborted) return;
       setOn(false);
-      set({ problem: "Allow idle detection in the browser." });
+      set({ problem: ALLOW_IDLE });
     });
     return () => ctrl.abort();
   }, [s.on]);

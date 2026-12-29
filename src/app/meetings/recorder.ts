@@ -94,6 +94,7 @@ export function useRecorder(what?: "id" | "status" | "badge"): RecorderState {
 
 /** The two ways the browser can refuse the microphone. Shared with talking to Shlomi. */
 export const NO_MICROPHONE = "No microphone was found.";
+export const ALLOW_IDLE = "Allow idle detection in the browser.";
 export const MICROPHONE_DENIED =
   "Troop may not use the microphone. Allow it in your computer’s privacy settings, or open http://127.0.0.1:4747 in a browser and allow it there.";
 

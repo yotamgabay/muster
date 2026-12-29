@@ -1,48 +1,51 @@
 import type { Metadata } from "next";
-import { ListenSwitch } from "@/components/listening";
-import { PageHead } from "@/components/ui";
-import { listCards, listRuns, unpushed } from "@/lib/brain/store";
+import { cookies } from "next/headers";
+import { unpushed } from "@/lib/brain/store";
+import { today } from "@/lib/dates";
 import { getMode, listMembers } from "@/lib/db";
-import { listNotes } from "@/lib/knowledge/store";
+import { knowledgeRows } from "@/lib/knowledge/queue";
+import { LANG_COOKIE, parseLang } from "@/lib/lang";
 import { listGuests } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
-import { Notes } from "./notes";
-import { Proposed } from "./proposed";
+import { en } from "@/strings/en";
+import { he } from "@/strings/he";
+import { Knowledge } from "./queue";
 
 export const metadata: Metadata = { title: "Knowledge" };
 
 /**
- * Brain notes waiting for approval, then passages kept from listening. The engine itself sits in the header, so it goes
- * on between pages. Sample data never listens and proposes nothing: no switch and no notes, only the empty mark.
+ * The Knowledge screen: brain notes waiting for approval and the notes already kept, and one of them opened. The
+ * listening engine itself sits in the sidebar, so it goes on between pages. Sample data never listens and proposes
+ * nothing: no switch and no notes, only the empty mark.
  */
-export default function KnowledgePage() {
+export default async function KnowledgePage({ searchParams }: { searchParams?: Promise<{ note?: string }> }) {
+  const lang = parseLang((await cookies()).get(LANG_COOKIE)?.value);
+  const strings = lang === "he" ? he : en;
+  const picked = (await searchParams)?.note;
   const demo = getMode() === "demo";
-  return (
-    <>
-      <PageHead title="Knowledge" actions={demo ? undefined : <ListenSwitch />} />
-      <div className="flex flex-col gap-5">
-        {!demo && <ProposedNotes />}
-        <Notes notes={demo ? [] : listNotes()} />
-      </div>
-    </>
-  );
-}
-
-function ProposedNotes() {
-  const members = listMembers();
-  const approved = unpushed("live");
-  return (
-    <Proposed
-      cards={listCards("live")}
-      failed={approved.filter((n) => n.error).map(({ id, text, error }) => ({ id, text, error }))}
-      runs={listRuns("live")}
-      names={[
+  const members = demo ? [] : listMembers();
+  const names = demo
+    ? []
+    : [
         ...new Set([
           ...members.filter((m) => m.active).map((m) => memberName(m, members)),
           ...listGuests().map((g) => g.name),
         ]),
-      ]}
-      waiting={approved.length > 0}
-    />
+      ];
+
+  return (
+    <div className="flex max-w-none! flex-1 max-[900px]:flex-col">
+      <Knowledge
+        t={strings.knowledge}
+        title={strings.nav.knowledge}
+        locale={lang === "he" ? "he-IL" : "en-GB"}
+        today={today()}
+        demo={demo}
+        rows={demo ? [] : knowledgeRows()}
+        picked={picked}
+        names={names}
+        waiting={!demo && unpushed("live").length > 0}
+      />
+    </div>
   );
 }

@@ -180,6 +180,14 @@ export function dismiss(mode: Mode, id: number): boolean {
   return changed(db(mode).prepare(sql).run(id));
 }
 
+/** Every approved note, newest day first. A meeting that became a 1:1 shows none. */
+export const listApproved = (mode: Mode) =>
+  allIn<BrainNote>(
+    mode,
+    `SELECT * FROM brain_note WHERE status='approved'
+     AND meetingId NOT IN (SELECT id FROM meeting WHERE kind='oneonone') ORDER BY day DESC, id DESC`,
+  );
+
 /** Approved notes not yet on GitHub, oldest first. */
 export const unpushed = (mode: Mode) =>
   allIn<BrainNote>(mode, "SELECT * FROM brain_note WHERE status='approved' AND pushedAt='' ORDER BY id");
