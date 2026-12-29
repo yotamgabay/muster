@@ -88,7 +88,7 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
       {done && (
         <div
           role="status"
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-2 text-sm"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-2 text-sm"
         >
           <span>
             <bdi dir={dirOf(done.heard)}>{done.heard}</bdi> → <bdi dir={dirOf(done.word)}>{done.word}</bdi>
