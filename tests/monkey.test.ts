@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HeadsUpBubble, MonkeyArt, MonkeyProvider, ShlomiNotes } from "@/components/monkey";
 import { PageHead } from "@/components/ui";
 import type { HeadsUp } from "@/lib/headsup";
@@ -21,6 +21,8 @@ import {
 } from "@/lib/monkey";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { Sprint } from "@/lib/types";
+
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: () => {} }) }));
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const MOODS: Mood[] = ["idle", "alert", "point", "party", "sleep", "listening", "thinking", "talking"];

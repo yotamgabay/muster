@@ -33,7 +33,7 @@ vi.mock("react", async (original) => ({
     hooks.effects.push(effect);
   },
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: () => {} }) }));
 vi.mock("@/app/meetings/recorder", () => ({ useRecorder: () => ({ id: 0 }) }));
 
 const item = (id: string): HeadsUp => ({

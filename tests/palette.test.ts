@@ -338,17 +338,17 @@ describe("palette source", () => {
     const src = read("../src/components/palette.tsx");
     expect(src).toContain('{ id: "ask-typed", label: "Ask Shlomi"');
     expect(src).toContain('shown.length === 0 && query.trim() !== "" ? [asked] : shown');
-    expect(src).toContain("new CustomEvent(ASK_EVENT, { detail })");
+    expect(src).toContain("handOver(detail);");
     expect(src).toContain('const detail = it.id === "ask-typed" ? query : ""');
     expect(src).not.toContain("Nothing found");
   });
 
-  it("keeps the Ask Shlomi box's face, always awake, and the Ctrl K hint and palette title", () => {
+  it("shows Ask Shlomi as a sidebar link with an icon, and keeps Ctrl K and the palette title", () => {
     const src = read("../src/components/palette.tsx");
-    expect(src).toContain('src="/shlomi/happy.webp"');
-    expect(src).not.toContain("sleeping");
-    expect(src).toContain("<kbd");
-    expect(src).toContain("Ctrl K");
+    expect(src).toContain('href="/ask"');
+    expect(src).not.toContain("happy.webp");
+    expect(src).not.toContain("<kbd");
+    expect(src).toContain("isPaletteKey(e)");
     expect(src).toContain('title="Ask Shlomi"');
     expect(src).toContain('placeholder="Search or ask"');
   });

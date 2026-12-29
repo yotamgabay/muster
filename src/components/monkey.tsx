@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, type PropsWithChildren, type RefObject, useContext, useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/app/meetings/recorder";
-import { ASK_EVENT, TOUR_EVENT } from "@/lib/ask-panel";
+import { TOUR_EVENT } from "@/lib/ask-panel";
 import { toDay } from "@/lib/dates";
 import {
   EMPTY_MEMORY,
@@ -276,8 +276,9 @@ type Talk = { kind: "heads"; item: HeadsUp } | { kind: "tour"; items: HeadsUp[];
  * on the face opens it as a card under the box. The footer's "Show me around" opens the card at its first item.
  * A new page, a vanished item, recording, Escape, a click outside or Ctrl/Cmd+K closes the card.
  */
-export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> }) {
+export function ShlomiNotes({ box }: { box: RefObject<HTMLElement | null> }) {
   const { headsUp, tour, recording, onSnooze } = useContext(MonkeyContext);
+  const router = useRouter();
   const path = usePathname() ?? "";
   const headsUpId = headsUp?.id ?? null;
   const [talk, setTalk] = useState<Talk | null>(null);
@@ -360,7 +361,7 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
   const ask = () => {
     setTalk(null);
     box.current?.focus();
-    window.dispatchEvent(new Event(ASK_EVENT));
+    router.push("/ask");
   };
 
   // Snooze, or following the link, leaves the item quiet. In a tour he moves on to the next one.
@@ -440,7 +441,7 @@ export function HeadsUpBubble({
   next?: { label: string; onClick: () => void };
   onOpen: () => void;
   onSnooze: () => void;
-  /** Opens Ask Shlomi from a heads-up. Left out in a tour. */
+  /** Goes to Ask Shlomi from a heads-up. Left out in a tour. */
   onAsk?: () => void;
 }) {
   const action = "mt-2 inline-block rounded-md bg-brand px-3 py-1 font-medium text-on-brand";

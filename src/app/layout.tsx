@@ -3,7 +3,6 @@ import { IBM_Plex_Sans, IBM_Plex_Sans_Hebrew } from "next/font/google";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AskPanel } from "@/components/ask-panel";
 import { LanguageSwitch } from "@/components/lang-switch";
 import { Listening } from "@/components/listening";
 import { MainFrame } from "@/components/main-frame";
@@ -61,14 +60,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const palette = meetings.map((m) => ({ id: m.id, title: m.title, day: m.day }));
   const settings = getSettings();
   const tickets = findTickets(listIssues(), settings, listMembers(), listDirectory());
-  // How far back history is kept, and how far both syncs reached: "Since" in Ask Shlomi says which days are missing.
-  const reach = {
-    historyDays: settings.historyDays,
-    synced: Math.min(
-      settings.jiraSyncedDays ?? settings.historyDays,
-      settings.githubSyncedDays ?? settings.historyDays,
-    ),
-  };
   // Today's team for the sidebar: active people, each with today's status. Demo mode lists nobody.
   const now = today();
   const mode = getMode();
@@ -97,7 +88,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <MonkeyProvider cheer={cheerFor(listSprints(), new Date())}>
             <ShellProvider demo={mode === "demo"} team={team}>
               <SampleLinkDialog />
-              <AskPanel members={members} meetings={palette} tickets={tickets} reach={reach} />
               <div className="flex min-h-dvh flex-col min-[901px]:flex-row">
                 <aside
                   data-sidebar

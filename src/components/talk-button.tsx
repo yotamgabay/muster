@@ -1,9 +1,10 @@
 "use client";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { MICROPHONE_DENIED, NO_MICROPHONE } from "@/app/meetings/recorder";
 import { MonkeyArt } from "@/components/monkey";
+import { useStrings } from "@/components/strings";
 import type { Mood } from "@/lib/monkey";
-import { join, MAX_SECONDS, RECORDING } from "@/lib/talk";
+import { join, MAX_SECONDS } from "@/lib/talk";
+import type { en } from "@/strings/en";
 
 /** The speech model listens at this rate. */
 const RATE = 16_000;
@@ -37,12 +38,12 @@ function cancel(h: Hold) {
 }
 
 /** Opens the microphone for one press. Resolves with the reason it failed, or null. */
-async function open(h: Hold): Promise<string | null> {
+async function open(h: Hold, t: typeof en.ask): Promise<string | null> {
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, autoGainControl: true } });
   } catch (e) {
-    return (e as Error).name === "NotFoundError" ? NO_MICROPHONE : MICROPHONE_DENIED;
+    return (e as Error).name === "NotFoundError" ? t.noMicrophone : t.microphoneDenied;
   }
   // Let go while the browser was asking: the microphone is not wanted after all.
   if (h.gone) {
@@ -67,7 +68,7 @@ async function open(h: Hold): Promise<string | null> {
     return null;
   } catch {
     // start() drops the press when this is returned, so the message stays on screen.
-    return "The recording could not start. Reload the page and try again.";
+    return t.notStarted;
   }
 }
 
@@ -82,10 +83,13 @@ export function TalkButton({
   moving = false,
   children,
   className = "",
+  bare = false,
 }: {
   recording: boolean;
   onText: (text: string) => void;
-  /** Shlomi's picture beside the button, from the Ask panel. */
+  /** No picture: the Ask screen has its own Shlomi. */
+  bare?: boolean;
+  /** Shlomi's picture beside the button. */
   mood?: Mood;
   moving?: boolean;
   /** The text box the microphone sits in, at its right edge. */
@@ -93,6 +97,7 @@ export function TalkButton({
   /** Extra classes for the row, e.g. space for something at its right. */
   className?: string;
 }) {
+  const t = useStrings().ask;
   const [held, setHeld] = useState(false);
   const [status, setStatus] = useState("");
   const hold = useRef<Hold | null>(null);
@@ -119,14 +124,14 @@ export function TalkButton({
         signal: ctrl.signal,
       });
       const body = (await res.json().catch(() => ({}))) as { text?: string; message?: string };
-      if (!res.ok) setStatus(body.message ?? "Troop did not answer.");
-      else if (!body.text) setStatus("No speech was heard.");
+      if (!res.ok) setStatus(body.message ?? t.noAnswer);
+      else if (!body.text) setStatus(t.noSpeech);
       else {
         setStatus("");
         onText(body.text);
       }
     } catch {
-      if (!ctrl.signal.aborted) setStatus("Troop did not answer.");
+      if (!ctrl.signal.aborted) setStatus(t.noAnswer);
     } finally {
       if (sending.current === ctrl) sending.current = null;
       writing.current = false;
@@ -141,18 +146,18 @@ export function TalkButton({
     // Let go before the microphone was ready: nothing was said, so nothing is sent.
     if (!h.ready) {
       cancel(h);
-      setStatus("Hold the button while you speak.");
+      setStatus(t.holdWhile);
       return;
     }
     if (Date.now() - h.pressed < TOO_SHORT_MS) {
       cancel(h);
-      setStatus("Hold the button while you speak.");
+      setStatus(t.holdWhile);
       return;
     }
     const ctrl = new AbortController();
     sending.current = ctrl;
     writing.current = true;
-    setStatus("Writing it down…");
+    setStatus(t.writing);
     void (async () => {
       await wait(TAIL_MS);
       const sound = join(h.pieces);
@@ -166,8 +171,8 @@ export function TalkButton({
     const h: Hold = { pressed: Date.now(), ready: false, gone: false, pieces: [] };
     hold.current = h;
     setHeld(true);
-    setStatus("Listening…");
-    void open(h).then((problem) => {
+    setStatus(t.listening);
+    void open(h, t).then((problem) => {
       // Let go meanwhile: finish() has dropped it already.
       if (h.gone) return;
       if (problem) {
@@ -200,15 +205,17 @@ export function TalkButton({
 
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`}>
-      <span className="block h-[52px] w-[50px] shrink-0">
-        <MonkeyArt mood={held ? "listening" : mood} moving={held || moving} />
-      </span>
+      {!bare && (
+        <span className="block h-[52px] w-[50px] shrink-0">
+          <MonkeyArt mood={held ? "listening" : mood} moving={held || moving} />
+        </span>
+      )}
       <div className="relative min-w-0 flex-1 basis-64">
         {children}
         <button
           type="button"
-          aria-label="Hold to talk"
-          title="Hold to talk"
+          aria-label={t.holdToTalk}
+          title={t.holdToTalk}
           disabled={recording}
           onPointerDown={onPointerDown}
           onPointerUp={finish}
@@ -236,7 +243,7 @@ export function TalkButton({
       </div>
       {recording && (
         <span data-talk-rec className="text-sm text-dim">
-          {RECORDING}
+          {t.whileRecording}
         </span>
       )}
       <p role="status" className="w-full text-sm text-dim">
