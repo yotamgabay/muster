@@ -64,7 +64,8 @@ export function GET(request: Request) {
     {
       snapshot: showGithub ? snapshot : { ...snapshot, pulls: [] },
       activity: showGithub ? listPullActivity() : [],
-      meetings: listMeetings(),
+      // 1:1s are private: they never reach Ask Shlomi.
+      meetings: listMeetings().filter((m) => m.kind !== "oneonone"),
       voices: listAllVoices(),
       points: listAllPoints(),
       githubOff: !showGithub,
