@@ -257,6 +257,27 @@ it("marks a slow row Slow with its usual time, and links a waiting pull request 
   expect(html).toContain('aria-label="Open pull request"');
 });
 
+it("says similar work takes less than a day, not 0.0 days, when it takes only minutes", () => {
+  const quickEnd = new Date(2026, 0, 5, 9, 10).toISOString();
+  const quick = ["S-1", "S-2", "S-3"].map((key) =>
+    issue(key, { status: "Done", statusCategory: "done", assigneeId: "j2", resolvedAt: quickEnd }),
+  );
+  const quickMoves: Transition[] = ["S-1", "S-2", "S-3"].flatMap((issueKey) => [
+    { issueKey, at: at(5, 9), from: "To Do", to: "In Progress" },
+    { issueKey, at: quickEnd, from: "In Progress", to: "Done" },
+  ]);
+  const s = base({
+    issues: [...quick, issue("A-1", { url: "u/A-1" })],
+    transitions: [...quickMoves, { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" }],
+  });
+  const slow = needsYou(s, now).find((i) => i.kind === "slow");
+  expect(slow?.detail).toContain("Similar work takes less than a day.");
+  const people = todayPeople(s, now);
+  const html = renderToStaticMarkup(createElement(TodayTable, { people, work: true }));
+  expect(html).toContain("similar work usually takes less than a day (3 timed)");
+  expect(html).not.toContain("0.0 days");
+});
+
 it("groups people under their team's title in name order, puts No owner last, and lists each person once", () => {
   const s = base({
     members: [

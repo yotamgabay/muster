@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { SourceMark } from "@/components/source";
 import { TicketText } from "@/components/ticket-text";
 import { buttonClass, Info, Initials, labelClass, Panel, PRESENCE_META, statusClass } from "@/components/ui";
-import { type Attention, type Away, inDays, type TeamGroup, type TodayPerson, type TodayRow } from "@/lib/brief";
+import { type Attention, type Away, inDays, type TeamGroup, type TodayPerson, type TodayRow, upTo } from "@/lib/brief";
 import { addDays, formatDay } from "@/lib/dates";
 import { type PresenceStatus, WORKING_STATUSES } from "@/lib/types";
 import { LETTER } from "./presence/cells";
@@ -29,7 +29,7 @@ function DaysBar({ row }: { row: TodayRow }) {
       ? `Blocked for ${inDays(days)}`
       : usual === null
         ? inDays(days)
-        : `${inDays(days)}; similar work usually takes up to ${usual.toFixed(1)} days (${row.n} timed)`;
+        : `${inDays(days)}; similar work usually takes ${upTo(usual)} (${row.n} timed)`;
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
       <span role="img" aria-label={label} title={label} className="flex gap-0.5">
