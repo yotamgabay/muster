@@ -12,6 +12,7 @@ export interface ReplayLine {
   at: number | null;
   who: string;
   text: string;
+  unchecked?: boolean;
 }
 
 const KIND = { todo: "Task", decision: "Decision" } as const;
@@ -49,7 +50,7 @@ const Track = memo(function Track({
     <button
       type="button"
       onClick={click}
-      aria-label={`Seek in ${lane.name}'s lane`}
+      aria-label={`Seek in ${lane.name}'s lane${lane.unchecked ? ", not checked" : ""}`}
       className="relative block h-7 w-full cursor-pointer rounded-sm bg-sunk"
     >
       {lane.blocks.map((b) => (
@@ -191,11 +192,12 @@ export function Replay({
             )}
 
             {lanes.lanes.map((lane, i) => (
-              <div key={lane.name} className="mt-2 flex items-center">
-                <p className="flex w-(--label) shrink-0 flex-col pe-3 text-sm sm:flex-row sm:gap-1">
+              <div key={`${lane.name}${lane.unchecked ? " not checked" : ""}`} className="mt-2 flex items-center">
+                <p className="flex w-(--label) shrink-0 flex-col pe-3 text-sm sm:flex-row sm:flex-wrap sm:gap-1">
                   <bdi className="min-w-0 [overflow-wrap:anywhere] sm:truncate" title={lane.name}>
                     {lane.name}
                   </bdi>
+                  {lane.unchecked && <span className="shrink-0 text-dim">not checked</span>}
                   <span className="shrink-0 tabular-nums text-dim">{lane.share}%</span>
                 </p>
                 <div className="min-w-0 flex-1">
@@ -249,6 +251,7 @@ export function Replay({
                   <span className="font-medium">
                     <bdi>{l.who}</bdi>
                   </span>
+                  {l.unchecked && <span className="text-dim">not checked</span>}
                 </p>
                 <p className="[overflow-wrap:anywhere]">
                   <bdi dir={dirOf(l.text)}>{shown(l.text)}</bdi>

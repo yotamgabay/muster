@@ -12,6 +12,7 @@ export interface Lane {
   name: string;
   share: number;
   blocks: Block[];
+  unchecked?: boolean;
 }
 export interface Lanes {
   end: number;
@@ -29,11 +30,17 @@ export interface Marker {
 
 /**
  * Who spoke when. A block runs from a line's start to the next line's start, or CAP seconds on when the next
- * line comes later. One lane per name, so two voices with the same name share a lane.
+ * line comes later. One lane per name, so two voices with the same name share a lane, unless one is not checked:
+ * then it has a lane of its own, marked unchecked.
  */
-export function lanes(lines: MeetingLine[], names: Map<number, string>, seconds: number): Lanes {
+export function lanes(
+  lines: MeetingLine[],
+  names: Map<number, string>,
+  seconds: number,
+  unchecked?: Set<number>,
+): Lanes {
   const timed = lines.filter((l): l is MeetingLine & { at: number } => l.at !== null).sort((a, b) => a.at - b.at);
-  const byName = new Map<string, { blocks: Block[]; len: number }>();
+  const byName = new Map<string, { name: string; blocks: Block[]; len: number; unchecked?: true }>();
   let talk = 0;
   let last = 0;
   timed.forEach((l, i) => {
@@ -42,8 +49,10 @@ export function lanes(lines: MeetingLine[], names: Map<number, string>, seconds:
     const next = timed[i + 1]?.at;
     const to = next === undefined ? (seconds > at && seconds < cap ? seconds : cap) : Math.min(next, cap);
     const name = names.get(l.voiceId) ?? "";
-    const lane = byName.get(name) ?? { blocks: [], len: 0 };
-    byName.set(name, lane);
+    const flag = unchecked?.has(l.voiceId) ? true : undefined;
+    const key = flag ? `${name}\u0000unchecked` : name;
+    const lane = byName.get(key) ?? { name, blocks: [], len: 0, unchecked: flag };
+    byName.set(key, lane);
     lane.blocks.push({ n: l.n, from: at, to });
     lane.len += to - at;
     talk += to - at;
@@ -51,10 +60,11 @@ export function lanes(lines: MeetingLine[], names: Map<number, string>, seconds:
   });
   return {
     end: Math.max(seconds, last),
-    lanes: [...byName].map(([name, lane]) => ({
-      name,
+    lanes: [...byName.values()].map((lane) => ({
+      name: lane.name,
       share: talk ? Math.round((100 * lane.len) / talk) : 0,
       blocks: lane.blocks,
+      ...(lane.unchecked ? { unchecked: true as const } : {}),
     })),
     talk,
   };
