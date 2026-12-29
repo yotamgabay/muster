@@ -167,16 +167,19 @@ const open = (kind: PointKind): OpenPoint[] => {
 };
 export const openTodos = () => open("todo");
 export const openQuestions = () => open("question");
-/** What the last meeting that suggested changes wanted to change, without what is ticked off. */
+/** What the last team meeting and the last outside meeting that suggested changes wanted to change, without what is ticked off. */
 export const openChanges = (): OpenPoint[] => {
   const me = leadOf(getSettings().me, listMembers());
   return all<Omit<OpenPoint, "mine" | "bucket"> & { mine: number | null }>(
     `SELECT p.*, m.title, m.day, m.kind AS meetingKind, m.withId, m.withName, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
-     WHERE p.kind = 'change' AND p.done = 0 AND m.id = (
-       SELECT x.id FROM meeting x JOIN meeting_point c ON c.meetingId = x.id AND c.kind = 'change'
-       WHERE x.kind <> 'oneonone'
-       ORDER BY x.day DESC, x.id DESC LIMIT 1)
-     ORDER BY p.id`,
+     WHERE p.kind = 'change' AND p.done = 0 AND m.id IN (
+       SELECT id FROM (
+         SELECT x.id, ROW_NUMBER() OVER (PARTITION BY x.kind = 'outside' ORDER BY x.day DESC, x.id DESC) AS place
+         FROM meeting x
+         WHERE x.kind <> 'oneonone'
+           AND EXISTS (SELECT 1 FROM meeting_point c WHERE c.meetingId = x.id AND c.kind = 'change'))
+       WHERE place = 1)
+     ORDER BY m.day DESC, m.id DESC, p.id`,
   ).map(({ mine, ...p }) => {
     // Changes and questions have no assignee: mine when claimed, otherwise unassigned.
     const bucket = bucketOf({ ...p, mine: mineOf(mine) }, null, me);

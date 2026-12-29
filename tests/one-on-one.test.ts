@@ -235,6 +235,29 @@ describe("the follow-up list", () => {
     expect(changes).toContain("Retro change zq7");
     expect(changes).not.toContain("Later change zq8");
   });
+
+  it("keeps the last team meeting's open changes when a newer meeting is filed with other teams", async () => {
+    const { FollowUp } = await import("@/app/meetings/follow-up");
+    const retroA = store.addMeeting({ title: "Retro A zr1", day: "2026-03-01", kind: "retro" }, transcript);
+    store.addPoint(retroA, "change", "Retro change zr1");
+    const retroB = store.addMeeting({ title: "Retro B zr2", day: "2026-03-02", kind: "retro" }, transcript);
+    store.addPoint(retroB, "change", "Refiled change zr2");
+    expect(await actions.editMeeting(retroB, "Vendor sync", "outside", "live")).toMatchObject({ ok: true });
+
+    const next = store.addRecording({ title: "Next retro", day: "2026-03-03", kind: "retro" }, 0);
+    const forNext = strings(
+      FollowUp({ title: "From earlier meetings", meeting: store.getMeeting(next) ?? undefined }),
+    ).join("\n");
+    expect(forNext).toContain("What to change");
+    expect(forNext).toContain("Retro change zr1");
+    expect(forNext).not.toContain("Refiled change zr2");
+
+    const forOutside = strings(
+      FollowUp({ title: "From earlier meetings", meeting: store.getMeeting(retroB) ?? undefined }),
+    ).join("\n");
+    expect(forOutside).toContain("Refiled change zr2");
+    expect(forOutside).not.toContain("Retro change zr1");
+  });
 });
 
 describe("Ask Shlomi and Jira drafts", () => {
