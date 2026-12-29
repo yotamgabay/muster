@@ -4,7 +4,7 @@ import { type MouseEvent, memo, useCallback, useEffect, useRef, useState } from 
 import { useTeam } from "@/components/shell-context";
 import { Button, Panel } from "@/components/ui";
 import { voiceColors } from "@/lib/palette";
-import { dirOf, length, shown, stamp } from "../shared";
+import { dirOf, shown, stamp } from "../shared";
 import { around, type Lane, type Lanes, type Marker } from "./lanes";
 
 export interface ReplayLine {
@@ -91,7 +91,7 @@ export function Replay({
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const clock = useRef(0);
-  const { end, talk } = lanes;
+  const { end } = lanes;
   const span = end || 1;
   const colors = voiceColors(
     lanes.lanes.map((l) => l.name),
@@ -198,7 +198,10 @@ export function Replay({
                     {lane.name}
                   </bdi>
                   {lane.unchecked && <span className="shrink-0 text-dim">not checked</span>}
-                  <span className="shrink-0 tabular-nums text-dim">{lane.share}%</span>
+                  <span className="shrink-0 tabular-nums text-dim" title="Estimated share of talk">
+                    {lane.share}%
+                  </span>
+                  <span className="sr-only">estimated share of talk</span>
                 </p>
                 <div className="min-w-0 flex-1">
                   <Track lane={lane} end={span} seek={seek} now={now} color={colors[i] ?? ""} />
@@ -222,7 +225,6 @@ export function Replay({
             </div>
           </div>
         </div>
-        <p className="mt-3 text-sm text-dim">Share of {length(talk)} of talk, estimated from when each line starts.</p>
       </Panel>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
