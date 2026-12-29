@@ -440,6 +440,7 @@ export default async function MeetingPage({ params }: Props) {
         quotes: quotes(lines, v.id),
       }))}
       sound={sound}
+      word={L.unchecked}
       team={members.filter((x) => x.active).map((x) => ({ id: x.id, name: memberName(x, members) }))}
       guests={guests.map((g) => ({ id: g.id, name: g.name }))}
       from={from}

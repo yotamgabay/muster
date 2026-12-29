@@ -29,6 +29,7 @@ describe("'Same person as' marks suggested names", () => {
         team: [],
         sound: false,
         from: "live",
+        word: "not checked",
       }),
     );
     expect(html).toContain(">Speaker 2 · Dana, not checked</option>");
