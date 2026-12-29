@@ -61,9 +61,9 @@ function holds(node: unknown, type: unknown): boolean {
 }
 
 /** The rows of the Action items section, which is in the Summary tab: the lead's, then unassigned, then others'. */
-function actionRows(tabs: { id: string; content: unknown }[]): Row[] {
+function actionRows(tabs: { id: string; content: unknown }[], title = "Action items"): Row[] {
   const summary = elements(tabs.find((t) => t.id === "summary")!.content);
-  const section = summary.find((el) => el.props.title === "Action items")!;
+  const section = summary.find((el) => el.props.title === title)!;
   return elements(section.props.children)
     .filter((el) => el.type === Points)
     .flatMap((el) => el.props.rows as Row[]);
@@ -318,7 +318,8 @@ describe("a task given to a suggested name", () => {
       id: string;
       content: unknown;
     }[];
-    expect(actionRows(tabs).map((r) => r.who)).toEqual(["Dana, לא נבדק"]);
+    // The section's heading is in the meeting's language too.
+    expect(actionRows(tabs, "משימות").map((r) => r.who)).toEqual(["Dana, לא נבדק"]);
     const article = found(page, (el) => el.type === "article")!;
     const bdis = elements(article.props.children)
       .filter((el) => el.type === "bdi")
