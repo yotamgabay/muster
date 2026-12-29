@@ -129,6 +129,46 @@ describe("the lead's tasks", () => {
     expect(db.getSettings().me ?? null).toBeNull();
   });
 
+  it("a rename of the lead's member shows the new name, and saving that name keeps the member", async () => {
+    const member = {
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    };
+    const id = db.saveMember(member);
+    db.saveSettings({ me: { memberId: id, name: "Dana" } });
+    meetingWithTasks();
+    db.db().prepare("UPDATE meeting_point SET memberId=? WHERE text='Mine task'").run(id);
+    db.saveMember({ ...member, id, name: "Dana Levi" });
+    expect(store.openTodos().find((p) => p.text === "Mine task")).toMatchObject({ bucket: "mine", who: "Dana Levi" });
+    expect(await actions.saveMe("Dana Levi", "live")).toMatchObject({ ok: true });
+    expect(db.getSettings().me).toMatchObject({ memberId: id, name: "Dana Levi" });
+    expect(store.openTodos().find((p) => p.text === "Mine task")).toMatchObject({ bucket: "mine" });
+  });
+
+  it("namesakes: the lead's name carries their role, and saving that name keeps their member", async () => {
+    const base = { groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active: true };
+    db.saveMember({ ...base, name: "Dana", role: "Backend" });
+    const qa = db.saveMember({ ...base, name: "Dana", role: "QA" });
+    db.saveSettings({ me: { memberId: qa, name: "Dana" } });
+    meetingWithTasks();
+    db.db().prepare("UPDATE meeting_point SET memberId=? WHERE text='Mine task'").run(qa);
+    expect(store.openTodos().find((p) => p.text === "Mine task")).toMatchObject({ bucket: "mine", who: "Dana (QA)" });
+    expect(await actions.saveMe("Dana (QA)", "live")).toMatchObject({ ok: true });
+    expect(db.getSettings().me).toMatchObject({ memberId: qa });
+  });
+
+  it("a task claimed before the lead says who they are keeps its owner's name", () => {
+    meetingWithTasks();
+    const theirs = store.openTodos().find((p) => p.text === "Their task");
+    expect(store.claimPoint(theirs?.id ?? -1, true)).toBe(true);
+    expect(store.openTodos().find((p) => p.text === "Their task")).toMatchObject({ bucket: "mine", who: "Omer" });
+  });
+
   it("a summary written again keeps a claimed task once, without a duplicate", () => {
     const id = store.addMeeting(
       { title: "Planning", day: "2026-12-29", kind: "planning" },

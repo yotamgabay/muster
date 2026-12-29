@@ -8,7 +8,7 @@ import { jiraAccess, noPermission, type ProjectMeta, readProject } from "../sync
 import { type DraftAnswer, type DraftCard, fill, similar } from "../tasks";
 import type { Meeting, MeetingPoint, Settings } from "../types";
 import { findWhen } from "../when";
-import { assigneeOf, bucketOf, isMe } from "./mine";
+import { assigneeOf, bucketOf, isMe, leadOf } from "./mine";
 import { asker, LITE, listModels } from "./models";
 import { ModelError } from "./ollama";
 import { getMeeting, listPoints, listVoices, pointEvents, taskMarks } from "./store";
@@ -73,7 +73,7 @@ function owners(meetingId: number) {
   const members = listMembers();
   const voices = listVoices(meetingId);
   const known = new Set(listDirectory().flatMap((u) => (u.source === "jira" ? [u.id] : [])));
-  const me = getSettings().me ?? null;
+  const me = leadOf(getSettings().me, members);
   return (p: MeetingPoint) => {
     // A task the lead claimed is theirs; one they gave back has no owner from them.
     const a = assigneeOf(

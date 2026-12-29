@@ -5,7 +5,7 @@ import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers } from "@/lib/db";
-import { assigneeOf, type Bucket, bucketOf, isMe } from "@/lib/meetings/mine";
+import { assigneeOf, type Bucket, bucketOf, isMe, leadOf } from "@/lib/meetings/mine";
 import { draftOf, RATE, soundBytes } from "@/lib/meetings/recording";
 import {
   getMeeting,
@@ -249,7 +249,7 @@ export default async function MeetingPage({ params }: Props) {
   const unchecked = new Set(voices.filter((v) => v.suggested).map((v) => v.id));
   const at = new Map(lines.map((l) => [l.n, l.at]));
   // Whose each task is: the lead's, someone else's, or nobody's (see lib/meetings/mine.ts).
-  const me = getSettings().me ?? null;
+  const me = leadOf(getSettings().me, members);
   const assignee = (p: MeetingPoint) => {
     const v = p.voiceId === null ? undefined : voices.find((x) => x.id === p.voiceId);
     return assigneeOf(p, v && { memberId: v.memberId, name: v.name, suggested: !!v.suggested });

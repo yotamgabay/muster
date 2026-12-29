@@ -16,6 +16,7 @@ import {
   loadSnapshot,
   type Mode,
 } from "@/lib/db";
+import { leadOf } from "@/lib/meetings/mine";
 import { hasPrints, listGuests, listTeamWords, rememberedVoices } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
 import { unlistedStatuses } from "@/lib/metrics";
@@ -502,8 +503,14 @@ export default function Page() {
                   projects={s.jiraProjects}
                   action={saveTaskSettings.bind(null, mode)}
                 />
-                <Group title="You">
-                  <WhoAmI from={mode} names={pickNames()} current={s.me?.name ?? ""} label="Your name" />
+                <Group title="Your name">
+                  <WhoAmI
+                    from={mode}
+                    names={pickNames()}
+                    current={leadOf(s.me, snapshot.members)?.name ?? ""}
+                    label="Your name"
+                    visibleLabel={false}
+                  />
                 </Group>
                 <Guests guests={listGuests()} mode={mode} />
                 <RememberedVoices mode={mode} />

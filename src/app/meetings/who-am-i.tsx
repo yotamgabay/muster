@@ -13,12 +13,15 @@ export function WhoAmI({
   names,
   current = "",
   label = "Who are you?",
+  visibleLabel = true,
 }: {
   from: Mode;
   /** Names to pick from: active team members and guests. */
   names: string[];
   current?: string;
   label?: string;
+  /** False when the heading above already says it: the label then names the input for screen readers only. */
+  visibleLabel?: boolean;
 }) {
   const [name, setName] = useState(current);
   const [error, setError] = useState("");
@@ -39,12 +42,15 @@ export function WhoAmI({
     send(name);
   };
   return (
-    <form onSubmit={save} className="mb-4 flex flex-wrap items-center gap-2">
-      <label htmlFor={id} className="font-medium">
-        {label}
-      </label>
+    <form dir="ltr" onSubmit={save} className="mb-4 flex flex-wrap items-center gap-2">
+      {visibleLabel && (
+        <label htmlFor={id} className="font-medium">
+          {label}
+        </label>
+      )}
       <input
         id={id}
+        aria-label={visibleLabel ? undefined : label}
         list={`${id}-names`}
         value={name}
         maxLength={80}

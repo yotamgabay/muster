@@ -4,7 +4,7 @@
  */
 import { plural } from "./brief";
 import { addDays, dayRange, fromDay, isDay, toDay } from "./dates";
-import { assigneeOf, bucketOf, isMe } from "./meetings/mine";
+import { assigneeOf, bucketOf, isMe, leadOf } from "./meetings/mine";
 import { memberName } from "./member-name";
 import {
   countStatuses,
@@ -374,7 +374,7 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
   }
   // The lead's own claim decides first (see meetings/mine.ts). Otherwise a suggested voice's member is not confirmed
   // yet, so it owns nothing.
-  const me = s.settings.me ?? null;
+  const me = leadOf(s.settings.me, s.members);
   const assigneeOfTask = (pt: MeetingPoint) => {
     const voice = pt.voiceId === null ? undefined : voiceById.get(pt.voiceId);
     return assigneeOf(pt, voice && { memberId: voice.memberId, name: voice.name, suggested: !!voice.suggested });

@@ -4,6 +4,7 @@ import { CopyButton } from "@/app/standup/copy";
 import { Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers, type Mode } from "@/lib/db";
+import { leadOf } from "@/lib/meetings/mine";
 import { listGuests, type OpenPoint, openChanges, openQuestions, openTodos } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
 import { Points } from "./points";
@@ -67,8 +68,8 @@ function Group({
 }) {
   const older = points.slice(SHOWN);
   return (
-    <section>
-      <h3 className={quiet ? "mb-2 text-sm text-dim" : "mb-2 font-medium"}>{title}</h3>
+    <section className={quiet ? "text-sm text-dim" : undefined}>
+      <h3 className={quiet ? "mb-2" : "mb-2 font-medium"}>{title}</h3>
       <ByMeeting points={points.slice(0, SHOWN)} dirs={dirs} from={from} />
       {older.length > 0 && (
         <details className="mt-3">
@@ -107,7 +108,8 @@ export function FollowUp({
     { title: "What to change", points: openChanges().filter(fits) },
   ].filter((l) => l.points.length);
   if (!todos.length && !lists.length) return empty ?? null;
-  const me = getSettings().me ?? null;
+  const members = listMembers();
+  const me = leadOf(getSettings().me, members);
   // One direction per meeting, from all its open points, so a meeting reads the same under every heading.
   const all = [...todos, ...lists.flatMap((l) => l.points)];
   const dirs = new Map(
@@ -115,7 +117,6 @@ export function FollowUp({
       ([id, rows]) => [id, dirOf(rows.map((p) => p.text).join(" "))] as const,
     ),
   );
-  const members = listMembers();
   const names = [
     ...new Set([
       ...members.filter((m) => m.active).map((m) => memberName(m, members)),

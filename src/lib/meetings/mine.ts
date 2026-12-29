@@ -2,13 +2,25 @@
  * Whose a task is, and whether it is the lead's. Pure: no database here, so the same rules serve the meeting page,
  * the follow-up, the documents and Ask.
  */
+import { memberName } from "../member-name";
 import { foldName } from "../names";
+import type { Member } from "../types";
 
 /** A person a task or a voice names: a team member (memberId) or someone typed by name (memberId null). */
 export type Assignee = { memberId: number | null; name: string };
 /** The lead, as stored in settings. */
 export type Me = { memberId: number | null; name: string };
 export type Bucket = "mine" | "others" | "unassigned";
+
+/**
+ * The lead as the app shows them. A lead who is a team member takes the member's current name, with the mark that tells
+ * namesakes apart, so a rename or a namesake never leaves a stale copy. Else `me` as stored. Null when no lead is set.
+ */
+export function leadOf(me: Me | null | undefined, members: Pick<Member, "id" | "name" | "role">[]): Me | null {
+  if (!me) return null;
+  const member = me.memberId === null ? undefined : members.find((m) => m.id === me.memberId);
+  return member ? { memberId: member.id, name: memberName(member, members) } : me;
+}
 
 /** The part of a point these rules read. */
 export type Claimable = { memberId: number | null; owner: string; mine?: boolean | null };

@@ -7,7 +7,7 @@
 import { dayRange, isDay, toDay } from "./dates";
 import { connectedSources, getMode, listPullActivity, loadSnapshot } from "./db";
 import { type Note as KnowledgeNote, listNotes as listKnowledge } from "./knowledge/store";
-import { assigneeOf, bucketOf, isMe } from "./meetings/mine";
+import { assigneeOf, bucketOf, isMe, leadOf } from "./meetings/mine";
 import {
   listAllPoints,
   listAllVoices,
@@ -203,7 +203,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
     const voices = new Map(data.voices.map((v) => [v.id, v]));
     // The owner of a to-do: the lead's own claim first (see meetings/mine.ts), else its own member, else the member of
     // its confirmed voice. Suggested voices own nothing.
-    const me = snapshot.settings.me ?? null;
+    const me = leadOf(snapshot.settings.me, snapshot.members);
     const assigneeOfTask = (p: MeetingPoint) => {
       const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
       return assigneeOf(p, voice && { memberId: voice.memberId, name: voice.name, suggested: !!voice.suggested });

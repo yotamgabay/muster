@@ -28,7 +28,7 @@ import type {
   Transcript,
   Voice,
 } from "../types";
-import { assigneeOf, type Bucket, bucketOf, isMe } from "./mine";
+import { assigneeOf, type Bucket, bucketOf, isMe, leadOf } from "./mine";
 import { MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints";
 import { replaceWords, type TeamWord } from "./words";
 
@@ -116,7 +116,7 @@ const whoIsMe = (me: { name: string } | null) => me?.name ?? "";
 /** What meetings left to do and nobody has ticked off yet, from the newest meeting back. */
 const open = (kind: PointKind): OpenPoint[] => {
   const members = listMembers();
-  const me = getSettings().me ?? null;
+  const me = leadOf(getSettings().me, members);
   return all<
     Omit<OpenPoint, "mine" | "bucket"> & {
       mine: number | null;
@@ -142,7 +142,7 @@ const open = (kind: PointKind): OpenPoint[] => {
     const a = kind === "todo" ? assigneeOf({ memberId: p.memberId, owner: p.owner }, voice) : null;
     const bucket = bucketOf({ ...p, mine: mineOf(mine) }, a, me);
     // A claimed task names the lead; one the lead gave back names nobody they are.
-    if (bucket === "mine") who = whoIsMe(me);
+    if (bucket === "mine" && me) who = me.name;
     else if (mineOf(mine) === false && isMe(a, me)) who = "";
     return { ...p, mine: mineOf(mine), done: false, auto: !!p.auto, who, bucket };
   });
@@ -151,7 +151,7 @@ export const openTodos = () => open("todo");
 export const openQuestions = () => open("question");
 /** What the last meeting that suggested changes wanted to change, without what is ticked off. */
 export const openChanges = (): OpenPoint[] => {
-  const me = getSettings().me ?? null;
+  const me = leadOf(getSettings().me, listMembers());
   return all<Omit<OpenPoint, "mine" | "bucket"> & { mine: number | null }>(
     `SELECT p.*, m.title, m.day, m.kind AS meetingKind, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
      WHERE p.kind = 'change' AND p.done = 0 AND m.id = (
