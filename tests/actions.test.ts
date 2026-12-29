@@ -360,6 +360,9 @@ describe("a page left open on the other data set", () => {
       await notes.createNote(ana, "theirs", "demo"),
       await notes.tickNote(mine, true, "demo"),
       await notes.removeNote(mine, "demo"),
+    ];
+    // The Presence page returns an error code and words it in the reader's language, so it gets its own check.
+    const presenceResults = [
       await presence.paint([{ memberId: ana, day }], "office", "demo"),
       await presence.bookRange(ana, day, day, "sick", "demo"),
       await presence.markOfficeToday("demo"),
@@ -370,6 +373,9 @@ describe("a page left open on the other data set", () => {
       // Notes answer with the code "stale" (the page shows its words); the other saves still answer in English.
       const isNote = i >= 5 && i <= 7;
       expect(JSON.stringify(result)).toContain(isNote ? '"stale"' : "Troop now shows other data than this page.");
+    }
+    for (const result of presenceResults) {
+      expect(result).toEqual({ ok: false, error: "stale" });
     }
     expect(db.listMembers()).toEqual(people);
     expect(db.listNotes(ana)).toEqual(ourNotes);

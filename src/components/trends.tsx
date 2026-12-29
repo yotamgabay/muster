@@ -120,7 +120,6 @@ export function Trends({
                   unit={m.unit}
                   label={m.title}
                   locale={locale}
-                  words={t}
                 />
               )}
               {c && team && (

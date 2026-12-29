@@ -132,7 +132,7 @@ describe("Standup in the v2 look", () => {
   it("does not force the main column left to right on /standup, and still does on other pages", () => {
     expect(mainTag("/standup")).not.toContain("dir=");
     expect(mainTag("/standup")).not.toContain("lang=");
-    expect(mainTag("/presence")).toContain('dir="ltr"');
+    expect(mainTag("/team/manage")).toContain('dir="ltr"');
     env.path = "/standup";
   });
 

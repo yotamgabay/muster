@@ -1,5 +1,7 @@
 import { type ComponentProps, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { PRESENCE_META } from "@/components/ui";
+import type { PresenceStatus } from "@/lib/types";
+import type { Words } from "./board";
 import { type Brush, type Cells, type Day, keyOf, LETTER, type Patch, type Person, paintable } from "./cells";
 import type { Pos, useStroke } from "./use-stroke";
 
@@ -21,6 +23,9 @@ export function RollCall({
   brush,
   stroke,
   onCommit,
+  words: w,
+  presence,
+  notMarked,
 }: {
   days: Day[];
   members: Person[];
@@ -28,6 +33,9 @@ export function RollCall({
   brush: Brush;
   stroke: ReturnType<typeof useStroke>;
   onCommit: (patch: Patch) => void;
+  words: Words;
+  presence: Record<PresenceStatus, string>;
+  notMarked: string;
 }) {
   const [focus, setFocus] = useState<Pos>(() => ({
     r: 0,
@@ -93,7 +101,7 @@ export function RollCall({
         ref={table}
         // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: ARIA grid pattern, arrow keys move between cells
         role="grid"
-        aria-label="Roll call"
+        aria-label={w.rollCall}
         aria-keyshortcuts="O R V S L Backspace Delete"
         className="w-full table-fixed select-none border-separate border-spacing-0"
         style={{ minWidth: `calc(var(--name) + ${days.length} * var(--cell))` }}
@@ -104,7 +112,7 @@ export function RollCall({
             <col key={d.day} />
           ))}
         </colgroup>
-        <Head days={days} />
+        <Head days={days} words={w} />
         <tbody>
           {members.map((m, r) => (
             <tr key={m.id}>
@@ -122,6 +130,9 @@ export function RollCall({
                   day={d}
                   status={cells[keyOf(m.id, d.day)]}
                   lastRow={r === members.length - 1}
+                  words={w}
+                  presence={presence}
+                  notMarked={notMarked}
                   data-pos={`${r}:${c}`}
                   tabIndex={focusRow === r && focus.c === c ? 0 : -1}
                   onFocus={() => setFocus({ r, c })}
@@ -153,12 +164,12 @@ export function RollCall({
   );
 }
 
-function Head({ days }: { days: Day[] }) {
+function Head({ days, words: w }: { days: Day[]; words: Words }) {
   return (
     <thead>
       <tr>
         <th scope="col" className="sticky left-0 z-10 bg-panel text-left text-sm font-medium text-dim">
-          Person
+          {w.person}
         </th>
         {days.map((d) => (
           <th
@@ -176,7 +187,7 @@ function Head({ days }: { days: Day[] }) {
             </span>
             <span className="sr-only">
               {d.long}
-              {d.today ? ", today" : ""}
+              {d.today ? `, ${w.todaySr}` : ""}
               {(d.holiday ?? d.label) ? `, ${d.holiday ?? d.label}` : ""}
             </span>
           </th>
@@ -191,10 +202,20 @@ function Square({
   day,
   status,
   lastRow,
+  words: w,
+  presence,
+  notMarked,
   ...button
-}: ComponentProps<"button"> & { member: Person; day: Day; status: Brush | undefined; lastRow: boolean }) {
-  const meta = status ? PRESENCE_META[status] : null;
-  const unmarked = day.working ? "not marked" : (day.holiday ?? "day off");
+}: ComponentProps<"button"> & {
+  member: Person;
+  day: Day;
+  status: Brush | undefined;
+  lastRow: boolean;
+  words: Words;
+  presence: Record<PresenceStatus, string>;
+  notMarked: string;
+}) {
+  const unmarked = day.working ? notMarked.toLowerCase() : (day.holiday ?? w.dayOff);
   let look = day.working ? "border border-line" : "";
   if (status) look = `${PRESENCE_META[status].bg} ${LETTER[status]} ${day.working ? "" : "opacity-60"}`;
   return (
@@ -205,11 +226,11 @@ function Square({
         {...button}
         type="button"
         data-cell={keyOf(member.id, day.day)}
-        aria-label={`${member.name}, ${day.long}: ${meta?.label ?? unmarked}`}
+        aria-label={`${member.name}, ${day.long}: ${status ? presence[status] : unmarked}`}
         className={`block h-10 w-full px-px py-0.5 focus-visible:relative focus-visible:z-[5] focus-visible:outline-offset-0 ${day.working ? "cursor-pointer" : "cursor-default"}`}
       >
         <span aria-hidden className={`grid size-full place-items-center rounded-sm text-sm font-medium ${look}`}>
-          {meta?.letter}
+          {status ? PRESENCE_META[status].letter : null}
         </span>
       </button>
     </td>

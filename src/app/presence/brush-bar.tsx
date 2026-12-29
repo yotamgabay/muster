@@ -1,21 +1,32 @@
 import { PRESENCE_META } from "@/components/ui";
-import { PRESENCE } from "@/lib/types";
+import { PRESENCE, type PresenceStatus } from "@/lib/types";
+import type { Words } from "./board";
 import { type Brush, LETTER } from "./cells";
 
 const BRUSHES: Brush[] = [...PRESENCE, null];
 
-export function BrushBar({ brush, onPick }: { brush: Brush; onPick: (brush: Brush) => void }) {
+export function BrushBar({
+  brush,
+  onPick,
+  words: w,
+  presence,
+}: {
+  brush: Brush;
+  onPick: (brush: Brush) => void;
+  words: Words;
+  presence: Record<PresenceStatus, string>;
+}) {
   return (
     <fieldset className="flex min-w-0 flex-wrap gap-2">
-      <legend className="sr-only">Brush</legend>
+      <legend className="sr-only">{w.brush}</legend>
       {BRUSHES.map((b) => (
         <button
           key={b ?? "clear"}
           type="button"
           aria-pressed={brush === b}
-          title={`Key: ${b ? PRESENCE_META[b].letter : "Backspace"}`}
+          title={w.keyHint(b ? PRESENCE_META[b].letter : w.backspace)}
           onClick={() => onPick(b)}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-2.5 font-medium ${brush === b ? "border-brand bg-sunk ring-1 ring-brand" : "border-line hover:border-ink"}`}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-2.5 font-medium ${brush === b ? "border-brand bg-sel ring-1 ring-brand" : "border-line hover:border-ink"}`}
         >
           <span
             aria-hidden
@@ -23,7 +34,7 @@ export function BrushBar({ brush, onPick }: { brush: Brush; onPick: (brush: Brus
           >
             {b ? PRESENCE_META[b].letter : "⌫"}
           </span>
-          {b ? PRESENCE_META[b].label : "Clear"}
+          {b ? presence[b] : w.clear}
         </button>
       ))}
     </fieldset>

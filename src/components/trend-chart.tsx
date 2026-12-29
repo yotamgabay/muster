@@ -1,10 +1,11 @@
 "use client";
 import { type KeyboardEvent, type PointerEvent, useState } from "react";
 import { formatDay } from "@/lib/dates";
-import { en } from "@/strings/en";
+import type { en } from "@/strings/en";
+import { useStrings } from "./strings";
 
-/** The words the chart speaks, in the page's language. Left out, English. */
-export type TrendWords = Pick<typeof en.trends, "weeksTo" | "readWeeksTo" | "byDay" | "byWeek" | "noReading">;
+/** The words the chart speaks. */
+type TrendWords = Pick<typeof en.trends, "weeksTo" | "readWeeksTo" | "byDay" | "byWeek" | "noReading">;
 
 export interface Series {
   name: string;
@@ -46,7 +47,6 @@ export function TrendChart({
   label,
   daily = false,
   locale = "en-GB",
-  words = en.trends,
 }: {
   days: string[];
   series: Series[];
@@ -56,8 +56,9 @@ export function TrendChart({
   daily?: boolean;
   /** The locale for the dates. Left out, English. */
   locale?: string;
-  words?: TrendWords;
 }) {
+  // Read here, not passed in: some of the words are functions, which a server component cannot hand over.
+  const words = useStrings().trends;
   const [at, setAt] = useState<number | null>(null);
   const last = days.length - 1;
   const max = niceMax(series.flatMap((s) => s.values.filter((v) => v !== null)));

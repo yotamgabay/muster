@@ -1,9 +1,7 @@
-import { PRESENCE_META } from "@/components/ui";
 import { countStatuses } from "@/lib/metrics";
 import { PRESENCE, type PresenceCount, type PresenceStatus } from "@/lib/types";
+import type { Words } from "./board";
 import { type Cells, type Day, keyOf, type Person } from "./cells";
-
-const statusName = (s: PresenceStatus) => (s === "other" ? "Other" : PRESENCE_META[s].label);
 
 export function Totals({
   month,
@@ -12,6 +10,8 @@ export function Totals({
   cells,
   year,
   today,
+  words: w,
+  presence,
 }: {
   /** The month's name, which the first line starts with. */
   month: string;
@@ -20,11 +20,14 @@ export function Totals({
   cells: Cells;
   year: PresenceCount[];
   today: string;
+  words: Words;
+  presence: Record<PresenceStatus, string>;
 }) {
+  const statusName = (s: PresenceStatus) => (s === "other" ? w.otherShort : presence[s]);
   const working = days.filter((d) => d.working).map((d) => d.day);
   return (
     <>
-      <p className="mb-3 text-sm text-dim">{month} and the last 12 months</p>
+      <p className="mb-3 text-sm text-dim">{w.totalsSub(month)}</p>
       <ul className="divide-y divide-line">
         {members.map((m) => {
           const { counts, unmarked } = countStatuses(working, (day) => cells[keyOf(m.id, day)], today);
@@ -35,7 +38,7 @@ export function Totals({
                 <bdi>{m.name}</bdi>
               </p>
               <dl className="mt-1 grid grid-cols-3 gap-x-3 gap-y-1 text-sm">
-                {[...PRESENCE.map((s) => [statusName(s), counts[s]] as const), ["Unmarked", unmarked] as const].map(
+                {[...PRESENCE.map((s) => [statusName(s), counts[s]] as const), [w.unmarked, unmarked] as const].map(
                   ([label, n]) => (
                     <div key={label} className="flex items-baseline gap-1.5">
                       <dt className="text-dim">{label}</dt>
@@ -45,9 +48,14 @@ export function Totals({
                 )}
               </dl>
               {long && (
-                <p className="mt-1 text-sm text-dim">
-                  12 months: {PRESENCE.map((s) => `${statusName(s).toLowerCase()} ${long.counts[s]}`).join(", ")}
-                </p>
+                <dl className="mt-1 grid grid-cols-3 gap-x-3 gap-y-1 text-sm text-dim">
+                  {PRESENCE.map((s) => (
+                    <div key={s} className="flex items-baseline gap-1.5">
+                      <dt>{statusName(s)}</dt>
+                      <dd className="tabular-nums">{long.counts[s]}</dd>
+                    </div>
+                  ))}
+                </dl>
               )}
             </li>
           );

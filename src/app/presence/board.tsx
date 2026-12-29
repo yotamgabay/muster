@@ -1,11 +1,12 @@
 "use client";
 import { type ReactNode, useMemo, useOptimistic, useState, useTransition } from "react";
 import { Dialog } from "@/components/dialog";
-import { Button, PageHead, Panel, PRESENCE_META } from "@/components/ui";
-import { plural } from "@/lib/brief";
+import { useStrings } from "@/components/strings";
+import { Button, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { Mode } from "@/lib/db";
-import type { PresenceCount, PresenceEntry } from "@/lib/types";
+import type { PresenceCount, PresenceEntry, PresenceStatus } from "@/lib/types";
+import type { en } from "@/strings/en";
 import { bookRange, markOfficeToday, paint, type Result } from "./actions";
 import { BrushBar } from "./brush-bar";
 import {
@@ -26,11 +27,14 @@ import { type Pos, useStroke } from "./use-stroke";
 
 export type { Day };
 
+/** The page's words in the reader's language. */
+export type Words = typeof en.presencePage;
+
 /** A message and the month it was made in: it only shows on that month. */
 type Note = { month: string; text: string };
 
 /** The saved marks, with changes shown at once and rolled back if the server refuses them. */
-function useMarks(entries: PresenceEntry[], month: string, mode: Mode) {
+function useMarks(entries: PresenceEntry[], month: string, mode: Mode, w: Words) {
   const saved = useMemo(
     () => Object.fromEntries(entries.map((e) => [keyOf(e.memberId, e.day), e.status])) as Cells,
     [entries],
@@ -54,10 +58,10 @@ function useMarks(entries: PresenceEntry[], month: string, mode: Mode) {
       if (patch) addOptimistic(patch);
       try {
         const res = await action();
-        if (!res.ok) setError({ month, text: `Not saved. ${res.error}` });
+        if (!res.ok) setError({ month, text: w.notSaved(w.errors[res.error]) });
         else if (done) setNotice({ month, text: done(res.count) });
       } catch {
-        setError({ month, text: "Not saved. The server could not be reached, so your last change was undone." });
+        setError({ month, text: w.unreachable });
       }
     });
   }
@@ -83,6 +87,9 @@ export function Board({
   entries,
   year,
   today,
+  presence,
+  notMarked,
+  locale,
 }: {
   /** The data set the page was drawn from; the server refuses changes made from another one. */
   mode: Mode;
@@ -96,10 +103,15 @@ export function Board({
   entries: PresenceEntry[];
   year: PresenceCount[];
   today: string;
+  /** The status names, in the page's language. */
+  presence: Record<PresenceStatus, string>;
+  notMarked: string;
+  locale: string;
 }) {
+  const w = useStrings().presencePage;
   // The first day names the month, so a notice from another month is not shown here.
   const month = days[0]?.day ?? "";
-  const marks = useMarks(entries, month, mode);
+  const marks = useMarks(entries, month, mode, w);
   const [brush, setBrush] = useState<Brush>("office");
   const [booking, setBooking] = useState(false);
   const [totalsOpen, setTotalsOpen] = useState(false);
@@ -115,14 +127,11 @@ export function Board({
   const cells = stroke.draft ? applyPatch(marks.cells, stroke.draft) : marks.cells;
 
   function book(memberId: number, from: string, to: string, status: Brush) {
-    const who = members.find((m) => m.id === memberId)?.name;
+    const who = members.find((m) => m.id === memberId)?.name ?? "";
     marks.run(
       null,
       () => bookRange(memberId, from, to, status, mode),
-      (n) =>
-        status
-          ? `Marked ${plural(n, "working day")} as ${PRESENCE_META[status].label.toLowerCase()} for ${who}.`
-          : `Cleared ${plural(n, "working day")} for ${who}.`,
+      (n) => (status ? w.marked(n, presence[status], who) : w.cleared(n, who)),
     );
   }
   const named = namedDays(days);
@@ -130,32 +139,31 @@ export function Board({
     marks.run(
       null,
       () => markOfficeToday(mode),
-      (n) =>
-        n ? `Marked ${plural(n, "person", "people")} in the office today.` : "Everyone is already marked for today.",
+      (n) => (n ? w.markedToday(n) : w.alreadyMarked),
     );
 
   return (
     <>
-      <PageHead
-        title="Presence"
-        sub={title}
-        actions={
-          <>
-            {nav}
-            <Button onClick={() => setTotalsOpen(true)}>Totals per person</Button>
-            <Button kind="primary" onClick={() => setBooking(true)}>
-              Book time off
-            </Button>
-          </>
-        }
-      />
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="text-[30px] font-semibold leading-[1.2] tracking-[-0.015em]">{w.title}</h1>
+          <p className="mt-0.5 text-dim">{title}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {nav}
+          <Button onClick={() => setTotalsOpen(true)}>{w.totals}</Button>
+          <Button kind="primary" onClick={() => setBooking(true)}>
+            {w.book}
+          </Button>
+        </div>
+      </header>
       {tabs}
       <div className="space-y-4">
         <Panel>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <BrushBar brush={brush} onPick={setBrush} />
+            <BrushBar brush={brush} onPick={setBrush} words={w} presence={presence} />
             <Button disabled={!days.some((d) => d.today && d.working)} onClick={markEveryone}>
-              Mark everyone in the office today
+              {w.markEveryone}
             </Button>
           </div>
           <div aria-live="polite">
@@ -174,16 +182,21 @@ export function Board({
             brush={brush}
             stroke={stroke}
             onCommit={marks.commit}
+            words={w}
+            presence={presence}
+            notMarked={notMarked}
           />
           {named.length > 0 && (
-            <ul aria-label="Holidays this month" className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <ul aria-label={w.holidays} className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
               {named.map((n) => (
                 <li key={n.from} className="min-w-0 break-words">
                   <span className="text-dim">
-                    {n.from === n.to ? formatDay(n.from) : `${formatDay(n.from)} – ${formatDay(n.to)}`}
+                    {n.from === n.to
+                      ? formatDay(n.from, undefined, locale)
+                      : `${formatDay(n.from, undefined, locale)} – ${formatDay(n.to, undefined, locale)}`}
                   </span>{" "}
                   {n.name}
-                  {n.off && <span className="text-dim"> (day off)</span>}
+                  {n.off && <span className="text-dim"> ({w.dayOff})</span>}
                 </li>
               ))}
             </ul>
@@ -191,7 +204,7 @@ export function Board({
         </Panel>
       </div>
 
-      <Dialog open={booking} onClose={() => setBooking(false)} title="Book time off" keepMounted>
+      <Dialog open={booking} onClose={() => setBooking(false)} title={w.bookTitle} keepMounted>
         <RangeForm
           members={members}
           today={today}
@@ -199,10 +212,21 @@ export function Board({
             book(memberId, from, to, status);
             setBooking(false);
           }}
+          words={w}
+          presence={presence}
         />
       </Dialog>
-      <Dialog variant="drawer" open={totalsOpen} onClose={() => setTotalsOpen(false)} title="Totals per person">
-        <Totals month={title} days={days} members={members} cells={cells} year={year} today={today} />
+      <Dialog variant="drawer" open={totalsOpen} onClose={() => setTotalsOpen(false)} title={w.totals}>
+        <Totals
+          month={title}
+          days={days}
+          members={members}
+          cells={cells}
+          year={year}
+          today={today}
+          words={w}
+          presence={presence}
+        />
       </Dialog>
     </>
   );

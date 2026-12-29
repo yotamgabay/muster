@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { StringsProvider } from "@/components/strings";
 import { formatDay } from "@/lib/dates";
 import { jiraDays } from "@/lib/metrics";
 import type { Issue } from "@/lib/types";
@@ -85,8 +86,15 @@ afterAll(() => {
 const cookieLang = (lang: "en" | "he") => {
   env.lang = lang;
 };
+// The layout provides the words to client components, so the test provides them too.
 const page = async (days?: string) =>
-  renderToStaticMarkup(await FlowPage({ searchParams: Promise.resolve(days ? { days } : {}) }));
+  renderToStaticMarkup(
+    createElement(
+      StringsProvider,
+      { lang: env.lang as "en" | "he" } as Parameters<typeof StringsProvider>[0],
+      await FlowPage({ searchParams: Promise.resolve(days ? { days } : {}) }),
+    ),
+  );
 const mainTag = (path: string) => {
   env.path = path;
   return renderToStaticMarkup(createElement(MainFrame, null, "x")).match(/<main[^>]*>/)?.[0] ?? "";
@@ -97,10 +105,10 @@ const keys = (o: Record<string, unknown>): string[] =>
   );
 
 describe("Delivery times in the v2 look", () => {
-  it("does not force the main column left to right on /flow, and still does on /presence", () => {
+  it("does not force the main column left to right on /flow, and still does on /team/manage", () => {
     expect(mainTag("/flow")).not.toContain("dir=");
     expect(mainTag("/flow")).not.toContain("lang=");
-    expect(mainTag("/presence")).toContain('dir="ltr"');
+    expect(mainTag("/team/manage")).toContain('dir="ltr"');
     env.path = "/flow";
   });
 

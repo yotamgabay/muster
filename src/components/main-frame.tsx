@@ -4,8 +4,9 @@ import type { PropsWithChildren } from "react";
 
 /**
  * The page's main area. Screens that are not translated yet are still English, so they stay left to right until each is
- * rebuilt with its own strings. Today, Standup, the meetings library, Reviews, Team, Delivery times, Knowledge, Ask and Settings are
- * rebuilt: they follow the page's language and have their own spacing. The review figures under /reviews/figures, and
+ * rebuilt with its own strings. Today, Standup, the meetings library, Reviews, Team, Delivery times, Presence, Knowledge,
+ * Ask and Settings are rebuilt: they follow the page's language and have their own spacing. The review figures under
+ * /reviews/figures, and
  * /team/manage, are not yet.
  */
 export function MainFrame({ children }: PropsWithChildren) {
@@ -17,6 +18,7 @@ export function MainFrame({ children }: PropsWithChildren) {
     "/reviews",
     "/team",
     "/flow",
+    "/presence",
     "/knowledge",
     "/ask",
     "/settings",
