@@ -190,7 +190,7 @@ describe("the timeline panel", () => {
   it("lets a long lane name wrap onto two lines, but cuts a suggested lane's name so 'not checked' keeps its place", () => {
     expect(render()).toContain("line-clamp-2 text-[14px] leading-4");
     expect(render()).toContain("truncate text-[14px] leading-4");
-    expect(render()).toContain('<span class="text-[13px] leading-4 text-dim">not checked</span>');
+    expect(render()).toContain('<span class="whitespace-nowrap text-[13px] leading-4 text-dim">not checked</span>');
   });
 
   it("gives lane names and topics their hover colours, and buttons the design's weight", () => {
