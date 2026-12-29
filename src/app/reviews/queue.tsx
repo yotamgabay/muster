@@ -196,7 +196,7 @@ export function QueueDetail({
               <span className="h-1.5 w-[140px] shrink-0 overflow-hidden rounded-[3px] bg-track">
                 <span className="block h-full bg-brand" style={{ width: `${(f.lines / most) * 100}%` }} />
               </span>
-              <span className="w-9 shrink-0 text-right text-sm text-dim">{f.lines}</span>
+              <span className="w-9 shrink-0 text-end text-sm text-dim">{f.lines}</span>
             </div>
           ))
         )}

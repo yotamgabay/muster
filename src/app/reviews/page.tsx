@@ -41,7 +41,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams?: Pro
   const status = (row: QueueRow) => {
     if (row.state === "unread") return t.unread;
     if (row.state === "ready") return strings.today.ready;
-    if (row.state === "changes") return t.changes(firstName(row.changer!));
+    if (row.state === "changes" && row.changer) return t.changes(firstName(row.changer));
     if (row.state === "failing") {
       const failed = lastCommit(byPull.get(row.pull.id))?.runs?.failed;
       return failed ? t.failing(failed) : strings.today.checksFailing;
