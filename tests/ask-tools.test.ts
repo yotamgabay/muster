@@ -152,11 +152,16 @@ describe("runTool reads the stored rows", () => {
     expect(march).toMatchObject({ total: 1, rows: [{ ref: "meeting:2" }] });
   });
 
-  it("gives the summary of one meeting first; its points come from the database, not from this fixture", () => {
-    // The points are read from the database, which is empty here: only the meeting row comes back.
+  it("gives the summary of one meeting first, then its points with the done ones last", () => {
     expect(tools.runTool("meeting", { id: 1 }, data, now)).toMatchObject({
-      total: 1,
-      rows: [{ ref: "meeting:1", href: "/meetings/1", title: "Release sync", summary: "We ship on Thursday." }],
+      total: 5,
+      rows: [
+        { ref: "meeting:1", href: "/meetings/1", title: "Release sync", summary: "We ship on Thursday." },
+        { ref: "point:1", href: "/meetings/1#l4", text: "Write the runbook", owner: "Ana Levi" },
+        { ref: "point:2", href: "/meetings/1", text: "Cut the branch" },
+        { ref: "point:4", text: "Ship on Thursday" },
+        { ref: "point:3", text: "Tag it", done: true },
+      ],
     });
   });
 

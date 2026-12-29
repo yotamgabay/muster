@@ -10,7 +10,6 @@ import { type Note as KnowledgeNote, listNotes as listKnowledge } from "./knowle
 import {
   listAllPoints,
   listAllVoices,
-  listPoints,
   listTeamWords,
   type MeetingRow,
   meetingRows,
@@ -335,14 +334,18 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
         if (!Number.isInteger(id)) throw new Error("id must be a meeting id from a meetings result.");
         const meeting = data.meetings.find((m) => m.id === id);
         if (!meeting) throw new Error(`There is no meeting with id ${id}.`);
-        const points = listPoints(id).map((p) =>
-          row(`point:${p.id}`, p.line ? `/meetings/${id}#l${p.line}` : `/meetings/${id}`, `${p.kind}: ${p.text}`, {
-            kind: p.kind,
-            text: p.text,
-            owner: p.owner || nameOf(p.memberId),
-            done: p.done,
-          }),
-        );
+        // Open points first, then done ones, each in the order they were written.
+        const points = data.points
+          .filter((p) => p.meetingId === id)
+          .sort((x, y) => Number(x.done) - Number(y.done) || x.id - y.id)
+          .map((p) =>
+            row(`point:${p.id}`, p.line ? `/meetings/${id}#l${p.line}` : `/meetings/${id}`, `${p.kind}: ${p.text}`, {
+              kind: p.kind,
+              text: p.text,
+              owner: p.owner || nameOf(p.memberId),
+              done: p.done,
+            }),
+          );
         const head = row(`meeting:${id}`, `/meetings/${id}`, meeting.title, {
           title: meeting.title,
           day: meeting.day,
