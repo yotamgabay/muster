@@ -88,7 +88,7 @@ describe("the summary as Markdown, in English", () => {
   });
 
   it("does not let an escaped backtick open raw HTML", () => {
-    const md = toMarkdown({ ...english, title: "\\` <img src=\"https://attacker.example/p.png\"> `" });
+    const md = toMarkdown({ ...english, title: '\\` <img src="https://attacker.example/p.png"> `' });
     expect(md).not.toContain("<img");
   });
 });
