@@ -433,7 +433,7 @@ describe("settings and shell source", () => {
 
   it("gives the Data panel no note, only its title and the two buttons", () => {
     const src = read("../src/app/settings/page.tsx");
-    expect(src).toContain('<Group title="Data">');
+    expect(src).not.toContain('title="Data"');
     expect(src).not.toContain("kept apart");
     expect(src).toContain('["demo", "Sample team"]');
     expect(src).toContain('["live", "My own data"]');

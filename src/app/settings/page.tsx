@@ -68,27 +68,25 @@ function Section({ title, value, children }: { title: string; value: string; chi
 
 function DataPanel({ mode }: { mode: Mode }) {
   return (
-    <Group title="Data">
-      <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="sr-only">Data shown</legend>
-        {(
-          [
-            ["demo", "Sample team"],
-            ["live", "My own data"],
-          ] as const
-        ).map(([m, label]) => (
-          <ActionButton
-            key={m}
-            action={switchMode.bind(null, m)}
-            kind={mode === m ? "primary" : "plain"}
-            aria-pressed={mode === m}
-            pendingLabel="Switching…"
-          >
-            {label}
-          </ActionButton>
-        ))}
-      </fieldset>
-    </Group>
+    <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
+      <legend className="sr-only">Data shown</legend>
+      {(
+        [
+          ["demo", "Sample team"],
+          ["live", "My own data"],
+        ] as const
+      ).map(([m, label]) => (
+        <ActionButton
+          key={m}
+          action={switchMode.bind(null, m)}
+          kind={mode === m ? "primary" : "plain"}
+          aria-pressed={mode === m}
+          pendingLabel="Switching…"
+        >
+          {label}
+        </ActionButton>
+      ))}
+    </fieldset>
   );
 }
 
@@ -132,7 +130,11 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
     <ul className="divide-y divide-line rounded-[10px] border border-line bg-panel">
       <ConnectionCard
         name="Jira"
-        icon={<SourceMark from="jira" large />}
+        icon={
+          <span aria-hidden className="-ms-1">
+            <SourceMark from="jira" large />
+          </span>
+        }
         connected={sources.includes("jira")}
         last={lastSync(runs, "jira")}
       >
@@ -147,7 +149,11 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
       </ConnectionCard>
       <ConnectionCard
         name="GitHub"
-        icon={<SourceMark from="github" large />}
+        icon={
+          <span aria-hidden className="-ms-1">
+            <SourceMark from="github" large />
+          </span>
+        }
         connected={sources.includes("github")}
         last={lastSync(runs, "github")}
       >
@@ -199,7 +205,7 @@ function LanguageModel({ url, saved, model }: { url: string; saved: boolean; mod
 
 function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" | "after"; mode: Mode }) {
   return (
-    <Group title="Meetings">
+    <section className="min-w-0 border-b border-line pb-4">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
         <legend className="mb-2 font-medium">Transcript words</legend>
         {(
@@ -220,7 +226,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
         ))}
       </fieldset>
       <fieldset className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="mb-2 font-medium">Write the words</legend>
+        <legend className="mb-2 font-medium">Write</legend>
         {(
           [
             ["live", "While recording"],
@@ -238,7 +244,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
           </ActionButton>
         ))}
       </fieldset>
-    </Group>
+    </section>
   );
 }
 

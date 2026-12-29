@@ -48,7 +48,7 @@ export function ConnectionCard({
       <span className="font-semibold">{name}</span>
       <span className="text-sm text-dim">
         {note ?? (connected ? "Connected" : "Not connected")}
-        {last !== undefined && (
+        {last !== undefined && (last || connected) && (
           <>
             {" · "}
             {last ? (

@@ -348,7 +348,7 @@ export function UpdatePanel() {
     }
   }
 
-  const heading = <h2 className={labelClass}>Updates</h2>;
+  const heading = <h2 className={`${labelClass} mb-3`}>Updates</h2>;
   if (!info)
     return problem ? (
       <div className="mt-6 border-t border-line pt-4">

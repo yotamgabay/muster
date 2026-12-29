@@ -62,7 +62,7 @@ describe("Settings: the Connections list", () => {
   it("shows Not connected with Set up on an empty setup, and no sync text for LiteLLM", () => {
     const [jira, github, llm, google] = rows(page());
     expect(jira).toContain("Not connected");
-    expect(jira).toContain("Not synced yet.");
+    expect(jira).not.toContain("Not synced yet.");
     expect(jira).toContain('aria-label="Set up Jira"');
     expect(github).toContain('aria-label="Set up GitHub"');
     expect(llm).toContain('aria-label="Set up LiteLLM"');
@@ -98,7 +98,7 @@ describe("Settings: the tabs", () => {
       "Transcript words",
       "Fast",
       "Accurate (10× slower)",
-      ">Write the words<",
+      ">Write<",
       "While recording",
       "After recording",
       "Team words",
