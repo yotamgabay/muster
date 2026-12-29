@@ -107,7 +107,7 @@ function LiveTimeline() {
 function LiveWords() {
   const strings = useStrings();
   const t = strings.live;
-  const { words, lines, now } = useRecorder();
+  const { words, lines, now, saved } = useRecorder();
   const [hidden, setHidden] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: goes to the newest words when they change, and only then
@@ -123,7 +123,11 @@ function LiveWords() {
           {hidden ? t.show : t.hide}
         </button>
       </div>
-      <div ref={list} className="min-h-0 flex-1 overflow-y-auto pt-1 pb-[60px] max-[900px]:max-h-[60vh]">
+      <div
+        ref={list}
+        dir={rows.length ? dirOf(rows.map((r) => r.text).join(" ")) : undefined}
+        className="min-h-0 flex-1 overflow-y-auto pt-1 pb-[60px] max-[900px]:max-h-[60vh]"
+      >
         {!hidden &&
           rows.map((l, i) => (
             <div
@@ -143,7 +147,9 @@ function LiveWords() {
               </div>
             </div>
           ))}
-        {!hidden && !rows.length && <p className="px-3 py-4 text-dim">{words === null ? t.noLive : t.empty}</p>}
+        {!hidden && !rows.length && (
+          <p className="px-3 py-4 text-dim">{words === null && saved > 0 ? t.noLive : t.empty}</p>
+        )}
       </div>
     </>
   );

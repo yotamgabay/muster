@@ -103,6 +103,20 @@ describe("the live screen", () => {
     expect(room("en", none)).toContain("Listening. Words appear here as people speak.");
     expect(room("en", { ...none, words: null })).toContain("Words appear after you stop.");
   });
+
+  it("says nothing about stopping before anything is saved", () => {
+    const none = { lines: [], now: "", marks: [], words: null };
+    expect(room("en", { ...none, saved: 0 })).toContain("Listening. Words appear here as people speak.");
+    expect(room("en", { ...none, saved: 0 })).not.toContain("Words appear after you stop.");
+  });
+
+  it("lays the transcript out by the words in it, and leaves an empty one to the page", () => {
+    expect(room("en")).toMatch(/<div dir="rtl" class="min-h-0 flex-1 overflow-y-auto/);
+    expect(room("en", { lines: [], now: "", marks: [] })).toContain('<div class="min-h-0 flex-1 overflow-y-auto');
+    expect(room("en", { lines: [{ at: 2, text: "Ship it on Thursday" }], now: "", marks: [] })).toMatch(
+      /<div dir="ltr" class="min-h-0 flex-1 overflow-y-auto/,
+    );
+  });
 });
 
 describe("marks and the summary request", () => {
@@ -142,7 +156,8 @@ describe("marks and the summary request", () => {
     const asked = { wanted: true, ready: true, seconds: 38, model: "m" };
     expect(summaryStep(asked)).toBe("start");
     expect(summaryStep({ ...asked, seconds: 37 })).toBe("short");
-    expect(summaryStep({ ...asked, model: "" })).toBe("");
+    expect(summaryStep({ ...asked, model: "" })).toBe("drop");
+    expect(summaryStep({ ...asked, model: "", seconds: 37 })).toBe("short");
     expect(summaryStep({ ...asked, ready: false })).toBe("");
     expect(summaryStep({ ...asked, wanted: false })).toBe("");
   });
