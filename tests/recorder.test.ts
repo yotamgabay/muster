@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MICROPHONE_DENIED, NO_MICROPHONE, pause, record, stop } from "@/app/meetings/recorder";
+import { MICROPHONE_DENIED, NO_MICROPHONE, pause, record, stop, useRecorder } from "@/app/meetings/recorder";
+
+// Outside a page, the recorder's state is simply read.
+vi.mock("react", () => ({ useSyncExternalStore: (_listen: unknown, read: () => unknown) => read() }));
 
 const actions = vi.hoisted(() => ({
   startRecording: vi.fn(),
@@ -183,7 +186,13 @@ describe("recorder", () => {
   });
 
   it("without getBattery, asks Troop for the power and goes quiet when it is on battery", async () => {
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204, headers: { "x-on-battery": "1" } }));
+    // Words come back with the answer that says "on battery": they must not be shown.
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "x-on-battery": "1" }),
+      json: async () => ({ words: ["hello"] }),
+    } as unknown as Response);
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
 
@@ -194,6 +203,7 @@ describe("recorder", () => {
       "/api/sound/1?at=0",
       expect.objectContaining({ headers: { "x-ask-power": "1" } }),
     );
+    expect(useRecorder().words).toBeNull();
 
     pushSound(4000);
     await vi.advanceTimersByTimeAsync(1000);

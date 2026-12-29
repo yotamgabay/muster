@@ -8,6 +8,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { lanes } from "@/app/meetings/[id]/lanes";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+const power = vi.hoisted(() => ({ onBattery: vi.fn(() => false) }));
+vi.mock("@/lib/power", () => power);
 
 type Ask = { system: string; text: string; keep_alive: unknown };
 type Reply = string | number | null | Promise<string>;
@@ -1663,6 +1665,34 @@ describe("sound", () => {
     expect(existsSync(flag)).toBe(true);
     expect((await send(4, "")).status).toBe(204);
     expect(existsSync(flag)).toBe(false);
+  });
+
+  it("says the computer is on battery to a page that asks, and keeps the captions quiet", async () => {
+    const { soundFile, RECORDED } = await import("@/lib/meetings/recording");
+    const { POST } = await import("@/app/api/sound/[id]/route");
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 0);
+    const flag = `${soundFile(id, RECORDED)}.quiet`;
+    const send = (at: number, asks: Record<string, string>) =>
+      POST(
+        new Request(`http://localhost:4747/api/sound/${id}?at=${at}`, {
+          method: "POST",
+          body: new Uint8Array([1, 2, 3, 4]),
+          headers: { origin: "http://localhost:4747", host: "localhost:4747", ...asks },
+        }),
+        { params: Promise.resolve({ id: String(id) }) },
+      );
+    power.onBattery.mockReturnValue(true);
+    try {
+      const asked = await send(0, { "x-ask-power": "1" });
+      expect(asked.headers.get("x-on-battery")).toBe("1");
+      expect(existsSync(flag)).toBe(true);
+      // A page whose browser tells the power itself does not ask, and is not overruled.
+      const silent = await send(4, {});
+      expect(silent.headers.get("x-on-battery")).toBeNull();
+      expect(existsSync(flag)).toBe(false);
+    } finally {
+      power.onBattery.mockReturnValue(false);
+    }
   });
 
   it("keeps taking the pieces of a live recording after the switch to the sample team", async () => {
