@@ -201,6 +201,10 @@ it("shows the step with its bar while an update runs, and follows one that is al
     expect(bar.props).toMatchObject({ label: "Downloading 21% · 42 of 203 MB" });
     expect(text(shown)).toContain("Downloading 21% · 42 of 203 MB");
     expect(text(shown)).not.toContain("Failed");
+    const quiet = elements(shown).find((el) => el.props["aria-live"] === "off")!;
+    expect(quiet).toBeDefined();
+    expect(elements(quiet)).toContainEqual(expect.objectContaining({ type: Bar }));
+    expect(text(quiet)).toContain("Downloading 21% · 42 of 203 MB");
   } finally {
     for (const stop of mounted) stop?.();
     stopTimers(installSlots);
@@ -223,6 +227,7 @@ it("a failed update says the step, why and what to do, with Copy details and Try
   await settle();
   try {
     const shown = install();
+    expect(elements(shown).some((el) => el.props["aria-live"] === "off")).toBe(false);
     expect(text(shown)).toContain("Failed while unpacking");
     expect(text(shown)).toContain("The disk is full.");
     expect(text(shown)).toContain("Free some disk space, then try again.");
@@ -326,6 +331,36 @@ it("a status asked before the update failed does not hide the failure", async ()
     await vi.advanceTimersByTimeAsync(10);
     expect(text(install())).toContain("Failed while downloading");
   } finally {
+    stopTimers(installSlots);
+    vi.useRealTimers();
+  }
+});
+
+it("the panel's polite region holds the install, so the failures inside it are still announced", async () => {
+  const panel = await openPanel([]);
+  const polite = elements(panel).find((el) => el.props["aria-live"] === "polite")!;
+  expect(polite).toBeDefined();
+  expect(elements(polite)).toContainEqual(
+    expect.objectContaining({ type: expect.any(Function), props: expect.objectContaining({ tone: "text-dim" }) }),
+  );
+});
+
+it("keeps the progress quiet in the restarting phase too, showing Restarting", async () => {
+  serveUpdate({ running: true, build: 38, progress: { step: "restart" } });
+  const slots: unknown[] = [];
+  const installSlots: unknown[] = [];
+  const install = await openInstall(slots, installSlots);
+  install();
+  const mounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  vi.useFakeTimers();
+  try {
+    await vi.advanceTimersByTimeAsync(1000);
+    const shown = install();
+    const quiet = elements(shown).find((el) => el.props["aria-live"] === "off")!;
+    expect(quiet).toBeDefined();
+    expect(text(quiet)).toContain("Restarting");
+  } finally {
+    for (const stop of mounted) stop?.();
     stopTimers(installSlots);
     vi.useRealTimers();
   }
