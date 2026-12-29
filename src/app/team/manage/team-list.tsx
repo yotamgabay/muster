@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { type FormEvent, useState, useTransition } from "react";
+import { type FormEvent, type MouseEvent, useRef, useState, useTransition } from "react";
 import { Button, Chip, Empty, Field, Info, Initials, inputClass, PageHead, Panel } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import { memberName } from "@/lib/member-name";
@@ -43,8 +43,11 @@ export function TeamList({
 }) {
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const [closed, setClosed] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const addButtonRef = useRef<HTMLButtonElement | null>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement | null>(null);
 
   function run(action: () => Promise<Result>, after?: () => void) {
     setError(null);
@@ -75,6 +78,8 @@ export function TeamList({
   );
 
   const stopEditing = () => {
+    if (typeof editing === "number") setClosed(editing);
+    else addButtonRef.current?.focus();
     setEditing(null);
     setError(null);
   };
@@ -98,13 +103,16 @@ export function TeamList({
           label={memberName(m, members)}
           directory={directory}
           pending={pending}
+          focusEdit={closed === m.id}
           onEdit={() => {
             setEditing(m.id);
             setDeleting(null);
             setError(null);
+            setClosed(null);
           }}
           onToggleActive={() => run(() => setActive(m.id, !m.active, mode))}
-          onDelete={() => {
+          onDelete={(e) => {
+            deleteButtonRef.current = e.currentTarget;
             setDeleting(m.id);
             setError(null);
           }}
@@ -128,7 +136,10 @@ export function TeamList({
           name={memberName(m, members)}
           stored={stored?.[m.id]}
           pending={pending}
-          onCancel={() => setDeleting(null)}
+          onCancel={() => {
+            deleteButtonRef.current?.focus();
+            setDeleting(null);
+          }}
           onConfirm={() =>
             run(
               () => removeMember(m.id, mode),
@@ -143,9 +154,11 @@ export function TeamList({
   const addButton = (
     <Button
       kind="primary"
-      onClick={() => {
+      onClick={(e) => {
+        addButtonRef.current = e.currentTarget;
         setEditing("new");
         setError(null);
+        setClosed(null);
       }}
     >
       Add member
@@ -213,6 +226,7 @@ function MemberSummary({
   label,
   directory,
   pending,
+  focusEdit,
   onEdit,
   onToggleActive,
   onDelete,
@@ -221,9 +235,10 @@ function MemberSummary({
   label: string;
   directory: DirectoryUser[];
   pending: boolean;
+  focusEdit: boolean;
   onEdit: () => void;
   onToggleActive: () => void;
-  onDelete: () => void;
+  onDelete: (e: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <div className="grid items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_auto]">
@@ -254,7 +269,9 @@ function MemberSummary({
         <dd className="tabular-nums">{m.focus}%</dd>
       </dl>
       <div className="flex flex-wrap gap-2 md:justify-end">
-        <Button onClick={onEdit}>Edit</Button>
+        <Button autoFocus={focusEdit} onClick={onEdit}>
+          Edit
+        </Button>
         <Button disabled={pending} onClick={onToggleActive}>
           {m.active ? "Deactivate" : "Reactivate"}
         </Button>
