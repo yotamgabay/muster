@@ -16,9 +16,7 @@ const FAILED = "Not saved. Is Troop still running?";
 
 /** Moves focus to the selected meeting tab, the control just below the bar, before the bar goes. */
 const focusTab = () =>
-  document
-    .querySelector<HTMLElement>('[role="tablist"][aria-label="Meeting"] [aria-selected="true"]')
-    ?.focus();
+  document.querySelector<HTMLElement>('[role="tablist"][aria-label="Meeting"] [aria-selected="true"]')?.focus();
 
 /**
  * Fixes a word everywhere it is in this meeting. A click or Enter on a word (data-word, see marked.tsx) opens the dialog;
