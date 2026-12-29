@@ -79,7 +79,9 @@ function scene({ next, prev }: { next: boolean; prev: boolean }) {
   const section = fake({ querySelector: (sel) => (sel === "[data-add]" ? add : null) });
   const li = fake({
     nextElementSibling: next ? fake({ querySelector: (sel) => (sel === "[data-remove]" ? nextRemove : null) }) : null,
-    previousElementSibling: prev ? fake({ querySelector: (sel) => (sel === "[data-remove]" ? prevRemove : null) }) : null,
+    previousElementSibling: prev
+      ? fake({ querySelector: (sel) => (sel === "[data-remove]" ? prevRemove : null) })
+      : null,
     closest: (sel) => (sel === "section" ? section : null),
   });
   const target = fake({ closest: (sel) => (sel === "li" ? li : sel === "section" ? section : null) });
