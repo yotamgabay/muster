@@ -98,7 +98,7 @@ describe("Settings: the tabs", () => {
       "Transcript words",
       "Fast",
       "Accurate (10× slower)",
-      ">Write<",
+      ">Write the words<",
       "While recording",
       "After recording",
       "Team words",

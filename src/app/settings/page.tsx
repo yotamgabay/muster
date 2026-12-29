@@ -220,7 +220,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
         ))}
       </fieldset>
       <fieldset className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="mb-2 font-medium">Write</legend>
+        <legend className="mb-2 font-medium">Write the words</legend>
         {(
           [
             ["live", "While recording"],
