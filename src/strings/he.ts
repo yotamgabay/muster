@@ -357,7 +357,7 @@ export const he: typeof en = {
           : done === 1
             ? "טיקט אחד הושלם"
             : `${done} טיקטים הושלמו`;
-      return `${first}, ${progress} בעבודה, ${notStarted} טרם התחילו`;
+      return `${first}, ${progress} בעבודה, ${notStarted === 1 ? "1 טרם התחיל" : `${notStarted} טרם התחילו`}`;
     },
     delivery: "זמני אספקה",
     presence: "נוכחות",

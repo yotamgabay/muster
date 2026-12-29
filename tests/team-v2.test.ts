@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, Sprint } from "@/lib/types";
+import { he } from "@/strings/he";
 
 const env = vi.hoisted(() => ({ lang: "en", path: "/team" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: env.lang }) }) }));
@@ -183,5 +184,53 @@ describe("the Team screen", () => {
     expect(none).not.toContain("tickets left");
     sync([], []);
     expect(await render()).toContain("Connect Jira in Settings");
+  });
+});
+
+describe("a meeting task sent to Jira", () => {
+  /** A checked task owned by `who`, optionally already sent as `key`. */
+  const task = (text: string, who: number, key: string | null) => {
+    const meeting = store.addMeeting(
+      { title: "Sent", day: "2026-01-06", kind: "other" },
+      { seconds: 10, voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text }] },
+    );
+    const owner = db.listMembers().find((m) => m.id === who)!;
+    const pointId = store.addPoint(meeting, "todo", text, null, owner);
+    store.setPointState(pointId, "checked");
+    if (key) {
+      const mode = db.getMode();
+      const mark = { pointId, label: "", project: "WEB", summary: text, attemptedAt: "2026-01-07T10:00:00.000Z" };
+      expect(store.reserveTask(mode, mark)).toBe(true);
+      store.saveTaskKey(mode, pointId, key, `https://jira.example/browse/${key}`);
+    }
+    return text;
+  };
+
+  beforeEach(() => sync());
+
+  it("shows a task whose backlog ticket is not listed as In Jira, once", async () => {
+    const text = task("Backlog task", cara, "WEB-5");
+    const html = await render(cara);
+    expect(html.split(text)).toHaveLength(2);
+    expect(html.split("In Jira")).toHaveLength(2);
+  });
+
+  it("shows only the ticket row when the sent ticket is already listed", async () => {
+    const text = task("Listed task", ana, "WEB-2");
+    const html = await render(ana);
+    expect(html.split(text)).toHaveLength(1);
+    expect(html.split(">WEB-2</bdi>")).toHaveLength(2);
+  });
+
+  it("shows neither row when the sent ticket is Done in Jira", async () => {
+    const text = task("Finished task", cara, "WEB-1");
+    const html = await render(cara);
+    expect(html.split(text)).toHaveLength(1);
+    expect(html).not.toContain("WEB-1");
+  });
+
+  it("says 1 not started in Hebrew, and more than one as before", () => {
+    expect(he.team.loadText(1, 2, 1, "tickets")).toBe("טיקט אחד הושלם, 2 בעבודה, 1 טרם התחיל");
+    expect(he.team.loadText(1, 2, 2, "tickets")).toBe("טיקט אחד הושלם, 2 בעבודה, 2 טרם התחילו");
   });
 });

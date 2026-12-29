@@ -10,7 +10,7 @@ import { getMode, listDirectory, listMembers, listNotes, loadSnapshot } from "@/
 import { LANG_COOKIE, parseLang } from "@/lib/lang";
 import { openTodos, taskMark } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
-import { sizing } from "@/lib/metrics";
+import { isDoneIssue, sizing } from "@/lib/metrics";
 import { teamLoad } from "@/lib/team";
 import { en } from "@/strings/en";
 import { he } from "@/strings/he";
@@ -66,15 +66,21 @@ export default async function TeamPage({ searchParams }: { searchParams?: Promis
   }));
   const meetingTasks: TaskLine[] = openTodos()
     .filter((p) => p.state === "checked" && p.assigneeId === selected.id)
-    .map((p) => {
-      const inJira = !!taskMark(p.id)?.key;
-      return {
-        id: `point:${p.id}`,
-        key: t.meeting,
-        title: p.text,
-        status: inJira ? t.inJira : p.title,
-        long: !inJira,
-      };
+    .flatMap((p) => {
+      const key = taskMark(p.id)?.key;
+      const issue = key ? s.issues.find((i) => i.key === key) : undefined;
+      // Done in Jira, or already listed as a ticket: that ticket row is the one to show.
+      if (issue && (isDoneIssue(s, issue) || tickets.some((x) => x.key === key))) return [];
+      const inJira = !!key;
+      return [
+        {
+          id: `point:${p.id}`,
+          key: t.meeting,
+          title: p.text,
+          status: inJira ? t.inJira : p.title,
+          long: !inJira,
+        },
+      ];
     });
   const notes = listNotes(selected.id).filter((n) => !n.done).length;
   const page = `/people/${selected.id}`;
