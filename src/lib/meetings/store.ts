@@ -340,8 +340,7 @@ const insertMeeting = (d: DatabaseSync, m: About) => {
         oneOnOne ? (m.withId ?? null) : null,
         oneOnOne ? (m.withName ?? "") : "",
         m.time ?? "",
-      )
-      .lastInsertRowid,
+      ).lastInsertRowid,
   );
 };
 

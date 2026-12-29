@@ -146,7 +146,13 @@ export function Library({ rows, today, lang }: { rows: Row[]; today: string; lan
                     <bdi>{who}</bdi>
                   </span>
                 </span>
-                <svg aria-hidden viewBox="0 0 1000 44" preserveAspectRatio="none" dir="ltr" className="block h-11 w-full">
+                <svg
+                  aria-hidden
+                  viewBox="0 0 1000 44"
+                  preserveAspectRatio="none"
+                  dir="ltr"
+                  className="block h-11 w-full"
+                >
                   {m.strip.map((s, i) => (
                     <path
                       // biome-ignore lint/suspicious/noArrayIndexKey: the lines never move

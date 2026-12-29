@@ -63,7 +63,10 @@ export function Filters({
         </fieldset>
       )}
       {members.length > 0 && (
-        <fieldset aria-label={t.peopleLabel}className="mb-4 flex max-h-32 flex-wrap gap-2 overflow-y-auto border-0 p-0">
+        <fieldset
+          aria-label={t.peopleLabel}
+          className="mb-4 flex max-h-32 flex-wrap gap-2 overflow-y-auto border-0 p-0"
+        >
           {members.map((m) => {
             const on = f.who.includes(m.id);
             return (
