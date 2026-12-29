@@ -204,6 +204,27 @@ describe("the lead's tasks", () => {
       ["Given back", false, "Dana", null, null],
     ]);
   });
+
+  it("the warning for transcribing again leaves out a task claimed with Mine, and keeps one given back", () => {
+    db.saveSettings({ me: ME });
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-12-29", kind: "planning" },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Hello" }], seconds: 10 },
+    );
+    const voice = store.listVoices(id)[0]?.id ?? -1;
+    store.finishJob("live", id, {
+      summary: "One",
+      missed: 0,
+      points: [{ kind: "todo", text: "Summary task", voiceId: voice, line: null }],
+    });
+    const pointId = store.listPoints(id).find((p) => p.text === "Summary task")?.id ?? -1;
+    expect(store.claimPoint(pointId, true)).toBe(true);
+    expect(store.ownerWarning(id)).toBe("");
+    expect(store.claimPoint(pointId, false)).toBe(true);
+    const warning = store.ownerWarning(id);
+    expect(warning).toContain("1 task");
+    expect(warning).toContain("Speaker 1");
+  });
 });
 
 describe("the summary names a task's owner only when the meeting says who", () => {

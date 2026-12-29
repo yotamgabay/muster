@@ -876,16 +876,20 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
   });
 }
-/** What transcribing again would take away: tasks added by hand or claimed, to voices without a confirmed name. "" when nothing. */
+/** Warns of tasks that transcribing again keeps but leaves without an owner: their voice has no confirmed name. "" when none. */
 export function ownerWarning(meetingId: number): string {
+  const members = listMembers();
+  // A task claimed with Mine is the lead's whatever its voice, so it loses nothing.
+  const lead = leadOf(getSettings().me, members);
   const rows = all<Voice>(
     `SELECT v.* FROM meeting_point p JOIN voice v ON v.id = p.voiceId
-     WHERE p.meetingId = ? AND p.kind = 'todo' AND (p.auto = 0 OR p.mine IS NOT NULL) AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
+     WHERE p.meetingId = ? AND p.kind = 'todo' AND (p.auto = 0 OR p.mine IS NOT NULL) AND (p.mine IS NOT 1 OR ?)
+       AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
     meetingId,
+    Number(!lead),
   );
   if (!rows.length) return "";
   const n = rows.length;
-  const members = listMembers();
   const labels = [...new Set(rows.map((v) => voiceName(v, members)))];
   const many = labels.length > 1;
   return `${n === 1 ? "1 task loses its owner" : `${n} tasks lose their owner`}. Name or confirm ${many ? "these voices" : "this voice"} on the Summary tab first: ${labels.join(" · ")}.`;
