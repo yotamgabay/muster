@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TextLink } from "@/components/charts";
+import { TeamTabs } from "@/components/team-tabs";
 import { buttonClass, Empty, PageHead, Panel } from "@/components/ui";
 import { addDays, dayRange, formatDay, fromDay, isDay, toDay, today } from "@/lib/dates";
 import { getMode, listPresence, loadSnapshot } from "@/lib/db";
@@ -66,6 +67,7 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
       mode={mode}
       title={title}
       nav={nav}
+      tabs={<TeamTabs current="presence" />}
       days={days}
       members={members}
       entries={listPresence(first, last)}
@@ -75,6 +77,7 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
   ) : (
     <>
       <PageHead title="Presence" sub={title} actions={nav} />
+      <TeamTabs current="presence" />
       <Panel>
         <Empty title="No one to mark yet">
           <TextLink href="/team/manage">Add your people</TextLink>

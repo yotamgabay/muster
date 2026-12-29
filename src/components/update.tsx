@@ -168,7 +168,7 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
 
   /**
    * On mount: a running update is followed, and a failure or message from the last try is shown too, unless
-   * `onlyRunning` (the top bar), which would otherwise cover every page with the old failure.
+   * `onlyRunning` (the sidebar), which would otherwise cover every page with the old failure.
    */
   async function resume(onlyRunning: boolean) {
     const mine = round;
@@ -230,7 +230,7 @@ function controller(setStatus: (s: UpdateStatus) => void, setPhase: (p: Phase) =
   return { start, resume, stop, follow };
 }
 
-/** The × on the top bar's notes: hides the note here until the next try. */
+/** The × on the sidebar's notes: hides the note here until the next try. */
 function Close({ onClose }: { onClose: () => void }) {
   return (
     <button type="button" aria-label="Close" onClick={onClose} className="float-right ml-2 leading-none">
@@ -241,8 +241,8 @@ function Close({ onClose }: { onClose: () => void }) {
 
 /**
  * Starts the update, then shows each step with its bar until the new version answers and the page reloads. `tone` is
- * the text colour of the notes. `bar` is the top bar's version: the recording hint becomes the button's title, and the
- * notes float below the button so the bar keeps its height. `offer` draws the Update button; without it, only a
+ * the text colour of the notes. `bar` is the sidebar's version: the recording hint becomes the button's title, and the
+ * notes float above the button, so the sidebar keeps its place. `offer` draws the Update button; without it, only a
  * running update, a failure or a message is shown.
  */
 function Install({ tone, bar = false, offer = true }: { tone: string; bar?: boolean; offer?: boolean }) {
@@ -285,7 +285,7 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
   const { failure } = status;
   const progress = progressOf(status.progress);
   const note = bar
-    ? `absolute right-0 top-full z-40 mt-2 w-64 break-words rounded-lg bg-side-raised px-3 py-2 text-sm ${tone}`
+    ? `absolute left-0 bottom-full z-40 mb-2 w-64 break-words rounded-lg bg-side-raised px-3 py-2 text-sm ${tone}`
     : `mt-1 break-words text-sm ${tone}`;
   if (!offer && phase === "idle" && !failure && !status.message) return null;
   return (
@@ -301,7 +301,7 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
           {working ? "Updating…" : "Update"}
         </Button>
       )}
-      {/* Changes every second, so it is not read out. The notes below are: in the top bar's region, or in Settings' region around them. */}
+      {/* Changes every second, so it is not read out. The notes below are: in the sidebar's region, or in Settings' region around them. */}
       {working && (
         <div className={note} aria-live="off">
           <Bar
@@ -340,7 +340,7 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
   );
 }
 
-/** The top bar's quiet notice: an offer of a newer build, or a running update, failure or message. Else empty. */
+/** The sidebar's quiet notice: an offer of a newer build, or a running update, failure or message. Else empty. */
 export function UpdateNotice() {
   const [info, setInfo] = useState<UpdateCheck | null>(null);
   useEffect(() => {

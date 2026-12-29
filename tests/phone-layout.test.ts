@@ -4,16 +4,16 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("phone layout", () => {
-  it("lets the top bar wrap on a narrow window, so nothing is clipped or pushes the page sideways", () => {
+  it("stacks the sidebar above the page below 901px, and sets it beside the page from there", () => {
     const layout = read("../src/app/layout.tsx");
-    expect(layout).toContain("flex flex-wrap items-center gap-x-3 min-h-14");
-    expect(layout).toContain("ml-auto flex flex-wrap items-center justify-end");
+    expect(layout).toContain("min-[901px]:flex-row");
+    expect(layout).toContain("min-[901px]:w-[216px]");
   });
 
-  it("puts the tabs on their own row below lg and lets them share the width", () => {
+  it("wraps the nav links below 900px, so the Ask Shlomi row is not clipped or scrolled away", () => {
     const nav = read("../src/components/nav.tsx");
-    expect(nav).toContain("max-lg:order-last");
-    expect(nav).toContain("max-lg:flex-auto");
+    expect(nav).toContain("max-[900px]:flex-wrap");
+    expect(nav).not.toContain("overflow-x-auto");
   });
 
   it("puts the right column beside the main one from xl", () => {

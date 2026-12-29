@@ -272,7 +272,7 @@ export function MonkeyArt({ mood, moving }: { mood: Mood; moving: boolean }) {
 type Talk = { kind: "heads"; item: HeadsUp } | { kind: "tour"; items: HeadsUp[]; at: number };
 
 /**
- * Shlomi's notes, beside the Ask Shlomi box in the top bar. A heads-up shows as a small spark dot on his face; a click
+ * Shlomi's notes, beside the Ask Shlomi row in the sidebar. A heads-up shows as a small spark dot on his face; a click
  * on the face opens it as a card under the box. The footer's "Show me around" opens the card at its first item.
  * A new page, a vanished item, recording, Escape, a click outside or Ctrl/Cmd+K closes the card.
  */
@@ -389,7 +389,7 @@ export function ShlomiNotes({ box }: { box: RefObject<HTMLButtonElement | null> 
         aria-label={headsUp ? "Shlomi, 1 heads-up" : "Shlomi"}
         aria-expanded={talk !== null}
         onClick={onFace}
-        className="absolute left-2 top-[7px] size-[26px] rounded-md"
+        className="absolute left-2 top-[9px] size-[26px] rounded-md"
       >
         {headsUp && (
           <span

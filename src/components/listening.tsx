@@ -1,7 +1,7 @@
 "use client";
 /**
- * Passive listening, in the browser: the switch, the state in the top bar, the floating overlay, and the microphone.
- * The engine is mounted once in the header, so it goes on while the lead moves between pages. Whether the microphone
+ * Passive listening, in the browser: the switch, the state in the sidebar, the floating overlay, and the microphone.
+ * The engine is mounted once in the sidebar, so it goes on while the lead moves between pages. Whether the microphone
  * may be open is checked by mayListen() on every change, and the microphone is closed the moment it says no.
  */
 import { useRouter } from "next/navigation";
@@ -294,7 +294,7 @@ const ICON = {
 } as const;
 const WHY = { plug: "Not charging", lock: "Locked", away: "Away" } as const;
 
-/** The state as a dot, a word, and the reason when it is not listening. `dark` is for the top bar. */
+/** The state as a dot, a word, and the reason when it is not listening. `dark` is for the sidebar. */
 function Mark({ s, dark = false }: { s: Listen; dark?: boolean }) {
   const reason = !s.charging ? "plug" : s.locked ? "lock" : s.idle ? "away" : null;
   const [tone, label] = s.paused
@@ -448,7 +448,7 @@ export function ListenSwitch() {
 }
 
 /**
- * Mounted once in the header. Holds the engine (the microphone, the battery, the idle state), and shows the state
+ * Mounted once in the sidebar. Holds the engine (the microphone, the battery, the idle state), and shows the state
  * while on: the Start button when on but no overlay is open, e.g. after a reload.
  */
 export function Listening({ demo }: { demo: boolean }) {
@@ -514,7 +514,7 @@ export function Listening({ demo }: { demo: boolean }) {
 
   if (!s.supported || !s.on || demo) return null;
   return (
-    <>
+    <div className="flex flex-col items-start gap-1.5 px-2.5">
       <span className="text-side-ink">
         <Mark s={s} dark />
       </span>
@@ -534,6 +534,6 @@ export function Listening({ demo }: { demo: boolean }) {
           {s.problem}
         </p>
       )}
-    </>
+    </div>
   );
 }

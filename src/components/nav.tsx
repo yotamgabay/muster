@@ -1,65 +1,69 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Fragment, type ReactNode } from "react";
 
-const LINKS: readonly [string, string][] = [
-  ["/", "Today"],
-  ["/presence", "Presence"],
-  ["/reviews", "Reviews"],
-  ["/meetings", "Meetings"],
-  ["/knowledge", "Knowledge"],
-  ["/team", "Team"],
+// The nav icons: 20 x 20 paths, drawn with a 1.6 stroke (docs/v2/design-source.txt).
+const ICON = {
+  today: "M10 3v1.5M10 15.5V17M3 10h1.5M15.5 10H17M5 5l1 1M14 14l1 1M15 5l-1 1M6 14l-1 1M7 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  meetings: "M7.5 5.5a2.5 2.5 0 0 1 5 0v4a2.5 2.5 0 0 1-5 0zM4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5",
+  reviews:
+    "M5.5 7v6M5.5 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M5.5 13a2 2 0 1 0 0 4a2 2 0 0 0 0-4M14.5 13a2 2 0 1 0 0 4a2 2 0 0 0 0-4M14.5 13V8a2.5 2.5 0 0 0-2.5-2.5h-2",
+  team: "M7.5 4a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4M2.5 16c0-3 2-4.5 5-4.5s5 1.5 5 4.5M13 4.5a2.5 2.5 0 0 1 0 4.7M14.5 11.8c2 .5 3 1.9 3 4.2",
+  knowledge:
+    "M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5zM4 14.5A1.5 1.5 0 0 1 5.5 13H16M8 6.5h4.5",
+  settings: "M3 6h8M15 6h2M3 14h2M9 14h8M11 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+} as const;
+const LINKS: readonly [string, string, keyof typeof ICON][] = [
+  ["/", "Today", "today"],
+  ["/meetings", "Meetings", "meetings"],
+  ["/reviews", "Reviews", "reviews"],
+  ["/team", "Team", "team"],
+  ["/knowledge", "Knowledge", "knowledge"],
+  ["/settings", "Settings", "settings"],
 ];
-// The gear: a 24 x 24 grid with a 2-unit stroke.
-const SETTINGS_ICON =
-  "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z";
-const UNDER: Record<string, string[]> = { "/": ["/standup"], "/team": ["/people", "/flow"] };
+// Pages that light a tab without being under its own address. Presence and people live under Team.
+const UNDER: Record<string, string[]> = { "/": ["/standup"], "/team": ["/people", "/flow", "/presence"] };
 
-export function Nav() {
+/**
+ * The sidebar's main links. `badge` sits right after Meetings (the recording time while recording), and `ask` (the
+ * Ask Shlomi box) sits between Knowledge and Settings.
+ */
+export function Nav({ badge, ask }: { badge?: ReactNode; ask?: ReactNode }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="flex overflow-x-auto max-lg:order-last max-lg:w-full">
-      {LINKS.map(([href, label]) => {
+    <nav aria-label="Main" className="flex flex-col gap-0.5 max-[900px]:flex-row max-[900px]:flex-wrap">
+      {LINKS.map(([href, label, icon]) => {
         const on =
           (href === "/" ? path === "/" : path.startsWith(href)) || !!UNDER[href]?.some((x) => path.startsWith(x));
-        // On Delivery times, Team stays lit as a section, not as the page.
-        const current = href === "/team" && path.startsWith("/flow") ? "true" : "page";
+        // On Delivery times and Presence, Team stays lit as a section, not as the page.
+        const current = href === "/team" && (path.startsWith("/flow") || path.startsWith("/presence")) ? "true" : "page";
         return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={on ? current : undefined}
-            className={`flex h-14 shrink-0 items-center px-3 font-medium text-side-dim hover:text-side-ink max-sm:px-1.5 max-sm:text-[13px] max-lg:h-11 max-lg:flex-auto max-lg:justify-center ${on ? "font-semibold text-side-ink shadow-[inset_0_-3px_var(--color-brand)]" : ""}`}
-          >
-            {label}
-          </Link>
+          <Fragment key={href}>
+            <Link
+              href={href}
+              aria-current={on ? current : undefined}
+              className={`flex min-h-11 shrink-0 items-center gap-[11px] rounded-lg px-2.5 font-medium text-side-dim hover:bg-sel/55 hover:text-side-ink ${on ? "bg-sel font-semibold text-brand" : ""}`}
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 20 20"
+                width={19}
+                height={19}
+                className="shrink-0 fill-none stroke-current"
+                strokeWidth={1.6}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d={ICON[icon]} />
+              </svg>
+              {label}
+            </Link>
+            {href === "/meetings" && badge}
+            {href === "/knowledge" && ask}
+          </Fragment>
         );
       })}
     </nav>
-  );
-}
-
-/** Settings: a gear at the end of the top bar. */
-export function SettingsLink() {
-  const path = usePathname();
-  const on = path.startsWith("/settings");
-  return (
-    <Link
-      href="/settings"
-      aria-label="Settings"
-      title="Settings"
-      aria-current={on ? "page" : undefined}
-      className={`grid size-9 place-items-center rounded-lg text-side-dim hover:text-side-ink ${on ? "bg-side-raised text-side-ink" : ""}`}
-    >
-      <svg
-        aria-hidden
-        viewBox="0 0 24 24"
-        className="size-5 fill-none stroke-current stroke-2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d={SETTINGS_ICON} />
-      </svg>
-    </Link>
   );
 }

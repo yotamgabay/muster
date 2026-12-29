@@ -3,10 +3,11 @@ import Link from "next/link";
 const TABS = [
   ["list", "Team list", "/team"],
   ["delivery", "Delivery times", "/flow"],
+  ["presence", "Presence", "/presence"],
 ] as const;
 
-/** The two views of the team: the team list and delivery times. Both pages show it above their content. */
-export function TeamTabs({ current }: { current: "list" | "delivery" }) {
+/** The three views of the team: the team list, delivery times and presence. Each page shows it above its content. */
+export function TeamTabs({ current }: { current: "list" | "delivery" | "presence" }) {
   return (
     <nav aria-label="Team views" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
       {TABS.map(([id, label, href]) => {

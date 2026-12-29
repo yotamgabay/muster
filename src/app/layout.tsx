@@ -6,14 +6,17 @@ import type { ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { Listening } from "@/components/listening";
 import { MonkeyProvider } from "@/components/monkey";
-import { Nav, SettingsLink } from "@/components/nav";
+import { Nav } from "@/components/nav";
 import { Palette } from "@/components/palette";
 import { SampleLinkDialog } from "@/components/sample-link";
 import { ShellProvider } from "@/components/shell-context";
+import { SidebarTeam, shortNames } from "@/components/sidebar-team";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { UpdateNotice } from "@/components/update";
-import { getMode, getSettings, listDirectory, listIssues, listMembers, listSprints } from "@/lib/db";
+import { today } from "@/lib/dates";
+import { getMode, getSettings, listDirectory, listIssues, listMembers, listPresence, listSprints } from "@/lib/db";
 import { listMeetings } from "@/lib/meetings/store";
+import { memberName } from "@/lib/member-name";
 import { cheerFor } from "@/lib/monkey";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { findTickets } from "@/lib/tickets";
@@ -43,8 +46,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const jar = await cookies();
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   const meetings = listMeetings();
-  const members = listMembers().map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active }));
-  const team = [...listMembers()].sort((a, b) => a.id - b.id).map((m) => m.name);
+  const everyone = listMembers();
+  const members = everyone.map((m) => ({ id: m.id, name: m.name, role: m.role, active: m.active }));
+  const team = [...everyone].sort((a, b) => a.id - b.id).map((m) => m.name);
   const palette = meetings.map((m) => ({ id: m.id, title: m.title, day: m.day }));
   const settings = getSettings();
   const tickets = findTickets(listIssues(), settings, listMembers(), listDirectory());
@@ -56,6 +60,22 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       settings.githubSyncedDays ?? settings.historyDays,
     ),
   };
+  // Today's team for the sidebar: active people, each with today's status. The sample team shows none.
+  const now = today();
+  const mode = getMode();
+  const status = new Map(listPresence(now, now).map((p) => [p.memberId, p.status]));
+  const active = everyone.filter((m) => m.active);
+  const names = active.map((m) => memberName(m, everyone));
+  const shorts = shortNames(names);
+  const people =
+    mode === "demo"
+      ? []
+      : active.map((m, i) => ({
+          id: m.id,
+          name: names[i] ?? m.name,
+          short: shorts[i] ?? m.name,
+          status: status.get(m.id) ?? null,
+        }));
   return (
     <html
       lang="en"
@@ -64,30 +84,35 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <body>
         <MonkeyProvider cheer={cheerFor(listSprints(), new Date())}>
-          <ShellProvider demo={getMode() === "demo"} team={team}>
+          <ShellProvider demo={mode === "demo"} team={team}>
             <SampleLinkDialog />
             <AskPanel members={members} meetings={palette} tickets={tickets} reach={reach} />
-            <header data-topbar className="bg-side text-side-ink lg:sticky lg:top-0 z-30">
-              <div className="flex flex-wrap items-center gap-x-3 min-h-14 px-4 sm:px-6">
+            <div className="flex min-h-dvh flex-col min-[901px]:flex-row">
+              <aside
+                data-sidebar
+                className="bg-side z-30 flex shrink-0 flex-col gap-5 px-3 pt-5 pb-4 min-[901px]:sticky min-[901px]:top-0 min-[901px]:h-dvh min-[901px]:w-[216px] [@media(max-height:620px)]:static [@media(max-height:620px)]:h-auto"
+              >
                 <Link
                   href="/"
                   aria-label="troop, Today"
-                  className="py-2 text-[22px] font-semibold tracking-tight text-side-ink lg:py-0"
+                  dir="ltr"
+                  className="px-2.5 text-[22px] font-semibold tracking-[-0.03em] text-side-ink"
                 >
                   troop<span>.</span>
                 </Link>
-                <Nav />
-                <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 sm:gap-x-3">
-                  <RecorderBadge />
-                  <Listening demo={getMode() === "demo"} />
+                <Nav
+                  badge={<RecorderBadge />}
+                  ask={<Palette members={members} meetings={palette} tickets={tickets} />}
+                />
+                <SidebarTeam people={people} />
+                <div className="mt-auto flex flex-col gap-2">
+                  <Listening demo={mode === "demo"} />
                   <UpdateNotice />
-                  <Palette members={members} meetings={palette} tickets={tickets} />
-                  <SettingsLink />
                   <ThemeSwitch initial={theme} />
                 </div>
-              </div>
-            </header>
-            <main className="flex min-w-0 flex-col px-4 pb-10 sm:px-6">{children}</main>
+              </aside>
+              <main className="flex min-w-0 flex-1 flex-col px-4 pb-10 sm:px-6">{children}</main>
+            </div>
           </ShellProvider>
         </MonkeyProvider>
       </body>

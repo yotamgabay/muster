@@ -28,13 +28,13 @@ export function ThemeSwitch({ initial }: { initial: Theme }) {
     else document.documentElement.dataset.theme = next;
   };
   return (
-    <fieldset className="flex gap-1 rounded-md bg-side-raised p-1">
+    <fieldset className="flex w-fit gap-1 rounded-md bg-side-raised p-1">
       <legend className="sr-only">Colours</legend>
       {THEMES.map((t) => (
         <label
           key={t}
           title={LABEL[t]}
-          className="grid size-7 cursor-pointer place-items-center rounded sm:size-9 text-side-dim has-checked:bg-side-ink has-checked:text-side has-focus-visible:outline-2 has-focus-visible:outline-side-ink"
+          className="grid size-9 cursor-pointer place-items-center rounded text-side-dim has-checked:bg-side-ink has-checked:text-side has-focus-visible:outline-2 has-focus-visible:outline-side-ink"
         >
           <input
             type="radio"
@@ -47,7 +47,7 @@ export function ThemeSwitch({ initial }: { initial: Theme }) {
           <svg
             aria-hidden
             viewBox="0 0 24 24"
-            className="size-5 fill-none stroke-current stroke-2 sm:size-7"
+            className="size-5 fill-none stroke-current stroke-2"
             strokeLinecap="round"
             strokeLinejoin="round"
           >

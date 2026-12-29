@@ -48,4 +48,20 @@ describe("RecorderBadge", () => {
     const html = render(false, createElement(RecorderBadge));
     expect(html).not.toContain("animate-pulse");
   });
+
+  it("shows the time while on, and reads the word Recording out", () => {
+    recorder.status = "on";
+    const html = render(false, createElement(RecorderBadge));
+    expect(html).toContain("<span>0:05</span>");
+    expect(html).toContain('<span class="sr-only">Recording</span>');
+    expect(html).not.toContain("<span>Recording</span>");
+  });
+
+  it("shows Paused as the visible word, and reads the time out", () => {
+    recorder.status = "paused";
+    const html = render(false, createElement(RecorderBadge));
+    expect(html).toContain("<span>Paused</span>");
+    expect(html).toContain('<span class="sr-only">0:05</span>');
+    expect(html).not.toContain("<span>0:05</span>");
+  });
 });
