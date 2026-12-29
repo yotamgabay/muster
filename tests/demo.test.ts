@@ -80,8 +80,9 @@ it("links every sample ticket and pull request to the sample dialog, whatever is
 });
 
 it("returns stored links unchanged on live data", async () => {
-  const { loadSnapshot, saveGithub, saveJira, setMode } = await import("@/lib/db");
+  const { loadSnapshot, saveGithub, saveJira, saveSettings, setMode } = await import("@/lib/db");
   setMode("live");
+  saveSettings({ githubRepos: ["acme/app"] });
   const url = "https://acme.atlassian.net/browse/LIVE-1";
   saveJira({
     issues: [{ ...s.issues[0]!, key: "LIVE-1", sprintId: null, url }],

@@ -600,13 +600,15 @@ export function loadSnapshot(): Snapshot {
   const settings = getSettings();
   const manual = listHolidays();
   const activity = new Map(listPullActivity().map((a) => [a.pullId, a]));
+  // Stored pull requests count only while GitHub is connected; they stay stored, so reconnecting shows them again.
+  const github = getMode() === "demo" || connectedSources().includes("github");
   return {
     members: listMembers(),
     presence: all("SELECT * FROM presence"),
     holidays: settings.hebrewHolidays ? withHebrewHolidays(manual) : manual,
     issues: sampled(all<Issue>("SELECT * FROM issue")),
     transitions: all("SELECT * FROM transition ORDER BY at"),
-    pulls: sampled(all<PullRequest>("SELECT * FROM pull")).map((p) => {
+    pulls: (github ? sampled(all<PullRequest>("SELECT * FROM pull")) : []).map((p) => {
       const a = activity.get(p.id);
       // Without activity there is no ready time, so the stored first review stands. A draft then was never ready.
       if (!a) return { ...p, draft: !!p.draft, ...(p.draft && !p.mergedAt && { neverReady: true }) };

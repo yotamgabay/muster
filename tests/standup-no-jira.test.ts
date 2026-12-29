@@ -29,6 +29,7 @@ beforeAll(async () => {
   brief = await import("@/lib/brief");
   StandupPage = (await import("@/app/standup/page")).default;
   db.setMode("live");
+  db.saveSettings({ githubRepos: ["acme/app"] });
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   db.saveMember({

@@ -9,6 +9,8 @@ beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
   db = await import("@/lib/db");
   db.setMode("live");
+  // Stored pull requests count only while GitHub is connected.
+  db.saveSettings({ githubRepos: ["acme/app"] });
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -295,4 +297,40 @@ it("ends dev time at a draft's first ready for review, not when the draft was op
   // Dev: Monday 9:00 to Wednesday 9:00 (the first ready); review: Wednesday to Thursday.
   expect(flow?.devDays).toBeCloseTo(2);
   expect(flow?.reviewDays).toBeCloseTo(1);
+});
+
+it("stops presenting stored pull requests while GitHub is disconnected, and shows them again on reconnect", async () => {
+  const { waitingForReview } = await import("@/lib/brief");
+  const { GET } = await import("@/app/api/headsup/route");
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString();
+  const pull = {
+    id: "acme/app#9",
+    repo: "acme/app",
+    number: 9,
+    title: "Waiting for review",
+    author: "g1",
+    createdAt: at(5, 9),
+    firstReviewAt: null,
+    mergedAt: null,
+    closedAt: null,
+    additions: 4,
+    deletions: 1,
+    draft: false,
+    issueKey: null,
+    url: "https://github.com/acme/app/pull/9",
+  };
+  const member = { ...ana, id: 1, githubLogin: "g1" };
+  const now = new Date(2026, 0, 7, 10);
+  const waiting = () => waitingForReview({ ...db.loadSnapshot(), members: [member] }, now);
+  db.saveSettings({ workWeek: [1, 2, 3, 4, 5], githubHost: "github.com", githubAuth: "cli", githubRepos: ["acme/app"] });
+  db.saveGithub({ pulls: [pull], users: [] });
+  expect(waiting()).toHaveLength(1);
+
+  db.saveSettings({ githubRepos: [] });
+  expect(waiting()).toEqual([]);
+  const body = await (await GET()).json();
+  expect(body.items.filter((x: { kind: string }) => x.kind === "review")).toEqual([]);
+
+  db.saveSettings({ githubRepos: ["acme/app"] });
+  expect(waiting()).toHaveLength(1);
 });
