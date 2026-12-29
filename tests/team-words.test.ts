@@ -131,6 +131,11 @@ describe("team words in the store", () => {
     expect(store.saveTeamWord(null, "GITUB", "Github")).toBe(id);
     expect(store.listTeamWords()).toEqual([{ id, heard: "gitub", word: "Github" }]);
   });
+  it("keeps one entry per correct spelling when nothing is heard", () => {
+    const id = store.saveTeamWord(null, "", "jira");
+    expect(store.saveTeamWord(null, "", "Jira")).toBe(id);
+    expect(store.listTeamWords()).toEqual([{ id, heard: "", word: "Jira" }]);
+  });
   it("keeps a case-only fix of the same word when a second mistake for it is saved", () => {
     store.saveTeamWord(null, "jira", "Jira");
     store.saveTeamWord(null, "gira", "Jira");
@@ -148,6 +153,12 @@ describe("team words in the store", () => {
     const left = store.listTeamWords();
     expect(left.find((w) => w.id === pul)?.word).toBe("pull request");
     expect(left.some((w) => w.heard === "pull request")).toBe(false);
+  });
+  it("keeps one entry with no heard word when a rewrite would make a second", () => {
+    store.saveTeamWord(null, "", "Jra");
+    store.saveTeamWord(null, "", "Jira");
+    store.saveTeamWord(null, "Jra", "Jira");
+    expect(store.listTeamWords().filter((w) => w.heard === "")).toHaveLength(1);
   });
   it("applies known mistakes to new transcript lines", () => {
     store.saveTeamWord(null, "ג'ירה", "Jira");
