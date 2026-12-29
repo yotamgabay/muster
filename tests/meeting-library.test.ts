@@ -161,7 +161,7 @@ describe("the library", () => {
     const { MainFrame } = await import("@/components/main-frame");
     const frame = () => renderToStaticMarkup(createElement(MainFrame, null, "x"));
     expect(frame()).not.toContain('dir="ltr"');
-    env.path = "/team";
+    env.path = "/team/manage";
     expect(frame()).toContain('dir="ltr"');
     env.path = "/meetings";
   });

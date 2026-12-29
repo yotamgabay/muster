@@ -422,12 +422,6 @@ describe("settings and shell source", () => {
     expect(src).toContain("<Fragment key={mode}>");
   });
 
-  it("centres every cell of a team table row", () => {
-    const src = read("../src/app/team/team-table.tsx");
-    expect(src).toContain("cursor-pointer align-middle hover:bg-sel/50");
-    expect(src).not.toContain("cursor-pointer align-top");
-  });
-
   it("sends the old Sprint addresses to Today, not permanently", async () => {
     const { default: config } = await import("../next.config");
     const rules = await config.redirects?.();

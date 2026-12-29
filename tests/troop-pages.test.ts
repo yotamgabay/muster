@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type TeamRowView, TeamTable } from "@/app/team/team-table";
 import { toggleClass } from "@/components/ask-tiles";
 import { Tabs } from "@/components/tabs";
 import { Figure, Info, Panel } from "@/components/ui";
@@ -15,29 +14,11 @@ vi.mock("next/navigation", () => ({
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-const dana: TeamRowView = {
-  id: 1,
-  name: "Dana Cohen",
-  role: "Backend",
-  status: "office",
-  doing: [{ key: "ENG-1", summary: "Fix login" }],
-  usual: "A task usually takes 2 days",
-  notes: 0,
-};
-
 describe("Troop look: section labels and figures", () => {
   it("renders a panel title as an 18px semibold heading", () => {
     const html = renderToStaticMarkup(Panel({ title: "Reviews", children: "x" }));
     expect(html).toMatch(/<h2 class="[^"]*text-lg font-semibold[^"]*">Reviews<\/h2>/);
     expect(html).not.toContain("uppercase");
-  });
-
-  it("keeps the Team table header in 13px dim text, not uppercase, and drops its grey band", () => {
-    const html = renderToStaticMarkup(createElement(TeamTable, { rows: [dana], hasWork: true }));
-    const thead = html.slice(html.indexOf("<thead"), html.indexOf("</thead>"));
-    expect(thead).toContain("text-[13px]");
-    expect(thead).not.toContain("uppercase");
-    expect(thead).not.toContain("bg-sunk");
   });
 
   it("gives Reviews people and finished tickets the shared label header", () => {

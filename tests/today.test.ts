@@ -279,10 +279,10 @@ it("leaves out an outsider's draft, reviewed, merged, closed and fresh pull requ
   expect(workItems(s, now)).toEqual([]);
 });
 
-it("says what the Team page's review median counts, in words that match the number", () => {
-  const source = readFileSync(new URL("../src/app/team/page.tsx", import.meta.url), "utf8");
+it("says what the delivery page's review median counts, in words that match the number", () => {
+  const source = readFileSync(new URL("../src/app/flow/page.tsx", import.meta.url), "utf8");
   // The "$" and "{" are joined so this test string is not itself a template placeholder.
-  expect(source).toContain("`Median of $" + '{plural(review.n, "ticket")} in the last 4 weeks`');
+  expect(source).toContain("`Median of $" + '{plural(recent.n, "ticket")} in the last 4 weeks`');
   expect(plural(34, "ticket")).toBe("34 tickets");
   expect(plural(1, "ticket")).toBe("1 ticket");
 });
