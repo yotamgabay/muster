@@ -301,7 +301,7 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
           {working ? "Updating…" : "Update"}
         </Button>
       )}
-      {/* Changes every second, so it is not read out; failures below still are. */}
+      {/* Changes every second, so it is not read out. The notes below are: in the top bar's region, or in Settings' region around them. */}
       {working && (
         <div className={note} aria-live="off">
           <Bar
@@ -312,28 +312,30 @@ function Install({ tone, bar = false, offer = true }: { tone: string; bar?: bool
         </div>
       )}
       {!bar && recording && <p className={note}>Finish the recording first.</p>}
-      {phase === "late" && <p className={note}>Troop is taking long to start. Run the start file again.</p>}
-      {phase === "idle" && failure && (
-        <div className={note}>
-          {bar && <Close onClose={() => setStatus({ running: false })} />}
-          <p className="font-medium">Failed while {VERB[failure.step]}</p>
-          <p>{failure.reason}</p>
-          {failure.advice && <p>{failure.advice}</p>}
-          {selectable && <code className="mt-2 block select-all break-all text-xs">{failure.details}</code>}
-          <div className="mt-2 flex gap-2">
-            <Button onClick={() => copy(failure.details)}>{copied ? "Copied" : "Copy details"}</Button>
-            <Button disabled={recording} onClick={begin}>
-              Try again
-            </Button>
+      <div aria-live={bar ? "polite" : undefined}>
+        {phase === "late" && <p className={note}>Troop is taking long to start. Run the start file again.</p>}
+        {phase === "idle" && failure && (
+          <div className={note}>
+            {bar && <Close onClose={() => setStatus({ running: false })} />}
+            <p className="font-medium">Failed while {VERB[failure.step]}</p>
+            <p>{failure.reason}</p>
+            {failure.advice && <p>{failure.advice}</p>}
+            {selectable && <code className="mt-2 block select-all break-all text-xs">{failure.details}</code>}
+            <div className="mt-2 flex gap-2">
+              <Button onClick={() => copy(failure.details)}>{copied ? "Copied" : "Copy details"}</Button>
+              <Button disabled={recording} onClick={begin}>
+                Try again
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
-      {phase === "idle" && !failure && status.message && (
-        <div className={note}>
-          {bar && <Close onClose={() => setStatus({ running: false })} />}
-          <p>{status.message}</p>
-        </div>
-      )}
+        )}
+        {phase === "idle" && !failure && status.message && (
+          <div className={note}>
+            {bar && <Close onClose={() => setStatus({ running: false })} />}
+            <p>{status.message}</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
