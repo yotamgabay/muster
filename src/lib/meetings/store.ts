@@ -866,9 +866,9 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     });
     // A marked task keeps its link, but the line it was read from is an old one now: it points nowhere.
     d.prepare("UPDATE meeting_point SET line=NULL WHERE meetingId=? AND auto=1").run(meetingId);
-    d.prepare(
-      `DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND mine IS NULL AND id NOT IN (${SENT})`,
-    ).run(meetingId);
+    d.prepare(`DELETE FROM meeting_point WHERE meetingId=? AND auto=1 AND mine IS NULL AND id NOT IN (${SENT})`).run(
+      meetingId,
+    );
     d.prepare("DELETE FROM summary_part WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
     d.prepare("DELETE FROM word_undo WHERE meetingId=?").run(meetingId);
