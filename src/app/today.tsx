@@ -11,7 +11,7 @@ import { snooze } from "./today-actions";
 type Words = typeof en.today;
 
 export type Tone = "warn" | "ok" | "mut";
-const SUB: Record<Tone, string> = { warn: "text-accent", ok: "text-ok", mut: "text-dim" };
+export const SUB: Record<Tone, string> = { warn: "text-accent", ok: "text-ok", mut: "text-dim" };
 
 export interface ListRow {
   item: TodayItem;
@@ -23,7 +23,7 @@ export interface ListRow {
 }
 
 /** A round avatar at the given size; a dashed question mark for nobody. */
-function Avatar({ name, small = false }: { name: string | null; small?: boolean }) {
+export function Avatar({ name, small = false }: { name: string | null; small?: boolean }) {
   const size = small
     ? "[&>span]:size-7 [&>span]:text-xs [&>span]:font-semibold"
     : "[&>span]:size-[34px] [&>span]:text-xs [&>span]:font-semibold";
@@ -164,12 +164,12 @@ export function TodayList({
   );
 }
 
-function Why({ tone, children }: { tone: Tone; children: ReactNode }) {
+export function Why({ tone, children }: { tone: Tone; children: ReactNode }) {
   const look = tone === "warn" ? "bg-warn-soft text-accent" : tone === "ok" ? "bg-sel text-ok" : "bg-sel text-brand";
   return <p className={`self-start rounded-md px-2.5 py-1 text-sm font-medium ${look}`}>{children}</p>;
 }
 
-function Title({ text, links }: { text: string; links: Record<string, string> }) {
+export function Title({ text, links }: { text: string; links: Record<string, string> }) {
   return (
     <h1 className="text-[30px] font-semibold leading-[1.2] tracking-[-0.015em] [overflow-wrap:anywhere]">
       <span dir="auto">
@@ -179,7 +179,7 @@ function Title({ text, links }: { text: string; links: Record<string, string> })
   );
 }
 
-const heading = "mb-3 text-[15px] font-semibold";
+export const heading = "mb-3 text-[15px] font-semibold";
 
 export interface Said {
   meetingId: number;

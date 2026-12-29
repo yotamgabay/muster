@@ -41,7 +41,7 @@ describe("Troop look: section labels and figures", () => {
   });
 
   it("gives Reviews people and finished tickets the shared label header", () => {
-    expect(read("../src/app/reviews/page.tsx")).toMatch(/<thead className=\{labelClass\}>/);
+    expect(read("../src/app/reviews/figures/page.tsx")).toMatch(/<thead className=\{labelClass\}>/);
     expect(read("../src/components/charts.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-start`\}>/);
   });
 

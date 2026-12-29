@@ -101,6 +101,12 @@ export interface RawDetail {
   comments: Page<RawComment>;
   reviewThreads: Page<RawThread>;
   commits: Page<RawCommit>;
+  files?: Page<RawFile> | null;
+}
+interface RawFile {
+  path: string;
+  additions: number;
+  deletions: number;
 }
 
 /** Review activity. Every connection is read in full with morePages(), check contexts included. */
@@ -116,6 +122,7 @@ const commitSel = (checks: boolean) =>
   `commit { committedDate ${
     checks ? `statusCheckRollup { id state contexts(first: 50) { ${PAGE} nodes { ${CONTEXT_SEL} } } }` : ""
   } }`;
+const FILE_SEL = "path additions deletions";
 const TIMELINE_SEL = `__typename ... on ReviewRequestedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReviewRequestRemovedEvent { createdAt requestedReviewer { ${ACTOR} } } ... on ReadyForReviewEvent { createdAt } ... on ConvertToDraftEvent { createdAt }`;
 
 const detailQuery = (checks: boolean) => `query($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { id
@@ -123,6 +130,7 @@ const detailQuery = (checks: boolean) => `query($ids: [ID!]!) { nodes(ids: $ids)
   comments(first: 100) { ${PAGE} nodes { ${COMMENT_SEL} } }
   reviewThreads(first: 50) { ${PAGE} nodes { ${THREAD_SEL} } }
   commits(first: 100) { ${PAGE} nodes { ${commitSel(checks)} } }
+  files(first: 100) { ${PAGE} nodes { ${FILE_SEL} } }
 } } }`;
 
 /** Next pages of one connection, by node id. Returns every node, the first page included. */
@@ -197,7 +205,7 @@ const FAILING_CONCLUSIONS = ["ACTION_REQUIRED", "CANCELLED", "ERROR", "FAILURE",
 const FAILING_STATES = ["ERROR", "FAILURE"];
 
 /** The check result of one commit and when it was known. Times are the context times, the commit time as fallback. */
-function commitChecks(c: RawCommit["commit"]): Pick<PullActivity["commits"][number], "checks" | "checkedAt"> {
+function commitChecks(c: RawCommit["commit"]): Pick<PullActivity["commits"][number], "checks" | "checkedAt" | "runs"> {
   const rollup = c.statusCheckRollup;
   if (!rollup) return { checks: null, checkedAt: null };
   const times = (contexts: RawContext[]) =>
@@ -210,15 +218,20 @@ function commitChecks(c: RawCommit["commit"]): Pick<PullActivity["commits"][numb
       ? FAILING_CONCLUSIONS.includes(x.conclusion ?? "")
       : FAILING_STATES.includes(x.state ?? ""),
   );
+  const running = rollup.contexts.nodes.filter((x) =>
+    x.__typename === "CheckRun" ? !x.conclusion : x.state === "PENDING" || x.state === "EXPECTED",
+  ).length;
+  const passed = rollup.contexts.nodes.length - failing.length - running;
+  const runs = { passed, failed: failing.length, running };
   const at = toIso(c.committedDate);
   if (rollup.state === "SUCCESS") {
     const all = times(rollup.contexts.nodes).sort();
-    return { checks: "passed", checkedAt: all.at(-1) ?? at };
+    return { checks: "passed", checkedAt: all.at(-1) ?? at, runs };
   }
   if (rollup.state === "FAILURE" || rollup.state === "ERROR") {
-    return { checks: "failed", checkedAt: times(failing).sort()[0] ?? at };
+    return { checks: "failed", checkedAt: times(failing).sort()[0] ?? at, runs };
   }
-  return { checks: null, checkedAt: null };
+  return { checks: null, checkedAt: null, runs };
 }
 
 /** Review activity of one pull request. Bots, teams, null actors and PENDING reviews are left out. */
@@ -279,7 +292,12 @@ export function toActivity(pullId: string, raw: RawDetail, reviews: RawReview[])
     .map(({ commit }) => ({ at: toIso(commit.committedDate), ...commitChecks(commit) }))
     .sort((a, b) => a.at.localeCompare(b.at));
 
-  return { pullId, readyAt, firstReadyAt, redrafts, requests, reviews: reviewList, comments, commits };
+  const files = raw.files?.nodes
+    .map((f) => ({ path: f.path, lines: f.additions + f.deletions }))
+    .sort((a, b) => b.lines - a.lines)
+    .slice(0, 3);
+
+  return { pullId, readyAt, firstReadyAt, redrafts, requests, reviews: reviewList, comments, commits, files };
 }
 
 /** How to reach a host: through the GitHub CLI, or directly with a token. */
@@ -476,6 +494,8 @@ async function readBatch(
           t.comments,
           what,
         );
+      if (raw.files)
+        raw.files.nodes = await morePages(graphql, id, "PullRequest", "files", "", FILE_SEL, raw.files, what);
       out.push(toActivity(read.pullId, raw, read.reviews));
     }
     return out;

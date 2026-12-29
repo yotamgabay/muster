@@ -48,17 +48,22 @@ export type TodayItem = TaskItem | PullItem | MeetingItem;
 
 export type TodayMeeting = Pick<LibraryRow, "id" | "title" | "kind" | "toCheck">;
 
+/** The newest commit, if any was read. */
+export function lastCommit(activity: PullActivity | undefined): PullActivity["commits"][number] | undefined {
+  const commits = [...(activity?.commits ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return commits.at(-1);
+}
+
 /** The result of the checks on the last commit, or null when there are none. */
 export function lastChecks(activity: PullActivity | undefined): "passed" | "failed" | null {
-  const commits = [...(activity?.commits ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  return commits.at(-1)?.checks ?? null;
+  return lastCommit(activity)?.checks ?? null;
 }
 
 /** Where each reviewer other than the author stands. A comment does not change it. */
 export function standing(
   pull: PullRequest,
   activity: PullActivity | undefined,
-): { approvers: string[]; changes: boolean } {
+): { approvers: string[]; changes: boolean; changers: string[] } {
   const latest = new Map<string, { author: string; state: string }>();
   const reviews = [...(activity?.reviews ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   for (const r of reviews) {
@@ -66,9 +71,11 @@ export function standing(
     latest.set(loginKey(r.author), r);
   }
   const all = [...latest.values()];
+  const changers = all.filter((r) => r.state === "changes").map((r) => r.author);
   return {
     approvers: all.filter((r) => r.state === "approved").map((r) => r.author),
-    changes: all.some((r) => r.state === "changes"),
+    changes: changers.length > 0,
+    changers,
   };
 }
 

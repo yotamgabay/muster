@@ -324,6 +324,33 @@ export const en = {
       more: (n: number) => `And ${n} more`,
     },
   },
+  /** The Reviews screen. It shares some words with Today. */
+  reviews: {
+    figures: "Review figures",
+    who: (author: string, reviewer: string) => `${author} asked ${reviewer} to review`,
+    /** A wait in working days; in hours while under one day. */
+    age: (days: number) => {
+      if (days < 1) {
+        const hours = Math.floor(days * 24);
+        return hours < 1 ? "less than an hour" : hours === 1 ? "1 hour" : `${hours} hours`;
+      }
+      return Math.round(days) === 1 ? "1 day" : `${Math.round(days)} days`;
+    },
+    failing: (n: number) =>
+      n === 1 ? "One check is failing" : n === 2 ? "Two checks are failing" : `${n} checks are failing`,
+    changes: (reviewer: string) => `${reviewer} requested changes`,
+    unread: "No review data",
+    passedFailed: (passed: number, failed: number) => `${passed} passed, ${failed} failed`,
+    passedRunning: (passed: number, running: number) => `${passed} passed, ${running} running`,
+    allPassed: (n: number) => (n === 1 ? "1 passed" : `All ${n} passed`),
+    approvalsOf: (approved: number, need: number) => `${approved} of ${need}`,
+    noneAsked: "None asked",
+    files: "Most changed files",
+    noFiles: "Sync GitHub to see files",
+    noPulls: "No open pull requests",
+    notConnected: "GitHub is not connected",
+    connect: "Connect GitHub in Settings",
+  },
   /** The meetings list, its New meeting dialog, filters and open items. */
   library: {
     title: "Meetings",
