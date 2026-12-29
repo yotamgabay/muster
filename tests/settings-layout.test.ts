@@ -217,7 +217,7 @@ describe("Settings: the Meetings tab", () => {
     const one = addFormParent(page());
     expect(none).not.toBeNull();
     expect(one).not.toBeNull();
-    expect(none).toMatch(/^<div[ >]/);
+    expect(none).toBe("<div>");
     expect(one).toMatch(/^<div[ >]/);
   });
 });
