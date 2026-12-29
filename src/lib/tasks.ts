@@ -52,13 +52,14 @@ export function fill(template: string, values: TaskFields): string {
   const gaps = [...known.keys()].filter(blank);
   const gone = `\\{(?:${gaps.join("|")})\\}`;
   const S = "[^\\S\\n]*";
-  const bare = gaps.length > 0
-    ? kept
-        .replace(new RegExp(`${gone}${S}:${S}`, "g"), "")
-        .replace(new RegExp(`${S}[-–—:]${S}${gone}`, "g"), "")
-        .replace(new RegExp(`^(${S})${gone}${S}[-–—]${S}`, "gm"), "$1")
-        .replace(new RegExp(gone, "g"), "")
-    : kept;
+  const bare =
+    gaps.length > 0
+      ? kept
+          .replace(new RegExp(`${gone}${S}:${S}`, "g"), "")
+          .replace(new RegExp(`${S}[-–—:]${S}${gone}`, "g"), "")
+          .replace(new RegExp(`^(${S})${gone}${S}[-–—]${S}`, "gm"), "$1")
+          .replace(new RegExp(gone, "g"), "")
+      : kept;
   const filled = bare
     .split("\n")
     .map((line) => line.replace(/(,\s*){2,}/g, ", ").replace(/^[\s,;|·]+|[\s,;|·]+$/g, ""))
