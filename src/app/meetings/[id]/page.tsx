@@ -599,7 +599,11 @@ export default async function MeetingPage({ params }: Props) {
               dir={dirOf(m.summary)}
               className="max-w-[75ch] whitespace-pre-line text-base leading-relaxed rtl:ml-auto rtl:mr-0"
             >
-              {writing ? <bdi dir={dirOf(m.summary)}>{shown(m.summary)}</bdi> : <Marked text={m.summary} known={known} />}
+              {writing ? (
+                <bdi dir={dirOf(m.summary)}>{shown(m.summary)}</bdi>
+              ) : (
+                <Marked text={m.summary} known={known} />
+              )}
             </p>
             <p dir="ltr" className="mt-3 text-sm text-dim">
               Written by a language model. Check anything important.
