@@ -247,6 +247,15 @@ it("says 1 day before, not 1 days before, when the earlier period is one day", (
   expect(html).not.toContain("1 days before");
 });
 
+it("does not say day days in the earlier time to close, when the author's hours are zero", () => {
+  const html = render(
+    totals({ closed: 2, hours: { reviewer: 4, author: 0, checks: 0 }, checksKnown: 2 }),
+    totals({ closed: 2, hours: { reviewer: 2, author: 0, checks: 0 }, checksKnown: 2 }),
+  );
+  expect(html).toContain("reviewer less than a day, author less than a day");
+  expect(html).not.toContain("day days");
+});
+
 it("says 2 days before for a two-day earlier period", () => {
   const twoDaysBefore = { ...period, before: { start: "2026-01-05", end: "2026-01-06", sprint: null } };
   const html = renderToStaticMarkup(
