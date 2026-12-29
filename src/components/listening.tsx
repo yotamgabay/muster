@@ -92,6 +92,8 @@ interface Sound {
   timer: ReturnType<typeof setInterval>;
 }
 let sound: Sound | null = null;
+/** Sends still on their way. Forget waits for them, so the server has the sound before it forgets. */
+const sending = new Set<Promise<Response>>();
 let starting = false;
 /** Ends the Web Lock this tab holds, so that another Troop tab may listen. */
 let freeLock: (() => void) | null = null;
@@ -132,15 +134,19 @@ function stopSound() {
 async function push(s: Sound) {
   if (sound !== s || !s.queue.length) return;
   const bytes = join(s.queue.splice(0));
+  const pending = fetch("/api/listen", {
+    method: "POST",
+    headers: { "content-type": "application/octet-stream" },
+    body: bytes,
+  });
+  sending.add(pending);
   let res: Response;
   try {
-    res = await fetch("/api/listen", {
-      method: "POST",
-      headers: { "content-type": "application/octet-stream" },
-      body: bytes,
-    });
+    res = await pending;
   } catch {
     return;
+  } finally {
+    sending.delete(pending);
   }
   if (sound !== s) return;
   const body = (await res.json().catch(() => ({}))) as Partial<Report> & { message?: string };
@@ -258,6 +264,7 @@ function openOverlay() {
 export async function forgetLast(): Promise<boolean> {
   // Emptied in place: the worklet's handler pushes into this same array.
   sound?.queue.splice(0);
+  await Promise.allSettled(sending);
   try {
     const res = await fetch("/api/listen?forget=1", { method: "DELETE" });
     if (res.ok) {
