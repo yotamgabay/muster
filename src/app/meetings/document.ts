@@ -68,6 +68,8 @@ export interface Doc {
 }
 
 const SUFFIX = ", not checked";
+/** Between two people. A comma can be in a name, so the list does not use one. */
+export const BETWEEN = " · ";
 
 /** A 1:1's labels: what was decided is "Agreed", and the open list is "To follow up". Other kinds keep LABELS. */
 export function labelsFor(lang: Lang, oneOnOne: boolean): Labels {
@@ -136,7 +138,7 @@ export function toMarkdown(doc: Doc): string {
     .map((s) => `### ${s.title}\n${s.body}`);
 
   const date = doc.day ? longDay(doc.day, doc.lang) : "";
-  const people = doc.people.length ? `${L.people}: ${doc.people.map((n) => named(n, L)).join(", ")}` : "";
+  const people = doc.people.length ? `${L.people}: ${doc.people.map((n) => named(n, L)).join(BETWEEN)}` : "";
   return [
     `# ${oneLine(doc.title)}`,
     date,
@@ -180,7 +182,7 @@ export function toHtml(doc: Doc): string {
   ].filter(Boolean);
 
   const date = doc.day ? longDay(doc.day, doc.lang) : "";
-  const people = doc.people.length ? `${L.people}: ${doc.people.map((n) => named(n, L)).join(", ")}` : "";
+  const people = doc.people.length ? `${L.people}: ${doc.people.map((n) => named(n, L)).join(BETWEEN)}` : "";
   const body = [
     `<h1>${esc(oneLine(doc.title))}</h1>`,
     date && `<p>${esc(date)}</p>`,

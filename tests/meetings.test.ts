@@ -506,7 +506,7 @@ describe("warning before a task's owner is lost", () => {
     store.addPoint(id, "todo", "Three", voice(id, "S1").id);
     const two = store.ownerWarning(id);
     expect(two).toContain("3 tasks");
-    expect(two).toContain(": S1, S2.");
+    expect(two).toContain(": S1 · S2.");
     expect(two).toContain("these voices");
     store.deleteMeeting(id);
   });
@@ -570,7 +570,7 @@ describe("warning before a task's owner is lost", () => {
       .prepare("UPDATE voice SET memberId=?, name=?, suggested=1 WHERE id=?")
       .run(second.id, "Dana", voice(id, "S2").id);
     const warn = store.ownerWarning(id);
-    expect(warn).toContain(": Dana (1), Dana (2).");
+    expect(warn).toContain(": Dana (1) · Dana (2).");
     expect(warn).toContain("these voices");
     store.deleteMeeting(id);
     for (const m of [first, second]) db.deleteMember(m.id);

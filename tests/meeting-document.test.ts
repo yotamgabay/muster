@@ -38,7 +38,7 @@ describe("the summary as Markdown, in English", () => {
     const blocks = blocksOf(toMarkdown(english));
     expect(blocks[0]).toBe("# Sprint retro");
     expect(blocks[1]).toContain("5 January 2026");
-    expect(blocks[2]).toBe("People: Dana, Noor, not checked");
+    expect(blocks[2]).toBe("People: Dana · Noor, not checked");
     expect(blocks[3]).toBe("## Summary\nWe shipped.\nTwo left.");
     expect(blocks[4]).toBe("## Decisions\n- Use the new pipeline");
     expect(blocks[5]).toBe("## Action items\n- Ship the build (Dana, 9 Jan)\n- Write the docs (done)");
@@ -47,6 +47,11 @@ describe("the summary as Markdown, in English", () => {
     expect(blocks[7]).toBe("### What to change\n- Slow reviews");
     expect(blocks[8]).toBe("### Open questions\n- Who owns rollback?");
     expect(blocks).toHaveLength(9);
+  });
+
+  it("keeps a name with a comma apart from the next person", () => {
+    const md = toMarkdown({ ...english, people: ["Cohen, Dana", "Noor, not checked"] });
+    expect(md).toContain("People: Cohen, Dana · Noor, not checked");
   });
 
   it("leaves out empty sections and their headings", () => {
@@ -120,6 +125,11 @@ describe("the summary as HTML", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("A &amp; B");
+  });
+
+  it("keeps a name with a comma apart from the next person", () => {
+    const html = toHtml({ ...english, people: ["Cohen, Dana", "Noor, not checked"] });
+    expect(html).toContain("<p>People: Cohen, Dana · Noor, not checked</p>");
   });
 
   it("gives each list item its own direction", () => {

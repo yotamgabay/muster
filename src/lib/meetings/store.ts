@@ -886,7 +886,7 @@ export function ownerWarning(meetingId: number): string {
   const members = listMembers();
   const labels = [...new Set(rows.map((v) => voiceName(v, members)))];
   const many = labels.length > 1;
-  return `${n === 1 ? "1 task loses its owner" : `${n} tasks lose their owner`}. Name or confirm ${many ? "these voices" : "this voice"} on the Summary tab first: ${labels.join(", ")}.`;
+  return `${n === 1 ? "1 task loses its owner" : `${n} tasks lose their owner`}. Name or confirm ${many ? "these voices" : "this voice"} on the Summary tab first: ${labels.join(" · ")}.`;
 }
 /** Changes words of lines. A note whose part holds a changed line was made from the old words, so it goes too. */
 export function fixLines(mode: Mode, meetingId: number, lines: { n: number; text: string }[]): number[] {
