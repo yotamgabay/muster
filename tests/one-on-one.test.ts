@@ -105,16 +105,17 @@ describe("a 1:1 meeting: who it is with", () => {
   });
 
   it("is set by editing the kind, kept while the title changes, and cleared for another kind", async () => {
-    const ana = member("Ana Levi");
+    // A name of its own: a second "Ana Levi" would be told apart as "Ana Levi (2)".
+    const ana = member("Noa Tal");
     const id = (await actions.importMeeting({ title: "Sync", day, kind: "retro" }, transcript)).id!;
     expect(await actions.editMeeting(id, "Sync", "oneonone", "live")).toMatchObject({
       ok: false,
       message: "Choose who the 1:1 is with.",
     });
     expect(await actions.editMeeting(id, "Sync", "oneonone", "live", ana)).toMatchObject({ ok: true });
-    expect(store.getMeeting(id)).toMatchObject({ kind: "oneonone", withId: ana, withName: "Ana Levi" });
+    expect(store.getMeeting(id)).toMatchObject({ kind: "oneonone", withId: ana, withName: "Noa Tal" });
     expect(await actions.editMeeting(id, "1:1 renamed", "oneonone", "live", null)).toMatchObject({ ok: true });
-    expect(store.getMeeting(id)).toMatchObject({ title: "1:1 renamed", withId: ana, withName: "Ana Levi" });
+    expect(store.getMeeting(id)).toMatchObject({ title: "1:1 renamed", withId: ana, withName: "Noa Tal" });
     expect(await actions.editMeeting(id, "Sync", "retro", "live")).toMatchObject({ ok: true });
     expect(store.getMeeting(id)).toMatchObject({ kind: "retro", withId: null, withName: "" });
     await actions.removeMeeting(id, "live");
