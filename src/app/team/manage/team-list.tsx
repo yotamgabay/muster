@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { type FormEvent, type MouseEvent, useRef, useState, useTransition } from "react";
+import { type FormEvent, type MouseEvent, useEffect, useRef, useState, useTransition } from "react";
 import { Button, Chip, Empty, Field, Info, Initials, inputClass, PageHead, Panel } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import { memberName } from "@/lib/member-name";
@@ -48,6 +48,7 @@ export function TeamList({
   const [pending, startTransition] = useTransition();
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
   const deleteButtonRef = useRef<HTMLButtonElement | null>(null);
+  const refocus = useRef<number | null>(null);
 
   function run(action: () => Promise<Result>, after?: () => void) {
     setError(null);
@@ -85,8 +86,18 @@ export function TeamList({
   };
   const save = (input: MemberInput) => run(() => submitMember(input, mode), stopEditing);
 
+  // A Link or Deactivate can redraw the row; once the save lands, put focus back on its Edit button.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: members is a signal that the list was redrawn, not a value read here
+  useEffect(() => {
+    const id = refocus.current;
+    if (pending || id === null) return;
+    refocus.current = null;
+    if (document.activeElement === document.body)
+      document.querySelector<HTMLElement>(`[data-member="${id}"] [data-edit]`)?.focus();
+  }, [pending, members]);
+
   const row = (m: Member) => (
-    <li key={m.id} className="py-4 first:pt-0 last:pb-0">
+    <li key={m.id} data-member={m.id} className="py-4 first:pt-0 last:pb-0">
       {editing === m.id ? (
         <MemberForm
           member={m}
@@ -110,7 +121,11 @@ export function TeamList({
             setError(null);
             setClosed(null);
           }}
-          onToggleActive={() => run(() => setActive(m.id, !m.active, mode))}
+          onToggleActive={() => {
+            if (pending) return;
+            refocus.current = m.id;
+            run(() => setActive(m.id, !m.active, mode));
+          }}
           onDelete={(e) => {
             deleteButtonRef.current = e.currentTarget;
             setDeleting(m.id);
@@ -123,8 +138,13 @@ export function TeamList({
           {suggestions.get(m.id)?.map((s) => (
             <Button
               key={s.source}
-              disabled={pending}
-              onClick={() => run(() => linkAccount(m.id, s.source, s.id, mode))}
+              aria-disabled={pending}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              onClick={() => {
+                if (pending) return;
+                refocus.current = m.id;
+                run(() => linkAccount(m.id, s.source, s.id, mode));
+              }}
             >
               Link {s.source === "jira" ? "Jira" : "GitHub"} account {s.name}
             </Button>
@@ -273,10 +293,14 @@ function MemberSummary({
         <dd className="tabular-nums">{m.focus}%</dd>
       </dl>
       <div className="flex flex-wrap gap-2 md:justify-end">
-        <Button autoFocus={focusEdit} onClick={onEdit}>
+        <Button autoFocus={focusEdit} data-edit onClick={onEdit}>
           Edit
         </Button>
-        <Button disabled={pending} onClick={onToggleActive}>
+        <Button
+          aria-disabled={pending}
+          className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          onClick={onToggleActive}
+        >
           {m.active ? "Deactivate" : "Reactivate"}
         </Button>
         <Button onClick={onDelete}>Delete</Button>

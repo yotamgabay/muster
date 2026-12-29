@@ -1,10 +1,16 @@
 import type { ReactElement } from "react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { linkAccount, setActive } from "@/app/team/actions";
 import { ConfirmDelete, MemberForm, TeamList } from "@/app/team/manage/team-list";
-import type { Member } from "@/lib/types";
+import type { DirectoryUser, Member } from "@/lib/types";
 
 // There is no DOM here, so TeamList is called by hand. Its state lives in its own slots, which the mocked hooks reuse.
-const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0 }));
+const hooks = vi.hoisted(() => ({
+  slots: [] as unknown[],
+  cursor: 0,
+  pending: false,
+  effects: [] as (() => void)[],
+}));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useState: (init: unknown) => {
@@ -23,15 +29,24 @@ vi.mock("react", async (original) => ({
     return slots[i];
   },
   // A transition runs its callback at once.
-  useTransition: () => [false, (run: () => unknown) => run()],
+  useTransition: () => [hooks.pending, (run: () => unknown) => run()],
+  // Effects are kept, and run by the test once the screen is drawn.
+  useEffect: (effect: () => void) => {
+    hooks.effects.push(effect);
+  },
 }));
 vi.mock("@/app/team/actions", () => ({
   addFromJira: vi.fn(),
-  linkAccount: vi.fn(),
+  linkAccount: vi.fn(async () => ({ ok: true })),
   removeMember: vi.fn(async () => ({ ok: true })),
-  setActive: vi.fn(),
+  setActive: vi.fn(async () => ({ ok: true })),
   submitMember: vi.fn(async () => ({ ok: true })),
 }));
+
+afterEach(() => {
+  hooks.pending = false;
+  vi.unstubAllGlobals();
+});
 
 type Ev = { currentTarget: { focus: () => void } };
 type Props = {
@@ -76,9 +91,13 @@ function find(tree: unknown, pred: (el: El) => boolean): El {
 }
 
 /** The whole Manage team list, drawn as the page would draw it now. */
-function team(): ReactElement {
+function team({
+  members = [ana],
+  directory = [],
+}: { members?: Member[]; directory?: DirectoryUser[] } = {}): ReactElement {
   hooks.cursor = 0;
-  return TeamList({ members: [ana], directory: [], mode: "live", embedded: true });
+  hooks.effects = [];
+  return TeamList({ members, directory, mode: "live", embedded: true });
 }
 
 const addButton = (tree: ReactElement) => find(tree, (el) => el.props.children === "Add member");
@@ -94,6 +113,31 @@ function edit(tree: ReactElement): El {
 }
 
 const pressed = (focus: () => void): Ev => ({ currentTarget: { focus } });
+
+/** The row's summary drawn on its own, so its buttons can be found. */
+function drawnSummary(tree: ReactElement): ReactElement {
+  const s = summary(tree);
+  return (s.type as (props: Props) => ReactElement)(s.props);
+}
+const button = (tree: ReactElement, label: string): El => find(drawnSummary(tree), (el) => el.props.children === label);
+const linkButton = (tree: ReactElement): El =>
+  find(tree, (el) => Array.isArray(el.props.children) && el.props.children[0] === "Link ");
+
+/** A page where focus has fallen to the body. The only element the fix looks for is the row's Edit button. */
+function stubPage(focus: () => void): void {
+  const body = {};
+  vi.stubGlobal("document", {
+    body,
+    activeElement: body,
+    querySelector: (selector: string) =>
+      selector.includes('[data-member="1"]') && selector.includes("[data-edit]") ? { focus } : null,
+  });
+}
+
+/** Runs the effects the last draw collected, as React does once the screen is committed. */
+function commit(): void {
+  for (const effect of hooks.effects) effect();
+}
 
 it("after Delete, then Cancel in the confirmation, focus goes back to Delete", () => {
   hooks.slots = [];
@@ -183,5 +227,52 @@ it("after confirming Delete, focus goes to Add member", async () => {
   summary(team()).props.onDelete?.(pressed(vi.fn()));
   confirm(team()).props.onConfirm?.();
   await settle();
+  expect(focus).toHaveBeenCalled();
+});
+
+it("while saving, Deactivate and Link stay focusable and do nothing", () => {
+  hooks.slots = [];
+  hooks.pending = true;
+  const directory: DirectoryUser[] = [{ source: "jira", id: "acc-1", name: "Ana" }];
+  const deactivate = button(team({ directory }), "Deactivate");
+  const link = linkButton(team({ directory }));
+  for (const b of [deactivate, link]) {
+    expect(b.props.disabled).toBeFalsy();
+    expect(b.props["aria-disabled"]).toBe(true);
+  }
+  deactivate.props.onClick?.(pressed(vi.fn()));
+  link.props.onClick?.(pressed(vi.fn()));
+  expect(setActive).not.toHaveBeenCalled();
+  expect(linkAccount).not.toHaveBeenCalled();
+});
+
+it("after Deactivate, focus goes to that member's row", () => {
+  hooks.slots = [];
+  const focus = vi.fn();
+  stubPage(focus);
+  button(team(), "Deactivate").props.onClick?.(pressed(vi.fn()));
+  team({ members: [{ ...ana, active: false }] });
+  commit();
+  expect(focus).toHaveBeenCalled();
+});
+
+it("after Reactivate, focus goes to that member's row", () => {
+  hooks.slots = [];
+  const focus = vi.fn();
+  stubPage(focus);
+  button(team({ members: [{ ...ana, active: false }] }), "Reactivate").props.onClick?.(pressed(vi.fn()));
+  team();
+  commit();
+  expect(focus).toHaveBeenCalled();
+});
+
+it("after Link account, focus goes to that member's row", () => {
+  hooks.slots = [];
+  const focus = vi.fn();
+  stubPage(focus);
+  const directory: DirectoryUser[] = [{ source: "jira", id: "acc-1", name: "Ana" }];
+  linkButton(team({ directory })).props.onClick?.(pressed(vi.fn()));
+  team({ members: [{ ...ana, jiraAccountId: "acc-1" }], directory });
+  commit();
   expect(focus).toHaveBeenCalled();
 });
