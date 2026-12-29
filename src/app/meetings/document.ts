@@ -13,6 +13,9 @@ type Labels = Record<PointKind, string> & {
   people: string;
   done: string;
   unchecked: string;
+  /** Action items that are nobody's, and those of other people: headings on the meeting page. */
+  unassigned: string;
+  others: string;
 };
 
 export const LABELS: Record<Lang, Labels> = {
@@ -26,6 +29,8 @@ export const LABELS: Record<Lang, Labels> = {
     people: "People",
     done: "done",
     unchecked: "not checked",
+    unassigned: "Unassigned",
+    others: "Others",
   },
   he: {
     summary: "סיכום",
@@ -37,6 +42,8 @@ export const LABELS: Record<Lang, Labels> = {
     people: "משתתפים",
     done: "בוצע",
     unchecked: "לא נבדק",
+    unassigned: "לא משויך",
+    others: "אחרים",
   },
 };
 

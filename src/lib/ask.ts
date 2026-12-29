@@ -4,6 +4,7 @@
  */
 import { plural } from "./brief";
 import { addDays, dayRange, fromDay, isDay, toDay } from "./dates";
+import { assigneeOf, bucketOf, isMe, leadOf } from "./meetings/mine";
 import { memberName } from "./member-name";
 import {
   countStatuses,
@@ -371,8 +372,16 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     if (list) list.push(pt);
     else todosOf.set(pt.meetingId, [pt]);
   }
-  // A suggested voice's member is not confirmed yet, so it owns nothing.
+  // The lead's own claim decides first (see meetings/mine.ts). Otherwise a suggested voice's member is not confirmed
+  // yet, so it owns nothing.
+  const me = leadOf(s.settings.me, s.members);
+  const assigneeOfTask = (pt: MeetingPoint) => {
+    const voice = pt.voiceId === null ? undefined : voiceById.get(pt.voiceId);
+    return assigneeOf(pt, voice && { memberId: voice.memberId, name: voice.name, suggested: !!voice.suggested });
+  };
   const ownerOf = (pt: MeetingPoint): number | null => {
+    if (me && bucketOf(pt, assigneeOfTask(pt), me) === "mine") return me.memberId;
+    if (pt.mine === false && isMe(assigneeOfTask(pt), me)) return null;
     const voice = pt.voiceId === null ? undefined : voiceById.get(pt.voiceId);
     return pt.memberId ?? (voice && !voice.suggested ? voice.memberId : null);
   };
@@ -382,6 +391,8 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
     const suggested = voice?.suggested
       ? (voice.memberId === null ? undefined : nameOf.get(voice.memberId)) || voice.name
       : "";
+    const mine = !!me && bucketOf(pt, assigneeOfTask(pt), me) === "mine";
+    const gaveBack = pt.mine === false && isMe(assigneeOfTask(pt), me);
     return {
       kind: "task",
       memberId: owner,
@@ -391,7 +402,11 @@ export function answer(query: Query, data: AnswerData, now: Date): Answer {
       title: meeting.title,
       text: pt.text,
       done: pt.done,
-      who: member || pt.owner || (suggested ? `${suggested}, not checked` : voice?.name || voice?.label || ""),
+      who: mine
+        ? (me?.name ?? "")
+        : gaveBack
+          ? ""
+          : member || pt.owner || (suggested ? `${suggested}, not checked` : voice?.name || voice?.label || ""),
     };
   };
 

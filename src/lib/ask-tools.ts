@@ -7,6 +7,7 @@
 import { dayRange, isDay, toDay } from "./dates";
 import { connectedSources, getMode, listPullActivity, loadSnapshot } from "./db";
 import { type Note as KnowledgeNote, listNotes as listKnowledge } from "./knowledge/store";
+import { assigneeOf, bucketOf, isMe, leadOf } from "./meetings/mine";
 import {
   listAllPoints,
   listAllVoices,
@@ -200,8 +201,18 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
     const names = new Map(snapshot.members.map((m) => [m.id, memberName(m, snapshot.members)]));
     const nameOf = (id: number | null) => (id === null ? "" : (names.get(id) ?? ""));
     const voices = new Map(data.voices.map((v) => [v.id, v]));
-    // The owner of a to-do: its own member, else the member of its confirmed voice. Suggested voices own nothing.
+    // The owner of a to-do: the lead's own claim first (see meetings/mine.ts), else its own member, else the member of
+    // its confirmed voice. Suggested voices own nothing.
+    const me = leadOf(snapshot.settings.me, snapshot.members);
+    const assigneeOfTask = (p: MeetingPoint) => {
+      const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
+      return assigneeOf(p, voice && { memberId: voice.memberId, name: voice.name, suggested: !!voice.suggested });
+    };
+    /** The lead's own task, by name or by claim. Never while the lead has not said who they are. */
+    const isLeads = (p: MeetingPoint) => !!me && bucketOf(p, assigneeOfTask(p), me) === "mine";
     const ownerOf = (p: MeetingPoint): number | null => {
+      if (isLeads(p)) return me?.memberId ?? null;
+      if (p.mine === false && isMe(assigneeOfTask(p), me)) return null;
       const voice = p.voiceId === null ? undefined : voices.get(p.voiceId);
       return p.memberId ?? (voice && !voice.suggested ? voice.memberId : null);
     };
@@ -395,7 +406,12 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
             row(`point:${p.id}`, p.line ? `/meetings/${id}#l${p.line}` : `/meetings/${id}`, `${p.kind}: ${p.text}`, {
               kind: p.kind,
               text: p.text,
-              owner: p.owner || nameOf(ownerOf(p)),
+              owner:
+                me && isLeads(p)
+                  ? me.name
+                  : p.mine === false && isMe(assigneeOfTask(p), me)
+                    ? ""
+                    : p.owner || nameOf(ownerOf(p)),
               done: p.done,
             }),
           );
@@ -435,7 +451,7 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
               const meeting = meetings.get(p.meetingId);
               return row(`task:${p.id}`, `/meetings/${p.meetingId}${p.line ? `#l${p.line}` : ""}`, p.text, {
                 text: p.text,
-                person: nameOf(ownerOf(p)),
+                person: me && isLeads(p) ? me.name : nameOf(ownerOf(p)),
                 meeting: meeting?.title ?? "",
                 day: meeting?.day ?? null,
                 done: p.done,

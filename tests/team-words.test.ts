@@ -210,7 +210,16 @@ describe("the summary model", () => {
   it("is given the correct spellings, and nothing extra when there are none", async () => {
     const id = store.addMeeting(about, T);
     await summary.summarise(
-      { meetingId: id, kind: "planning", model: "ollama:small:4b", lines: lines(id), fix: false, terms: [], pairs: [] },
+      {
+        meetingId: id,
+        kind: "planning",
+        model: "ollama:small:4b",
+        lines: lines(id),
+        fix: false,
+        terms: [],
+        pairs: [],
+        people: [],
+      },
       true,
     );
     expect(asked.length).toBeGreaterThan(0);
@@ -227,6 +236,7 @@ describe("the summary model", () => {
         fix: false,
         terms: store.listTeamWords().map((w) => w.word),
         pairs: [],
+        people: [],
       },
       true,
     );

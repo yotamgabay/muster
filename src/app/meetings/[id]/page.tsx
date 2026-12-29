@@ -5,6 +5,7 @@ import { Tabs } from "@/components/tabs";
 import { Fold, PageHead, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import { getMode, getSettings, listMembers } from "@/lib/db";
+import { assigneeOf, type Bucket, bucketOf, isMe, leadOf } from "@/lib/meetings/mine";
 import { draftOf, RATE, soundBytes } from "@/lib/meetings/recording";
 import {
   getMeeting,
@@ -30,6 +31,7 @@ import { FollowUp } from "../follow-up";
 import { Marked } from "../marked";
 import { AddPoint, Points, type Row } from "../points";
 import { dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
+import { WhoAmI } from "../who-am-i";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Find } from "./find";
@@ -246,8 +248,17 @@ export default async function MeetingPage({ params }: Props) {
   const suggested = voices.filter((v) => !!v.suggested).length;
   const unchecked = new Set(voices.filter((v) => v.suggested).map((v) => v.id));
   const at = new Map(lines.map((l) => [l.n, l.at]));
+  // Whose each task is: the lead's, someone else's, or nobody's (see lib/meetings/mine.ts).
+  const me = leadOf(getSettings().me, members);
+  const assignee = (p: MeetingPoint) => {
+    const v = p.voiceId === null ? undefined : voices.find((x) => x.id === p.voiceId);
+    return assigneeOf(p, v && { memberId: v.memberId, name: v.name, suggested: !!v.suggested });
+  };
+  const bucket = (p: MeetingPoint): Bucket => bucketOf(p, assignee(p), me);
   const who = (p: MeetingPoint) => {
     if (p.kind !== "todo") return "";
+    if (bucket(p) === "mine" && me) return me.name;
+    if (p.mine === false && isMe(assignee(p), me)) return "";
     if (p.voiceId !== null) {
       const name = names.get(p.voiceId) || "";
       return name && voices.some((v) => v.id === p.voiceId && v.suggested) ? `${name}, not checked` : name;
@@ -291,6 +302,8 @@ export default async function MeetingPage({ params }: Props) {
       calendar,
       ticket: tickets.get(p.id),
       due: p.kind === "todo" && !calendar?.url && day ? formatDay(day, undefined, localeOf(lang)) : undefined,
+      // Only a task has an owner to claim: decisions, questions and changes get no Mine button.
+      mine: p.kind === "todo" ? bucketOf(p, assignee(p), me) === "mine" : undefined,
     };
   };
   const job = jobView(m.id);
@@ -332,6 +345,10 @@ export default async function MeetingPage({ params }: Props) {
     ...guests
       .filter((g) => writing || !voices.some((v) => !v.suggested && v.guestId === g.id))
       .map((g) => ({ value: `g${g.id}`, name: g.name })),
+  ];
+  // Names the lead can pick as themselves: active members and guests.
+  const pickable = [
+    ...new Set([...members.filter((x) => x.active).map((x) => memberName(x, members)), ...guests.map((g) => g.name)]),
   ];
   const warn = ownerWarning(m.id);
   const bytes = soundBytes(m.id);
@@ -407,7 +424,17 @@ export default async function MeetingPage({ params }: Props) {
   const last: PointKind = outside ? "question" : "change";
   const other: PointKind = outside ? "change" : "question";
   const group = (kind: PointKind, nested = false) => {
-    const rows = points.filter((p) => p.kind === kind).map(row);
+    const rowsIn = (b?: Bucket) =>
+      points.filter((p) => p.kind === kind && (b === undefined || bucket(p) === b)).map(row);
+    // Action items: the lead's first, then unassigned, then others'. Only the lead's can be ticked.
+    const parts: [Bucket | undefined, string, boolean][] =
+      kind === "todo"
+        ? [
+            ["mine", "", true],
+            ["unassigned", L.unassigned, false],
+            ["others", L.others, false],
+          ]
+        : [[undefined, "", kind !== "decision"]];
     return (
       <Section title={L[kind]} nested={nested}>
         {m.unwritten === kind && (
@@ -415,9 +442,23 @@ export default async function MeetingPage({ params }: Props) {
             {job || writing ? "Could not be written" : "Could not be written. Write the summary again from ⋯."}
           </p>
         )}
-        {rows.length > 0 && (
-          <Points tick={kind !== "decision"} remove rows={rows} dir={dir} from={from} known={known} />
-        )}
+        {kind === "todo" && !me && points.some((p) => p.kind === "todo") && <WhoAmI from={from} names={pickable} />}
+        {parts.map(([b, heading, tick]) => {
+          const rows = rowsIn(b);
+          if (!rows.length) return null;
+          return heading ? (
+            <Fragment key={heading}>
+              <h4 className="mb-2 mt-4 text-sm text-dim">{heading}</h4>
+              <div className="text-sm text-dim">
+                <Points tick={tick} remove rows={rows} dir={dir} from={from} known={known} />
+              </div>
+            </Fragment>
+          ) : (
+            <Fragment key="own">
+              <Points tick={tick} remove rows={rows} dir={dir} from={from} known={known} />
+            </Fragment>
+          );
+        })}
         <AddPoint
           meetingId={m.id}
           kind={kind}

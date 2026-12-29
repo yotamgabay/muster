@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { getMode, getSettings, listMembers, saveSettings } from "@/lib/db";
+import { leadOf } from "@/lib/meetings/mine";
 import { listModels } from "@/lib/meetings/models";
 import * as store from "@/lib/meetings/store";
 import { CORRECTED, summarise } from "@/lib/meetings/summary";
@@ -41,6 +42,19 @@ export async function startSummary(id: unknown, model: unknown, fresh: unknown, 
   const team = store.listTeamWords(mode);
   const terms = team.map((w) => w.word);
   const pairs = team.map(({ heard, word }) => ({ heard, word }));
-  void summarise({ meetingId: meeting.id, kind: meeting.kind, model, lines, fix, terms, pairs }, fresh === true);
+  // Who a task may name: the active team, the guests, and the lead.
+  // The lead comes first, under the plain member name, so the member listed after them wins where they are listed twice
+  // (see namedOwner). A namesake's mark is not part of the name a task is written with.
+  const me = leadOf(getSettings().me, members);
+  const lead = me && { memberId: me.memberId, name: members.find((x) => x.id === me.memberId)?.name ?? me.name };
+  const people = [
+    ...(lead ? [lead] : []),
+    ...members.filter((x) => x.active).map((x) => ({ memberId: x.id, name: x.name })),
+    ...store.listGuests().map((g) => ({ memberId: null, name: g.name })),
+  ];
+  void summarise(
+    { meetingId: meeting.id, kind: meeting.kind, model, lines, fix, terms, pairs, people },
+    fresh === true,
+  );
   return done();
 }

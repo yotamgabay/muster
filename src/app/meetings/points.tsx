@@ -3,7 +3,7 @@ import { type FormEvent, useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { PointKind } from "@/lib/types";
-import { createPoint, type Result, removePoint, tickPoint } from "./actions";
+import { claimPoint, createPoint, type Result, removePoint, tickPoint } from "./actions";
 import { AddEvent } from "./add-event";
 import { Marked } from "./marked";
 import { dirOf, shown } from "./shared";
@@ -28,6 +28,11 @@ export interface Row {
   due?: string;
   /** The Jira ticket made from this point. */
   ticket?: { key: string; url: string };
+  /**
+   * A task: true is the lead's (tick box when ticking is on); false is not theirs (no box, a "Mine" button). Undefined
+   * has no button, and its box follows ticking, as for questions and changes.
+   */
+  mine?: boolean;
 }
 
 function useRun() {
@@ -97,70 +102,85 @@ export function Points({
   return (
     <>
       <ul dir={dir} className="-my-1 divide-y divide-line">
-        {rows.map((r) => (
-          <li key={r.id} className="group flex items-start gap-3 py-2.5">
-            {tick && (
-              <input
-                id={`point-${r.id}`}
-                type="checkbox"
-                checked={r.done}
-                disabled={busy}
-                onChange={(e) => run(() => tickPoint(r.id, e.target.checked, from))}
-                className="mt-0.5 size-5 shrink-0 accent-brand"
-              />
-            )}
-            <div className="min-w-0 flex-1">
-              <label
-                htmlFor={tick ? `point-${r.id}` : undefined}
-                className={`block [overflow-wrap:anywhere] ${r.done ? "text-dim line-through" : ""}`}
-              >
-                {known ? <Marked text={r.text} known={known} /> : <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>}
-              </label>
-              {(r.who || r.due || r.source || r.calendar || r.ticket) && (
-                <p className="flex flex-wrap gap-x-3 text-sm text-dim">
-                  {r.who && <bdi className={r.done ? "" : "font-medium text-ink"}>{r.who}</bdi>}
-                  {r.due && <span>{r.due}</span>}
-                  {r.source && (
-                    <a href={r.source.href} className="underline underline-offset-2 hover:text-ink">
-                      {r.source.time ? `Said at ${r.source.time}` : "In the transcript"}
-                    </a>
-                  )}
-                  {r.ticket && (
-                    <a
-                      href={r.ticket.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-2 hover:text-ink"
-                    >
-                      {r.ticket.key}
-                    </a>
-                  )}
-                  {r.calendar?.url && (
-                    <a
-                      href={r.calendar.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-2 hover:text-ink"
-                    >
-                      In calendar, {r.calendar.when}
-                    </a>
-                  )}
-                  {r.calendar && !r.calendar.url && !r.done && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setAdding(r)}
-                      className="underline underline-offset-2 hover:text-ink"
-                    >
-                      Add to calendar
-                    </button>
-                  )}
-                </p>
+        {rows.map((r) => {
+          // Only the lead's own tasks can be ticked: someone else's stays as it is. Questions and changes keep their box.
+          const ticking = tick && r.mine !== false;
+          return (
+            <li key={r.id} className="group flex items-start gap-3 py-2.5">
+              {ticking && (
+                <input
+                  id={`point-${r.id}`}
+                  type="checkbox"
+                  checked={r.done}
+                  disabled={busy}
+                  onChange={(e) => run(() => tickPoint(r.id, e.target.checked, from))}
+                  className="mt-0.5 size-5 shrink-0 accent-brand"
+                />
               )}
-            </div>
-            {remove && <Remove text={r.text} busy={busy} onRemove={() => run(() => removePoint(r.id, from))} />}
-          </li>
-        ))}
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor={ticking ? `point-${r.id}` : undefined}
+                  className={`block [overflow-wrap:anywhere] ${r.done ? "text-dim line-through" : ""}`}
+                >
+                  {known ? <Marked text={r.text} known={known} /> : <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>}
+                </label>
+                {(r.who || r.due || r.source || r.calendar || r.ticket || r.mine !== undefined) && (
+                  <p className="flex flex-wrap gap-x-3 text-sm text-dim">
+                    {r.who && <bdi className={r.done ? "" : "font-medium text-ink"}>{r.who}</bdi>}
+                    {r.mine !== undefined && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`${r.mine ? "Not mine" : "Mine"}: ${r.text}`}
+                        onClick={() => run(() => claimPoint(r.id, !r.mine, from))}
+                        className="underline underline-offset-2 hover:text-ink"
+                      >
+                        <bdi dir="ltr">{r.mine ? "Not mine" : "Mine"}</bdi>
+                      </button>
+                    )}
+                    {r.due && <span>{r.due}</span>}
+                    {r.source && (
+                      <a href={r.source.href} className="underline underline-offset-2 hover:text-ink">
+                        {r.source.time ? `Said at ${r.source.time}` : "In the transcript"}
+                      </a>
+                    )}
+                    {r.ticket && (
+                      <a
+                        href={r.ticket.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-2 hover:text-ink"
+                      >
+                        {r.ticket.key}
+                      </a>
+                    )}
+                    {r.calendar?.url && (
+                      <a
+                        href={r.calendar.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-2 hover:text-ink"
+                      >
+                        In calendar, {r.calendar.when}
+                      </a>
+                    )}
+                    {r.calendar && !r.calendar.url && !r.done && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setAdding(r)}
+                        className="underline underline-offset-2 hover:text-ink"
+                      >
+                        Add to calendar
+                      </button>
+                    )}
+                  </p>
+                )}
+              </div>
+              {remove && <Remove text={r.text} busy={busy} onRemove={() => run(() => removePoint(r.id, from))} />}
+            </li>
+          );
+        })}
       </ul>
       {adding?.calendar && (
         <AddEvent

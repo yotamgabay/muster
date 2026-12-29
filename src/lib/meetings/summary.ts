@@ -1,5 +1,6 @@
 /** Summarises a long meeting with a small local model: notes on each part first, then one summary of the notes. */
 import { getMode, type Mode } from "../db";
+import { foldName } from "../names";
 import { SyncError } from "../sync/http";
 import type { MeetingKind, MeetingLine, MeetingPoint } from "../types";
 import { type Asker, asker, isRemote } from "./models";
@@ -113,7 +114,7 @@ const partPrompt = (
 Return JSON:
 - notes: 2 to 4 short sentences on what was discussed.
 - decisions: ${focus(kind).agreed}
-- todos: work someone promised or was given. "who" is the speaker's name exactly as written, or "" if unclear.
+- todos: work someone promised or was given. "who" is the person the meeting says will do it or was given it: the speaker's label exactly as written when they take it on themselves, or the name as said when it is given to someone else. "" when the meeting does not say who. Raising or mentioning a task does not make it the speaker's.
 - ${focus(kind).raised}: ${focus(kind).ask}
 Give each item the number of the line it comes from.
 ${RULES}`;
@@ -197,14 +198,71 @@ const key = (s: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-function points(kind: MeetingPoint["kind"], list: Item[], voices: Map<string, number>) {
+/** A person the lead's team knows: a member, a guest, or the lead. */
+export type Person = { memberId: number | null; name: string };
+/** Words that name nobody when a task says who does it. */
+const GENERIC = new Set([
+  "i",
+  "we",
+  "team",
+  "the team",
+  "everyone",
+  "someone",
+  "unknown voice",
+  "אני",
+  "אנחנו",
+  "הצוות",
+  "כולם",
+  "מישהו",
+]);
+/**
+ * The person a task names by a word that is not a speaker's label. A full name or a unique first name of a known
+ * person is that person; several matches are nobody. A name said in the meeting, but known to nobody, is kept as typed.
+ * Generic words and "Speaker N" name nobody.
+ */
+export function namedOwner(
+  who: string,
+  people: Person[],
+  said: string,
+): Pick<MeetingPoint, "memberId" | "owner"> | null {
+  const typed = who.trim().replace(/\s+/g, " ");
+  const k = foldName(typed);
+  if (!k || GENERIC.has(k) || /^speaker \d+$/.test(k)) return null;
+  const pick = (p: Person) => ({ memberId: p.memberId, owner: p.name });
+  // The lead is often a member or a guest too: listed twice, they are still one person.
+  const known = [...new Map(people.map((p) => [p.memberId ?? foldName(p.name), p])).values()];
+  const full = known.filter((p) => foldName(p.name) === k);
+  if (full.length) return full.length === 1 ? pick(full[0] as Person) : null;
+  const first = known.filter((p) => foldName(p.name).split(" ")[0] === k);
+  if (first.length) return first.length === 1 ? pick(first[0] as Person) : null;
+  return saidAsWord(k, said) ? { memberId: null, owner: typed } : null;
+}
+/** The name as a word of its own, not part of another. Hebrew joins "to", "and" and the like to the front of a name. */
+function saidAsWord(name: string, said: string): boolean {
+  const prefix = /^\p{Script=Hebrew}/u.test(name) ? "[והלמשבכ]{0,2}" : "";
+  const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${prefix}${literal}(?![\\p{L}\\p{N}])`, "u").test(said);
+}
+function points(
+  kind: MeetingPoint["kind"],
+  list: Item[],
+  voices: Map<string, number>,
+  /** For tasks only: who a name that is not a speaker's label stands for. */
+  named?: (who: string) => Pick<MeetingPoint, "memberId" | "owner"> | null,
+) {
   const seen = new Map(list.toReversed().map((i) => [key(i.text), i]));
-  return [...seen.values()].toReversed().map((i) => ({
-    kind,
-    text: i.text,
-    line: i.line,
-    voiceId: voices.get(i.who) ?? null,
-  }));
+  return [...seen.values()].toReversed().map((i) => {
+    const voiceId = voices.get(i.who) ?? null;
+    const owner = voiceId === null && kind === "todo" && named ? named(i.who) : null;
+    return {
+      kind,
+      text: i.text,
+      line: i.line,
+      voiceId,
+      memberId: owner?.memberId ?? null,
+      owner: owner?.owner ?? "",
+    };
+  });
 }
 
 /** A small model sometimes breaks off mid-answer, so an unreadable one gets a second try. */
@@ -230,6 +288,8 @@ interface Input {
   terms?: string[];
   /** The team's known mistakes and their right spellings, applied to the corrections. */
   pairs?: { heard: string; word: string }[];
+  /** Active members, guests and the lead: a task may name one of them without it being a speaker. */
+  people: Person[];
 }
 interface Job {
   mode: Mode;
@@ -497,6 +557,8 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   const { summary, results, unwritten } = await conclude(job, good);
   checkRun(job);
   const voices = new Map(m.lines.map((l) => [l.who, l.voiceId]));
+  const said = foldName(m.lines.map((l) => `${l.who} ${l.text}`).join(" "));
+  const named = (who: string) => namedOwner(who, m.people, said);
   finishJob(mode, m.meetingId, {
     summary,
     missed: notes.length - good.length,
@@ -507,6 +569,7 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
         "todo",
         good.flatMap((p) => p.todos),
         voices,
+        named,
       ),
       ...points(
         "decision",
