@@ -157,9 +157,7 @@ describe("the Team screen", () => {
     const html = await render();
     for (const words of ["הספרינט הנוכחי", "משימות פתוחות", "ניהול הצוות", "לעמוד האישי", "חסום", "נותרו 3"])
       expect(html).toContain(words);
-    const text = html
-      .replace(/<[^>]*>/g, " ")
-      .replace(/Jira|WEB-\d+|Work|Ana|Ben|Cara|Dev|Weekly|Send the plan/g, "");
+    const text = html.replace(/<[^>]*>/g, " ").replace(/Jira|WEB-\d+|Work|Ana|Ben|Cara|Dev|Weekly|Send the plan/g, "");
     expect(text).not.toMatch(/[A-Za-z]{3,}/);
     const { MainFrame } = await import("@/components/main-frame");
     const frame = () => renderToStaticMarkup(createElement(MainFrame, null, "x"));
