@@ -486,7 +486,7 @@ async function openFailedCheck(check: () => Promise<Response>, status: unknown) 
   const offered = elements(panel).find((el) => typeof el.type === "function" && "tone" in el.props)!;
   const install = () =>
     render(offered.type as (props: Record<string, unknown>) => unknown, offered.props, installSlots);
-  return { install, installSlots };
+  return { install, installSlots, panel };
 }
 
 /** Follows the running download in Settings, while the check fails as `check` says. */
@@ -527,6 +527,65 @@ it("Settings shows no Update button after a failed check when no update runs", a
     { running: false },
   );
   expect(elements(install()).find((el) => el.type === Button)).toBeUndefined();
+});
+
+it("after a failed check request, Settings announces a failed or late update, and not its progress", async () => {
+  const status = { running: true, build: 38, progress: { step: "download", received: 42_000_000, total: 203_000_000 } };
+  const { install, installSlots, panel } = await openFailedCheck(async () => {
+    throw new Error("Muster is not running");
+  }, status);
+  const polite = elements(panel).find((el) => el.props["aria-live"] === "polite")!;
+  expect(polite).toBeDefined();
+  expect(elements(polite)).toContainEqual(
+    expect.objectContaining({ type: expect.any(Function), props: expect.objectContaining({ tone: "text-dim" }) }),
+  );
+
+  install();
+  const mounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  vi.useFakeTimers();
+  try {
+    // While it runs, the bar and its label are inside the quiet element.
+    await vi.advanceTimersByTimeAsync(1000);
+    const quiet = elements(install()).find((el) => el.props["aria-live"] === "off")!;
+    expect(elements(quiet)).toContainEqual(expect.objectContaining({ type: Bar }));
+    expect(text(quiet)).toContain("Downloading 21% · 42 of 203 MB");
+
+    // The download fails: the failure is drawn with no quiet element around it.
+    Object.assign(status, {
+      running: false,
+      failure: { step: "download", reason: "The download was cut short.", advice: "", details: "step download" },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    const failed = install();
+    expect(text(failed)).toContain("Failed while downloading");
+    expect(elements(failed).some((el) => el.props["aria-live"] === "off")).toBe(false);
+  } finally {
+    for (const stop of mounted) stop?.();
+    stopTimers(installSlots);
+    vi.useRealTimers();
+  }
+
+  // The new version never answers: the late note is drawn with no quiet element around it.
+  const late = await openFailedCheck(
+    async () => {
+      throw new Error("Muster is not running");
+    },
+    { running: true, build: 38, progress: { step: "restart" } },
+  );
+  late.install();
+  const lateMounted = hooks.effects.splice(0).map((effect) => effect() as (() => void) | undefined);
+  vi.useFakeTimers();
+  try {
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(3 * 60_000 + 1000);
+    const shown = late.install();
+    expect(text(shown)).toContain("Troop is taking long to start.");
+    expect(elements(shown).some((el) => el.props["aria-live"] === "off")).toBe(false);
+  } finally {
+    for (const stop of lateMounted) stop?.();
+    stopTimers(late.installSlots);
+    vi.useRealTimers();
+  }
 });
 
 it("unmounting before the first status answers starts no timer", async () => {
