@@ -224,6 +224,8 @@ export function Timeline({
   const put = useCallback((at: number) => {
     clock.current = at;
     setTime(at);
+    // The transcript follows the position.
+    window.dispatchEvent(new CustomEvent("troop:time", { detail: at }));
   }, []);
   const now = useCallback(() => clock.current, []);
 
@@ -265,6 +267,13 @@ export function Timeline({
     },
     [sound, put],
   );
+
+  // A line pressed in the transcript.
+  useEffect(() => {
+    const heard = (e: Event) => seek((e as CustomEvent<number>).detail);
+    window.addEventListener("troop:seek", heard);
+    return () => window.removeEventListener("troop:seek", heard);
+  }, [seek]);
 
   const toggle = () => {
     const audio = player();

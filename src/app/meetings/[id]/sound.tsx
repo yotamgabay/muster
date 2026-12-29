@@ -3,15 +3,13 @@ import { useEffect, useRef } from "react";
 
 /**
  * The player, and every button on the page with data-at="seconds". One listener serves hundreds of lines.
- * data-for="seconds" stops again after that long. The button that plays gets data-on, and the line of the
- * transcript that is being heard gets data-now.
+ * data-for="seconds" stops again after that long. The button that plays gets data-on.
  */
 export function Sound({ meetingId, controls = true }: { meetingId: number; controls?: boolean }) {
   const player = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     let end = Number.POSITIVE_INFINITY;
     let on: HTMLElement | null = null;
-    let line: HTMLElement | null = null;
     const audio = player.current;
     if (!audio) return;
     const off = () => {
@@ -36,16 +34,6 @@ export function Sound({ meetingId, controls = true }: { meetingId: number; contr
       audio.play().catch(off);
     };
     const tick = () => {
-      let now: HTMLElement | null = null;
-      for (const l of document.querySelectorAll<HTMLElement>("#transcript > [data-from]")) {
-        if (Number(l.dataset.from) > audio.currentTime + 0.05) break;
-        now = l;
-      }
-      if (now !== line) {
-        line?.removeAttribute("data-now");
-        now?.setAttribute("data-now", "");
-        line = now;
-      }
       if (audio.currentTime < end) return;
       audio.pause();
       end = Number.POSITIVE_INFINITY;

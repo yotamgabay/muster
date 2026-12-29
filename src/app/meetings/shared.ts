@@ -8,12 +8,20 @@ export const KIND_LABEL: Record<MeetingKind, string> = {
   other: "Meeting",
 };
 
+/** The mark a suggested voice's name ends with on the page, which is said in the screen's language where it is shown. */
+export const UNCHECKED = ", not checked";
+
 /** 3725 -> "1:02:05" */
 export function stamp(seconds: number): string {
   const s = Math.floor(seconds);
   const mm = String(Math.floor(s / 60) % 60);
   const ss = String(s % 60).padStart(2, "0");
   return s >= 3600 ? `${Math.floor(s / 3600)}:${mm.padStart(2, "0")}:${ss}` : `${mm}:${ss}`;
+}
+/** The transcript's time, as design-source writes it: 65 -> "01:05", 0 -> "00:00". */
+export function mmss(seconds: number): string {
+  const s = Math.floor(seconds);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 /** "1 h 32 min" */
 export function length(seconds: number): string {

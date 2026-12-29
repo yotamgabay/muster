@@ -16,7 +16,7 @@ let recording: typeof import("@/lib/meetings/recording");
 let Sound: typeof import("@/app/meetings/[id]/sound").Sound;
 let RecordingPanel: typeof import("@/app/meetings/[id]/recording").RecordingPanel;
 let FixLines: typeof import("@/app/meetings/[id]/fix").FixLines;
-let Find: typeof import("@/app/meetings/[id]/find").Find;
+let Transcript: typeof import("@/app/meetings/[id]/find").Transcript;
 let Timeline: typeof import("@/app/meetings/[id]/timeline").Timeline;
 let StringsProvider: typeof import("@/components/strings").StringsProvider;
 
@@ -30,7 +30,7 @@ beforeAll(async () => {
   ({ Sound } = await import("@/app/meetings/[id]/sound"));
   ({ RecordingPanel } = await import("@/app/meetings/[id]/recording"));
   ({ FixLines } = await import("@/app/meetings/[id]/fix"));
-  ({ Find } = await import("@/app/meetings/[id]/find"));
+  ({ Transcript } = await import("@/app/meetings/[id]/find"));
   ({ Timeline } = await import("@/app/meetings/[id]/timeline"));
   ({ StringsProvider } = await import("@/components/strings"));
   db.setMode("live");
@@ -63,6 +63,18 @@ function holds(node: unknown, type: unknown): boolean {
   if (Array.isArray(node)) return node.some((n) => holds(n, type));
   if (isValidElement<Record<string, unknown>>(node)) return node.type === type || holds(node.props, type);
   return typeof node === "object" && node !== null && Object.values(node).some((v) => holds(v, type));
+}
+
+/** The transcript column as it reads in the app's language. */
+function transcriptHtml(tabs: { id: string; content: unknown }[], lang: "en" | "he" = "en") {
+  const column = elements(tabs.find((t) => t.id === "transcript")!.content).find((el) => el.type === Transcript)!;
+  return renderToStaticMarkup(
+    createElement(
+      ShellProvider,
+      { demo: false, team: [] },
+      createElement(StringsProvider, { lang }, createElement(Transcript, column.props as never)),
+    ),
+  );
 }
 
 /** The page's two columns: the summary with its lists, and the transcript. */
@@ -330,12 +342,6 @@ describe("a suggested name in a Hebrew meeting", () => {
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
     return columns(page);
   };
-  const transcriptHtml = (tabs: { id: string; content: unknown }[]) =>
-    renderToStaticMarkup(
-      elements(tabs.find((t) => t.id === "transcript")!.content).find(
-        (el) => typeof el.type === "function" && el.type.name === "TranscriptLines",
-      )!,
-    );
   /** The timeline above the tabs, in the UI's language. */
   const timelineHtml = async (id: number, lang: "en" | "he") => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
@@ -365,7 +371,7 @@ describe("a suggested name in a Hebrew meeting", () => {
     return dana;
   };
 
-  it("says לא נבדק in the transcript, as the copied document does, and on the timeline in the UI's language", async () => {
+  it("says not checked in the transcript and on the timeline in the UI's language", async () => {
     const id = store.addMeeting(
       { title: "תכנון", day: "2026-01-06", kind: "planning" as const },
       { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "לכתוב את המסמכים" }], seconds: 10 },
@@ -376,30 +382,16 @@ describe("a suggested name in a Hebrew meeting", () => {
     db.db().prepare("UPDATE meeting_point SET line=? WHERE meetingId=? AND text=?").run(1, id, "לכתוב את המסמכים");
 
     const tabs = await pageTabs(id);
-    const transcript = transcriptHtml(tabs);
-    expect(transcript).toContain('aria-label="Dana, לא נבדק: Change who said line 1"');
+    const transcript = transcriptHtml(tabs, "he");
+    expect(transcript).toContain('aria-label="Dana, לא נבדק: שינוי הדובר בשורה 1"');
     expect(transcript).toContain(">לא נבדק</span>");
     expect(transcript).not.toContain("not checked");
+    expect(transcriptHtml(tabs, "en")).toContain(">not checked</span>");
     // The panel's words follow the UI's language, not the meeting's.
     expect(await timelineHtml(id, "en")).toContain(">not checked</span>");
     const hebrew = await timelineHtml(id, "he");
     expect(hebrew).toContain(">לא נבדק</span>");
     expect(hebrew).not.toContain("not checked");
-
-    store.deleteMeeting(id);
-    db.deleteMember(dana);
-  });
-
-  it("says לא נבדק when the title is English and only the transcript is Hebrew", async () => {
-    const id = store.addMeeting(
-      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
-      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "לכתוב את המסמכים" }], seconds: 10 },
-    );
-    const dana = danaVoice(id);
-
-    const tabs = await pageTabs(id);
-    expect(transcriptHtml(tabs)).toContain(">לא נבדק</span>");
-    expect(transcriptHtml(tabs)).not.toContain("not checked");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
@@ -466,7 +458,7 @@ describe("a suggested namesake in Who said this", () => {
     db.deleteMember(dana);
   });
 
-  it("marks each line of a suggested voice, and shows its name again after a confirmed one", async () => {
+  it("marks each line of a suggested voice, and names every line", async () => {
     const dana = db.saveMember({
       name: "Dana",
       role: "",
@@ -497,21 +489,15 @@ describe("a suggested namesake in Who said this", () => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
     const tabs = columns(page);
-    const transcript = elements(tabs.find((t) => t.id === "transcript")!.content).find(
-      (el) => typeof el.type === "function" && el.type.name === "TranscriptLines",
-    )!;
-    const [, confirmed, suggested, continued] = renderToStaticMarkup(transcript).split("<li");
+    const [, confirmed, suggested, continued] = transcriptHtml(tabs).split("<li");
     expect(confirmed).not.toContain("not checked");
     expect(suggested).toContain("not checked");
     expect(suggested).toContain('data-who="Dana"');
     expect(suggested).toContain('aria-label="Dana, not checked: Change who said line 2"');
-    // Its name follows a confirmed "Dana", so it is shown and not hidden as a continued line.
-    expect(suggested).toContain("mt-2");
-    expect(suggested).not.toContain("md:opacity-0");
-    // A continued line hides its name, and its mark leaves the layout until Find shows it.
-    expect(continued).toContain("md:opacity-0");
+    // The same voice going on is named again.
+    expect(continued).toContain('data-fix="3"');
+    expect(continued).toContain("<bdi>Dana</bdi>");
     expect(continued).toContain("not checked");
-    expect(continued).toContain("hidden group-data-found/lines:block");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
@@ -540,10 +526,11 @@ describe("a suggested namesake in Who said this", () => {
       { title: "Planning", day: "2026-01-06", kind: "planning" as const },
       {
         voices: ["Speaker 1", "Speaker 2", "Speaker 3"],
+        // Without times there is no timeline, so the column offers the people itself.
         lines: [
-          { voice: 0, at: 0, text: "Ship the build on Friday." },
-          { voice: 1, at: 5, text: "Agreed." },
-          { voice: 2, at: 8, text: "I will test it." },
+          { voice: 0, at: null, text: "Ship the build on Friday." },
+          { voice: 1, at: null, text: "Agreed." },
+          { voice: 2, at: null, text: "I will test it." },
         ],
         seconds: 10,
       },
@@ -558,8 +545,7 @@ describe("a suggested namesake in Who said this", () => {
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
     const tabs = columns(page);
-    const find = elements(tabs.find((t) => t.id === "transcript")!.content).find((el) => el.type === Find)!;
-    const html = renderToStaticMarkup(createElement(Find, find.props as never));
+    const html = transcriptHtml(tabs);
     // The label says not checked, but the value stays the bare name, which is what each line's data-who holds.
     expect(html).toContain('<option value="Noor">Noor, not checked</option>');
     expect(html).toContain('<option value="Dana">Dana</option>');

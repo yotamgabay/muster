@@ -37,11 +37,11 @@ import { BETWEEN, type Doc, fileName, type Lang, labelsFor, toHtml, toMarkdown }
 import { FollowUp } from "../follow-up";
 import { Marked } from "../marked";
 import { AddPoint, type Row } from "../points";
-import { dirOf, shown, stamp } from "../shared";
+import { dirOf, shown, UNCHECKED } from "../shared";
 import { WhoAmI } from "../who-am-i";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
-import { Find } from "./find";
+import { Transcript } from "./find";
 import { FixLines } from "./fix";
 import { JiraTasks } from "./jira-tasks";
 import { lanes, markers } from "./lanes";
@@ -83,127 +83,6 @@ function quotes(lines: MeetingLine[], voiceId: number) {
     .filter((l) => !texts.has(l.text) && texts.add(l.text))
     .slice(0, 2)
     .map((l) => ({ text: l.text.slice(0, 240), at: l.at }));
-}
-
-const POINT_LABEL: Record<PointKind, string> = {
-  todo: "To do",
-  decision: "Decided",
-  change: "To change",
-  question: "Open question",
-};
-/** The chip on a transcript line: a 1:1 reads "Agreed" and "Follow up". */
-const pointLabel = (k: PointKind, oneOnOne: boolean): string => {
-  if (oneOnOne && k === "decision") return "Agreed";
-  if (oneOnOne && k === "question") return "Follow up";
-  return POINT_LABEL[k];
-};
-
-function TranscriptLines({
-  lines,
-  names,
-  unchecked,
-  word,
-  points,
-  sound,
-  fixable,
-  oneOnOne,
-}: {
-  lines: MeetingLine[];
-  names: Map<number, string>;
-  /** The voices whose names are only suggested, so each of their lines is marked. */
-  unchecked: Set<number>;
-  /** "not checked" in the meeting's language. */
-  word: string;
-  points: MeetingPoint[];
-  sound: boolean;
-  /** Each name opens the dialog that changes who said the line; see fix.tsx. */
-  fixable: boolean;
-  oneOnOne: boolean;
-}) {
-  const kinds = Map.groupBy(points, (p) => p.line);
-  const timed = lines.some((l) => l.at !== null);
-  return (
-    <ol
-      id="transcript"
-      dir={dirOf(lines.map((l) => l.text).join(" "))}
-      className={`group/lines ${timed ? "[--cols:8.5rem_3.75rem_minmax(0,1fr)]" : "[--cols:8.5rem_minmax(0,1fr)]"}`}
-    >
-      {lines.map((l, i) => {
-        const who = names.get(l.voiceId) ?? "";
-        const mark = unchecked.has(l.voiceId);
-        const same =
-          who === names.get(lines[i - 1]?.voiceId ?? 0) && mark === unchecked.has(lines[i - 1]?.voiceId ?? 0);
-        const time = l.at === null ? "" : stamp(l.at);
-        return (
-          <li
-            key={l.n}
-            id={`l${l.n}`}
-            tabIndex={-1}
-            data-who={who}
-            data-voice={l.voiceId}
-            data-from={l.at ?? undefined}
-            // Off-screen lines are not laid out, so a two-hour transcript opens at once.
-            className={`group/line grid scroll-mt-16 grid-cols-[auto_minmax(0,1fr)] gap-x-4 rounded-md px-2 py-1 outline-none [contain-intrinsic-size:auto_2.5rem] [content-visibility:auto] md:grid-cols-(--cols) data-picked:bg-sel data-now:bg-good-soft target:bg-warn-soft focus:bg-warn-soft ${same ? "" : "mt-2 first:mt-0"}`}
-          >
-            {/* The same person going on needs no second name, unless the lines between are hidden. It shows when the line is
-                hovered or focused, and stays clickable while hidden. */}
-            <span
-              className={`truncate font-medium ${same ? "max-md:hidden md:opacity-0 group-hover/line:opacity-100 group-focus-within/line:opacity-100 group-data-found/lines:visible group-data-found/lines:block group-data-found/lines:opacity-100" : ""}`}
-            >
-              {fixable ? (
-                <button
-                  type="button"
-                  data-fix={l.n}
-                  aria-label={`${who}${mark ? `, ${word}` : ""}: Change who said line ${l.n}`}
-                  className="max-w-full truncate text-start hover:underline"
-                >
-                  <bdi>{who}</bdi>
-                </button>
-              ) : (
-                <bdi>{who}</bdi>
-              )}
-              {mark && (
-                <span
-                  className={`text-sm font-normal text-dim ${same ? "hidden group-data-found/lines:block" : "block"}`}
-                >
-                  {word}
-                </span>
-              )}
-            </span>
-            {timed &&
-              (sound && time ? (
-                <button
-                  type="button"
-                  data-at={l.at}
-                  aria-label={`Play from ${time}`}
-                  className="self-start justify-self-start text-sm leading-[1.6] tabular-nums text-dim underline underline-offset-2 hover:text-ink data-on:font-medium data-on:text-ink"
-                >
-                  {time}
-                </button>
-              ) : (
-                <span className="text-sm leading-[1.6] tabular-nums text-dim">{time}</span>
-              ))}
-            <div className="max-w-[72ch] max-md:col-span-2 [overflow-wrap:anywhere]">
-              <bdi data-text dir={dirOf(l.text)}>
-                {shown(l.text)}
-              </bdi>
-              {[...new Set(kinds.get(l.n)?.map((p) => p.kind))].map((k) => (
-                <span key={k} className="ms-2 inline-block rounded-sm bg-sunk px-1.5 text-sm">
-                  {pointLabel(k, oneOnOne)}
-                </span>
-              ))}
-              <a
-                href={`#l${l.n}`}
-                className="ms-2 hidden text-sm text-dim underline underline-offset-2 hover:text-ink group-data-found/lines:inline"
-              >
-                Show around it
-              </a>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
 }
 
 function Step({
@@ -273,7 +152,7 @@ export default async function MeetingPage({ params }: Props) {
     if (p.mine === false && isMe(assignee(p), me)) return "";
     if (p.voiceId !== null) {
       const name = names.get(p.voiceId) || "";
-      return name && voices.some((v) => v.id === p.voiceId && v.suggested) ? `${name}, not checked` : name;
+      return name && voices.some((v) => v.id === p.voiceId && v.suggested) ? `${name}${UNCHECKED}` : name;
     }
     const owner = members.find((x) => x.id === p.memberId);
     return (owner && memberName(owner, members)) || p.owner;
@@ -325,7 +204,7 @@ export default async function MeetingPage({ params }: Props) {
         const name = voiceName(v, members);
         return [
           v.suggested ? `s${v.id}` : (v.memberId ?? name),
-          { id: v.id, name: v.suggested && name ? `${name}, not checked` : name, suggested: !!v.suggested },
+          { id: v.id, name: v.suggested && name ? `${name}${UNCHECKED}` : name, suggested: !!v.suggested },
         ] as const;
       }),
     ).values(),
@@ -377,7 +256,7 @@ export default async function MeetingPage({ params }: Props) {
       ...new Set(
         voices
           .filter((v) => v.memberId !== null || v.name)
-          .map((v) => (names.get(v.id) ?? "") + (v.suggested ? ", not checked" : "")),
+          .map((v) => (names.get(v.id) ?? "") + (v.suggested ? UNCHECKED : "")),
       ),
     ],
     summary: m.summary,
@@ -484,7 +363,6 @@ export default async function MeetingPage({ params }: Props) {
     else if (voice) value = voice.memberId === null ? byName(voice.name) : `m${voice.memberId}`;
     return named.some((c) => c.value === value) ? (value as string) : "keep";
   };
-  const UNCHECKED = ", not checked";
   const taskData = (p: MeetingPoint): TaskData => {
     const owned = bucket(p) !== "unassigned";
     // A voice nobody has named owns nothing, so its label is not shown as an owner.
@@ -681,25 +559,33 @@ export default async function MeetingPage({ params }: Props) {
     </>
   );
   const transcript = (
-    <div dir="ltr" lang="en">
-      <Panel>
-        <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
-          {sound && <Sound meetingId={m.id} controls={!hasReplay} />}
-          <Find people={voiceNames} unchecked={onlySuggested} />
-        </div>
-        <TranscriptLines
-          lines={lines}
-          names={names}
-          unchecked={unchecked}
-          word={L.unchecked}
-          points={points}
-          sound={sound}
-          fixable={!writing}
-          oneOnOne={oneOnOne}
-        />
-        {!writing && <FixLines meetingId={m.id} voices={offers} from={from} />}
-      </Panel>
-    </div>
+    <>
+      <Transcript
+        lines={lines.map((l) => ({
+          n: l.n,
+          voiceId: l.voiceId,
+          at: l.at,
+          text: l.text,
+          who: names.get(l.voiceId) ?? "",
+          label: voiceById.get(l.voiceId)?.label ?? "",
+          unnamed: noName(l.voiceId),
+          unchecked: unchecked.has(l.voiceId),
+        }))}
+        lanes={timeline.lanes.map(({ name, voices }) => ({ name, voices }))}
+        people={voiceNames}
+        unchecked={onlySuggested}
+        points={points.map((p) => ({ line: p.line, kind: p.kind }))}
+        topics={listTopics(m.id)}
+        sound={sound}
+        writing={writing}
+        oneOnOne={oneOnOne}
+        meetingId={m.id}
+        from={from}
+      >
+        {sound && <Sound meetingId={m.id} controls={!hasReplay} />}
+      </Transcript>
+      {!writing && <FixLines meetingId={m.id} voices={offers} from={from} />}
+    </>
   );
   const fill = !writing && lines.length > 0;
 

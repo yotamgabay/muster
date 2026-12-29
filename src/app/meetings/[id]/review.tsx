@@ -8,6 +8,7 @@ import { addDays, formatDay } from "@/lib/dates";
 import type { Mode } from "@/lib/db";
 import { langDir } from "@/lib/lang";
 import { voiceColors } from "@/lib/palette";
+import { en } from "@/strings/en";
 import { he } from "@/strings/he";
 import {
   checkTask,
@@ -117,28 +118,16 @@ function useAction() {
   return { busy, run, alert };
 }
 
-/** Brings the picked line into the transcript's column and marks it, with the filter off so it is there to see. */
-function showLine({ id, line }: Moment) {
-  for (const el of document.querySelectorAll("#transcript [data-picked]")) el.removeAttribute("data-picked");
+/** Brings the picked point's row into view. The transcript follows on its own, see find.tsx. */
+function showRow({ id }: Moment) {
   // After the row has opened.
   setTimeout(() => document.querySelector(`[data-row="${id}"]`)?.scrollIntoView({ block: "nearest" }), 0);
-  const said = line === null ? null : document.getElementById(`l${line}`);
-  if (!said) return;
-  said.setAttribute("data-picked", "");
-  for (const name of ["troop:who", "troop:picked"]) window.dispatchEvent(new CustomEvent(name, { detail: "" }));
-  setTimeout(() => {
-    const column = said.closest("[data-col]");
-    // Only the column moves: scrollIntoView would move the page's header out of sight as well.
-    if (column && column.scrollHeight > column.clientHeight)
-      column.scrollTop +=
-        said.getBoundingClientRect().top - column.getBoundingClientRect().top - column.clientHeight / 2;
-  }, 0);
 }
 
 /** The screen reads in the app's language. `fill` makes it the window's height, with columns that scroll apart. */
 export function Screen({ fill, children }: { fill: boolean; children: ReactNode }) {
   const lang = useLang();
-  useEffect(() => onMoment(showLine), []);
+  useEffect(() => onMoment(showRow), []);
   return (
     <div
       dir={langDir(lang)}
@@ -159,9 +148,10 @@ export function Columns({ left, right, fill }: { left: ReactNode; right: ReactNo
       <div data-col className={`-ms-[14px] min-w-0 px-[14px] pt-6 pb-10 min-[901px]:flex-[1.15] ${scroll}`}>
         {left}
       </div>
+      {/* The transcript's list scrolls by itself, under its title. */}
       <div
         data-col
-        className={`min-w-0 pt-4 min-[901px]:flex-1 min-[901px]:border-s min-[901px]:border-line min-[901px]:ps-7 ${scroll}`}
+        className="flex min-h-0 min-w-0 flex-col min-[901px]:flex-1 min-[901px]:border-s min-[901px]:border-line min-[901px]:ps-7"
       >
         {right}
       </div>
@@ -412,7 +402,9 @@ function Editor({
 }) {
   const t = useStrings().review;
   const lang = useLang();
-  const [text, setText] = useState(task.text);
+  // A task just added from a line has no words of its own yet.
+  const blank = task.text === en.review.newTask || task.text === he.review.newTask;
+  const [text, setText] = useState(blank ? "" : task.text);
   const [who, setWho] = useState(task.who);
   const [due, setDue] = useState(task.due);
   // An owner that is none of the people offered keeps a chip of their own.
@@ -432,6 +424,8 @@ function Editor({
     <div className="mt-3 flex flex-col gap-[13px] ps-[47px]">
       <input
         aria-label={t.task}
+        // biome-ignore lint/a11y/noAutofocus: the task was just added, to be typed in
+        autoFocus={blank}
         dir={dirOf(text)}
         value={text}
         maxLength={400}
@@ -500,6 +494,14 @@ export function Tasks({
   const color = useColors(
     voices,
     tasks.map((k) => k.owner),
+  );
+  // A task added from the transcript opens to be written.
+  useEffect(
+    () =>
+      onMoment((m) => {
+        if (m.edit) setEditing(m.id);
+      }),
+    [],
   );
   // Focus moves once the buttons work again.
   useEffect(() => {
