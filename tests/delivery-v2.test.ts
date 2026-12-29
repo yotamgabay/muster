@@ -152,11 +152,21 @@ describe("Delivery times in the v2 look", () => {
           statusCategory: "done",
           resolvedAt: "2026-01-06T10:00:00.000Z",
         }),
+        // A second finished ticket: the trend charts need two readings to show a median.
+        issue("WEB-3", {
+          summary: "Also shipped",
+          status: "Done",
+          statusCategory: "done",
+          resolvedAt: "2026-01-05T10:00:00.000Z",
+        }),
       ],
       transitions: [
         { issueKey: "WEB-2", at: "2026-01-02T10:00:00.000Z", from: "To Do", to: "In Progress" },
         { issueKey: "WEB-2", at: "2026-01-05T10:00:00.000Z", from: "In Progress", to: "In Review" },
         { issueKey: "WEB-2", at: "2026-01-06T10:00:00.000Z", from: "In Review", to: "Done" },
+        { issueKey: "WEB-3", at: "2026-01-02T10:00:00.000Z", from: "To Do", to: "In Progress" },
+        { issueKey: "WEB-3", at: "2026-01-04T10:00:00.000Z", from: "In Progress", to: "In Review" },
+        { issueKey: "WEB-3", at: "2026-01-05T10:00:00.000Z", from: "In Review", to: "Done" },
       ],
       sprints: [],
       users: [],
@@ -169,7 +179,7 @@ describe("Delivery times in the v2 look", () => {
     expect(html).toContain(he.delivery.weekly.title);
     expect(html).toContain(he.trends.review.title);
     expect(html).toContain(he.trends.readWeeksTo);
-    expect(html).toContain(he.trends.medianOf(1));
+    expect(html).toContain(he.trends.medianOf(2));
     expect(html).toContain(he.delivery.measureRules[1]);
     expect(html).toContain(formatDay("2026-01-06", undefined, he.today.fresh.locale));
     expect(html).toContain('role="slider"');
@@ -188,7 +198,7 @@ describe("Delivery times in the v2 look", () => {
     cookieLang("en");
     html = await page();
     expect(html).toContain(en.trends.readWeeksTo);
-    expect(html).toContain(en.trends.medianOf(1));
+    expect(html).toContain(en.trends.medianOf(2));
     expect(html).toContain(en.delivery.measureRules[1]);
     expect(html).toContain("Week of");
     expect(html).toContain(formatDay("2026-01-06"));
