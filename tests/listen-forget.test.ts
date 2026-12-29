@@ -259,6 +259,8 @@ it("keeps the lock when paused and resumed while the microphone is starting", as
   press(draw(), "Start listening");
   await flush();
   draw();
+  // The lock is won and the browser is now asking for the microphone.
+  await flush();
   expect(held).toBe(true);
   press(draw(), "Pause");
   draw();
