@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { MICROPHONE_DENIED, NO_MICROPHONE, useRecorder } from "@/app/meetings/recorder";
+import { ALLOW_IDLE, MICROPHONE_DENIED, NO_MICROPHONE, useRecorder } from "@/app/meetings/recorder";
 import { Dialog } from "@/components/dialog";
 import { useStrings } from "@/components/strings";
 import { supported as browserSupports, type Gate, mayListen } from "@/lib/knowledge/gate";
@@ -429,7 +429,7 @@ export function ListenSwitch() {
       </label>
       {!s.on && (refused || s.problem) && (
         <p className="text-sm text-dim">
-          {!s.problem || s.problem === "Allow idle detection in the browser." ? t.knowledge.allowIdle : s.problem}
+          {!s.problem || s.problem === ALLOW_IDLE ? t.knowledge.allowIdle : s.problem}
         </p>
       )}
       <Dialog open={asking} onClose={() => setAsking(false)} title={name}>
@@ -502,7 +502,7 @@ export function Listening({ demo }: { demo: boolean }) {
       // Stopped on purpose: nothing to say.
       if (ctrl.signal.aborted) return;
       setOn(false);
-      set({ problem: "Allow idle detection in the browser." });
+      set({ problem: ALLOW_IDLE });
     });
     return () => ctrl.abort();
   }, [s.on]);

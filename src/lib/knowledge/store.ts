@@ -22,7 +22,6 @@ export function addNote(topic: string, text: string, at: number = Date.now()): n
 /** A meeting decision that was saved as a note, with the transcript line it was taken from, if any. */
 export type Saved = {
   noteId: number;
-  text: string;
   meetingId: number;
   line: number | null;
   title: string;
@@ -35,7 +34,7 @@ export type Saved = {
 export const listSaved = (): Saved[] =>
   allIn<Saved>(
     RECORDED,
-    `SELECT p.noteId, p.text, p.meetingId, p.line, m.title, m.kind, l.at, l.text AS quote FROM meeting_point p
+    `SELECT p.noteId, p.meetingId, p.line, m.title, m.kind, l.at, l.text AS quote FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN meeting_line l ON l.meetingId = p.meetingId AND l.n = p.line
      WHERE p.noteId IS NOT NULL`,
   );

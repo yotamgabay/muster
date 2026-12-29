@@ -214,7 +214,7 @@ export function Knowledge({
           </>
         )}
       </section>
-      <div className="min-w-0 flex-1">
+      <div className={`min-w-0 flex-1${picked ? " max-[900px]:order-first" : ""}`}>
         <div className="flex max-w-[800px] flex-col gap-[30px] px-14 pt-8 pb-12 max-[900px]:px-4 max-[900px]:py-6">
           {message && (
             <p role="alert" className="rounded-md bg-warn-soft px-3 py-2 text-sm break-words">

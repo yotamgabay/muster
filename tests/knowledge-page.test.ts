@@ -109,6 +109,17 @@ describe("the Knowledge screen", () => {
     expect(html).not.toContain('href="/meetings/');
   });
 
+  it("keeps a saved decision's meeting and link after its text is edited", async () => {
+    const pointId = Number(
+      db.db().prepare("SELECT id FROM meeting_point WHERE noteId = ?").get(Number(saved.key.slice(1)))?.id,
+    );
+    expect(meetings.editPoint(pointId, { text: "Release on Tuesday" })).toBe(true);
+    const html = await render(saved.key);
+    expect(opened(html)).toBe("Release on Monday");
+    expect(html).toContain("Said: ");
+    expect(html).toContain(`href="${saved.href}"`);
+  });
+
   it("keeps the actions, the search and the listening switch", async () => {
     const first = await render();
     expect(buttons(first)).toEqual(expect.arrayContaining(["Approve", "Edit", "Dismiss"]));

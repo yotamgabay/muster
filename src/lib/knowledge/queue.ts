@@ -78,8 +78,7 @@ export function knowledgeRows(): Row[] {
 
   const saved = new Map(listSaved().map((p) => [p.noteId, p]));
   const kept = listNotes().flatMap((n): Row[] => {
-    const found = saved.get(n.id);
-    const p = found?.text === n.text ? found : undefined;
+    const p = saved.get(n.id);
     if (p?.kind === "oneonone") return [];
     const row = { key: `k${n.id}`, id: n.id, type: "kept" as const, day: n.day, old: "", error: "" };
     if (!p) return [{ ...row, title: n.topic, sub: null, who: null, quote: n.text, at: null, meeting: "", href: null }];
