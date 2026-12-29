@@ -44,5 +44,7 @@ export function formatSpan(start: string, end: string): string {
 }
 /** "0.4 days", "12 days", "–" */
 export function formatDays(n: number | null): string {
-  return n === null ? "–" : `${n < 10 ? n.toFixed(1) : Math.round(n)} days`;
+  if (n === null) return "–";
+  if (n < 0.05) return "less than a day";
+  return `${n < 10 ? n.toFixed(1) : Math.round(n)} days`;
 }

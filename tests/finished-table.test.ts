@@ -86,7 +86,7 @@ it("hides Dev, Review and Cycle independently when every ticket is null in that 
 it("keeps a column whose only value is zero", () => {
   const html = render([flow({ devDays: 0 })], "tickets");
   expect(hasHeader(html, "Dev")).toBe(true);
-  expect(html).toContain("0.0 days");
+  expect(html).toContain("less than a day");
   expectAligned(html);
 
   const estimate = render([flow({ estimate: 0 })], "days");

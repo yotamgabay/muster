@@ -31,8 +31,6 @@ export function formatHours(h: number | null): string {
   return formatDays(h / 24);
 }
 
-/** A day figure without its unit, for the compact table. */
-const daysOnly = (n: number | null) => (n === null ? "–" : formatDays(n).replace(/ days$/, ""));
 const few = (n: number) => (n > 0 && n < FEW ? `Only ${n}, too few to judge` : undefined);
 const pulls = (n: number) => `${n} pull request${n === 1 ? "" : "s"}`;
 /** Average working days per closed pull request: hours in total over the count, then over 24. */
@@ -41,7 +39,7 @@ const perPull = (hours: number, closed: number) => (closed === 0 ? null : hours 
 const checksPerPull = (r: ReviewTotals) => (r.checksKnown === 0 ? null : perPull(r.hours.checks, r.closed));
 /** The three averages in words, for the earlier period. */
 const timeText = (r: ReviewTotals) =>
-  `reviewer ${daysOnly(perPull(r.hours.reviewer, r.closed))} days, author ${daysOnly(perPull(r.hours.author, r.closed))} days, checks ${formatDays(checksPerPull(r))}, from ${pulls(r.closed)}`;
+  `reviewer ${formatDays(perPull(r.hours.reviewer, r.closed))}, author ${formatDays(perPull(r.hours.author, r.closed))}, checks ${formatDays(checksPerPull(r))}, from ${pulls(r.closed)}`;
 /** Time to close says what is missing from it: the check results not known. */
 function closeExtra(now: ReviewTotals): string | undefined {
   if (now.closed === 0 || now.checksKnown >= now.closed) return undefined;
