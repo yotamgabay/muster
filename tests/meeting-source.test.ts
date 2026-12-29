@@ -17,6 +17,7 @@ let recording: typeof import("@/lib/meetings/recording");
 let Sound: typeof import("@/app/meetings/[id]/sound").Sound;
 let RecordingPanel: typeof import("@/app/meetings/[id]/recording").RecordingPanel;
 let FixLines: typeof import("@/app/meetings/[id]/fix").FixLines;
+let Find: typeof import("@/app/meetings/[id]/find").Find;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
@@ -28,6 +29,7 @@ beforeAll(async () => {
   ({ Sound } = await import("@/app/meetings/[id]/sound"));
   ({ RecordingPanel } = await import("@/app/meetings/[id]/recording"));
   ({ FixLines } = await import("@/app/meetings/[id]/fix"));
+  ({ Find } = await import("@/app/meetings/[id]/find"));
   db.setMode("live");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -428,6 +430,61 @@ describe("a suggested namesake in Who said this", () => {
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
+  });
+
+  it("marks a suggested name that no confirmed voice has as not checked in Who is talking, and keeps its value", async () => {
+    const dana = db.saveMember({
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const noor = db.saveMember({
+      name: "Noor",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const id = store.addMeeting(
+      { title: "Planning", day: "2026-01-06", kind: "planning" as const },
+      {
+        voices: ["Speaker 1", "Speaker 2", "Speaker 3"],
+        lines: [
+          { voice: 0, at: 0, text: "Ship the build on Friday." },
+          { voice: 1, at: 5, text: "Agreed." },
+          { voice: 2, at: 8, text: "I will test it." },
+        ],
+        seconds: 10,
+      },
+    );
+    const [voice1, voice2, voice3] = store.listVoices(id);
+    store.nameVoice(voice1!.id, { member: db.listMembers().find((m) => m.id === dana)! });
+    store.nameVoice(voice2!.id, { member: db.listMembers().find((m) => m.id === dana)! });
+    store.nameVoice(voice3!.id, { member: db.listMembers().find((m) => m.id === noor)! });
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice2!.id);
+    db.db().prepare("UPDATE voice SET suggested=1 WHERE id=?").run(voice3!.id);
+
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
+      id: string;
+      content: unknown;
+    }[];
+    const find = elements(tabs.find((t) => t.id === "transcript")!.content).find((el) => el.type === Find)!;
+    const html = renderToStaticMarkup(createElement(Find, find.props as never));
+    // The label says not checked, but the value stays the bare name, which is what each line's data-who holds.
+    expect(html).toContain('<option value="Noor">Noor, not checked</option>');
+    expect(html).toContain('<option value="Dana">Dana</option>');
+
+    store.deleteMeeting(id);
+    db.deleteMember(dana);
+    db.deleteMember(noor);
   });
 
   it("marks a suggested voice's lane and lines in Replay, apart from the confirmed lane of the same name", async () => {

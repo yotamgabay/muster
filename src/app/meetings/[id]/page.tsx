@@ -339,6 +339,8 @@ export default async function MeetingPage({ params }: Props) {
   // The team's correct spellings are not marked as mistakes, and the summary and points can be fixed word by word.
   const known = listTeamWords().map((w) => w.word);
   const people = [...new Set(names.values())];
+  // The names that only a suggested voice has: Who is talking marks them as not checked.
+  const onlySuggested = people.filter((p) => voices.every((v) => v.suggested || names.get(v.id) !== p));
   const rec = getRecording(m.id);
   const writing = rec?.state === "working";
   // Words are underlined only where a click on them can open Fix word, which is not mounted while the transcript is written.
@@ -636,7 +638,7 @@ export default async function MeetingPage({ params }: Props) {
     <Panel>
       <div className="sticky top-0 lg:top-14 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
         {sound && <Sound meetingId={m.id} />}
-        <Find people={people} />
+        <Find people={people} unchecked={onlySuggested} />
       </div>
       <TranscriptLines
         lines={lines}
