@@ -305,8 +305,8 @@ export async function claimPoint(id: unknown, mine: unknown, from: unknown): Pro
   return store.claimPoint(id, mine) ? done() : fail("That point no longer exists.");
 }
 /**
- * Who the lead is. A typed name is matched to one active team member when exactly one has it; else the name stays
- * typed. "" clears it.
+ * Who the lead is. The name already shown for the current lead keeps their member, even when inactive. Otherwise a
+ * typed name is matched to one active team member when exactly one has it; else the name stays typed. "" clears it.
  */
 export async function saveMe(name: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
@@ -318,10 +318,12 @@ export async function saveMe(name: unknown, from: unknown): Promise<Result> {
   }
   const members = listMembers();
   const key = foldName(typed);
+  const id = getSettings().me?.memberId;
+  const own = members.find((m) => m.id === id && foldName(memberName(m, members)) === key);
   const matches = members.filter(
     (m) => m.active && (foldName(m.name) === key || foldName(memberName(m, members)) === key),
   );
-  const member = matches.length === 1 ? matches[0] : null;
+  const member = own ?? (matches.length === 1 ? matches[0] : null);
   saveSettings({ me: { memberId: member?.id ?? null, name: member ? member.name : tidyName(typed) } });
   return done();
 }
