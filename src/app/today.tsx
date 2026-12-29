@@ -141,7 +141,11 @@ export function TodayList({
         <div className="mx-5 mb-5 border-t border-line pt-[18px]">
           <h2 className="mb-1.5 text-[15px] font-semibold">{t.now}</h2>
           {people.map((p) => (
-            <Link key={p.member.id} href={`/people/${p.member.id}`} className="flex gap-3 py-1.5 text-sm hover:underline">
+            <Link
+              key={p.member.id}
+              href={`/people/${p.member.id}`}
+              className="flex gap-3 py-1.5 text-sm hover:underline"
+            >
               <span className="w-[52px] shrink-0 truncate text-dim">
                 <bdi>{p.name}</bdi>
               </span>

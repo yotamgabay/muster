@@ -229,13 +229,7 @@ export const he: typeof en = {
     noTicket: "אין טיקט",
     notLinked: "Jira לא מקושר",
     duration: (n) =>
-      n < 0.75
-        ? "פחות מיום"
-        : Math.round(n) === 1
-          ? "יום"
-          : Math.round(n) === 2
-            ? "יומיים"
-            : `${Math.round(n)} ימים`,
+      n < 0.75 ? "פחות מיום" : Math.round(n) === 1 ? "יום" : Math.round(n) === 2 ? "יומיים" : `${Math.round(n)} ימים`,
     stuck: (time) => `תקוע ${time}`,
     noProgress: (time) => `אין התקדמות ${time}`,
     slow: (time) => `בעבודה ${time}, יותר מהרגיל`,

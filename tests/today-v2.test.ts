@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { doingNow, newestMention, sprintPace, stageDays, type TodayMeeting, todayItems } from "@/lib/today";
-import type { Issue, MeetingPoint, Member,PullActivity, PullRequest, Snapshot, Transition } from "@/lib/types";
+import type { Issue, MeetingPoint, Member, PullActivity, PullRequest, Snapshot, Transition } from "@/lib/types";
 
 const env = vi.hoisted(() => ({ lang: "en" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: env.lang }) }) }));

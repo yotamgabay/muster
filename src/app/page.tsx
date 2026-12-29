@@ -22,7 +22,7 @@ import { freshness } from "@/lib/freshness";
 import { LANG_COOKIE, type Lang, parseLang } from "@/lib/lang";
 import { libraryRows, listPoints, searchLines } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
-import { isWorkingDay, issueFlows, loginKey, overdue, sizing } from "@/lib/metrics";
+import { issueFlows, isWorkingDay, loginKey, overdue, sizing } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
 import {

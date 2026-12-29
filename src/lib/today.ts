@@ -16,7 +16,7 @@ import {
   workingDaysBetween,
 } from "./metrics";
 import { shortNames } from "./names";
-import type { Issue, MeetingPoint, Member,PresenceStatus, PullActivity, PullRequest, Snapshot } from "./types";
+import type { Issue, MeetingPoint, Member, PresenceStatus, PullActivity, PullRequest, Snapshot } from "./types";
 import { WORKING_STATUSES } from "./types";
 
 export type TaskItem = {
