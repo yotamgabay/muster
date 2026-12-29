@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { Lane, Lanes } from "@/app/meetings/[id]/lanes";
 import { Replay } from "@/app/meetings/[id]/replay";
 import { ShellProvider } from "@/components/shell-context";
-import type { Lane, Lanes } from "@/app/meetings/[id]/lanes";
 
 const TWO_LANES: Lane[] = [
   { name: "Speaker 1", share: 43, blocks: [] },
