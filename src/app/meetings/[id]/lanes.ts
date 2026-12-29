@@ -27,9 +27,12 @@ export interface Lanes {
 }
 export interface Marker {
   id: number;
-  kind: "todo" | "decision" | "question";
+  /** "mark" is a moment the lead marked while recording; its id is negative and its text is the screen's to say. */
+  kind: "todo" | "decision" | "question" | "mark";
   text: string;
   at: number;
+  /** The line a mark fell on. */
+  line?: number | null;
 }
 
 /**
@@ -80,22 +83,27 @@ export function lanes(
   };
 }
 
-/** The tasks, decisions and questions that have a time, in order of that time. */
-export function markers(points: MeetingPoint[], lines: MeetingLine[]): Marker[] {
+/** The tasks, decisions and questions that have a time, and the lead's marks, in order of that time. */
+export function markers(points: MeetingPoint[], lines: MeetingLine[], marks: number[] = []): Marker[] {
   const at = new Map(lines.map((l) => [l.n, l.at]));
-  return points
-    .flatMap((p) => {
-      const t = p.line === null ? undefined : at.get(p.line);
-      return p.kind !== "change" && typeof t === "number" ? [{ id: p.id, kind: p.kind, text: p.text, at: t }] : [];
-    })
-    .sort((a, b) => a.at - b.at || a.id - b.id);
+  const found: Marker[] = points.flatMap((p) => {
+    const t = p.line === null ? undefined : at.get(p.line);
+    return p.kind !== "change" && typeof t === "number" ? [{ id: p.id, kind: p.kind, text: p.text, at: t }] : [];
+  });
+  const marked: Marker[] = marks.map((mark, i) => {
+    // The last line that had started by then.
+    let on: MeetingLine | undefined;
+    for (const l of lines) if (l.at !== null && l.at <= mark && l.at >= (on?.at ?? 0)) on = l;
+    return { id: -(i + 1), kind: "mark", text: "", at: mark, line: on?.n ?? null };
+  });
+  return [...found, ...marked].sort((a, b) => a.at - b.at || a.id - b.id);
 }
 
 /**
  * The SVG path of a lane's bars between two times, in a box 1000 wide and 30 high. A block too short to hold a
  * bar's sample still gets one bar.
  */
-export function wave(blocks: Block[], end: number, from: number, to: number): string {
+export function wave(blocks: Pick<Block, "from" | "to">[], end: number, from: number, to: number): string {
   if (!(end > 0)) return "M0 0";
   const bars = new Set<number>();
   for (const b of blocks) {

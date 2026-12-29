@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { ReadableStream as WebStream } from "node:stream/web";
 import {
   lastWords,
+  liveLines,
   MAX_BYTES,
   RATE,
   RECORDED,
@@ -43,10 +44,12 @@ export async function POST(req: Request, c: Context) {
   // A page whose browser cannot tell the power sends x-ask-power; then the server says so with x-on-battery.
   const battery = req.headers.has("x-ask-power") && onBattery();
   setQuiet(id, new URL(req.url).searchParams.get("quiet") === "1" || battery, RECORDED);
-  // The answer carries the last words made out, for the recording screen.
+  // The answer carries the words made out, for the recording screen: ?after=N leaves out the lines it already has.
   const words = lastWords(id, RECORDED);
   const headers: Record<string, string> = battery ? { "x-on-battery": "1" } : {};
-  return words ? Response.json({ words }, { headers }) : new Response(null, { status: 204, headers });
+  if (!words) return new Response(null, { status: 204, headers });
+  const after = Math.max(0, Math.trunc(Number(new URL(req.url).searchParams.get("after"))) || 0);
+  return Response.json({ words, ...liveLines(id, after, RECORDED) }, { headers });
 }
 
 function wavHeader(bytes: number) {

@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS meeting_topic (meetingId INTEGER NOT NULL REFERENCES 
 CREATE TABLE IF NOT EXISTS summary_job (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, runner TEXT NOT NULL, total INTEGER NOT NULL, message TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS summary_part (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, n INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY (meetingId, n));
 CREATE TABLE IF NOT EXISTS recording (meetingId INTEGER PRIMARY KEY REFERENCES meeting(id) ON DELETE CASCADE, state TEXT NOT NULL, people INTEGER NOT NULL DEFAULT 0, runner TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT '', share REAL NOT NULL DEFAULT 0, message TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS meeting_mark (meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, at REAL NOT NULL, PRIMARY KEY (meetingId, at));
 CREATE TABLE IF NOT EXISTS point_event (pointId INTEGER PRIMARY KEY REFERENCES meeting_point(id) ON DELETE CASCADE, eventId TEXT NOT NULL, url TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS jira_task (pointId INTEGER PRIMARY KEY REFERENCES meeting_point(id) ON DELETE CASCADE, label TEXT, project TEXT, summary TEXT, attemptedAt TEXT, key TEXT DEFAULT '', url TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS team_word (id INTEGER PRIMARY KEY AUTOINCREMENT, heard TEXT NOT NULL DEFAULT '', word TEXT NOT NULL);
@@ -112,6 +113,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addMeetingUnwrittenColumn(d);
     addMeetingWithColumns(d);
     addBrainLineColumn(d);
+    addSummariseColumn(d);
     // Merges made by an earlier version left prints on voices with a typed name: nothing is learnt of those people.
     // A guest's voice keeps its print: it is learnt for that guest.
     d.exec(
@@ -301,6 +303,15 @@ function addBrainLineColumn(d: DatabaseSync) {
   tx(d, () => {
     const cols = d.prepare("PRAGMA table_info(brain_note)").all();
     if (!cols.some((c) => c.name === "line")) d.exec("ALTER TABLE brain_note ADD COLUMN line INTEGER");
+  });
+}
+
+/** Recordings made before "Stop and summarize" get the column; none of them waits for a summary. */
+function addSummariseColumn(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(recording)").all();
+    if (!cols.some((c) => c.name === "summarise"))
+      d.exec("ALTER TABLE recording ADD COLUMN summarise INTEGER NOT NULL DEFAULT 0");
   });
 }
 

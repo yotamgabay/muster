@@ -126,8 +126,11 @@ export interface Spoken {
 }
 export type Report =
   | { stage: "models" | "words" | "voices"; share: number }
-  /** The last words said, while a meeting is being recorded. */
-  | { words: string[] }
+  /**
+   * The last words said, while a meeting is being recorded. `now` is the utterance still being said; `done` is one
+   * that has just ended, with the second its first words were heard.
+   */
+  | { words: string[]; now: string; done?: { at: number; text: string } }
   /** What was said into Ask Shlomi's button. */
   | { said: string }
   /** `prints`: what each speaker sounds like, by speaker number; absent when there is nobody to tell apart. */
@@ -393,6 +396,8 @@ export function captions(recognizer: InstanceType<Sherpa["OnlineRecognizer"]>, f
   const said: string[] = [];
   let heard = 0;
   let shown = "";
+  /** Where the utterance being said began, in seconds; null while nothing is. */
+  let began: number | null = null;
   return async () => {
     // Hidden or on battery: nothing is decoded, and no words are reported.
     if (existsSync(quietFile(file))) return "quiet";
@@ -409,20 +414,28 @@ export function captions(recognizer: InstanceType<Sherpa["OnlineRecognizer"]>, f
     } finally {
       closeSync(fd);
     }
+    const from = heard / RATE;
     heard = size;
     stream.acceptWaveform({ samples, sampleRate: RATE });
     while (recognizer.isReady(stream)) recognizer.decode(stream);
     const r = recognizer.getResult(stream);
     const now = joinPieces(r.tokens, r.timestamps).map((w) => w.text);
     const words = [...said, ...now].slice(-SHOWN);
+    if (now.length) began ??= from;
+    let unfinished = now.join(" ");
+    let done: { at: number; text: string } | undefined;
     if (recognizer.isEndpoint(stream)) {
+      if (unfinished) done = { at: began ?? from, text: unfinished };
+      unfinished = "";
+      began = null;
       said.push(...now);
       said.splice(0, said.length - SHOWN);
       recognizer.reset(stream);
     }
-    if (words.join(" ") === shown) return;
-    shown = words.join(" ");
-    await send({ words });
+    const key = JSON.stringify([words, unfinished]);
+    if (!done && (key === shown || (!shown && !words.length))) return;
+    shown = key;
+    await send({ words, now: unfinished, ...(done ? { done } : {}) });
   };
 }
 
@@ -828,7 +841,8 @@ async function listen(sherpa: Sherpa, m: Models, file: string, first: number, st
 
 /* Helpers: the models use one core each, so the blocks are shared out over a few processes. */
 
-type Note<T> = { heard: number } | { words: string[] } | { block: number; found: T[] };
+type Caption = Extract<Report, { words: string[] }>;
+type Note<T> = { heard: number } | Caption | { block: number; found: T[] };
 const send = <T>(note: Note<T>) => new Promise((sent) => process.send?.(note, sent));
 
 const JOBS = { words: hear, voices: listen };
@@ -914,7 +928,7 @@ async function main([file, dir, people, threadCount, model]: string[], live: boo
     : Promise.resolve();
   const [words] = await Promise.all([
     shared<Word>("words", file, dir, threads, live, choice, (note) => {
-      if ("words" in note) report({ words: note.words });
+      if ("words" in note) report(note);
       if (!("heard" in note)) return;
       heard += note.heard;
       report({ stage: "words", share: Math.min(1, heard / seconds()) });

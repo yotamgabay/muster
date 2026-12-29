@@ -78,6 +78,9 @@ interface Job {
   live: boolean;
   /** The last words it has made out. Kept in memory only. */
   words: string[];
+  /** The utterances finished so far, and the one still being said, for the live screen. Kept in memory only. */
+  lines: { at: number; text: string }[];
+  now: string;
   /** The words before the names, while the names are worked out. Kept in memory only, never saved. */
   draft: { at: number; text: string }[];
   stop(): void;
@@ -123,7 +126,11 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
   createInterface({ input: child.stdout as NodeJS.ReadableStream }).on("line", (line) => {
     try {
       const r = JSON.parse(line) as Report;
-      if ("words" in r) job.words = r.words;
+      if ("words" in r) {
+        job.words = r.words;
+        job.now = r.now ?? "";
+        if (r.done) job.lines.push(r.done);
+      }
       if (stopped || !finishing || "words" in r || "said" in r) return;
       if ("draft" in r) job.draft = r.draft;
       else if ("error" in r) problem = r.error;
@@ -154,6 +161,8 @@ function launch(mode: Mode, id: number, people: number, live: boolean): Job & { 
   const job = {
     live,
     words: [] as string[],
+    lines: [] as { at: number; text: string }[],
+    now: "",
     draft: [] as { at: number; text: string }[],
     ended,
     stop() {
@@ -190,6 +199,12 @@ export function follow(id: number, people: number): void {
 export function lastWords(id: number, mode: Mode = getMode()): string[] | undefined {
   const job = running.get(`${mode}-${id}`);
   return job?.live ? job.words : undefined;
+}
+
+/** The finished utterances from number `after` on, and the unfinished one. Nothing when nobody is listening along. */
+export function liveLines(id: number, after: number, mode: Mode = getMode()) {
+  const job = running.get(`${mode}-${id}`);
+  return job?.live ? { now: job.now, lines: job.lines.slice(after) } : undefined;
 }
 
 /** The words before the names of a meeting being written, while the names are worked out. Nothing is saved for them. */

@@ -100,6 +100,29 @@ export async function startRecording(about: unknown, people: unknown, listen: un
   if (listen === true && !store.transcribing() && getSettings().liveWords !== "after") follow(id, people);
   return { ...done(), id };
 }
+// Neither of the next two may call revalidatePath: a refresh during a recording can end it.
+
+/** A moment of a recording the lead marked, `at` seconds into it. */
+export async function addMark(id: unknown, at: unknown): Promise<Result> {
+  if (!isId(id) || !store.getRecording(id, RECORDED)) return fail(GONE);
+  if (typeof at !== "number" || !Number.isFinite(at) || at < 0) return fail("That is not a time in the recording.");
+  store.addMark(id, at, RECORDED);
+  return { ok: true, message: "" };
+}
+/** "Stop and summarize": the meeting's page starts the summary once the transcript is there. */
+export async function askSummary(id: unknown): Promise<Result> {
+  if (!isId(id) || !store.getRecording(id, RECORDED)) return fail(GONE);
+  store.setSummarise(id, true, RECORDED);
+  return { ok: true, message: "" };
+}
+/** The meeting's page takes the request up, once. */
+export async function clearSummaryAsk(id: unknown, from: unknown): Promise<Result> {
+  if (from !== getMode()) return fail(STALE);
+  if (!isId(id)) return fail(GONE);
+  store.setSummarise(id, false);
+  return { ok: true, message: "" };
+}
+
 /** Also used to finish a recording whose browser went away, and to try again. */
 /** `from` is sent by a meeting page; the recorder, which is the recording on screen, leaves it out. */
 export async function startTranscript(id: unknown, people: unknown, from: unknown = null): Promise<Result> {

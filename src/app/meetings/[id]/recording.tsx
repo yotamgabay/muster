@@ -1,123 +1,15 @@
 "use client";
-import { type FormEvent, Fragment, type ReactNode, useState, useTransition } from "react";
+import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import { Button, Panel } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { Recording } from "@/lib/types";
 import { type Result, startTranscript, stopTranscript } from "../actions";
 import { Bar, Check } from "../bar";
 import { PeopleSelect } from "../people-select";
-import { pause, stop, useRecorder } from "../recorder";
+import { useRecorder } from "../recorder";
 import { dirOf, length, shown, stamp, timeLeft } from "../shared";
 import { useProgress } from "../use-progress";
-
-/** The last quarter of a minute: a bar for every half second of sound, as the meter is drawn. */
-const BARS = 30;
-const height = (level: number) => Math.max(4, Math.min(100, Math.sqrt(level) * 100));
-
-/** The last words said, so that the lead sees at a glance whether the microphone picks the room up. */
-function Heard({ words, on }: { words: string[]; on: boolean }) {
-  const [hidden, setHidden] = useState(false);
-  // The whole line at once, so that the marks see the words on both sides of a stop.
-  const drawn = shown(words.join(" ")).split(" ");
-  return (
-    <section aria-label="Words heard" className="w-full max-w-xl rounded-xl bg-sunk px-4 py-3">
-      <div className="mb-1 flex items-center justify-between gap-2 text-sm text-dim">
-        <h3>What Troop hears</h3>
-        <button type="button" className="rounded underline underline-offset-2" onClick={() => setHidden(!hidden)}>
-          {hidden ? "Show words" : "Hide words"}
-        </button>
-      </div>
-      {!hidden && (
-        // Two lines, whether full or empty, so that nothing below jumps.
-        <p
-          dir={words.length ? dirOf(words.join(" ")) : "ltr"}
-          className="flex h-16 flex-col justify-end overflow-hidden text-xl leading-8"
-        >
-          {words.length ? (
-            <span>
-              {drawn.map((w, i) => {
-                const age = words.length - 1 - i;
-                const shade = !on || age > 8 ? "text-dim" : age > 0 ? "text-ink" : "font-medium text-brand";
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the line is redrawn as a whole, a word is its place
-                  <Fragment key={i}>
-                    <span className={shade}>{w}</span>{" "}
-                  </Fragment>
-                );
-              })}
-            </span>
-          ) : (
-            <span className="self-center text-base text-dim">
-              Words show up here a few seconds after someone talks.
-            </span>
-          )}
-        </p>
-      )}
-    </section>
-  );
-}
-
-function Live() {
-  const { status, seconds, saved, level, words, problem } = useRecorder();
-  const [heard, setHeard] = useState<number[]>([]);
-  // One reading per piece: `seconds` grows with each of them, also when the level stays the same.
-  const [last, setLast] = useState(seconds);
-  if (seconds !== last) {
-    setLast(seconds);
-    setHeard([...heard, level].slice(-BARS));
-  }
-  // A short silence is somebody thinking; a quarter of a minute may be the wrong microphone.
-  const quiet = status === "on" && heard.length === BARS && Math.max(...heard) < 0.01;
-  const trouble = problem || (quiet ? "It is very quiet. Is this the right microphone?" : "");
-  return (
-    <div className="grid justify-items-center gap-5 py-4 text-center sm:py-8">
-      <h2 className="flex items-center gap-2 text-lg font-bold">
-        <span aria-hidden className={`size-3 rounded-full ${status === "on" ? "bg-accent" : "border-2 border-dim"}`} />
-        {status === "paused" ? "Paused" : status === "saving" ? "Saving the last seconds" : "Recording"}
-      </h2>
-      <p className="text-6xl font-medium leading-none tracking-tight tabular-nums sm:text-7xl" role="timer">
-        {stamp(seconds)}
-      </p>
-      <div aria-hidden className="flex h-14 w-full max-w-md items-center gap-0.5 motion-reduce:hidden">
-        {Array.from({ length: BARS }, (_, i) => heard[i - BARS + heard.length] ?? 0).map((l, i) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: a bar is its place
-            key={i}
-            className={`flex-1 rounded-full ${status === "on" ? "bg-brand" : "bg-line"}`}
-            style={{ height: `${height(l)}%` }}
-          />
-        ))}
-      </div>
-      {/* The same without anything that moves. */}
-      <p className="hidden motion-reduce:block">
-        {status !== "on" ? "Not listening" : heard.slice(-6).some((l) => l >= 0.01) ? "Sound is coming in" : "Quiet"}
-      </p>
-      {words && <Heard words={words} on={status === "on"} />}
-      <div className="flex flex-wrap justify-center gap-3">
-        <Button kind="primary" className="min-w-32" disabled={status === "saving"} onClick={() => stop()}>
-          {status === "saving" ? "Saving…" : "Finish"}
-        </Button>
-        <Button className="min-w-32" disabled={status === "saving"} onClick={() => pause(status === "on")}>
-          {status === "paused" ? "Go on" : "Pause"}
-        </Button>
-      </div>
-      <div className="grid gap-1">
-        {saved > 0 && (
-          <p className="flex items-center justify-center gap-2">
-            {!problem && <Check />}
-            <span>
-              Saved on this computer up to <span className="tabular-nums">{stamp(saved)}</span>
-            </span>
-          </p>
-        )}
-        <p className="text-sm text-dim">You can use the rest of Troop meanwhile. Keep this tab open.</p>
-      </div>
-      <p role="status" className="rounded-md bg-warn-soft px-3 py-2 font-medium empty:hidden">
-        {trouble}
-      </p>
-    </div>
-  );
-}
+import { LiveRoom } from "./live";
 
 const STEPS = [
   { stage: "words", now: "Writing down what was said" },
@@ -287,8 +179,11 @@ function Looking() {
   return null;
 }
 
-/** `children` show below a recording that is going on in this tab. */
+/** `children` show on the screen of a recording that is going on in this tab. */
 export function RecordingPanel({
+  title,
+  day,
+  today,
   rec,
   seconds,
   children,
@@ -297,6 +192,10 @@ export function RecordingPanel({
   from,
   draft,
 }: {
+  /** The meeting's, for the live screen's header. */
+  title: string;
+  day: string;
+  today: string;
   rec: Recording;
   seconds: number;
   children?: ReactNode;
@@ -313,31 +212,31 @@ export function RecordingPanel({
   const live = recorder.id === rec.meetingId;
   if (live)
     return (
-      <>
-        <Panel>
-          <Live />
-        </Panel>
+      <LiveRoom meetingId={rec.meetingId} title={title} day={day} today={today}>
         {children}
-      </>
+      </LiveRoom>
     );
+  // What comes after the recording is not translated yet.
   if (rec.state === "working")
     return (
-      <Panel>
-        <Working
-          rec={rec}
-          busy={busy}
-          draft={draft}
-          onStop={() =>
-            start(async () => {
-              await stopTranscript(rec.meetingId, from).catch(() => null);
-            })
-          }
-        />
-        <Looking />
-      </Panel>
+      <div dir="ltr" lang="en">
+        <Panel>
+          <Working
+            rec={rec}
+            busy={busy}
+            draft={draft}
+            onStop={() =>
+              start(async () => {
+                await stopTranscript(rec.meetingId, from).catch(() => null);
+              })
+            }
+          />
+          <Looking />
+        </Panel>
+      </div>
     );
   const early = rec.state === "recording";
-  const title = !seconds
+  const heading = !seconds
     ? "Nothing was recorded"
     : kept
       ? "The old transcript was kept"
@@ -345,21 +244,23 @@ export function RecordingPanel({
         ? "No transcript yet"
         : "Recording saved";
   return (
-    <Panel title={title}>
-      <p className="mb-4 max-w-[70ch]">
-        {rec.state === "failed" && `${rec.message} `}
-        {seconds > 0 && `${length(seconds)} saved on this computer. `}
-        {early && seconds > 0 && "The recording ended early, but you can still use this part."}
-        {!seconds && "Delete this meeting and start a new one."}
-      </p>
-      {seconds > 0 && (
-        <Again
-          rec={rec}
-          warn={warn}
-          from={from}
-          label={rec.state === "failed" ? "Try again" : "Write the transcript"}
-        />
-      )}
-    </Panel>
+    <div dir="ltr" lang="en">
+      <Panel title={heading}>
+        <p className="mb-4 max-w-[70ch]">
+          {rec.state === "failed" && `${rec.message} `}
+          {seconds > 0 && `${length(seconds)} saved on this computer. `}
+          {early && seconds > 0 && "The recording ended early, but you can still use this part."}
+          {!seconds && "Delete this meeting and start a new one."}
+        </p>
+        {seconds > 0 && (
+          <Again
+            rec={rec}
+            warn={warn}
+            from={from}
+            label={rec.state === "failed" ? "Try again" : "Write the transcript"}
+          />
+        )}
+      </Panel>
+    </div>
   );
 }

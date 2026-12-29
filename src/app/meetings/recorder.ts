@@ -4,10 +4,16 @@
  * Sound is sent to Troop every few seconds: a crash costs seconds, not the meeting.
  */
 import { useSyncExternalStore } from "react";
-import { startRecording, startTranscript } from "./actions";
+import { addMark, startRecording, startTranscript } from "./actions";
+import { NOT_ANSWERING, NOT_SAVED } from "./shared";
 
 const RATE = 16_000;
 const PIECE = 4_000_000;
+/** The peak from which a piece counts as sound on the timeline. */
+const HEARD = 0.01;
+
+type Line = { at: number; text: string };
+type Block = { from: number; to: number };
 
 export interface RecorderState {
   /** 0 when nothing is being recorded. */
@@ -21,8 +27,27 @@ export interface RecorderState {
   /** The last words Troop made out. null when it is not listening along. */
   words: string[] | null;
   problem: string;
+  /** The utterances finished so far, and the one still being said. */
+  lines: Line[];
+  now: string;
+  /** When there was sound, in seconds. */
+  blocks: Block[];
+  /** The moments the lead marked, in seconds. */
+  marks: number[];
 }
-const IDLE: RecorderState = { id: 0, status: "idle", seconds: 0, saved: 0, level: 0, words: null, problem: "" };
+const IDLE: RecorderState = {
+  id: 0,
+  status: "idle",
+  seconds: 0,
+  saved: 0,
+  level: 0,
+  words: null,
+  problem: "",
+  lines: [],
+  now: "",
+  blocks: [],
+  marks: [],
+};
 let state = IDLE;
 const listeners = new Set<() => void>();
 /** The words as one text, so that a new list with the same words is no change. null stays apart from []. */
@@ -85,17 +110,23 @@ async function send(
   bytes: Blob | Int16Array<ArrayBuffer>,
   quiet = false,
   askPower = false,
-): Promise<{ words: string[] | null; onBattery: boolean }> {
-  const res = await fetch(`/api/sound/${id}?at=${at}${quiet ? "&quiet=1" : ""}`, {
+  /** How many finished lines the page has already. */
+  after = 0,
+): Promise<{ words: string[] | null; now: string; lines: Line[]; onBattery: boolean }> {
+  const res = await fetch(`/api/sound/${id}?at=${at}${quiet ? "&quiet=1" : ""}${after ? `&after=${after}` : ""}`, {
     method: "POST",
     body: bytes,
     headers: askPower ? { "x-ask-power": "1" } : undefined,
   });
-  if (res.ok)
+  if (res.ok) {
+    const heard = res.status === 204 ? null : ((await res.json()) as { words: string[]; now?: string; lines?: Line[] });
     return {
-      words: res.status === 204 ? null : ((await res.json()) as { words: string[] }).words,
+      words: heard?.words ?? null,
+      now: heard?.now ?? "",
+      lines: heard?.lines ?? [],
       onBattery: res.headers.get("x-on-battery") === "1",
     };
+  }
   if (res.status === 404 || res.status === 413) throw new Refused();
   throw new Error(`Troop answered ${res.status}`);
 }
@@ -133,6 +164,11 @@ interface Session {
   /** Seconds and words Troop has answered with; they are shown only while the page is shown. */
   saved: number;
   words: string[] | null;
+  lines: Line[];
+  now: string;
+  /** Kept here, not on a page, so they survive looking elsewhere. */
+  blocks: Block[];
+  marks: number[];
   battery: Battery | null;
   charging: boolean;
   /** Hidden or on battery: sends are slower, Troop writes no captions, and the words are not shown. */
@@ -158,7 +194,7 @@ function flush(s: Session): Promise<void> {
       while (s.waiting.length) {
         const count = Math.min(s.waiting.length, 400);
         const body = new Blob(s.waiting.slice(0, count));
-        const answer = await send(s.id, s.sent, body, s.quiet, s.battery === null);
+        const answer = await send(s.id, s.sent, body, s.quiet, s.battery === null, s.lines.length);
         s.waiting.splice(0, count);
         s.sent += body.size;
         // Without the browser's battery, Troop says whether the computer is on battery, before the words are shown.
@@ -169,17 +205,21 @@ function flush(s: Session): Promise<void> {
         }
         s.saved = s.sent / 2 / RATE;
         s.words = answer.words;
+        s.now = answer.now;
+        if (answer.lines.length) s.lines = [...s.lines, ...answer.lines];
         // Hidden, nothing is shown: the page is redrawn when it is shown again.
-        if (!document.hidden) set({ saved: s.saved, words: s.charging ? s.words : null });
+        if (!document.hidden)
+          set({ saved: s.saved, words: s.charging ? s.words : null, lines: s.lines, now: s.charging ? s.now : "" });
       }
-      if (state.problem) set({ problem: "" });
+      // A mark that was not saved stays said: sound arriving does not mean it is there.
+      if (state.problem && state.problem !== NOT_SAVED) set({ problem: "" });
     } catch (e) {
       if (e instanceof Refused) {
         s.waiting.length = 0;
         setTimeout(stop);
         return;
       }
-      set({ problem: "Troop does not answer. Still recording; it is saved once Troop is back." });
+      set({ problem: NOT_ANSWERING });
     }
   })().finally(() => {
     s.sending = null;
@@ -246,6 +286,10 @@ export async function record(about: About, people: number): Promise<number | str
       shown: 0,
       saved: 0,
       words: null,
+      lines: [],
+      now: "",
+      blocks: [],
+      marks: [],
       battery,
       charging: battery?.charging ?? true,
       quiet: false,
@@ -253,13 +297,20 @@ export async function record(about: About, people: number): Promise<number | str
       view() {
         pace(s);
         if (document.hidden) return;
-        set({ seconds: s.heard / RATE, saved: s.saved, words: s.charging ? s.words : null });
+        set({
+          seconds: s.heard / RATE,
+          saved: s.saved,
+          words: s.charging ? s.words : null,
+          lines: s.lines,
+          now: s.charging ? s.now : "",
+          blocks: s.blocks,
+        });
         s.shown = s.heard;
         s.peak = 0;
       },
       power() {
         s.charging = battery?.charging ?? true;
-        if (!s.charging) set({ words: null });
+        if (!s.charging) set({ words: null, now: "" });
         pace(s);
       },
     };
@@ -273,9 +324,18 @@ export async function record(about: About, people: number): Promise<number | str
         s.waiting.push(data.samples);
         s.heard += data.samples.length;
         s.peak = Math.max(s.peak, data.peak);
+        if (data.peak >= HEARD) {
+          const from = (s.heard - data.samples.length) / RATE;
+          const last = s.blocks.at(-1);
+          // Less than a second of quiet is the same stretch of sound.
+          s.blocks =
+            last && from - last.to < 1
+              ? [...s.blocks.slice(0, -1), { from: last.from, to: s.heard / RATE }]
+              : [...s.blocks, { from, to: s.heard / RATE }];
+        }
         // The meter and the timer are shown at most twice a second, and not at all while the page is hidden.
         if (!document.hidden && s.heard - s.shown >= RATE / 2) {
-          set({ seconds: s.heard / RATE, level: s.peak });
+          set({ seconds: s.heard / RATE, level: s.peak, blocks: s.blocks });
           s.shown = s.heard;
           s.peak = 0;
         }
@@ -303,6 +363,22 @@ export async function pause(on: boolean) {
   session.peak = 0;
   await (on ? session.context.suspend() : session.context.resume());
   set({ status: on ? "paused" : "on", level: 0 });
+}
+
+/** Marks this moment of the meeting. It is shown at once, and taken back if Troop does not keep it. */
+export async function mark(): Promise<void> {
+  const s = session;
+  if (!s || state.status === "saving") return;
+  const at = s.heard / RATE;
+  if (s.marks.includes(at)) return;
+  s.marks = [...s.marks, at];
+  set({ marks: s.marks });
+  const r = await addMark(s.id, at).catch(() => null);
+  if (!r?.ok) s.marks = s.marks.filter((m) => m !== at);
+  // Stopped meanwhile: there is no screen left to tell.
+  if (session !== s) return;
+  if (!r?.ok) set({ marks: s.marks, problem: NOT_SAVED });
+  else if (state.problem === NOT_SAVED) set({ problem: "" });
 }
 
 /** Asks the worklet for the block it has part-filled. Gives up after a second, so Finish cannot hang. */

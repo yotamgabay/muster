@@ -16,6 +16,7 @@ import {
   listDismissed,
   listGuests,
   listLines,
+  listMarks,
   listPoints,
   listTeamWords,
   listTopics,
@@ -27,6 +28,7 @@ import {
   taskMarks,
   voiceName,
   voiceRemembered,
+  wantsSummary,
 } from "@/lib/meetings/store";
 import { foldName } from "@/lib/names";
 import { SAMPLE_HREF } from "@/lib/sample-link";
@@ -39,12 +41,14 @@ import { Marked } from "../marked";
 import { AddPoint, type Row } from "../points";
 import { dirOf, shown, UNCHECKED } from "../shared";
 import { WhoAmI } from "../who-am-i";
+import { AutoSummary } from "./auto-summary";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
 import { Transcript } from "./find";
 import { FixLines } from "./fix";
 import { JiraTasks } from "./jira-tasks";
 import { lanes, markers } from "./lanes";
+import { UnlessLive } from "./live";
 import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
 import {
@@ -449,9 +453,20 @@ export default async function MeetingPage({ params }: Props) {
   const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
 
   const proposed = from === "live" ? countProposed(from, m.id) : 0;
+  const marks = markers(points, lines, listMarks(m.id));
   // The screen follows the app's language; the parts not translated yet stay English and left to right.
   const column = (
     <>
+      {wantsSummary(m.id) && (
+        <AutoSummary
+          meetingId={m.id}
+          from={from}
+          wanted
+          ready={rec?.state === "done" && !m.summary && !job}
+          seconds={m.seconds}
+          model={getSettings().summaryModel}
+        />
+      )}
       <div dir="ltr" lang="en" className="mb-6 grid gap-4 empty:hidden">
         {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
         {m.summary && job && <Panel title="New summary">{writer}</Panel>}
@@ -620,32 +635,44 @@ export default async function MeetingPage({ params }: Props) {
   );
 
   return (
-    <Screen key={from} fill={fill}>
-      <Header
-        title={shown(m.title)}
-        day={m.day}
-        today={today()}
-        seconds={m.seconds}
-        withName={oneOnOne ? withName : ""}
-        tasks={
-          lines.length
-            ? tasks.map((k) => ({ id: k.id, line: k.line, at: k.quote?.at ?? null, checked: k.checked }))
-            : []
-        }
-      >
-        {(m.summary || points.length > 0) && (
-          <Share key={markdown} markdown={markdown} html={toHtml(doc)} file={fileName(m.title, m.day)} />
-        )}
-        {points.length > 0 && !oneOnOne && <JiraTasks meetingId={m.id} from={from} />}
-        <ChangeMenu key={rec?.state}>{changes}</ChangeMenu>
-      </Header>
+    // A recording in this tab has the window's height, for its transcript to scroll in.
+    <Screen key={from} fill={fill || rec?.state === "recording"}>
+      {/* The live screen has a header of its own. */}
+      <UnlessLive id={m.id}>
+        <Header
+          title={shown(m.title)}
+          day={m.day}
+          today={today()}
+          seconds={m.seconds}
+          withName={oneOnOne ? withName : ""}
+          tasks={
+            lines.length
+              ? tasks.map((k) => ({ id: k.id, line: k.line, at: k.quote?.at ?? null, checked: k.checked }))
+              : []
+          }
+        >
+          {(m.summary || points.length > 0) && (
+            <Share key={markdown} markdown={markdown} html={toHtml(doc)} file={fileName(m.title, m.day)} />
+          )}
+          {points.length > 0 && !oneOnOne && <JiraTasks meetingId={m.id} from={from} />}
+          <ChangeMenu key={rec?.state}>{changes}</ChangeMenu>
+        </Header>
+      </UnlessLive>
       <div className="grid gap-4 px-8 empty:hidden">
         {rec && rec.state !== "done" && !(kept && !bytes) && (
-          <div dir="ltr" lang="en">
-            <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} kept={kept} from={from} draft={draft}>
-              <FollowUp title="From earlier meetings" meeting={m} />
-            </RecordingPanel>
-          </div>
+          <RecordingPanel
+            title={m.title}
+            day={m.day}
+            today={today()}
+            rec={rec}
+            seconds={bytes / 2 / RATE}
+            warn={warn}
+            kept={kept}
+            from={from}
+            draft={draft}
+          >
+            <FollowUp title="From earlier meetings" meeting={m} />
+          </RecordingPanel>
         )}
         {!writing && (
           <div dir="ltr" lang="en" className="empty:hidden">
@@ -656,8 +683,11 @@ export default async function MeetingPage({ params }: Props) {
           <Timeline
             lanes={timelineLanes}
             end={timeline.end}
-            marks={markers(points, lines)}
-            lineOf={Object.fromEntries(points.map((p) => [p.id, p.line]))}
+            marks={marks}
+            lineOf={Object.fromEntries([
+              ...points.map((p) => [p.id, p.line]),
+              ...marks.filter((k) => k.kind === "mark").map((k) => [k.id, k.line ?? null]),
+            ])}
             topics={listTopics(m.id)}
             sound={sound}
             from={from}

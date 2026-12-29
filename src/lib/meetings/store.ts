@@ -1176,9 +1176,10 @@ export function addRecording(m: About, people: number, recordedNow = true): numb
   });
 }
 export function getRecording(meetingId: number, mode: Mode = getMode()): Recording | null {
-  const r = allIn<Recording & { runner: string }>(mode, "SELECT * FROM recording WHERE meetingId=?", meetingId)[0];
+  const q = "SELECT * FROM recording WHERE meetingId=?";
+  const r = allIn<Recording & { runner: string; summarise: number }>(mode, q, meetingId)[0];
   if (!r) return null;
-  const { runner, ...rec } = r;
+  const { runner, summarise, ...rec } = r;
   if (r.state !== "working" || runner === RUNNER) return rec;
   return { ...rec, state: "failed", message: "Troop was closed before the transcript was finished." };
 }
@@ -1188,6 +1189,20 @@ export function setRecording(mode: Mode, meetingId: number, patch: Partial<Omit<
     .prepare(`UPDATE recording SET runner=?, ${keys.map((k) => `"${k}"=?`)} WHERE meetingId=?`)
     .run(RUNNER, ...keys.map((k) => patch[k] ?? null), meetingId);
 }
+/** Whether the lead asked for the summary along with Stop. */
+export function setSummarise(meetingId: number, on: boolean, mode: Mode = getMode()) {
+  db(mode).prepare("UPDATE recording SET summarise=? WHERE meetingId=?").run(on ? 1 : 0, meetingId);
+}
+export const wantsSummary = (meetingId: number, mode: Mode = getMode()) =>
+  !!db(mode).prepare("SELECT 1 FROM recording WHERE meetingId=? AND summarise=1").get(meetingId);
+
+/** A moment the lead marked while recording, in seconds. The same second marked twice is one mark. */
+export function addMark(meetingId: number, at: number, mode: Mode = getMode()) {
+  db(mode).prepare("INSERT OR IGNORE INTO meeting_mark (meetingId, at) VALUES (?, ?)").run(meetingId, at);
+}
+export const listMarks = (meetingId: number, mode: Mode = getMode()): number[] =>
+  allIn<{ at: number }>(mode, "SELECT at FROM meeting_mark WHERE meetingId=? ORDER BY at", meetingId).map((r) => r.at);
+
 /** One at a time: each one keeps half of the processor busy. */
 export const transcribing = (mode: Mode = getMode()) =>
   !!db(mode).prepare("SELECT 1 FROM recording WHERE state='working' AND runner=?").get(RUNNER);

@@ -58,6 +58,8 @@ export const ICON = {
     "none",
     "var(--warn)",
   ],
+  /** A moment the lead marked: the decision's diamond. */
+  mark: ["M8 1.500 14.500 8 8 14.500 1.500 8z", "var(--acc)", "var(--acc)"],
 } as const;
 
 const RATES = [1, 1.5, 2];
@@ -403,7 +405,7 @@ export function Timeline({
           {groupMarks(marks, span).flatMap((group) =>
             group.map((m, j) => {
               const [d, fill, stroke] = ICON[m.kind];
-              const text = `${kind[m.kind]}: ${m.text}`;
+              const text = m.kind === "mark" ? strings.live.marked : `${kind[m.kind]}: ${m.text}`;
               return (
                 <button
                   key={m.id}

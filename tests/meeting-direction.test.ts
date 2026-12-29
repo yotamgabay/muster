@@ -42,7 +42,12 @@ vi.mock("@/app/meetings/recorder", () => ({
     level: 0.1,
     words: "בדקנו את ה-staging. pull requests חיכו".split(" "),
     problem: "",
+    lines: [{ at: 0, text: "בדקנו את ה-staging. pull requests חיכו" }],
+    now: "",
+    blocks: [],
+    marks: [],
   }),
+  mark: vi.fn(),
   pause: vi.fn(),
   stop: vi.fn(),
 }));
@@ -233,9 +238,12 @@ describe("meeting direction", () => {
         rec: { meetingId: 1, state: "recording", people: 0, stage: "", share: 0, message: "" },
         seconds: 6,
         from: "live",
+        title: "Sprint review",
+        day: "2026-12-01",
+        today: "2026-12-01",
       }),
     );
-    expect(html).toContain(">ה-\u2060staging.\u200f</span>");
-    expect(html).not.toContain(">ה-staging.</span>");
+    expect(html).toContain(">בדקנו את ה-\u2060staging.\u200f pull requests חיכו</p>");
+    expect(html).not.toContain("ה-staging.");
   });
 });
