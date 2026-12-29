@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Troop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Hebrew:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.qa{--bg:#fff;--side:#f4f2f9;--ink:#1b1726;--mut:#625c73;--line:#e5e1ee;--acc:#6235d9;--on:#fff;--sel:#eee8fd;--warn:#a84300;--wbg:#fdeee2;--ok:#0c6b6b;--track:#e5e1ee;--chap:#e9e5f2;color-scheme:light}
+.qa.dark{--bg:#1a1723;--side:#13101b;--ink:#efecf6;--mut:#a9a2bb;--line:#302a3e;--acc:#ab8fff;--on:#17131f;--sel:#2e254a;--warn:#ffb07a;--wbg:#3b2618;--ok:#72d3c8;--track:#383148;--chap:#252031;color-scheme:dark}
+.qa *{box-sizing:border-box;min-width:0}
+.qa button,.qa input{font:inherit;color:inherit}
+.qa button{cursor:pointer;background:none;border:0;padding:0;text-align:start}
+.qa :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.qa .nav:hover,.qa .row:hover{background:color-mix(in srgb,var(--sel) 55%,transparent)}
+.qa .nav.on,.qa .row.on{background:var(--sel)}
+.qa .nav.on{color:var(--acc);font-weight:600}
+.qa .btn{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);font-weight:500;white-space:nowrap}
+.qa .btn:hover{border-color:var(--acc)}
+.qa .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.qa .tab{min-height:44px;border-bottom:2px solid transparent;color:var(--mut)}
+.qa .tab.on{border-color:var(--acc);color:var(--ink);font-weight:600}
+.qa .chip{min-height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--line);font-size:14px;background:var(--bg)}
+.qa .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.qa .col,.qa .tr{scrollbar-width:thin;scrollbar-color:var(--track) transparent}
+.qa .chap:hover{color:var(--ink)!important}
+.qa .tr .row,.qa .row,.qa .libr{color:inherit}
+.qa h1{margin:0;font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+.qa h2{margin:0 0 12px;font-size:15px;font-weight:600}
+.qa p{margin:0}
+.qa .av{flex:none;display:grid;place-items:center;border-radius:50%;color:#fff;font-weight:600}
+@media(max-height:780px) and (min-width:901px){.qa .roomfix{height:auto!important}.qa .cols{flex:none!important;height:560px}}
+@media(max-width:900px){.qa .roomfix{height:auto!important}.qa .cols{flex-direction:column!important}.qa .cols .col{flex:none!important;border:0!important;padding-inline:0!important;overflow:visible!important}.qa .wrap{padding-inline:16px!important}.qa .tline{min-width:760px}.qa .libr{grid-template-columns:52px minmax(0,1fr)!important}.qa .libr>*:nth-child(n+3){grid-column:2}.qa{flex-direction:column}.qa .side,.qa .list,.qa .main{width:100%!important;flex:none!important;height:auto!important;border:0!important}.qa .main>div{padding:24px 16px!important}.qa .navs{flex-direction:row!important;overflow-x:auto}.qa .pres{display:none!important}}
+</style>
+</helmet>
+<div class="{{root}}" dir="{{dir}}" style="display:flex;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 'IBM Plex Sans','IBM Plex Sans Hebrew',system-ui,sans-serif">
+
+<aside class="side" style="width:216px;flex:none;background:var(--side);display:flex;flex-direction:column;padding:20px 12px 16px;gap:20px">
+  <div style="padding:0 10px;font-size:22px;font-weight:600;letter-spacing:-.03em;line-height:1.2" dir="ltr">troop.</div>
+  <nav class="navs" style="display:flex;flex-direction:column;gap:2px">
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+      <button class="{{n.cls}}" onClick="{{n.go}}" style="display:flex;align-items:center;gap:11px;min-height:44px;padding:0 10px;border-radius:8px;flex:none">
+        <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg>
+        <span style="flex:1">{{n.label}}</span>
+        <span style="{{n.cs}}">{{n.count}}</span>
+      </button>
+    </sc-for>
+  </nav>
+  <div class="pres" style="padding:0 10px;display:flex;flex-direction:column;gap:9px;margin-top:8px">
+    <div style="font-size:13px;color:var(--mut)">{{t.online}}</div>
+    <sc-for list="{{people}}" as="p" hint-placeholder-count="6">
+      <button onClick="{{p.open}}" style="display:flex;align-items:center;gap:9px;font-size:14px;min-height:26px">
+        <span style="{{p.dot}}"></span><span style="flex:1">{{p.first}}</span><span style="font-size:13px;color:var(--mut)">{{p.pres}}</span>
+      </button>
+    </sc-for>
+  </div>
+  <div class="pres" style="margin-top:auto;display:flex;flex-direction:column;gap:2px">
+    <button class="nav" onClick="{{flipTheme}}" style="min-height:40px;padding:0 10px;border-radius:8px;color:var(--mut);font-size:14px">{{t.theme}}</button>
+    <button class="nav" onClick="{{flipLang}}" style="min-height:40px;padding:0 10px;border-radius:8px;color:var(--mut);font-size:14px">{{t.lang}}</button>
+  </div>
+</aside>
+
+<sc-if value="{{isShell}}" hint-placeholder-val="{{ false }}">
+<section class="list" style="width:372px;flex:none;border-inline-end:1px solid var(--line);display:flex;flex-direction:column">
+  <header style="padding:20px 20px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px">
+    <div style="font-size:20px;font-weight:600;letter-spacing:-.01em">{{listTitle}}</div>
+    
+  </header>
+  <sc-if value="{{isToday}}" hint-placeholder-val="{{ true }}">
+    <div style="margin:0 20px 14px;padding-bottom:18px;border-bottom:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;font-size:14px"><span>{{t.sprint}}</span><span style="color:var(--mut)">{{t.points}}</span></div>
+      <div style="position:relative;height:8px;border-radius:4px;background:var(--track);margin-top:10px">
+        <div style="position:absolute;inset-block:0;inset-inline-start:0;width:67%;border-radius:4px;background:var(--acc)"></div>
+        <div style="position:absolute;inset-block:-4px;inset-inline-start:80%;width:2px;background:var(--ink)"></div>
+      </div>
+      <div style="font-size:13px;color:var(--mut);margin-top:9px">{{t.behind}}</div>
+    </div>
+  </sc-if>
+  <div style="display:flex;flex-direction:column;gap:2px;padding:0 10px 20px">
+    <sc-for list="{{items}}" as="i" hint-placeholder-count="5">
+      <button class="{{i.cls}}" onClick="{{i.pick}}" style="display:flex;gap:12px;align-items:flex-start;padding:13px 10px;border-radius:10px">
+        <span class="av" style="{{i.av}}">{{i.ini}}</span>
+        <span style="flex:1;display:flex;flex-direction:column;gap:2px">
+          <span dir="auto" style="font-weight:500;line-height:1.35;text-align:{{side}}">{{i.title}}</span>
+          <span style="{{i.subStyle}}">{{i.sub}}</span>
+        </span>
+        <span style="font-size:13px;color:var(--mut);white-space:nowrap">{{i.end}}</span>
+      </button>
+    </sc-for>
+  </div>
+  <sc-if value="{{isToday}}" hint-placeholder-val="{{ true }}">
+    <div style="margin:0 20px 20px;padding-top:18px;border-top:1px solid var(--line)">
+      <h2 style="margin-bottom:6px">{{t.now}}</h2>
+      <sc-for list="{{people}}" as="p" hint-placeholder-count="6"><button onClick="{{p.open}}" style="display:flex;gap:12px;width:100%;padding:6px 0;font-size:14px"><span style="width:52px;color:var(--mut)">{{p.first}}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{p.doing}}</span></button></sc-for>
+    </div>
+  </sc-if>
+</section>
+
+<main class="main" style="flex:1">
+<div style="max-width:800px;padding:32px 56px 48px;display:flex;flex-direction:column;gap:30px">
+
+  <sc-if value="{{d.isTask}}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="{{d.whyStyle}}">{{d.why}}</div>
+      <h1 dir="auto" style="text-align:{{side}}">{{d.title}}</h1>
+      <div style="color:var(--mut)"><span dir="ltr">{{d.key}}</span>, {{d.who}}</div>
+    </div>
+    <div>
+      <h2>{{t.path}}</h2>
+      <div style="display:flex;gap:4px">
+        <sc-for list="{{d.stages}}" as="s" hint-placeholder-count="4">
+          <div style="{{s.box}}"><div style="{{s.bar}}"></div><div style="font-size:14px;margin-top:9px;font-weight:500">{{s.name}}</div><div style="font-size:13px;color:var(--mut)">{{s.time}}</div></div>
+        </sc-for>
+      </div>
+    </div>
+    <div>
+      <h2>{{t.lastSaid}}</h2>
+      <div dir="rtl" style="background:var(--side);border-radius:12px;padding:20px 22px">
+        <p dir="auto" style="font-size:18px;line-height:1.55">{{d.quote}}</p>
+        <button onClick="{{d.openMeeting}}" style="margin-top:10px;font-size:14px;color:var(--acc);min-height:28px"><span dir="auto">{{d.quoteBy}}</span></button>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn pri" onClick="{{d.act}}">{{d.actLabel}}</button>
+      <button class="btn" onClick="{{d.next}}">{{t.snooze}}</button>
+      <button class="btn">{{t.jira}}</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{d.isPr}}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="{{d.whyStyle}}">{{d.why}}</div>
+      <h1 dir="auto" style="text-align:{{side}}">{{d.title}}</h1>
+      <div style="color:var(--mut)"><span dir="ltr">{{d.key}}</span>, {{d.who}}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px">
+      <div><h2>{{t.checks}}</h2><div style="display:flex;gap:4px"><sc-for list="{{d.checks}}" as="c" hint-placeholder-count="6"><span style="{{c.s}}"></span></sc-for></div><div style="font-size:14px;color:var(--mut);margin-top:10px">{{d.checkText}}</div></div>
+      <div><h2>{{t.approvals}}</h2><div style="display:flex;gap:6px"><sc-for list="{{d.apps}}" as="a" hint-placeholder-count="2"><span class="av" style="{{a.s}}">{{a.ini}}</span></sc-for></div><div style="font-size:14px;color:var(--mut);margin-top:10px">{{d.appText}}</div></div>
+      <div><h2>{{t.size}}</h2><div style="display:flex;gap:2px;height:28px;align-items:center" dir="ltr"><span style="{{d.addS}}"></span><span style="{{d.delS}}"></span></div><div dir="ltr" style="font-size:14px;color:var(--mut);margin-top:10px;text-align:start">{{d.size}}</div></div>
+    </div>
+    <div>
+      <h2>{{t.files}}</h2>
+      <sc-for list="{{d.files}}" as="f" hint-placeholder-count="3">
+        <div dir="ltr" style="display:flex;align-items:center;gap:16px;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:1;overflow-wrap:anywhere">{{f.n}}</span><span style="width:140px;height:6px;border-radius:3px;background:var(--track)"><span style="{{f.s}}"></span></span><span style="width:36px;text-align:right;color:var(--mut);font-size:14px">{{f.v}}</span></div>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" onClick="{{d.act}}">{{d.actLabel}}</button><button class="btn">{{t.github}}</button></div>
+  </sc-if>
+
+  <sc-if value="{{d.isPerson}}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;gap:18px;align-items:center"><span class="av" style="{{d.big}}">{{d.ini}}</span><div><h1>{{d.title}}</h1><div style="color:var(--mut);margin-top:2px">{{d.who}}</div></div></div>
+    <div><h2>{{t.load}}</h2><div style="display:flex;height:14px;gap:3px"><span style="{{d.l1}}"></span><span style="{{d.l2}}"></span><span style="{{d.l3}}"></span><span style="flex:1;background:var(--track);border-radius:3px"></span></div><div style="font-size:14px;color:var(--mut);margin-top:10px">{{d.loadText}}</div></div>
+    <div><h2>{{t.tasks}}</h2><sc-for list="{{d.tasks}}" as="x" hint-placeholder-count="3"><div style="display:flex;gap:16px;padding:13px 0;border-top:1px solid var(--line)"><span dir="ltr" style="width:72px;color:var(--mut);font-size:14px">{{x.k}}</span><span dir="auto" style="flex:1;text-align:{{side}}">{{x.a}}</span><span style="color:var(--mut);font-size:14px;white-space:nowrap">{{x.b}}</span></div></sc-for></div>
+  </sc-if>
+
+  <sc-if value="{{d.isNote}}" hint-placeholder-val="{{ false }}">
+    <h1>{{d.title}}</h1>
+    <div dir="rtl" style="background:var(--side);border-radius:12px;padding:22px 24px"><p dir="auto" style="font-size:19px;line-height:1.55">{{d.quote}}</p><button onClick="{{d.openMeeting}}" style="margin-top:12px;font-size:14px;color:var(--acc);min-height:28px"><span dir="auto">{{d.quoteBy}}</span></button></div>
+    <div><h2>{{t.inCode}}</h2><div dir="ltr" style="padding:12px 0;border-block:1px solid var(--line);overflow-wrap:anywhere;text-align:start">{{d.file}}</div></div>
+  </sc-if>
+
+  <sc-if value="{{d.isConn}}" hint-placeholder-val="{{ false }}">
+    <div><h1>{{d.title}}</h1><div style="color:var(--mut);margin-top:6px">{{d.who}}</div></div>
+    <p style="font-size:17px;max-width:60ch">{{d.summary}}</p>
+    <div style="display:flex;gap:10px"><button class="{{d.cls}}" onClick="{{d.act}}">{{d.actLabel}}</button></div>
+  </sc-if>
+
+  <sc-if value="{{d.isAsk}}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;gap:16px;align-items:center">
+      <svg width="52" height="52" viewBox="0 0 48 48" aria-hidden="true"><circle cx="7" cy="23" r="6" fill="var(--acc)"></circle><circle cx="41" cy="23" r="6" fill="var(--acc)"></circle><circle cx="24" cy="23" r="18" fill="var(--acc)"></circle><path d="M24 17c-3-5-12-3-12 4 0 3 1 4 1 7 0 6 5 9 11 9s11-3 11-9c0-3 1-4 1-7 0-7-9-9-12-4z" fill="var(--sel)"></path><circle cx="18.500" cy="22" r="1.900" fill="var(--ink)"></circle><circle cx="29.500" cy="22" r="1.900" fill="var(--ink)"></circle><path d="M20 30q4 2.500 8 0" stroke="var(--ink)" stroke-width="1.700" fill="none" stroke-linecap="round"></path></svg>
+      <div><h1>{{t.shlomi}}</h1><div style="color:var(--mut)">{{t.shlomiSub}}</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:24px">
+      <div style="font-size:20px;font-weight:600">{{ans.q}}</div>
+      <p style="font-size:18px;line-height:1.6;max-width:62ch">{{ans.a}}</p>
+      <div><h2>{{t.from}}</h2><sc-for list="{{ans.src}}" as="s" hint-placeholder-count="2"><div style="padding:11px 0;border-top:1px solid var(--line);color:var(--mut)" dir="auto">{{s}}</div></sc-for></div>
+    </div>
+    <form onSubmit="{{submit}}" style="display:flex;gap:10px"><label style="flex:1"><input aria-label="Ask Shlomi" value="{{q}}" onChange="{{typing}}" placeholder="{{t.askPh}}" style="width:100%;height:48px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"></label><button class="btn pri" type="submit" style="min-height:48px">{{t.ask}}</button></form>
+  </sc-if>
+</div>
+</main>
+</sc-if>
+<sc-if value="{{isMeet}}" hint-placeholder-val="{{ true }}">
+<section class="room" style="flex:1;display:flex;flex-direction:column">
+
+  <sc-if value="{{mt.isLib}}" hint-placeholder-val="{{ false }}">
+  <div class="wrap" style="padding:28px 44px 48px;max-width:1180px;width:100%">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <h1 style="flex:1">{{t.meetings}}</h1>
+      <input aria-label="Search meetings" value="{{mt.q}}" onChange="{{mt.typing}}" placeholder="{{t.searchAll}}" style="width:380px;max-width:100%;height:46px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+      <button class="btn pri" onClick="{{mt.record}}" style="min-height:46px">{{mt.recLabel}}</button>
+    </div>
+    <sc-if value="{{mt.browsing}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;align-items:center;gap:28px;flex-wrap:wrap;background:var(--side);border-radius:14px;padding:20px 24px;margin-top:26px">
+        <div><div style="font-size:26px;font-weight:600;line-height:1.1">14:30</div><div style="font-size:14px;color:var(--mut);margin-top:4px">{{t.inMin}}</div></div>
+        <div style="flex:1 1 300px"><div style="font-size:18px;font-weight:600">{{t.planning}}</div><div style="color:var(--mut);margin-top:2px">{{t.planWho}}</div></div>
+        <button onClick="{{mt.openQ}}" style="flex:0 1 320px;min-height:44px"><span style="display:block;font-size:14px;color:var(--mut)">{{t.carry}}</span><span style="font-weight:500">{{t.carryQ}}</span></button>
+        <button class="{{mt.autoCls}}" onClick="{{mt.auto}}">{{mt.autoLabel}}</button>
+      </div>
+      <sc-for list="{{mt.groups}}" as="g" hint-placeholder-count="2">
+        <h2 style="margin:32px 0 6px;color:var(--mut);font-weight:500">{{g.day}}</h2>
+        <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+          <button class="row libr" onClick="{{r.open}}" style="display:grid;grid-template-columns:56px minmax(0,1.3fr) minmax(0,1fr) 148px 168px;gap:22px;align-items:center;width:100%;padding:16px 14px;margin-inline:-14px;border-radius:12px">
+            <span style="color:var(--mut)">{{r.at}}</span>
+            <span><span style="display:block;font-size:17px;font-weight:600;line-height:1.35">{{r.title}}</span><span style="font-size:14px;color:var(--mut)">{{r.who}}</span></span>
+            <svg viewBox="0 0 1000 44" preserveAspectRatio="none" dir="ltr" style="width:100%;height:44px;display:block" aria-hidden="true"><sc-for list="{{r.strip}}" as="p" hint-placeholder-count="3"><path d="{{p.d}}" stroke="{{p.c}}" stroke-width="8" fill="none"></path></sc-for></svg>
+            <span style="display:flex;gap:14px"><sc-for list="{{r.counts}}" as="k" hint-placeholder-count="3"><span style="display:flex;align-items:center;gap:5px;font-size:15px" title="{{k.name}}"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="{{k.d}}" fill="{{k.f}}" stroke="{{k.s}}" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"></path></svg>{{k.n}}</span></sc-for></span>
+            <span style="{{r.todoS}}">{{r.todo}}</span>
+          </button>
+        </sc-for>
+      </sc-for>
+    </sc-if>
+    <sc-if value="{{mt.searching}}" hint-placeholder-val="{{ false }}">
+      <div style="color:var(--mut);margin:26px 0 8px">{{mt.hitText}}</div>
+      <sc-for list="{{mt.hits}}" as="h" hint-placeholder-count="3">
+        <button class="row" onClick="{{h.go}}" style="display:flex;gap:18px;width:100%;padding:16px 14px;margin-inline:-14px;border-radius:12px;align-items:flex-start"><span style="width:230px;flex:none"><span style="display:block;font-weight:600">{{h.title}}</span><span style="font-size:14px;color:var(--mut)">{{h.when}}</span></span><span dir="rtl" style="flex:1;display:block;text-align:right"><span style="font-size:14px;color:var(--mut)">{{h.n}}</span><span dir="auto" style="display:block;font-size:17px">{{h.x}}</span></span></button>
+      </sc-for>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{mt.isRoom}}" hint-placeholder-val="{{ true }}">
+  <div class="roomfix" style="display:flex;flex-direction:column;height:100vh">
+    <header class="wrap" style="display:flex;align-items:center;gap:16px;padding:18px 32px 14px;flex-wrap:wrap">
+      <button class="btn" onClick="{{mt.back}}" aria-label="{{t.allMeetings}}" style="width:44px;padding:0;display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{mt.arrow}}"></path></svg></button>
+      <div style="flex:1 1 260px"><h1 style="font-size:24px">{{mt.title}}</h1><div style="font-size:14px;color:var(--mut)">{{mt.sub}}</div></div>
+      <sc-if value="{{mt.isLive}}" hint-placeholder-val="{{ false }}"><span dir="ltr" style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;color:var(--warn);font-variant-numeric:tabular-nums"><span style="width:12px;height:12px;border-radius:50%;background:var(--warn)"></span>{{mt.clock}}</span><button class="btn" onClick="{{mt.mark}}">{{t.mark}}</button><button class="btn pri" onClick="{{mt.stop}}">{{t.stopSum}}</button></sc-if>
+      <sc-if value="{{mt.isDone}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{mt.share}}">{{mt.shareLabel}}</button><button class="{{mt.allCls}}" onClick="{{mt.all}}">{{mt.allLabel}}</button></sc-if>
+    </header>
+
+    <div class="wrap" style="padding:0 32px">
+    <div dir="ltr" style="background:var(--side);border-radius:14px;padding:14px 20px 12px;overflow-x:auto">
+      <div class="tline" style="position:relative">
+        <div style="display:flex;margin-inline-start:172px;gap:3px;height:30px"><sc-for list="{{mt.chapters}}" as="c" hint-placeholder-count="5"><button class="chap" onClick="{{c.go}}" title="{{c.a}}" style="{{c.s}}"><span dir="auto">{{c.a}}</span></button></sc-for></div>
+        <div style="margin-top:8px">
+          <sc-for list="{{mt.lanes}}" as="l" hint-placeholder-count="4"><div style="display:flex;align-items:center;height:34px">
+            <button onClick="{{l.go}}" class="{{l.cls}}" style="width:164px;flex:none;margin-inline-end:8px;height:32px;display:flex;align-items:center;gap:9px;border-radius:8px;padding:0 6px"><span class="av" style="{{l.av}}">{{l.ini}}</span><span style="{{l.ns}}">{{l.n}}</span><span dir="auto" style="font-size:13px;color:var(--mut)">{{l.v}}</span></button>
+            <svg onClick="{{mt.seekAt}}" viewBox="0 0 1000 30" preserveAspectRatio="none" style="flex:1;height:30px;cursor:pointer;display:block" aria-hidden="true"><path d="M0 15H1000" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"></path><path d="{{l.d2}}" stroke="{{l.c}}" stroke-opacity=".38" stroke-width="2" vector-effect="non-scaling-stroke"></path><path d="{{l.d1}}" stroke="{{l.c}}" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg>
+          </div></sc-for>
+        </div>
+        <div style="position:relative;margin-inline-start:172px;height:30px"><sc-for list="{{mt.marks}}" as="k" hint-placeholder-count="6"><button onClick="{{k.go}}" aria-label="{{k.name}}" title="{{k.name}}" style="{{k.s}}"><svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true"><path d="{{k.d}}" fill="{{k.f}}" stroke="{{k.st}}" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></sc-for></div>
+        <div style="position:absolute;top:32px;bottom:28px;inset-inline-start:172px;inset-inline-end:0;pointer-events:none"><span style="{{mt.head}}"></span></div>
+      </div>
+      <sc-if value="{{mt.isDone}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px;margin-top:4px">
+        <button onClick="{{mt.play}}" aria-label="{{mt.playLabel}}" style="width:44px;height:44px;border-radius:50%;background:var(--acc);color:var(--on);display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="{{mt.playIcon}}"></path></svg></button>
+        <span style="font-variant-numeric:tabular-nums;font-weight:500">{{mt.pos}} <span style="color:var(--mut);font-weight:400">/ {{mt.dur}}</span></span>
+        <button class="btn" onClick="{{mt.speed}}" style="border-color:transparent;padding:0 10px">{{mt.rate}}</button>
+        <button class="btn" onClick="{{mt.prev}}" style="border-color:transparent;padding:0 10px">{{t.prevM}}</button>
+        <button class="btn" onClick="{{mt.next}}" style="border-color:transparent;padding:0 10px">{{t.nextM}}</button>
+        <span style="flex:1"></span>
+        <sc-if value="{{mt.unknown}}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" dir="{{dir}}"><span style="font-weight:500">{{t.whoIs}}</span><sc-for list="{{mt.guess}}" as="g" hint-placeholder-count="3"><button class="btn" onClick="{{g.go}}" style="background:var(--bg);padding:0 14px">{{g.n}}</button></sc-for></span></sc-if>
+        <sc-if value="{{mt.named}}" hint-placeholder-val="{{ false }}"><span style="color:var(--ok);font-weight:500" dir="{{dir}}">{{mt.named}}</span></sc-if>
+      </div>
+      </sc-if>
+    </div>
+    </div>
+
+    <div class="cols wrap" style="flex:1;min-height:0;display:flex;gap:40px;padding:0 32px">
+      <div class="col" style="flex:1.15;overflow-y:auto;overflow-x:hidden;padding:24px 14px 40px;margin-inline-start:-14px">
+        <sc-if value="{{mt.isDone}}" hint-placeholder-val="{{ true }}"><div style="margin-bottom:30px"><div style="display:flex;align-items:center;justify-content:space-between;min-height:32px"><h2 style="margin:0;font-size:18px">{{t.summary}}</h2><button onClick="{{mt.sumBtn}}" style="color:var(--acc);font-weight:500;min-height:32px;padding:0 6px">{{mt.sumBtnL}}</button></div>
+        <sc-if value="{{mt.sumView}}" hint-placeholder-val="{{ true }}"><p style="font-size:18px;line-height:1.55;max-width:64ch;margin-top:4px">{{mt.summary}}</p></sc-if>
+        <sc-if value="{{mt.sumEdit}}" hint-placeholder-val="{{ false }}"><textarea aria-label="Summary" value="{{mt.summary}}" onChange="{{mt.sumType}}" rows="4" style="width:100%;margin-top:4px;padding:12px 14px;font:inherit;font-size:17px;line-height:1.55;color:inherit;background:var(--bg);border:1px solid var(--acc);border-radius:10px;resize:vertical"></textarea></sc-if></div></sc-if>
+        <sc-if value="{{mt.isLive}}" hint-placeholder-val="{{ false }}"><h2 style="font-size:18px;margin-bottom:4px">{{t.caught}}</h2><p style="color:var(--mut);margin-bottom:18px">{{t.caughtSub}}</p></sc-if>
+        <sc-if value="{{mt.hasTasks}}" hint-placeholder-val="{{ true }}">
+        <div style="margin-bottom:32px">
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">{{mt.taskHead}}</h2><span style="display:flex;gap:4px" aria-hidden="true"><sc-for list="{{mt.prog}}" as="g" hint-placeholder-count="4"><span style="{{g.s}}"></span></sc-for></span></div>
+          <p style="color:var(--mut);margin:2px 0 12px">{{mt.taskSub}}</p>
+          <sc-for list="{{mt.tasks}}" as="k" hint-placeholder-count="4">
+            <div class="{{k.cls}}" data-sel="{{k.sel}}" style="border-top:1px solid var(--line);margin-inline:-14px;padding:12px 14px">
+              <div style="display:flex;gap:13px;align-items:center">
+                <span class="av" style="{{k.av}}">{{k.ini}}</span>
+                <button onClick="{{k.pick}}" style="flex:1"><span dir="auto" style="display:block;font-size:17px;font-weight:600;line-height:1.35;text-align:{{side}}">{{k.a}}</span><span style="font-size:14px;color:var(--mut)">{{k.meta}}</span></button>
+                <sc-if value="{{k.state}}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px;color:var(--ok);font-size:14px;font-weight:500"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.500l3.500 3.500L13 4.500"></path></svg>{{k.state}}</span></sc-if>
+                <sc-if value="{{k.open}}" hint-placeholder-val="{{ true }}"><sc-if value="{{mt.isTaskable}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{k.fix}}" style="padding:0 14px;background:transparent">{{t.fix}}</button><button class="{{k.rightC}}" onClick="{{k.right}}" style="padding:0 16px">{{k.rightL}}</button></sc-if></sc-if>
+              </div>
+              <sc-if value="{{k.showQ}}" hint-placeholder-val="{{ true }}"><button onClick="{{k.pick}}" dir="rtl" style="display:block;width:100%;margin-top:7px;padding-inline-end:47px;text-align:right"><span style="font-size:14px;color:var(--mut)"><span dir="auto">{{k.sayer}}</span> <span dir="ltr" style="color:var(--acc)">{{k.at}}</span></span><span dir="auto" style="display:block;font-size:16px;line-height:1.5;text-align:right">{{k.quote}}</span></button></sc-if>
+              <sc-if value="{{k.flag}}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:12px;margin-top:8px;padding-inline-start:47px;color:var(--warn);font-size:14px;font-weight:500;flex-wrap:wrap"><span>{{k.flag}}</span><button onClick="{{k.no}}" style="min-height:32px;text-decoration:underline;text-underline-offset:3px">{{t.notTask}}</button></div></sc-if>
+              <sc-if value="{{k.ed}}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:13px;margin-top:12px;padding-inline-start:47px">
+                <input aria-label="Task" value="{{k.val}}" onChange="{{k.type}}" placeholder="{{t.taskPh}}" dir="auto" style="width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:500">
+                <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{k.whos}}" as="w" hint-placeholder-count="6"><button class="{{w.cls}}" onClick="{{w.go}}">{{w.n}}</button></sc-for></div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{k.dues}}" as="w" hint-placeholder-count="5"><button class="{{w.cls}}" onClick="{{w.go}}">{{w.n}}</button></sc-for></div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" onClick="{{k.save}}">{{t.saveTask}}</button><button class="btn" onClick="{{k.no}}" style="background:transparent">{{t.notTask}}</button></div>
+              </div></sc-if>
+              <sc-if value="{{k.doneOpen}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:10px;margin-top:10px;padding-inline-start:47px;flex-wrap:wrap"><button class="btn" onClick="{{k.jira}}">{{k.jiraL}}</button><button class="btn" onClick="{{k.undo}}" style="background:transparent">{{t.uncheck}}</button></div></sc-if>
+            </div>
+          </sc-for>
+        </div>
+        </sc-if>
+        <sc-for list="{{mt.sections}}" as="g" hint-placeholder-count="3">
+          <div style="margin-bottom:26px">
+          <h2 style="display:flex;align-items:center;gap:9px;margin-bottom:8px;font-size:16px"><svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true"><path d="{{g.d}}" fill="{{g.f}}" stroke="{{g.s}}" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"></path></svg>{{g.name}}</h2>
+          <sc-for list="{{g.rows}}" as="x" hint-placeholder-count="2">
+            <div class="{{x.cls}}" style="border-radius:12px;border-top:1px solid var(--line);margin-inline:-14px;padding:0 14px">
+              <button onClick="{{x.pick}}" aria-expanded="{{x.on}}" style="display:flex;gap:16px;align-items:center;width:100%;min-height:50px;padding:9px 0"><span dir="auto" style="flex:1;font-weight:500;line-height:1.4;text-align:{{side}}">{{x.h}}</span><span style="{{x.stS}}">{{x.st}}</span><span dir="ltr" style="font-size:14px;color:var(--acc);font-variant-numeric:tabular-nums">{{x.at}}</span></button>
+              <sc-if value="{{x.on}}" hint-placeholder-val="{{ false }}">
+                <div style="padding:2px 0 16px;display:flex;flex-direction:column;gap:14px">
+                  <div dir="rtl" style="display:flex;gap:12px;align-items:flex-start"><span class="av" style="{{x.qav}}">{{x.qini}}</span><p dir="auto" style="flex:1;font-size:16px;text-align:right">{{x.quote}}</p></div>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="{{x.b1c}}" onClick="{{x.b1}}">{{x.b1l}}</button><button class="btn" onClick="{{x.drop}}" style="background:transparent">{{x.dropl}}</button></div>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+          </div>
+        </sc-for>
+        <sc-if value="{{mt.dropped}}" hint-placeholder-val="{{ false }}"><button onClick="{{mt.restore}}" style="color:var(--acc);min-height:44px;font-weight:500">{{mt.dropped}}</button></sc-if>
+      </div>
+
+      <div class="col" style="flex:1;display:flex;flex-direction:column;border-inline-start:1px solid var(--line);padding-inline-start:28px">
+        <div style="display:flex;gap:10px;align-items:center;padding:18px 0 10px;flex-wrap:wrap"><h2 style="margin:0;flex:1;font-size:16px">{{mt.trTitle}}</h2><sc-if value="{{mt.isDone}}" hint-placeholder-val="{{ true }}"><input aria-label="Search this transcript" value="{{mt.tq}}" onChange="{{mt.tqType}}" placeholder="{{t.searchOne}}" style="width:210px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg)"></sc-if></div>
+        <div ref="{{trRef}}" class="tr" dir="rtl" style="position:relative;flex:1;min-height:0;overflow-y:auto;padding:4px 0 60px">
+          <sc-for list="{{mt.lines}}" as="l" hint-placeholder-count="6">
+            <sc-if value="{{l.chap}}" hint-placeholder-val="{{ false }}"><div style="font-size:14px;color:var(--mut);padding:18px 12px 6px">{{l.chap}}</div></sc-if>
+            <button class="{{l.cls}}" data-on="{{l.on}}" onClick="{{l.go}}" style="display:flex;gap:12px;width:100%;padding:10px 12px;border-radius:10px;align-items:flex-start"><span class="av" style="{{l.av}}">{{l.ini}}</span><span style="flex:1"><span style="display:flex;gap:8px;align-items:center;font-size:14px"><b style="font-weight:600">{{l.n}}</b><span dir="ltr" style="color:var(--mut)">{{l.at}}</span><sc-for list="{{l.marks}}" as="k" hint-placeholder-count="1"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="{{k.d}}" fill="{{k.f}}" stroke="{{k.s}}" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-for></span><sc-if value="{{l.view}}" hint-placeholder-val="{{ true }}"><span dir="auto" style="display:block;font-size:17px;line-height:1.55;text-align:right">{{l.x}}</span></sc-if></span></button>
+            <sc-if value="{{l.fixing}}" hint-placeholder-val="{{ false }}"><textarea aria-label="Transcript line" dir="rtl" rows="2" value="{{l.x}}" onChange="{{l.type}}" style="display:block;width:calc(100% - 24px);margin:6px 12px;padding:10px 12px;font:inherit;font-size:17px;color:inherit;background:var(--bg);border:1px solid var(--acc);border-radius:8px"></textarea></sc-if>
+            <sc-if value="{{l.tools}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;padding:8px 56px 12px 12px"><button class="chip" onClick="{{l.add}}">{{t.addTask}}</button><button class="chip" onClick="{{l.fix}}">{{l.fixL}}</button></div></sc-if>
+          </sc-for>
+          <sc-if value="{{mt.empty}}" hint-placeholder-val="{{ false }}"><p dir="{{dir}}" style="color:var(--mut);padding:16px 12px">{{mt.empty}}</p></sc-if>
+        </div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+</section>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start": {"editor": "enum", "options": ["today", "meetings", "reviews", "team", "brain", "ask", "settings"], "default": "meetings"}, "theme": {"editor": "enum", "options": ["light", "dark"], "default": "light"}, "lang": {"editor": "enum", "options": ["en", "he"], "default": "en"}, "$preview": {"width": 1440, "height": 900}, "mv": {"editor": "enum", "options": ["lib", "m1", "live"], "default": "m1"}}'>
+class Component extends DCLogic {
+  state = { sec: this.props.start ?? 'meetings', mv: this.props.mv ?? 'm1', pos: this.props.pos ? +this.props.pos : 1132, sel: this.props.sel ?? null, it: {}, marks: [], voice: null, who: null, tq: '', mq: '', rate: 1, playing: false, saved: null, extra: [], edit: this.props.edit ?? null, sums: {}, sumEd: false, txt: {}, fixing: false, pick: this.props.pick ?? null, theme: this.props.theme ?? 'light', lang: this.props.lang ?? 'en', tab: 'sum', done: {}, rec: this.props.mv === 'live', sec0: this.props.mv === 'live' ? 36 : 0, q: '', ask: 0 };
+  trRef = el => { this.tr = el; };
+  componentWillUnmount() { clearInterval(this.tm); clearInterval(this.pt); clearTimeout(this.t0); }
+  DATA() {
+    const V = [18, 52];
+    return {
+      m1: { title: ['Vault rotation design', 'תכנון Vault rotation'], day: 0, at: '11:30', dur: 2520, sum: ['The team will stop rotating Vault tokens by hand. Tokens will last 24 hours and renew through a sidecar, starting on staging, so runners never need a restart.', 'הצוות מפסיק להחליף Vault tokens ידנית. כל token יחיה 24 שעות ויתחדש דרך sidecar, קודם ב-staging, בלי restart ל-runners.'],
+        chap: [[0, 'What keeps breaking', 'מה נשבר כל פעם'], [390, 'How long tokens live', 'כמה זמן token חי'], [890, 'Renewing without a restart', 'חידוש בלי restart'], [1500, 'Failures and rollout', 'כשלים ופריסה'], [2130, 'Next steps', 'צעדים הבאים']],
+        seg: { itai: [[18, 114], [234, 380], [612, 738], [1248, 1410], [1458, 1500], [1956, 2100], [2388, 2472]], noa: [[114, 222], [516, 612], [912, 1056], [1698, 1824], [2268, 2376]], you: [[750, 876], [1116, 1242], [1836, 1938], [2154, 2256], [2472, 2520]], x: [[426, 510], [1062, 1110], [1566, 1692]] },
+        lines: [[38, 'itai', 'בחודש האחרון עשינו rotation ידני שלוש פעמים, ובפעם השנייה נפל ה-deploy.'], [125, 'noa', 'זה קרה כי ה-runners החזיקו token ישן ב-cache.'], [252, 'itai', 'אני חושב שעדיף short-lived tokens במקום לעשות rotation ידני כל חודש.'], [440, 'x', 'מה לגבי TTL של שעה? זה מה שעשינו בפרויקט הקודם.'], [545, 'noa', 'שעה זה מעט מדי, יש לנו builds שרצים שעתיים.'], [760, 'you', 'בואו נבחר משהו שמכסה build שלם עם מרווח.'], [931, 'noa', 'ה-runners צריכים לקבל token חדש בלי restart.'], [1132, 'you', 'אז נלך על 24 שעות, ואיתי פותח טיקט ל-sidecar.'], [1270, 'itai', 'ה-sidecar יחדש את ה-token אחרי שני שליש מהזמן.'], [1575, 'x', 'ומה קורה אם Vault לא זמין בזמן ה-renewal?'], [1720, 'noa', 'צריך לבדוק את זה ב-staging לפני שעולים.'], [1990, 'itai', 'אוסיף alert ב-Grafana אם ה-renewal נכשל.'], [2180, 'you', 'נתחיל מ-staging, ואם שבוע עובר חלק נעבור ל-production.'], [2405, 'itai', 'סגור, אני מתחיל מחר בבוקר.']],
+        items: [['t1', 't', 7, 'Build the token renewal sidecar', 'לבנות sidecar לחידוש tokens', 'itai'], ['t3', 't', 10, 'Test a Vault outage on staging', 'לבדוק נפילה של Vault ב-staging', null, 0, null, null, 'who'], ['t2', 't', 11, 'Add a Grafana alert for failed renewals', 'להוסיף alert ב-Grafana על חידוש שנכשל', 'itai'], ['t4', 't', 13, 'Start work tomorrow morning', 'להתחיל לעבוד מחר בבוקר', 'itai', 0, null, 'tom', 'dup'], ['d1', 'd', 7, 'Tokens expire after 24 hours', 'תוקף של 24 שעות לכל token'], ['d2', 'd', 8, 'A sidecar renews them at two thirds of their life', 'sidecar מחדש אותם אחרי שני שליש מהזמן'], ['d3', 'd', 12, 'One clean week on staging before production', 'שבוע נקי ב-staging לפני production'], ['q1', 'q', 9, 'What happens if Vault is down during a renewal?', 'מה קורה אם Vault לא זמין בזמן חידוש?']] },
+      m2: { title: ['Daily', 'דיילי'], day: 0, at: '10:00', dur: 720, sum: ['Itai is blocked on the token design. Maya needs a review on webhook retries. Omri expects faster deploys by Wednesday.', 'איתי תקוע על תכנון ה-tokens. מאיה צריכה סקירה. עמרי מצפה ל-deploy מהיר יותר עד רביעי.'],
+        chap: [[0, 'Round of updates', 'סבב עדכונים'], [430, 'Blockers', 'חסמים']], seg: { itai: [[10, 95], [430, 500]], maya: [[100, 250], [505, 560]], omri: [[255, 400]], daniel: [[570, 700]] },
+        lines: [[20, 'itai', 'אני תקוע על תכנון ה-tokens, צריך החלטה.'], [120, 'maya', 'ה-webhook retries מחכים לסקירה כבר שלושה ימים.'], [270, 'omri', 'זמן ה-deploy של api-gateway ירד לחמש דקות, המטרה היא שלוש.'], [440, 'itai', 'נשב על זה היום ב-11:30.'], [590, 'daniel', 'ה-Helm chart מוכן, חסרה סקירה של שירה.']], items: [['d1', 'd', 3, 'Settle the token design today at 11:30', 'סוגרים את תכנון ה-tokens היום ב-11:30'], ['q1', 'q', 4, 'Who reviews the Helm chart while Shira is away?', 'מי סוקר את ה-Helm chart כששירה לא פה?']], ok: true },
+      m3: { title: ['Incident review: api-gateway 502s', 'תחקיר: שגיאות 502 ב-api-gateway'], day: 1, at: '15:00', dur: 2100, sum: ['A deploy went out before the canary finished. From now on, the pipeline waits for ten healthy minutes.', 'deploy יצא לפני שה-canary הסתיים. מעכשיו ה-pipeline ממתין עשר דקות תקינות.'],
+        chap: [[0, 'What happened', 'מה קרה'], [720, 'Why it slipped through', 'למה זה עבר'], [1380, 'What changes', 'מה משתנה']], seg: { omri: [[15, 420], [760, 1000], [1500, 1700]], daniel: [[430, 700], [1100, 1350], [1750, 1900]], you: [[1010, 1090], [1390, 1490], [1910, 2080]] },
+        lines: [[30, 'omri', 'ה-502 התחילו שתי דקות אחרי ה-deploy.'], [450, 'daniel', 'ה-canary עוד רץ, אבל ה-pipeline לא חיכה לו.'], [1020, 'you', 'איך זה עבר את הבדיקות?'], [1120, 'daniel', 'הבדיקה מסתכלת רק על ה-exit code, לא על ה-health.'], [1420, 'you', 'ה-canary חייב להיות תקין עשר דקות לפני שממשיכים.'], [1520, 'omri', 'אני מוסיף את זה ל-pipeline היום.']], items: [['t1', 't', 5, 'Make the pipeline wait for a healthy canary', 'שה-pipeline ימתין ל-canary תקין', 'omri', 1, null, 'tod'], ['d1', 'd', 4, 'Canary must stay healthy for 10 minutes', 'ה-canary חייב להיות תקין 10 דקות']], ok: true },
+      m4: { title: ['Postgres 16 upgrade plan', 'תכנית שדרוג Postgres 16'], day: 2, at: '13:00', dur: 1560, sum: ['Staging goes first, with a full restore test. Production waits until January.', 'קודם staging עם בדיקת שחזור מלאה. production יחכה לינואר.'],
+        chap: [[0, 'Upgrade path', 'מסלול השדרוג'], [840, 'Backups', 'גיבויים']], seg: { shira: [[10, 380], [600, 830], [900, 1250]], maya: [[390, 590], [1260, 1400]], you: [[840, 895], [1410, 1550]] },
+        lines: [[25, 'shira', 'השדרוג ב-staging ייקח שעתיים, כולל בדיקות.'], [410, 'maya', 'ה-webhook queue חייב להיות ריק לפני שמתחילים.'], [920, 'shira', 'אני רוצה לבדוק restore מלא לפני שנוגעים ב-production.'], [1430, 'you', 'מסכים. production רק בינואר.']], items: [['d1', 'd', 3, 'Production upgrade waits until January', 'שדרוג production יחכה לינואר'], ['d2', 'd', 2, 'Run a full restore test first', 'קודם בדיקת restore מלאה'], ['q1', 'q', 1, 'Who empties the webhook queue before the upgrade?', 'מי מרוקן את ה-webhook queue לפני השדרוג?']], ok: true }
+    };
+  }
+  LIVE(t, marks) {
+    const lines = [[1, 'noa', 'נתחיל מהספרינט הבא. ה-sidecar של איתי נכנס ראשון.'], [8, 'omri', 'אני יכול לקחת את ה-alert ב-Grafana, יש לי מקום.'], [15, 'you', 'מעולה. צריך גם לסגור את דוח העלויות של ה-runners.'], [22, 'noa', 'אסיים אותו עד יום ראשון.'], [28, 'omri', 'ומי מטפל ב-staging כששירה לא פה?'], [34, 'you', 'דניאל. אני אעדכן אותו אחרי הפגישה.']];
+    const end = l => l[0] + l[2].split(' ').length * .55, seen = lines.filter(l => l[0] <= t), seg = { noa: [], omri: [], you: [] };
+    seen.forEach(l => seg[l[1]].push([l[0], Math.min(t, end(l))]));
+    const all = [['d1', 'd', 0, 'The token sidecar goes first in Sprint 25', 'ה-sidecar נכנס ראשון בספרינט 25'], ['t1', 't', 1, 'Add the Grafana alert for renewals', 'להוסיף את ה-alert ב-Grafana', 'omri'], ['t2', 't', 2, 'Finish the runner cost report', 'לסיים את דוח העלויות של ה-runners', 'noa', 0, null, 'sun'], ['q1', 'q', 4, 'Who covers staging while Shira is away?', 'מי מכסה את staging כששירה לא פה?'], ['d2', 'd', 5, 'Daniel covers staging while Shira is away', 'דניאל מכסה את staging כששירה לא פה']];
+    return { title: ['Planning', 'תכנון'], day: 0, at: '14:30', dur: Math.max(1, t), chap: [[0, 'Sprint 25', 'ספרינט 25']], seg, live: true, sum: t < 38 ? ['This recording stopped early, so there is no summary. Everything caught so far is below.', 'ההקלטה נעצרה מוקדם, ולכן אין סיכום. מה שנקלט מופיע למטה.'] : ['The token sidecar goes first in Sprint 25. Omri takes the Grafana alert, and Daniel covers staging while Shira is away.', 'ה-sidecar נכנס ראשון בספרינט 25. עמרי לוקח את ה-alert, ודניאל מכסה את staging כששירה לא פה.'],
+      lines: seen.map(l => [l[0], l[1], l[2].split(' ').slice(0, Math.max(1, Math.ceil((t - l[0]) / .55))).join(' ')]), items: all.filter(i => t >= end(lines[i[2]]) + .5).concat(marks.map((m, i) => ['k' + i, 'd', Math.max(0, lines.filter(l => l[0] <= m).length - 1), 'Marked by you', 'סימנת את הרגע', null, 0, m])) };
+  }
+  componentDidMount() { if (this.state.mv === 'live') this.tick(); this.t0 = setTimeout(() => this.follow(), 60); }
+  tick() { clearInterval(this.tm); this.tm = setInterval(() => this.setState(z => ({ sec0: z.sec0 + .5 })), 500); }
+  componentDidUpdate() { this.follow(); }
+  follow() {
+    const s = this.state, el = this.tr; if (!el || s.sec !== 'meetings') return;
+    const k2 = s.sel + (s.edit || ''); if (k2 !== this.ls) { this.ls = k2; const lc = el.parentNode.parentNode.firstElementChild, on2 = s.sel && lc.querySelector('[data-sel="1"]'); if (on2) { const a = on2.getBoundingClientRect(), b = lc.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) lc.scrollTop += a.top - b.top - 24; } }
+    if (s.mv === 'live') { const f = Math.floor(s.sec0); if (f !== this.lf) { this.lf = f; el.scrollTop = el.scrollHeight; } return; }
+    const key = s.mv + s.pos; if (key === this.lk) return; this.lk = key;
+    const on = el.querySelector('[data-on="1"]'); if (on) el.scrollTop = Math.max(0, on.offsetTop - 90);
+  }
+  meet(c) {
+    const { s, he, L, set, P, name, first, ini, av } = c, D = this.DATA();
+    if (s.saved) D.m0 = { ...s.saved, live: false, fresh: true };
+    const mm = x => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+    const X0 = m => s.extra.filter(e => e.m === m).map(e => ['u' + e.n, 't', e.line, e.q ? e.q[0] : 'New task', e.q ? e.q[1] : 'משימה חדשה', e.k === 'x' ? null : e.k, 0, e.at, null, e.q ? null : 'new']);
+    Object.keys(D).forEach(m => { D[m].items = D[m].items.concat(X0(m)); });
+    const tr = a => a[he ? 1 : 0] ?? a[0], live = s.mv === 'live', isLib = s.mv === 'lib', M = live ? this.LIVE(s.sec0, s.marks) : D[s.mv] || D.m1, id = live ? 'live' : D[s.mv] ? s.mv : 'm1';
+    const X = s.voice, W = k => k === 'x' && X ? X : k, nm = k => W(k) === 'x' ? L('Voice 4', 'קול 4') : first(W(k)), nav = k => W(k) === 'x' ? '?' : ini(W(k));
+    const col = k => W(k) === 'x' ? 'var(--mut)' : s.theme === 'dark' ? { noa: '#a58af0', itai: '#e08a5c', maya: '#5fb6cd', daniel: '#8da3ef', shira: '#dd86b8', omri: '#94b86a', you: '#b5abc9' }[W(k)] : P[W(k)][2];
+    const nv = (k, z) => W(k) === 'x' ? `width:${z}px;height:${z}px;font-size:${Math.round(z * .45)}px;border:1.5px dashed var(--mut);color:var(--mut)` : av(W(k), z);
+    const G = { d: ['M8 1.500 14.500 8 8 14.500 1.500 8z', 'var(--acc)', 'var(--acc)', L('Decision', 'החלטה')], t: ['M3.500 2.500h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1M5.500 8.200l1.800 1.800 3.400-3.800', 'none', 'var(--ink)', L('Task', 'משימה')], q: ['M8 1.500a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13M6.200 6.200a1.900 1.900 0 1 1 2.700 1.800c-.6.300-.9.600-.9 1.200M8 11.500v.1', 'none', 'var(--warn)', L('Open question', 'שאלה פתוחה')] };
+    const g3 = k => ({ d: G[k][0], f: G[k][1], s: G[k][2], name: G[k][3] });
+    const st = (m, i) => s.it[m + i] || {}, up = (m, i, o) => () => this.setState(z => ({ it: { ...z.it, [m + i]: { ...z.it[m + i], ...o } } }));
+    const made = (m, x) => st(m, x[0]).ok ?? !!x[6];
+    const wave = (seg, dur, a, b) => { let d = ''; const N = 260; for (let i = 0; i < N; i++) { const q = (i + .5) / N * dur; if (q < a || q >= b || !seg.some(z => q >= z[0] && q < z[1])) continue; const h = 3 + 10 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .61)); d += `M${((i + .5) / N * 1000).toFixed(1)} ${(15 - h).toFixed(1)}V${(15 + h).toFixed(1)}`; } return d || 'M0 0'; };
+    const len = m => D[m].dur < 60 ? L(`${Math.floor(D[m].dur)} sec`, `${Math.floor(D[m].dur)} שנ׳`) : L(`${Math.round(D[m].dur / 60)} min`, `${Math.round(D[m].dur / 60)} דק׳`), days = [L('Today', 'היום'), L('Yesterday', 'אתמול'), L('Sunday, 27 December', 'יום ראשון, 27 בדצמבר')];
+    const open = (m, pos, sel) => set({ sec: 'meetings', mv: m, pos: pos || 0, sel: sel || null, tq: '', who: null, playing: false });
+    Object.keys(D).forEach(m => D[m].lines.forEach((l, i) => { if (s.txt[m + i] !== undefined) l[2] = s.txt[m + i]; }));
+    const kinds = x => ['t', 'd', 'q'].map(k => ({ k, n: x.items.filter(i => i[1] === k).length })).filter(k => k.n);
+    const row = m => { const x = D[m], sp = Object.keys(x.seg).filter(k => x.seg[k].length), left = x.items.filter(i => i[1] === 't' && !made(m, i) && !st(m, i[0]).gone).length, unk = sp.includes('x') && !X;
+      return { at: x.at, title: tr(x.title), who: `${len(m)}, ${sp.map(nm).join(', ')}`, open: open(m, x.lines[0]?.[0] || 0), strip: sp.map((k, i) => ({ c: col(k), d: x.seg[k].map(z => `M${z[0] / x.dur * 1000} ${6 + i * 11}H${z[1] / x.dur * 1000}`).join('') || 'M0 0' })), counts: kinds(x).map(k => ({ ...g3(k.k), n: k.n })), todo: left ? L(left === 1 ? '1 task to check' : `${left} tasks to check`, left === 1 ? 'משימה אחת לבדיקה' : `${left} משימות לבדיקה`) : unk ? L('1 voice to name', 'קול אחד לזיהוי') : L('All checked', 'הכול נבדק'), todoS: `font-size:14px;font-weight:500;color:var(--${left || unk ? 'warn' : 'mut'})` }; };
+    const ids = Object.keys(D).sort((a, b) => (a === 'm0' ? -1 : b === 'm0' ? 1 : 0));
+    const Q = s.mq.trim().toLowerCase(), hits = Q ? ids.flatMap(m => D[m].lines.filter(l => (l[2] + ' ' + nm(l[1]) + ' ' + name(W(l[1]) === 'x' ? 'you' : W(l[1])) + ' ' + D[m].title.join(' ')).toLowerCase().includes(Q)).map(l => ({ title: tr(D[m].title), when: `${days[D[m].day]}, ${mm(l[0])}`, n: nm(l[1]), x: l[2], go: open(m, l[0]) }))) : [];
+    const pos = live ? s.sec0 : Math.min(s.pos, M.dur), span = live ? Math.max(45, M.dur) : M.dur, pc = x => x / span * 100;
+    const items = M.items.filter(i => !st(id, i[0]).gone), T = i => i[7] ?? M.lines[i[2]]?.[0] ?? 0;
+    const cur = M.lines.reduce((a, l, i) => l[0] <= pos + .01 ? i : a, -1), selI = items.find(i => i[0] === s.sel);
+    const seek = (p, sel) => () => this.setState({ pos: p, sel: sel === undefined ? this.state.sel : sel });
+    const pick = i => () => this.setState(z => z.sel === i[0] ? { sel: null } : live ? { sel: i[0] } : { sel: i[0], pos: T(i), who: null, tq: '' });
+    const stops = [...new Set(items.map(T))].sort((a, b) => a - b);
+    const label = i => i[1] === 't' ? st(id, i[0]).title ?? L(i[3], i[4] ?? i[3]) : L(i[3], i[4] ?? i[3]);
+    const TK = items.filter(i => i[1] === 't').sort((a, b) => T(a) - T(b)), drafts = TK.filter(i => !made(id, i)), whoOf = i => 'who' in st(id, i[0]) ? st(id, i[0]).who : i[5], dueOf = i => 'due' in st(id, i[0]) ? st(id, i[0]).due : i[8] || null;
+    const DU = { tod: L('today', 'היום'), tom: L('tomorrow', 'מחר'), thu: L('Thursday', 'חמישי'), sun: L('Sunday', 'ראשון'), nxt: L('next sprint', 'הספרינט הבא') };
+    const goTo = i => i ? { sel: i[0], edit: null, ...(live ? {} : { pos: T(i), who: null, tq: '' }) } : { sel: null, edit: null };
+    const okay = i => () => { const rest = drafts.filter(z => z !== i); this.setState(z => ({ it: { ...z.it, [id + i[0]]: { ...z.it[id + i[0]], ok: true } }, ...goTo(rest.find(z2 => T(z2) >= T(i)) || rest[0]) })); };
+    const tasks = TK.map(i => { const e = st(id, i[0]), ok = made(id, i), w = whoOf(i), du = dueOf(i), on = s.sel === i[0], ed = s.edit === i[0], l = M.lines[i[2]] || [0, 'you', ''], fl = ok ? null : i[9] === 'who' && !w ? L('No one took this on. Who should do it?', 'אף אחד לא לקח את זה. מי צריך לבצע?') : i[9] === 'dup' ? L('May be part of “Build the token renewal sidecar”', 'אולי חלק מ"לבנות sidecar לחידוש tokens"') : null;
+      return { a: label(i), at: mm(T(i)), sel: on ? '1' : '0', cls: on ? 'row on' : 'row', pick: () => this.setState(on && ok ? { sel: null, edit: null } : goTo(i)), ini: w ? ini(w) : '?', av: w ? av(w, 34) : 'width:34px;height:34px;font-size:15px;border:1.5px dashed var(--warn);color:var(--warn)',
+        meta: [w ? first(w) : L('No owner yet', 'עדיין אין אחראי'), du ? L(`by ${DU[du]}`, `עד ${DU[du]}`) : L('no date said', 'לא נאמר תאריך')].join(', '), flag: ed ? w ? null : L('Choose an owner before saving.', 'צריך לבחור אחראי לפני השמירה.') : fl, open: !ok && !ed, ed, done: ok && !on, doneOpen: ok && on, sayer: L(`${nm(l[1])} said`, `${nm(l[1])}:`), quote: l[2], showQ: !ok || on,
+        state: ok ? e.jira ? L('In Jira', 'ב-Jira') : L('Checked', 'נבדק') : '', right: w ? okay(i) : () => this.setState({ ...goTo(i), edit: i[0] }), rightL: w ? L('Correct', 'נכון') : L('Choose owner', 'בחירת אחראי'), rightC: on ? 'btn pri' : 'btn', fix: () => this.setState({ ...goTo(i), edit: i[0] }),
+        type: ev => up(id, i[0], { title: ev.target.value })(), val: e.title ?? (i[9] === 'new' ? '' : label(i)),
+        whos: Object.keys(P).map(p => ({ n: first(p), cls: p === w ? 'chip on' : 'chip', go: up(id, i[0], { who: p }) })), dues: [[null, L('No date', 'ללא תאריך')], ['tom', L('Tomorrow', 'מחר')], ['thu', L('Thursday', 'חמישי')], ['sun', L('Sunday', 'ראשון')], ['nxt', L('Next sprint', 'הספרינט הבא')]].map(([k, n]) => ({ n, cls: k === du ? 'chip on' : 'chip', go: up(id, i[0], { due: k }) })),
+        save: w ? okay(i) : () => {}, no: () => { const rest = drafts.filter(z => z !== i); this.setState(z => ({ it: { ...z.it, [id + i[0]]: { ...z.it[id + i[0]], gone: true } }, ...goTo(rest[0]) })); }, jira: up(id, i[0], { jira: !e.jira }), jiraL: e.jira ? L('Remove from Jira', 'הסרה מ-Jira') : L('Also add to Jira', 'להוסיף גם ל-Jira'), undo: up(id, i[0], { ok: false, jira: false }) }; });
+    const addTask = (line, at, k, q) => this.setState(z => { const n = z.extra.length; return { extra: [...z.extra, { n, m: id, line, at, k, q }], sel: 'u' + n, edit: q ? null : 'u' + n }; });
+    const sumV = s.sums[id] ?? tr(M.sum);
+    const sect = k => ({ ...g3(k), name: { t: L('Tickets', 'טיקטים'), d: L('Decisions', 'החלטות'), q: L('Open questions', 'שאלות פתוחות') }[k], rows: items.filter(i => i[1] === k).map(i => { const e = st(id, i[0]), ok = made(id, i), w = e.who ?? i[5], on = s.sel === i[0], l = M.lines[i[2]] || [0, 'you', ''];
+      return { a: label(i), h: on && k === 't' && !ok ? L('Check the ticket, then create it', 'בדיקת הטיקט לפני יצירה') : label(i), at: mm(T(i)), on, cls: on ? 'row on' : 'row', pick: pick(i), isT: k === 't' && !ok, edit: ev => up(id, i[0], { title: ev.target.value })(),
+        st: k === 't' ? ok ? L(`Created for ${first(w)}`, `נוצר עבור ${first(w)}`) : L(`For ${first(w)}`, `עבור ${first(w)}`) : k === 'q' ? e.ok ? L('Now a task', 'הפך למשימה') : '' : e.ok ? L('In Knowledge', 'נשמר בידע') : '', stS: `font-size:14px;white-space:nowrap;color:var(--${ok ? 'ok' : 'mut'})`,
+        whos: Object.keys(P).filter(p => p !== 'you').map(p => ({ n: first(p), cls: p === w ? 'chip on' : 'chip', go: up(id, i[0], { who: p }) })), quote: l[2], qini: nav(l[1]), qav: nv(l[1], 28),
+        b1c: ok ? 'btn' : 'btn pri', b1: k === 'q' && !ok ? () => { up(id, i[0], { ok: true })(); addTask(i[2], T(i), 'x', [i[3], i[4] || i[3]]); } : up(id, i[0], { ok: !ok }), b1l: k === 't' ? ok ? L('Undo', 'ביטול') : L('Create ticket', 'יצירת טיקט') : ok ? L('Undo', 'ביטול') : k === 'd' ? L('Save to Knowledge', 'שמירה בידע') : L('Turn into a task', 'הפיכה למשימה'),
+        drop: () => { up(id, i[0], { gone: true })(); this.setState({ sel: null }); }, dropl: k === 'q' ? L('Mark as answered', 'נענתה') : L('Remove', 'הסרה') }; }) });
+    const secs = ['d', 'q'].map(sect).filter(x => x.rows.length), nGone = M.items.length - items.length;
+    const tq = s.tq.trim().toLowerCase(), shown = M.lines.map((l, i) => ({ l, i })).filter(({ l }) => (!s.who || l[1] === s.who) && (!tq || l[2].toLowerCase().includes(tq)));
+    let lastC = -1;
+    const lines = shown.map(({ l, i }) => { const ci = M.chap.reduce((a, z, j) => z[0] <= l[0] ? j : a, 0), ch = !live && ci !== lastC ? tr(M.chap[ci].slice(1)) : null; lastC = ci; const on = i === cur;
+      return { chap: ch, n: nm(l[1]), ini: nav(l[1]), av: nv(l[1], 32), at: mm(l[0]), x: l[2], on: on ? '1' : '0', cls: on && !live ? 'row on' : 'row', tools: on && !live, fixing: on && !live && s.fixing, view: !(on && !live && s.fixing), add: () => addTask(i, l[0], l[1]), fixL: s.fixing ? L('Save text', 'שמירה') : L('Fix text', 'תיקון טקסט'), fix: () => this.setState({ fixing: !s.fixing }), type: ev => { const v = ev.target.value; this.setState(z => ({ txt: { ...z.txt, [id + i]: v } })); }, go: live ? null : () => this.setState({ pos: l[0], fixing: false }), marks: items.filter(z => z[2] === i).map(z => g3(z[1])) }; });
+    const sp = Object.keys(M.seg), unknown = !live && sp.includes('x') && !X;
+    const toggle = () => { clearInterval(this.pt); if (!s.playing) this.pt = setInterval(() => this.setState(z => { const D2 = M.dur; if (z.pos >= D2) { clearInterval(this.pt); return { playing: false }; } return { pos: Math.min(D2, z.pos + .25 * z.rate) }; }), 250); this.setState({ playing: !s.playing, pos: s.pos >= M.dur ? 0 : s.pos }); };
+    const leave = o => () => { clearInterval(this.pt); this.setState({ playing: false, sel: null, edit: null, sumEd: false, fixing: false, ...o }); };
+    const start = () => { if (s.rec) return this.setState({ mv: 'live', sel: null }); this.setState({ rec: true, sec0: 0, marks: [], mv: 'live', sec: 'meetings', sel: null }); this.tick(); };
+    const auto = !!s.done.auto;
+    const mine = k => Object.keys(D).flatMap(m => D[m].items.filter(i => i[1] === 't' && made(m, i) && !st(m, i[0]).gone && (st(m, i[0]).who ?? i[5]) === k).map(i => ({ k: L('Meeting', 'פגישה'), a: st(m, i[0]).title ?? L(i[3], i[4]), b: st(m, i[0]).jira ? L('In Jira', 'ב-Jira') : tr(D[m].title) })));
+    return { open, start, mine, clock: mm(s.sec0), d1: made, left1: D.m1.items.filter(i => i[1] === 't' && !made('m1', i) && !st('m1', i[0]).gone).length,
+      mt: { isLib, isRoom: !isLib, isLive: live, isDone: !live && !isLib, q: s.mq, typing: e => this.setState({ mq: e.target.value }), browsing: !Q, searching: !!Q, hits, hitText: hits.length ? L(hits.length === 1 ? '1 moment found' : `${hits.length} moments found`, hits.length === 1 ? 'נמצא רגע אחד' : `נמצאו ${hits.length} רגעים`) : L('Nothing said matches. Try a tool or a name, such as Grafana or Noa.', 'לא נמצא. אפשר לנסות כלי או שם, כמו Grafana או נועה.'),
+        record: start, recLabel: s.rec ? L(`Recording ${mm(s.sec0)}`, `מקליט ${mm(s.sec0)}`) : L('Record now', 'הקלטה עכשיו'), autoCls: auto ? 'btn' : 'btn', auto: () => this.setState(z => ({ done: { ...z.done, auto: !auto } })), autoLabel: auto ? L('Will record at 14:30', 'יוקלט ב-14:30') : L('Record when it starts', 'להקליט כשתתחיל'), openQ: open('m1', 1575, 'q1'),
+        groups: [0, 1, 2].map(d => ({ day: days[d], rows: ids.filter(m => D[m].day === d).map(row) })),
+        back: leave({ mv: 'lib' }), arrow: he ? 'M7 4l5 5-5 5' : 'M11 4L6 9l5 5', title: tr(M.title), sub: live ? L('Noa, Omri and you', 'נועה, עמרי ואת/ה') : `${days[M.day]}, ${M.at}, ${len(id)}`, clock: mm(s.sec0),
+        mark: () => this.setState(z => ({ marks: [...z.marks, z.sec0] })), stop: () => { clearInterval(this.tm); this.setState({ rec: false, saved: this.LIVE(s.sec0, s.marks), edit: null, extra: s.extra.map(e => e.m === 'live' ? { ...e, m: 'm0' } : e), it: Object.fromEntries(Object.entries(s.it).map(([k, v]) => [k.replace(/^live/, 'm0'), v])), mv: 'm0', pos: 0, sel: null }); },
+        share: up(id, '_', { shared: !st(id, '_').shared }), shareLabel: st(id, '_').shared ? L('Summary shared', 'הסיכום נשלח') : L('Share summary', 'שליחת סיכום'),
+        allCls: drafts.length ? 'btn pri' : 'btn', all: () => this.setState(drafts.length ? goTo(drafts.find(z => z[0] !== s.sel) || drafts[0]) : { sec: 'team', pick: null }), allLabel: drafts.length ? L('Check next task', 'למשימה הבאה') : L('See tasks in Team', 'למשימות בצוות'),
+        tasks, hasTasks: TK.length > 0, taskHead: L('Tasks from this meeting', 'משימות מהפגישה'), taskSub: live ? L('You can check them after the meeting.', 'אפשר לבדוק אותן אחרי הפגישה.') : drafts.length ? L(`${TK.length - drafts.length} of ${TK.length} checked. Compare each one with what was said.`, `${TK.length - drafts.length} מתוך ${TK.length} נבדקו. כדאי להשוות לכל מה שנאמר.`) : L('All checked. Each person’s tasks are now in Team.', 'הכול נבדק. המשימות מופיעות אצל כל אחד בצוות.'), prog: TK.map(z => ({ s: `width:26px;height:6px;border-radius:3px;background:var(--${made(id, z) ? 'ok' : 'track'})` })), isTaskable: !live,
+        sumEdit: !live && s.sumEd, sumView: !live && !s.sumEd, sumType: ev => { const v = ev.target.value; this.setState(z => ({ sums: { ...z.sums, [id]: v } })); }, sumBtn: () => this.setState({ sumEd: !s.sumEd }), sumBtnL: s.sumEd ? L('Save summary', 'שמירת הסיכום') : L('Edit', 'עריכה'),
+        chapters: M.chap.map((z, i) => { const e = M.chap[i + 1]?.[0] ?? span, on = pos >= z[0] && pos < e; return { a: tr(z.slice(1)), go: live ? null : seek(z[0]), s: `flex:${e - z[0]} 1 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 9px;border-radius:6px;font-size:13px;${on ? 'background:var(--sel);color:var(--acc);font-weight:600' : 'background:var(--chap);color:var(--mut)'}` }; }),
+        lanes: sp.map(k => ({ n: nm(k), ini: nav(k), av: nv(k, 24), v: (z => z < 60 ? L(`${Math.round(z)}s`, `${Math.round(z)} שנ׳`) : L(`${Math.round(z / 60)} min`, `${Math.round(z / 60)} דק׳`))(M.seg[k].reduce((a, z) => a + z[1] - z[0], 0)), c: col(k), ns: `flex:1;font-size:14px;font-weight:500;white-space:nowrap;${W(k) === 'x' ? 'color:var(--warn)' : ''}`, cls: s.who === k ? 'nav on' : 'nav', go: () => this.setState({ who: s.who === k ? null : k }), d1: wave(M.seg[k], span, 0, pos), d2: wave(M.seg[k], span, pos, 1e9) })),
+        seekAt: e => { if (live) return; const b = e.currentTarget.getBoundingClientRect(); this.setState({ pos: Math.max(0, Math.min(M.dur, (e.clientX - b.left) / b.width * M.dur)) }); },
+        marks: items.map(i => { const n = items.filter(z => T(z) === T(i)), j = n.indexOf(i); return { ...g3(i[1]), st: G[i[1]][2], name: `${G[i[1]][3]}: ${label(i)}`, go: pick(i), s: `position:absolute;top:2px;left:calc(${pc(T(i))}% + ${j * 24 - n.length * 12}px);width:24px;height:26px;display:grid;place-items:center;border-radius:6px;${s.sel === i[0] ? 'background:var(--sel);box-shadow:0 0 0 2px var(--acc)' : ''}` }; }),
+        head: `position:absolute;top:0;bottom:0;left:${pc(pos)}%;width:2px;background:var(--${live ? 'warn' : 'ink'})`, play: toggle, playLabel: s.playing ? L('Pause', 'השהיה') : L('Play', 'ניגון'), playIcon: s.playing ? 'M4 3h3.500v12H4zM10.500 3H14v12h-3.500z' : 'M5 2.500v13l10.500-6.500z', pos: mm(pos), dur: mm(M.dur), rate: `${s.rate}×`, speed: () => this.setState({ rate: { 1: 1.5, 1.5: 2, 2: 1 }[s.rate] }),
+        prev: () => { const p = stops.filter(x => x < pos - 1).pop(); if (p !== undefined) this.setState({ pos: p, sel: items.find(i => T(i) === p)[0] }); }, next: () => { const p = stops.find(x => x > pos + 1); if (p !== undefined) this.setState({ pos: p, sel: items.find(i => T(i) === p)[0] }); },
+        unknown, guess: ['daniel', 'omri', 'maya'].map(k => ({ n: first(k), go: () => this.setState({ voice: k }) })), named: !live && sp.includes('x') && X ? L(`Voice 4 is ${first(X)}. Troop will know this voice next time.`, `קול 4 הוא ${first(X)}. הקול יזוהה גם בפעם הבאה.`) : null,
+        summary: live ? null : sumV, sections: secs, dropped: nGone && !live ? L(nGone === 1 ? 'Bring back 1 removed item' : `Bring back ${nGone} removed items`, nGone === 1 ? 'החזרת פריט אחד שהוסר' : `החזרת ${nGone} פריטים שהוסרו`) : null, restore: () => this.setState(z => ({ it: Object.fromEntries(Object.entries(z.it).map(([k, v]) => [k, k.startsWith(id) ? { ...v, gone: false } : v])) })),
+        trTitle: live ? L('Live transcript', 'תמלול חי') : s.who ? L(`Only ${nm(s.who)}`, `רק ${nm(s.who)}`) : L('Transcript', 'תמלול'), tq: s.tq, tqType: e => this.setState({ tq: e.target.value }), lines, empty: lines.length ? null : live ? L('Listening. Words appear here as people speak.', 'מקשיב. המילים יופיעו כאן בזמן הדיבור.') : L('No lines match.', 'אין שורות מתאימות.') } };
+  }
+
+  renderVals() {
+    const s = this.state, he = s.lang === 'he', L = (e, h) => he ? h : e, set = o => () => this.setState(o);
+    const P = {
+      noa: ['Noa Levi', 'נועה לוי', '#6a45c9', 'on', 'Platform', 10, 7, 2, 1], itai: ['Itai Cohen', 'איתי כהן', '#a3532a', 'meet', 'Security', 11, 3, 5, 3],
+      maya: ['Maya Peretz', 'מאיה פרץ', '#1f6f86', 'on', 'Backend', 11, 8, 2, 1], daniel: ['Daniel Azulay', 'דניאל אזולאי', '#3f5bb5', 'on', 'DevOps', 10, 7, 2, 1],
+      shira: ['Shira Katz', 'שירה כץ', '#9a3f74', 'off', 'Data', 9, 8, 1, 0], omri: ['Omri Dahan', 'עמרי דהן', '#4d6b2f', 'on', 'Platform', 9, 7, 2, 0], you: ['You', 'את/ה', '#514a63', 'on', '', 0, 0, 0, 0]
+    };
+    const name = k => P[k][he ? 1 : 0], first = k => k === 'you' ? name(k) : name(k).split(' ')[0], ini = k => k === 'you' ? L('Y', 'א') : name(k).split(' ').map(w => w[0]).join('');
+    const av = (k, z) => `width:${z}px;height:${z}px;font-size:${Math.round(z * .38)}px;background:${P[k][2]}`;
+    const t = {
+      online: L('On the team', 'הצוות'), theme: s.theme === 'dark' ? L('Light mode', 'מצב בהיר') : L('Dark mode', 'מצב כהה'), lang: he ? 'English' : 'עברית',
+      sprint: L('Sprint 24, day 8 of 10', 'ספרינט 24, יום 8 מתוך 10'), points: L('40 of 60 points', '40 מתוך 60 נקודות'), behind: L('8 points behind pace. Ends Thursday.', 'פיגור של 8 נקודות. מסתיים ביום חמישי.'),
+      now: L('Right now', 'עכשיו'), path: L('Time in each stage', 'זמן בכל שלב'), lastSaid: L('Last mentioned', 'הוזכר לאחרונה'), snooze: L('Snooze until tomorrow', 'להזכיר מחר'), jira: L('Open in Jira', 'פתיחה ב-Jira'), github: L('Open in GitHub', 'פתיחה ב-GitHub'),
+      checks: L('Checks', 'בדיקות'), approvals: L('Approvals', 'אישורים'), size: L('Change size', 'גודל השינוי'), files: L('Most changed files', 'הקבצים שהשתנו הכי הרבה'),
+      decided: L('Decisions', 'החלטות'), talk: L('Who spoke', 'מי דיבר'), recording: L('Recording now', 'מקליט עכשיו'), stopSum: L('Stop and summarize', 'עצירה וסיכום'),
+      load: L('This sprint', 'הספרינט הנוכחי'), tasks: L('Open tasks', 'משימות פתוחות'), inCode: L('Found in the code', 'נמצא בקוד'), shlomi: L('Shlomi', 'שלומי'), shlomiSub: L('Answers from your meetings, tasks and code', 'תשובות מהפגישות, המשימות והקוד'),
+      from: L('Where this comes from', 'מקורות'), meetings: L('Meetings', 'פגישות'), searchAll: L('Search everything that was said', 'חיפוש בכל מה שנאמר'), searchOne: L('Search in transcript', 'חיפוש בתמלול'), inMin: L('In 42 minutes', 'בעוד 42 דקות'), planning: L('Planning', 'תכנון'), planWho: L('Noa, Omri and you', 'נועה, עמרי ואת/ה'), carry: L('Still open from Vault rotation design', 'נשאר פתוח מתכנון Vault rotation'), carryQ: L('What happens if Vault is down during a renewal?', 'מה קורה אם Vault לא זמין בזמן חידוש?'), allMeetings: L('All meetings', 'כל הפגישות'), mark: L('Mark this moment', 'סימון הרגע'), prevM: L('Previous moment', 'הרגע הקודם'), nextM: L('Next moment', 'הרגע הבא'), whoIs: L('Who is Voice 4?', 'מי זה קול 4?'), caught: L('Caught so far', 'נקלט עד עכשיו'), summary: L('Summary', 'סיכום'), fix: L('Fix', 'תיקון'), notTask: L('Not a task', 'זו לא משימה'), taskPh: L('What needs to be done?', 'מה צריך לעשות?'), saveTask: L('Save and mark correct', 'שמירה וסימון כנכון'), uncheck: L('Check again', 'בדיקה מחדש'), addTask: L('Add a task from this', 'הוספת משימה מכאן'), caughtSub: L('Tasks, decisions and questions appear here as they are said.', 'משימות, החלטות ושאלות מופיעים כאן תוך כדי השיחה.'), assign: L('Assign to', 'עבור'), askPh: L('Ask about a task, a person or a decision', 'שאלה על משימה, אדם או החלטה'), ask: L('Ask', 'שאל')
+    };
+    const prs = {
+      p1284: ['Retry failed webhook deliveries', '#1284', 'maya', 'itai', L('3 days', '3 ימים'), 'pppppp', 0, 2, 312, 48, 'warn', [['webhooks/retry.rs', 168], ['webhooks/queue.rs', 97], ['tests/retry_test.rs', 95]]],
+      p1279: ['Rotate Vault tokens automatically', '#1279', 'itai', 'noa', L('2 days', 'יומיים'), 'ppppff', 0, 2, 204, 31, 'warn', [['vault/sidecar.go', 121], ['deploy/values.yaml', 62], ['vault/renew.go', 52]]],
+      p1291: ['Move runners to ARM nodes', '#1291', 'noa', 'omri', L('1 day', 'יום'), 'pppprr', 1, 2, 86, 120, '', [['infra/runners.tf', 131], ['ci/build.yml', 48], ['ci/cache.yml', 27]]],
+      p1295: ['Helm chart for the log shipper', '#1295', 'daniel', 'shira', L('4 hours', '4 שעות'), 'pppppp', 0, 1, 140, 0, '', [['charts/logs/values.yaml', 74], ['charts/logs/daemonset.yaml', 51], ['charts/logs/Chart.yaml', 15]]],
+      p1296: ['Cache Docker layers between builds', '#1296', 'omri', 'daniel', L('2 hours', 'שעתיים'), 'pppppp', 2, 2, 38, 12, 'ok', [['ci/build.yml', 32], ['Dockerfile', 14], ['ci/cache.yml', 4]]]
+    };
+    const T = L('Vault rotation design', 'תכנון Vault rotation');
+    const lines = [['itai', '04:12', 'אני חושב שעדיף short-lived tokens במקום לעשות rotation ידני כל חודש.'], ['noa', '15:31', 'ה-runners צריכים לקבל token חדש בלי restart.'], ['you', '18:52', 'אז נלך על 24 שעות, ואיתי פותח טיקט ל-sidecar.'], ['itai', '33:10', 'אוסיף alert ב-Grafana אם ה-renewal נכשל.']].map(([k, at, x]) => ({ n: first(k), at, x, ini: ini(k), av: av(k, 34) }));
+    const bar = (w, c) => `display:block;height:100%;width:${w}%;border-radius:4px;background:var(--${c || 'acc'})`;
+    const whyS = c => `font-size:14px;font-weight:500;align-self:flex-start;border-radius:6px;padding:4px 10px;color:var(--${c === 'ok' ? 'ok' : c === 'warn' ? 'warn' : 'acc'});background:var(--${c === 'warn' ? 'wbg' : 'sel'})`;
+    const act = (id, a, b) => ({ act: () => this.setState(z => ({ done: { ...z.done, [id]: !z.done[id] } })), actLabel: s.done[id] ? b : a });
+    const MT = this.meet({ s, he, L, set, P, name, first, ini, av });
+    const vault = i => MT.open('m1', [252, 931, 1132, 1990][i]);
+    const pr = id => { const [title, key, a, r, age, ck, ap, need, add, del, c, files] = prs[id]; const f = first(r);
+      return { isPr: true, title, key, who: L(`${first(a)} asked ${f} to review`, `${first(a)} → ${f}`), whyStyle: whyS(c), why: c === 'ok' ? L('Approved and ready to merge', 'מאושר ומוכן למיזוג') : ck.includes('f') ? L('Two checks are failing', 'שתי בדיקות נכשלות') : L(`Waiting ${age} for ${f}`, `ממתין ${age} ל${f}`),
+        checks: [...ck].map(x => ({ s: `flex:1;height:28px;border-radius:4px;background:var(--${x === 'p' ? 'acc' : x === 'f' ? 'warn' : 'track'})` })), checkText: ck.includes('f') ? L('4 passed, 2 failed', '4 עברו, 2 נכשלו') : ck.includes('r') ? L('4 passed, 2 running', '4 עברו, 2 רצות') : L('All 6 passed', 'כל ה-6 עברו'),
+        apps: Array.from({ length: need }, (_, i) => i < ap ? { ini: ini(['daniel', 'noa'][i]), s: av(['daniel', 'noa'][i], 28) } : { ini: '', s: 'width:28px;height:28px;border:1.5px dashed var(--mut)' }), appText: L(`${ap} of ${need}`, `${ap} מתוך ${need}`),
+        addS: `display:block;height:12px;border-radius:3px;background:var(--acc);width:${Math.max(3, add / 3.8)}%`, delS: `display:block;height:12px;border-radius:3px;background:var(--mut);width:${del / 3.8}%`, size: `+${add}  −${del}`,
+        files: files.map(([n, v]) => ({ n, v, s: bar(v / 1.7) })), ...act(id, c === 'ok' ? L('Merge', 'מיזוג') : L(`Nudge ${f}`, `תזכורת ל${f}`), c === 'ok' ? L('Merged', 'מוזג') : L('Reminder sent', 'התזכורת נשלחה')) }; };
+    const task = (id, title, key, k, why, c, st, now, qi, next) => ({ isTask: true, title, key, who: name(k), why, whyStyle: whyS(c), quote: lines[qi].x, quoteBy: `${lines[qi].n}, ${T}, ${lines[qi].at}`, openMeeting: vault(qi), next: set({ pick: next }),
+      stages: [L('To do', 'לביצוע'), L('In progress', 'בעבודה'), L('In review', 'בסקירה'), L('Done', 'הושלם')].map((n, i) => ({ name: n, time: st[i] ? L(st[i] === 1 ? '1 day' : `${st[i]} days`, st[i] === 1 ? 'יום' : `${st[i]} ימים`) : L('Not yet', 'עדיין לא'), box: `flex:${Math.max(1.3, st[i])}`, bar: `height:12px;border-radius:3px;background:var(--${i === now ? c === 'warn' ? 'warn' : 'acc' : i < now ? 'mut' : 'track'})` })), ...act(id, L(`Message ${first(k)}`, `הודעה ל${first(k)}`), L('Message sent', 'ההודעה נשלחה')) });
+    const person = k => { const p = P[k]; const mine = { noa: [['TRP-412', 'Move runners to ARM nodes', 2], ['TRP-423', 'Runner cost report', 0]], itai: [['TRP-398', 'Rotate Vault tokens automatically', 1], ['TRP-421', 'Audit service accounts', 0], ['TRP-417', 'Alert on failed renewals', 0]], maya: [['TRP-405', 'Retry failed webhook deliveries', 2], ['TRP-422', 'Webhook delivery dashboard', 0]], daniel: [['TRP-419', 'Helm chart for the log shipper', 2], ['TRP-424', 'Shorten log retention', 0]], shira: [['TRP-401', 'Postgres 16 upgrade on staging', 1]], omri: [['TRP-420', 'Cut deploy time on api-gateway', 1]] }[k];
+      return { isPerson: true, title: name(k), ini: ini(k), big: av(k, 60), who: `${p[4]}, ${pres(p[3])}`, l1: `width:${p[6] * 6.6}%;background:var(--mut);border-radius:3px`, l2: `width:${p[7] * 6.6}%;background:var(--acc);border-radius:3px`, l3: `width:${p[8] * 6.6}%;background:color-mix(in srgb,var(--acc) 45%,var(--bg));border-radius:3px`, loadText: L(`${p[6]} points done, ${p[7]} in progress, ${p[8]} not started`, `${p[6]} נקודות הושלמו, ${p[7]} בעבודה, ${p[8]} טרם התחילו`), tasks: mine.map(([a, b, c]) => ({ k: a, a: b, b: [L('To do', 'לביצוע'), L('In progress', 'בעבודה'), L('In review', 'בסקירה')][c] })).concat(MT.mine(k)) }; };
+    const pres = x => x === 'on' ? L('Online', 'מחובר') : x === 'meet' ? L('In a call', 'בשיחה') : L('Away', 'לא זמינה');
+    const note = (title, q, by, file) => ({ isNote: true, title, quote: q, quoteBy: by, file, openMeeting: vault(lines.findIndex(l => l.x === q)) });
+    const row = (id, title, sub, k, end, c, d) => ({ id, title, sub, k, end, c, d });
+    const conn = (id, n, who, x) => { const off = !!s.done[id] !== (id === 'c4'); return row(id, n, off ? L('Not connected', 'לא מחובר') : L('Connected', 'מחובר'), null, '', off ? 'warn' : '', { isConn: true, title: n, who, summary: x, cls: off ? 'btn pri' : 'btn', ...act(id, '', ''), actLabel: off ? L('Connect', 'חיבור') : L('Disconnect', 'ניתוק') }); };
+    const prRow = id => { const x = prs[id]; return row(id, x[0], pr(id).why, x[2], '', x[10], pr(id)); };
+    const S = {
+      today: () => [
+        row('t1', 'Rotate Vault tokens automatically', L('Stuck for 4 days', 'תקוע 4 ימים'), 'itai', '', 'warn', task('t1', 'Rotate Vault tokens automatically', 'TRP-398', 'itai', L('No progress for 4 days', 'אין התקדמות 4 ימים'), 'warn', [1, 6, 0, 0], 1, 1, 'p1284')),
+        prRow('p1284'),
+        row('t2', 'Postgres 16 upgrade on staging', L('Owner is away until Thursday', 'האחראית לא זמינה עד חמישי'), 'shira', '', 'warn', task('t2', 'Postgres 16 upgrade on staging', 'TRP-401', 'shira', L('Due Thursday, owner is away', 'יעד חמישי, האחראית לא זמינה'), 'warn', [2, 3, 0, 0], 1, 0, 'p1296')),
+        prRow('p1296'),
+        ...(MT.left1 ? [row('m1x', L(MT.left1 === 1 ? '1 task from a meeting to check' : `${MT.left1} tasks from a meeting to check`, `${MT.left1} משימות מפגישה לבדיקה`), T, 'you', '', '', null)] : [])],
+      meetings: () => [],
+      reviews: () => Object.keys(prs).map(prRow),
+      team: () => Object.keys(P).filter(k => k !== 'you').map(k => row(k, name(k), pres(P[k][3]), k, L(`${P[k][7] + P[k][8]} pts left`, `נותרו ${P[k][7] + P[k][8]}`), '', person(k))),
+      brain: () => [row('n1', L('Vault tokens live for 24 hours', 'תוקף Vault token הוא 24 שעות'), T, 'you', L('Today', 'היום'), '', note(L('Vault tokens live for 24 hours', 'תוקף Vault token הוא 24 שעות'), lines[2].x, `${lines[2].n}, ${T}, 18:52`, 'vault/renew.go')),
+        row('n2', L('Runners must renew without a restart', 'חידוש token ל-runners ללא restart'), T, 'noa', L('Today', 'היום'), '', note(L('Runners must renew without a restart', 'חידוש token ל-runners ללא restart'), lines[1].x, `${lines[1].n}, ${T}, 15:31`, 'vault/sidecar.go')),
+        row('n3', L('Failed renewals alert in Grafana', 'כשל בחידוש מתריע ב-Grafana'), T, 'itai', L('Today', 'היום'), '', note(L('Failed renewals alert in Grafana', 'כשל בחידוש מתריע ב-Grafana'), lines[3].x, `${lines[3].n}, ${T}, 33:10`, 'monitoring/alerts.yaml'))],
+      ask: () => [[L('What is Itai stuck on?', 'על מה איתי תקוע?')], [L('Why did we pick 24 hour tokens?', 'למה בחרנו ב-24 שעות?')], [L('Who can review Maya’s PR?', 'מי יכול לסקור את ה-PR של מאיה?')]].map(([x], i) => row('a' + i, x, '', null, '', '', { isAsk: true })),
+      settings: () => [conn('c1', 'Jira', L('Project TRP, synced 2 minutes ago', 'פרויקט TRP, סונכרן לפני 2 דקות'), L('Troop reads tasks and sprints, and creates the tickets you approve.', 'Troop קורא משימות וספרינטים ויוצר טיקטים שאישרת.')), conn('c2', 'GitHub', L('4 repositories', '4 מאגרים'), L('Troop reads pull requests, reviews and checks.', 'Troop קורא PRs, סקירות ובדיקות.')), conn('c3', L('Language model', 'מודל שפה'), L('Used for summaries and Shlomi', 'משמש לסיכומים ולשלומי'), L('Meeting text is sent only to the provider you choose.', 'טקסט הפגישות נשלח רק לספק שבחרת.')), conn('c4', 'Google Calendar', L('Meeting names and participants', 'שמות פגישות ומשתתפים'), L('Connect it so recordings get the right title and people.', 'חיבור יומן ייתן להקלטות שם ומשתתפים נכונים.')), conn('c5', L('Knowledge', 'ידע'), L('Notes from meetings and code', 'הערות מפגישות ומקוד'), L('New notes are added after every recorded meeting.', 'הערות חדשות נוספות אחרי כל פגישה מוקלטת.'))]
+    };
+    const rows = S[s.sec](), cur = rows.find(r => r.id === s.pick) || rows[0] || {};
+    const ai = Math.max(0, rows.indexOf(cur));
+    const A = [[L('The token design was open until today. Itai now has a decision to build on: 24 hour tokens, renewed by a sidecar. Two checks on his pull request still fail.', 'התכנון היה פתוח עד היום. עכשיו יש החלטה: tokens ל-24 שעות עם sidecar. שתי בדיקות ב-PR עדיין נכשלות.'), ['TRP-398', T + ', 18:52', '#1279']], [L('To end the monthly manual rotation. Noa asked that runners renew without a restart, so the team chose short tokens with a sidecar.', 'כדי להפסיק החלפה ידנית חודשית. נועה ביקשה חידוש בלי restart, ולכן נבחר sidecar.'), [T + ', 04:12', T + ', 15:31']], [L('Omri has the lightest load, with 2 points left and one review waiting. Itai has 8 points left.', 'לעמרי יש העומס הנמוך ביותר, 2 נקודות. לאיתי נותרו 8.'), [L('Sprint 24 workload', 'עומס ספרינט 24'), '#1284']]];
+    const ans = s.free ? { q: s.free, a: L('This is a design preview, so Shlomi can only answer the three sample questions in the list.', 'זו תצוגת עיצוב, ולכן שלומי עונה רק על שלוש שאלות הדוגמה.'), src: [] } : { q: (rows[ai] || {}).title, a: A[ai][0], src: A[ai][1] };
+    const IC = { today: 'M10 3v1.500M10 15.500V17M3 10h1.500M15.500 10H17M5 5l1 1M14 14l1 1M15 5l-1 1M6 14l-1 1M7 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0', meetings: 'M7.500 5.500a2.500 2.500 0 0 1 5 0v4a2.500 2.500 0 0 1-5 0zM4.500 9.500a5.500 5.500 0 0 0 11 0M10 15v2.500', reviews: 'M5.500 7v6M5.500 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M5.500 13a2 2 0 1 0 0 4a2 2 0 0 0 0-4M14.500 13a2 2 0 1 0 0 4a2 2 0 0 0 0-4M14.500 13V8a2.500 2.500 0 0 0-2.500-2.500h-2', team: 'M7.500 4a2.700 2.700 0 1 0 0 5.400a2.700 2.700 0 0 0 0-5.400M2.500 16c0-3 2-4.500 5-4.500s5 1.500 5 4.500M13 4.500a2.500 2.500 0 0 1 0 4.700M14.500 11.800c2 .5 3 1.900 3 4.200', brain: 'M4 4.500A1.500 1.500 0 0 1 5.500 3H16v14H5.500A1.500 1.500 0 0 1 4 15.500zM4 14.500A1.500 1.500 0 0 1 5.500 13H16M8 6.500h4.500', ask: 'M3.500 5A1.500 1.500 0 0 1 5 3.500h10A1.500 1.500 0 0 1 16.500 5v7a1.500 1.500 0 0 1-1.500 1.500H9L5.500 16.500v-3H5A1.500 1.500 0 0 1 3.500 12z', settings: 'M3 6h8M15 6h2M3 14h2M9 14h8M11 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0' };
+    const N = { today: L('Today', 'היום'), meetings: L('Meetings', 'פגישות'), reviews: L('Reviews', 'סקירות'), team: L('Team', 'צוות'), brain: L('Knowledge', 'ידע'), ask: L('Ask Shlomi', 'שאל את שלומי'), settings: L('Settings', 'הגדרות') };
+    return {
+      root: 'qa ' + s.theme, dir: he ? 'rtl' : 'ltr', side: he ? 'right' : 'left', t, mt: MT.mt, trRef: this.trRef, isMeet: s.sec === 'meetings', isShell: s.sec !== 'meetings',
+      nav: Object.keys(N).map(k => ({ label: N[k], icon: IC[k], count: k === 'meetings' && s.rec ? MT.clock : { today: MT.left1 ? 5 : 4, reviews: 5 }[k] || '', cs: `font-size:13px;font-weight:${k === 'meetings' && s.rec ? 600 : 400};color:var(--${k === 'meetings' && s.rec ? 'warn' : 'mut'})`, cls: s.sec === k ? 'nav on' : 'nav', go: () => { clearInterval(this.pt); this.setState({ sec: k, pick: null, free: null, playing: false, sel: null, ...(k === 'meetings' ? { mv: s.rec ? 'live' : 'lib' } : {}) }); } })),
+      people: Object.keys(P).filter(k => k !== 'you').map(k => ({ first: first(k), doing: { noa: 'Move runners to ARM nodes', itai: L('In a call with the security team', 'בשיחה עם צוות האבטחה'), maya: L('Waiting for a review', 'ממתינה לסקירה'), daniel: 'Helm chart for the log shipper', shira: L('Away until Thursday', 'לא זמינה עד חמישי'), omri: 'Cut deploy time on api-gateway' }[k], pres: P[k][3] === 'on' ? '' : pres(P[k][3]), open: set({ sec: 'team', pick: k }), dot: `width:8px;height:8px;border-radius:50%;flex:none;${P[k][3] === 'on' ? 'background:var(--ok)' : P[k][3] === 'meet' ? 'background:var(--acc)' : 'border:1.5px solid var(--mut)'}` })),
+      listTitle: s.sec === 'today' ? L(`${rows.length} things need you`, `${rows.length} דברים מחכים לך`) : N[s.sec], isToday: s.sec === 'today',
+      items: rows.map(r => ({ ...r, ini: r.k ? ini(r.k) : '', av: r.k ? av(r.k, 34) : 'display:none', cls: r === cur ? 'row on' : 'row', subStyle: `font-size:14px;color:var(--${r.c === 'warn' ? 'warn' : r.c === 'ok' ? 'ok' : 'mut'})`, pick: r.id === 'm1x' ? MT.open('m1', 1132, MT.first1) : set({ pick: r.id, tab: 'sum', free: null }) })),
+      d: cur.d || {}, 
+      ans, q: s.q, typing: e => this.setState({ q: e.target.value }), submit: e => { e.preventDefault(); if (s.q.trim()) this.setState({ free: s.q, q: '' }); },
+      flipTheme: set({ theme: s.theme === 'dark' ? 'light' : 'dark' }), flipLang: set({ lang: he ? 'en' : 'he' })
+    };
+  }
+}
+</script>
+</body>
+</html>
