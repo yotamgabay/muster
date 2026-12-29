@@ -135,8 +135,9 @@ it("lists blocked work in the running sprint first, by task, however it is assig
   });
   const items = workItems(s, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing", "A-5 Thing", "PR 1"]);
-  expect(items[0]!.days).toBe(2);
-  expect(items[1]!.days).toBe(1);
+  // Days are working time, a fraction of a day included; the page and copy round them to whole days.
+  expect(items[0]!.days).toBeCloseTo(2, 0);
+  expect(items[1]!.days).toBeCloseTo(1, 0);
   expect(copied(s)).toContain("- A-1 Thing: Blocked for 2 days.\n- A-5 Thing: Blocked for 1 day.");
 });
 
@@ -158,7 +159,9 @@ it("keeps a ticket in a waiting status on every screen, aged from the move into 
     ],
   });
   const items = workItems(s, now);
-  expect(items).toContainEqual(expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: 2 }));
+  expect(items).toContainEqual(
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: expect.closeTo(2, 0) }),
+  );
   expect(items).toContainEqual(expect.objectContaining({ kind: "slow", title: "A-0 Thing" }));
 
   const rows = todayPeople(s, now).find((p) => p.member?.id === 1)!.rows;
@@ -182,7 +185,9 @@ it("ages a blocked ticket from its latest move when that status was renamed sinc
     issues: [issue("A-1", { status: "Blocked", sprintId: 1, createdAt: at(1) })],
     transitions: [{ issueKey: "A-1", at: at(5), from: "In Progress", to: "Impediment" }],
   });
-  expect(workItems(s, now)).toEqual([expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: 2 })]);
+  expect(workItems(s, now)).toEqual([
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: expect.closeTo(2, 0) }),
+  ]);
 });
 
 it("lists a sprint ticket moved straight to Blocked, never in development, the same way", () => {
@@ -191,7 +196,9 @@ it("lists a sprint ticket moved straight to Blocked, never in development, the s
     issues: [issue("A-1", { status: "Blocked", assigneeId: "j2", sprintId: 1 })],
     transitions: [{ issueKey: "A-1", at: at(5), from: "To Do", to: "Blocked" }],
   });
-  expect(workItems(s, now)).toEqual([expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: 2 })]);
+  expect(workItems(s, now)).toEqual([
+    expect.objectContaining({ kind: "blocked", title: "A-1 Thing", days: expect.closeTo(2, 0) }),
+  ]);
   expect(standupText(standup(s, now), day(7))).toContain("Bo Ek\n- Blocked: A-1 Thing");
 });
 
@@ -242,7 +249,7 @@ it("shows a task once, as blocked, even when it is also slow and waiting for rev
   });
   const items = workItems(s, now);
   expect(items.map((i) => i.title)).toEqual(["A-1 Thing"]);
-  expect(items[0]!.days).toBe(2);
+  expect(items[0]!.days).toBeCloseTo(2, 0);
 });
 
 it("keeps the longest waiting pull request for each task", () => {
@@ -342,7 +349,7 @@ it("shows on Standup the same blocked time as Today, not the days under way", ()
     presence: [...base().presence, { memberId: 1, day: day(6), status: "vacation" }],
   });
   expect(standupNote(standup(s, now).rows[0]!.now[0]!)).toBe("A-1, blocked for 2 days");
-  expect(workItems(s, now)).toContainEqual(expect.objectContaining({ kind: "blocked", days: 2 }));
+  expect(workItems(s, now)).toContainEqual(expect.objectContaining({ kind: "blocked", days: expect.closeTo(2, 0) }));
 });
 
 it("suggests a break only with 90 days of records and no vacation booked", () => {

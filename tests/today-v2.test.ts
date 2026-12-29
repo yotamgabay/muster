@@ -529,6 +529,8 @@ describe("the Today page", () => {
       commits: [],
       ...over,
     });
+    // Pull requests count only while GitHub is connected, which needs a repo.
+    db.saveSettings({ githubRepos: ["acme/web"] });
     db.saveGithub({
       pulls: [pr(7, {}), pr(8, { title: "Add cache", additions: 2, deletions: 2 })],
       users: [],
