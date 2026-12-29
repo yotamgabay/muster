@@ -26,6 +26,11 @@ vi.mock("@/app/meetings/actions", () => ({
   removeSuggestion: vi.fn(),
   setVoice: vi.fn(async () => ({ ok: true, message: "" })),
 }));
+// The words come from a context that a hand-called component cannot read: English, as the default, is used.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 
 type Props = Record<string, unknown> & { children?: unknown };
 
