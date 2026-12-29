@@ -99,6 +99,7 @@ describe("Jira tasks from a meeting", () => {
   let tasks: unknown[] = [];
   let post: () => Response;
   let search: () => Response;
+  let project: () => Response;
   let chat: () => Response;
   let fields: object[] = [];
   let posted: { fields: Record<string, unknown> }[] = [];
@@ -116,7 +117,7 @@ describe("Jira tasks from a meeting", () => {
       return post();
     }
     if (p === "/rest/api/3/search/jql") return search();
-    if (p === "/rest/api/3/project/APP") return json({ name: "The app" });
+    if (p === "/rest/api/3/project/APP") return project();
     if (p === "/rest/api/3/mypermissions") return json({ permissions: { CREATE_ISSUES: { havePermission: true } } });
     if (p === "/rest/api/3/issue/createmeta/APP/issuetypes")
       return json({
@@ -182,6 +183,7 @@ describe("Jira tasks from a meeting", () => {
     }));
     post = () => json({ key: "APP-10" }, 201);
     search = () => json({ issues: [], isLast: true });
+    project = () => json({ name: "The app" });
     chat = () => json({ choices: [{ message: { content: JSON.stringify({ tasks }) } }] });
     vi.stubGlobal("fetch", fakeFetch);
   });
@@ -270,6 +272,30 @@ describe("Jira tasks from a meeting", () => {
     expect(answer.message).not.toBe("");
     expect(answer.drafts).toMatchObject([{ pointId: point, title: "Edited title", pending: true }]);
     expect(answer.projects).toEqual([{ key: "APP", name: "The app", types: ["Task"] }]);
+  });
+
+  it("keeps the sent cards when no project can be read", async () => {
+    const { id, points } = meeting("Do it");
+    const [point = 0] = points;
+    post = () => json({}, 500);
+    await create(id, draft(point));
+    // 400, not 500: a server error is retried with real waits.
+    project = () => json({}, 400);
+    const answer = (await send({ action: "draft", meetingId: id, from: "live" })).body as DraftAnswer;
+    expect(answer.ok).toBe(false);
+    expect(answer.message).not.toBe("");
+    expect(answer.problem).toBe("");
+    expect(answer.drafts).toMatchObject([
+      { pointId: point, title: "Edited title", pending: true, project: "APP", type: "Task" },
+    ]);
+    expect(answer.projects).toEqual([{ key: "APP", name: "APP", types: ["Task"] }]);
+    expect(calls).not.toContain("POST /v1/chat/completions");
+    age();
+    const labels = posted[0]?.fields.labels as string[];
+    search = () => json({ issues: [{ key: "APP-7", fields: { labels } }], isLast: true });
+    const found = await create(id, ...answer.drafts);
+    expect(found.results[0]).toMatchObject({ ok: true, key: "APP-7" });
+    expect(writes()).toBe(1);
   });
 
   it("creates once, with what the lead edited", async () => {
