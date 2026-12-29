@@ -203,6 +203,23 @@ describe("Standup in the v2 look", () => {
   });
 
   it("shows the Away line for someone on leave today, in both languages", async () => {
+    // The test before this one makes everyone inactive; bring the team back first.
+    for (const [id, name, jira, github] of [
+      [ana, "Ana", "j1", null],
+      [ben, "Ben", null, "ben"],
+      [cara, "Cara", "j3", null],
+    ] as const) {
+      db.saveMember({
+        id,
+        name,
+        role: "",
+        groupName: "",
+        focus: 100,
+        jiraAccountId: jira,
+        githubLogin: github,
+        active: true,
+      });
+    }
     db.setPresence([{ memberId: ben, day: "2026-01-07" }], "vacation");
     env.lang = "en";
     expect(await page()).toContain(en.standup.away("Ben (vacation)"));
