@@ -69,6 +69,30 @@ describe("the summary as Markdown, in English", () => {
     expect(blocks[2]).toBe("## Decisions\n- Use the new pipeline");
     for (const heading of ["Summary", "People", "Action items", "Follow-ups"]) expect(md).not.toContain(heading);
   });
+
+  it("shows < as typed", () => {
+    const md = toMarkdown({
+      ...english,
+      title: "Fix <Button>",
+      summary: "<div> breaks.\nKeep `<Link>` as is.",
+      people: ["Dana <QA>"],
+      items: [{ kind: "todo", text: "Drop <Modal>", who: "<ops>", day: "", done: false }],
+    });
+    expect(md).toContain("# Fix \\<Button>");
+    expect(md).toContain("\\<div> breaks.");
+    expect(md).toContain("Keep \\`\\<Link>\\` as is.");
+    expect(md).toContain("People: Dana \\<QA>");
+    expect(md).toContain("- Drop \\<Modal> (\\<ops>)");
+    // Backticks are escaped too, so no code span forms around the tag.
+    expect(toMarkdown({ ...english, title: "Odd ` <Tab> ``" })).toContain("# Odd \\` \\<Tab> \\`\\`");
+  });
+
+  it("does not let an escaped backtick open raw HTML", () => {
+    const md = toMarkdown({ ...english, title: '\\` <img src="https://attacker.example/p.png"> `' });
+    // The backslash before each "<" and "`" is what a viewer reads as typed text, so the tag is escaped, not bare.
+    expect(md).toContain("\\\\\\` \\<img");
+    expect(md).not.toMatch(/(?<!\\)<img/);
+  });
 });
 
 describe("the summary as Markdown, in Hebrew", () => {

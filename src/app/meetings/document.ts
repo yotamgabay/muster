@@ -117,6 +117,9 @@ function itemLine(it: Item, lang: Lang): string {
   return `- ${text}${parts.length ? `${mark} (${parts.join(BETWEEN)})` : ""}`;
 }
 
+/** A "<" would start an HTML tag in a viewer. Backticks are escaped too, so no code span can form and everything shows as typed. */
+const literal = (md: string) => md.replace(/(\\*)([<`])/g, (_, slashes, c) => `${slashes}${slashes}\\${c}`);
+
 export function toMarkdown(doc: Doc): string {
   const L = labelsFor(doc.lang, !!doc.oneOnOne);
   const list = (kind: PointKind) =>
@@ -141,17 +144,19 @@ export function toMarkdown(doc: Doc): string {
 
   const date = doc.day ? longDay(doc.day, doc.lang) : "";
   const people = doc.people.length ? `${L.people}: ${doc.people.map((n) => named(n, L)).join(BETWEEN)}` : "";
-  return [
-    `# ${oneLine(doc.title)}`,
-    date,
-    people,
-    summary ? section(L.summary, summaryBody) : "",
-    section(L.decision, list("decision")),
-    section(L.todo, list("todo")),
-    followUps.length ? [`## ${L.followUps}`, ...followUps].join("\n\n") : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  return literal(
+    [
+      `# ${oneLine(doc.title)}`,
+      date,
+      people,
+      summary ? section(L.summary, summaryBody) : "",
+      section(L.decision, list("decision")),
+      section(L.todo, list("todo")),
+      followUps.length ? [`## ${L.followUps}`, ...followUps].join("\n\n") : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  );
 }
 
 const esc = (s: string) =>
