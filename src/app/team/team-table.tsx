@@ -44,7 +44,7 @@ export function TeamTable({
   const most = Math.max(0, ...rows.flatMap((r) => (typeof r.days === "number" ? [r.days] : [])));
   return (
     <>
-      <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
+      <div className="min-w-0 overflow-x-auto rounded-[10px] border border-line bg-panel">
         <table className={`w-full whitespace-nowrap text-left ${hasWork ? "min-w-[56rem]" : "min-w-[36rem]"}`}>
           <thead className={`border-b border-line ${labelClass}`}>
             <tr>
@@ -68,7 +68,7 @@ export function TeamTable({
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map((r) => (
-              <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer align-middle hover:bg-ground">
+              <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer align-middle hover:bg-sel/50">
                 <td className="px-4 py-3 sm:px-5">
                   <button
                     type="button"

@@ -119,7 +119,7 @@ export function TrendChart({
         {at !== null && (
           <div
             aria-hidden
-            className={`pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-md border border-line bg-panel px-2 py-1 text-sm shadow-lg ${x(at) > 50 ? "-translate-x-full" : ""}`}
+            className={`pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-md border border-line bg-panel px-2 py-1 text-sm ${x(at) > 50 ? "-translate-x-full" : ""}`}
             style={{ left: `calc(${x(at)}% ${x(at) > 50 ? "-" : "+"} 10px)` }}
           >
             <span className="block text-dim">

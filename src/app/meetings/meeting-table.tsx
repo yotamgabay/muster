@@ -46,7 +46,7 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
         <Empty title="No meetings" />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-[10px] border border-line bg-panel shadow-card">
+          <div className="overflow-x-auto rounded-[10px] border border-line bg-panel">
             <table className="w-full min-w-[40rem] border-collapse text-start">
               <thead className={labelClass}>
                 <tr className="border-b border-line">

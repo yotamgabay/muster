@@ -8,7 +8,7 @@ export function Bar({ share, label }: { share: number; label: string }) {
       aria-valuenow={percent}
       aria-valuemin={0}
       aria-valuemax={100}
-      className="my-3 h-2 overflow-hidden rounded-full bg-sunk"
+      className="my-3 h-2 overflow-hidden rounded-full bg-track"
     >
       <div
         className="h-full rounded-full bg-brand transition-[width] duration-500 motion-reduce:transition-none"

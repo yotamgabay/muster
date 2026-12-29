@@ -368,7 +368,7 @@ function Overlay({ s }: { s: Listen }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
-            className="h-1 w-full overflow-hidden rounded-full bg-sunk"
+            className="h-1 w-full overflow-hidden rounded-full bg-track"
           >
             <div className="h-full bg-spark" style={{ width: `${pct}%` }} />
           </div>
@@ -433,7 +433,7 @@ export function ListenSwitch() {
         <p className="mb-4 text-sm">Tell the others present that Troop is listening.</p>
         <button
           type="button"
-          className="h-9 rounded-md bg-ink px-4 text-sm text-panel"
+          className="h-11 rounded-lg bg-brand px-4 text-sm text-on-brand"
           onClick={() => {
             localStorage.setItem(NOTICED, "yes");
             setAsking(false);

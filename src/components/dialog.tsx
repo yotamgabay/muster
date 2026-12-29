@@ -73,7 +73,7 @@ export function Dialog({
         if (pressedInside.current && e.target === e.currentTarget) ref.current?.close();
         pressedInside.current = false;
       }}
-      className={`${VARIANT[variant]} bg-panel p-0 text-ink backdrop:bg-side/60`}
+      className={`${VARIANT[variant]} border border-line bg-panel p-0 text-ink backdrop:bg-side/60`}
     >
       {bare ? (
         <div className="relative p-4 sm:p-5">

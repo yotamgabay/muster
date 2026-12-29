@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { avatarColor, filterItems, isPaletteKey, moveIndex, paletteItems, toneFor, voiceColors } from "@/lib/palette";
 
@@ -354,40 +355,79 @@ describe("palette source", () => {
 });
 
 describe("design tokens and DESIGN.md", () => {
-  it("DESIGN.md names the approved colours", () => {
+  it("DESIGN.md names the v2 light colours", () => {
     const design = read("../DESIGN.md");
-    for (const hex of ["#f6f5f9", "#e7e4ef", "#5b3cc4", "#b4500f", "#24124f", "#ff8a3d"]) {
+    for (const hex of [
+      "#ffffff",
+      "#f4f2f9",
+      "#1b1726",
+      "#625c73",
+      "#e5e1ee",
+      "#6235d9",
+      "#eee8fd",
+      "#a84300",
+      "#0c6b6b",
+    ]) {
       expect(design).toContain(hex);
     }
   });
 
-  it("globals.css holds the light values, each with a dark pair", () => {
+  it("globals.css holds the 13 v2 tokens, each with its dark pair", () => {
     const css = read("../src/app/globals.css");
     const pairs: [string, string, string][] = [
-      ["ground", "#f6f5f9", "#120d1f"],
-      ["panel", "#ffffff", "#1b1530"],
-      ["sunk", "#f0eff4", "#251e3d"],
-      ["line", "#e7e4ef", "#332b4f"],
-      ["ink", "#17131f", "#eeebf6"],
-      ["dim", "#6b647d", "#a59dbd"],
-      ["brand", "#5b3cc4", "#a48cf5"],
-      ["on-brand", "#ffffff", "#1a0f3a"],
-      ["accent", "#b4500f", "#ff9d5c"],
-      ["review", "#24124f", "#d9d0f5"],
-      ["side", "#24124f", "#1c0e3e"],
-      ["side-raised", "#382566", "#2e1d5c"],
-      ["shadow", "rgb(36 18 79 / 0.06)", "rgb(0 0 0 / 0.4)"],
-      ["shadow-deep", "rgb(36 18 79 / 0.45)", "rgb(0 0 0 / 0.7)"],
+      ["bg", "#ffffff", "#1a1723"],
+      ["side", "#f4f2f9", "#13101b"],
+      ["ink", "#1b1726", "#efecf6"],
+      ["mut", "#625c73", "#a9a2bb"],
+      ["line", "#e5e1ee", "#302a3e"],
+      ["acc", "#6235d9", "#ab8fff"],
+      ["on", "#ffffff", "#17131f"],
+      ["sel", "#eee8fd", "#2e254a"],
+      ["warn", "#a84300", "#ffb07a"],
+      ["wbg", "#fdeee2", "#3b2618"],
+      ["ok", "#0c6b6b", "#72d3c8"],
+      ["track", "#e5e1ee", "#383148"],
+      ["chap", "#e9e5f2", "#252031"],
     ];
     for (const [name, light, dark] of pairs) {
-      expect(css).toContain(`--c-${name}: light-dark(${light}, ${dark});`);
+      expect(css).toContain(`--${name}: light-dark(${light}, ${dark});`);
     }
-    expect(css).toContain("--c-side-ink: #ffffff;");
-    expect(css).toContain("--c-side-dim: #bfb3dd;");
-    expect(css).toContain("--c-spark: #ff8a3d;");
-    expect(css).toContain("--color-spark: var(--c-spark);");
-    expect(css).toContain("--shadow-card: 0 1px 2px var(--c-shadow), 0 8px 24px -18px var(--c-shadow-deep);");
-    expect(css).toContain("font-size: 13.5px;");
+    expect(css).toContain("--c-office: light-dark(#1f7a4d, #3fae78);");
+    expect(css).not.toContain("--c-shadow");
+    expect(css).not.toContain("--shadow-card");
+    expect(css).not.toContain("#f6f5f9");
+    expect(css).not.toContain("#5b3cc4");
+    expect(css).toContain("--text-xs: 0.8125rem;");
+    expect(css).toContain("--font-weight-bold: 600;");
+    expect(css).toContain("--font-weight-extrabold: 600;");
+    expect(css).toContain("--font-sans: var(--font-plex), var(--font-plex-he), system-ui, sans-serif;");
+    expect(css).toContain("font-size: 15px;");
     expect(css).toContain("font-variant-numeric: tabular-nums;");
+  });
+
+  it("uses IBM Plex from next/font/google at weights 400, 500 and 600, with no Geist anywhere", () => {
+    const layout = read("../src/app/layout.tsx");
+    expect(layout).toContain('import { IBM_Plex_Sans, IBM_Plex_Sans_Hebrew } from "next/font/google";');
+    expect(layout.match(/weight: \["400", "500", "600"\]/g)?.length).toBe(2);
+    expect(layout).toMatch(/IBM_Plex_Sans\(\{[^}]*adjustFontFallback: false/);
+    const root = process.cwd();
+    const sources = readdirSync(join(root, "src"), { recursive: true, encoding: "utf8" }).filter((f) =>
+      /\.(tsx?|css)$/.test(f),
+    );
+    for (const f of sources) {
+      const text = readFileSync(join(root, "src", f), "utf8");
+      expect(text, f).not.toMatch(/geist/i);
+      expect(text, f).not.toContain("text-[11px]");
+      expect(text, f).not.toContain("shadow-card");
+      expect(text, f).not.toContain("shadow-lg");
+    }
+    expect(read("../package.json")).not.toMatch(/geist/i);
+    expect(read("../package-lock.json")).not.toMatch(/geist/i);
+  });
+
+  it("gives the buttons 44px height and 8px corners, and the panel title 18px semibold", () => {
+    const ui = read("../src/components/ui.tsx");
+    expect(ui).toMatch(/const BTN\s*=\s*"[^"]*min-h-11[^"]*rounded-lg[^"]*"/);
+    expect(ui).toContain('headingClass = "text-lg font-semibold"');
   });
 });

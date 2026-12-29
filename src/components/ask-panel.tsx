@@ -97,7 +97,7 @@ const PERIODS = Object.keys(PERIOD_LABEL) as Preset[];
 /** How long Shlomi talks after an answer arrives. */
 const TALK_MS = 2400;
 const MENU_ITEM =
-  "block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-sunk aria-pressed:font-semibold disabled:text-dim";
+  "block w-full rounded-[10px] px-3 py-2 text-left text-sm hover:bg-sel/50 aria-pressed:bg-sel aria-pressed:font-semibold disabled:text-dim";
 const SMALL_BUTTON = "grid size-8 shrink-0 place-items-center rounded-md border border-line bg-panel hover:border-ink";
 
 /** The row a press named. It belongs to one question (`scope`), so a new question leaves it behind. */
@@ -210,10 +210,10 @@ function ChipMenu({ value, children }: { value: string; children: (close: () => 
   }, [close]);
   return (
     <details ref={ref} className="relative">
-      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-lg border border-line bg-panel px-3 text-sm hover:border-ink [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex h-9 cursor-pointer list-none items-center rounded-full border border-line bg-panel px-3 text-sm hover:border-ink [&::-webkit-details-marker]:hidden">
         {value}
       </summary>
-      <div className="absolute left-0 top-full z-20 mt-1 grid max-h-64 min-w-52 gap-1 overflow-y-auto rounded-[10px] border border-line bg-panel p-1 shadow-card">
+      <div className="absolute left-0 top-full z-20 mt-1 grid max-h-64 min-w-52 gap-1 overflow-y-auto rounded-[10px] border border-line bg-panel p-1">
         {children(close)}
       </div>
     </details>
@@ -596,7 +596,7 @@ export function AskPanel({
               <button
                 type="button"
                 onClick={() => go(it)}
-                className="w-full rounded-md px-3 py-2 text-left hover:bg-sunk"
+                className="w-full rounded-[10px] px-3 py-2 text-left hover:bg-sel/50"
               >
                 <bdi>{it.label}</bdi> {it.hint && <bdi className="text-xs text-dim">{it.hint}</bdi>}
               </button>

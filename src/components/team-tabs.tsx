@@ -16,7 +16,7 @@ export function TeamTabs({ current }: { current: "list" | "delivery" }) {
             key={id}
             href={href}
             aria-current={on ? "page" : undefined}
-            className={`-outline-offset-2 flex min-h-11 shrink-0 items-center border-b-[3px] px-3 ${on ? "border-spark font-semibold text-ink" : "border-transparent text-dim hover:text-ink"}`}
+            className={`-outline-offset-2 flex min-h-11 shrink-0 items-center border-b-[3px] px-3 ${on ? "border-brand font-semibold text-ink" : "border-transparent text-dim hover:text-ink"}`}
           >
             {label}
           </Link>

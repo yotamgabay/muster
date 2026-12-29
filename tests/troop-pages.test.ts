@@ -26,19 +26,21 @@ const dana: TeamRowView = {
 };
 
 describe("Troop look: section labels and figures", () => {
-  it("renders a panel title as an 11px uppercase label", () => {
+  it("renders a panel title as an 18px semibold heading", () => {
     const html = renderToStaticMarkup(Panel({ title: "Reviews", children: "x" }));
-    expect(html).toMatch(/<h2 class="[^"]*text-\[11px\][^"]*uppercase[^"]*">Reviews<\/h2>/);
+    expect(html).toMatch(/<h2 class="[^"]*text-lg font-semibold[^"]*">Reviews<\/h2>/);
+    expect(html).not.toContain("uppercase");
   });
 
-  it("uppercases the Team table header and drops its grey band", () => {
+  it("keeps the Team table header in 13px dim text, not uppercase, and drops its grey band", () => {
     const html = renderToStaticMarkup(createElement(TeamTable, { rows: [dana], hasWork: true }));
     const thead = html.slice(html.indexOf("<thead"), html.indexOf("</thead>"));
-    expect(thead).toContain("uppercase");
+    expect(thead).toContain("text-[13px]");
+    expect(thead).not.toContain("uppercase");
     expect(thead).not.toContain("bg-sunk");
   });
 
-  it("gives Today, Meetings, Reviews people and finished tickets an uppercase header", () => {
+  it("gives Today, Meetings, Reviews people and finished tickets the shared label header", () => {
     expect(read("../src/app/today.tsx")).toMatch(/<thead className=\{`\$\{labelClass\} text-left`\}>/);
     expect(read("../src/app/meetings/meeting-table.tsx")).toMatch(/<thead className=\{labelClass\}>/);
     expect(read("../src/app/reviews/page.tsx")).toMatch(/<thead className=\{labelClass\}>/);
@@ -72,7 +74,7 @@ describe("Troop look: section labels and figures", () => {
 });
 
 describe("Troop look: in-page tabs", () => {
-  it("marks only the active tab with a spark underline", () => {
+  it("marks only the active tab with a brand underline", () => {
     const html = renderToStaticMarkup(
       createElement(Tabs, {
         label: "Views",
@@ -85,9 +87,9 @@ describe("Troop look: in-page tabs", () => {
     );
     const alpha = html.match(/<button[^>]*>Alpha<\/button>/)?.[0] ?? "";
     const beta = html.match(/<button[^>]*>Beta<\/button>/)?.[0] ?? "";
-    expect(alpha).toContain("border-spark");
+    expect(alpha).toContain("border-brand");
     expect(alpha).toContain("font-semibold");
-    expect(beta).not.toContain("border-spark");
+    expect(beta).not.toContain("border-brand");
     expect(html).toContain("border-b-[3px]");
   });
 });

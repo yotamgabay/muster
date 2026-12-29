@@ -53,7 +53,7 @@ export function Filters({
                 type="button"
                 aria-pressed={on}
                 onClick={() => chooseKind(k)}
-                className={`-outline-offset-2 min-h-11 shrink-0 border-b-[3px] px-3 ${on ? "border-spark font-semibold text-ink" : "border-transparent text-dim hover:text-ink"}`}
+                className={`-outline-offset-2 min-h-11 shrink-0 border-b-[3px] px-3 ${on ? "border-brand font-semibold text-ink" : "border-transparent text-dim hover:text-ink"}`}
               >
                 {k ? KIND_LABEL[k] : "All"}
               </button>
@@ -71,7 +71,7 @@ export function Filters({
                 type="button"
                 aria-pressed={on}
                 onClick={() => togglePerson(m.id)}
-                className={`-outline-offset-2 min-h-9 rounded-full border px-3 ${on ? "border-brand font-medium text-brand" : "border-line text-dim"}`}
+                className={`-outline-offset-2 h-9 rounded-full border px-3 ${on ? "border-ink bg-ink font-medium text-ground" : "border-line text-dim"}`}
               >
                 <bdi>{m.name}</bdi>
               </button>

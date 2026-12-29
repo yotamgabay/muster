@@ -597,7 +597,7 @@ export default async function MeetingPage({ params }: Props) {
       <article
         dir={dir}
         lang={lang}
-        className="mx-auto w-full max-w-3xl rounded-[10px] border border-line bg-panel p-5 shadow-card sm:p-10"
+        className="mx-auto w-full max-w-3xl rounded-[10px] border border-line bg-panel p-5 sm:p-10"
       >
         <h2 className="text-2xl font-bold leading-tight tracking-tight">
           <bdi>{shown(m.title)}</bdi>

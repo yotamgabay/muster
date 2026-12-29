@@ -389,7 +389,7 @@ describe("settings and shell source", () => {
 
   it("centres every cell of a team table row", () => {
     const src = read("../src/app/team/team-table.tsx");
-    expect(src).toContain("cursor-pointer align-middle hover:bg-ground");
+    expect(src).toContain("cursor-pointer align-middle hover:bg-sel/50");
     expect(src).not.toContain("cursor-pointer align-top");
   });
 
