@@ -106,7 +106,10 @@ export function VoiceName({
           defaultValue={voice.memberId ? "" : voice.name}
           maxLength={80}
           // Against what the box started with, so leaving a member's empty box untouched clears nothing.
-          onBlur={(e) => e.target.value.trim() !== e.target.defaultValue.trim() && save(null, e.target.value)}
+          onBlur={(e) => {
+            const typed = e.target.value.trim();
+            if (typed !== e.target.defaultValue.trim()) save(null, typed, guests.find((g) => g.name === typed)?.id);
+          }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           list={guests.length ? list : undefined}
           className={inputClass}
