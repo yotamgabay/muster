@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pause, record, stop } from "@/app/meetings/recorder";
+import { MICROPHONE_DENIED, NO_MICROPHONE, pause, record, stop } from "@/app/meetings/recorder";
 
 const actions = vi.hoisted(() => ({
   startRecording: vi.fn(),
@@ -110,6 +110,29 @@ describe("recorder", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(actions.startTranscript).toHaveBeenCalledWith(1, 3);
+  });
+
+  it("says how to allow the microphone when the browser refuses it", async () => {
+    const refusal = new Error("Permission denied");
+    refusal.name = "NotAllowedError";
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValueOnce(refusal);
+
+    const result = await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+
+    expect(result).toBe(MICROPHONE_DENIED);
+    expect(MICROPHONE_DENIED).not.toContain("address bar");
+    expect(MICROPHONE_DENIED).toContain("privacy settings");
+    expect(MICROPHONE_DENIED).toContain("http://127.0.0.1:4747");
+  });
+
+  it("says no microphone was found when the browser has none", async () => {
+    const missing = new Error("Requested device not found");
+    missing.name = "NotFoundError";
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValueOnce(missing);
+
+    const result = await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+
+    expect(result).toBe(NO_MICROPHONE);
   });
 
   /** A battery the browser reports as not charging. A test plugs it in with a chargingchange event. */
