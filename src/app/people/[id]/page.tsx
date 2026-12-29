@@ -39,6 +39,7 @@ import {
   listPullActivity,
   loadSnapshot,
 } from "@/lib/db";
+import { memberName } from "@/lib/member-name";
 import {
   amount,
   dist,
@@ -63,7 +64,9 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<Search> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  return { title: listMembers().find((m) => String(m.id) === id)?.name ?? "Person" };
+  const members = listMembers();
+  const found = members.find((m) => String(m.id) === id);
+  return { title: found ? memberName(found, members) : "Person" };
 }
 
 export default async function PersonPage({ params, searchParams }: Props) {
@@ -72,6 +75,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const loaded = loadSnapshot();
   const member = loaded.members.find((m) => String(m.id) === id);
   if (!member) notFound();
+  const name = memberName(member, loaded.members);
   // include this person in the statistics even when they are no longer active
   const s = { ...loaded, members: loaded.members.map((m) => (m === member ? { ...m, active: true } : m)) };
   const { start, end } = lastDays(days);
@@ -188,10 +192,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHead
-        title={member.name}
+        title={name}
         sub={
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <Initials name={member.name} />
+            <Initials name={name} />
             <span>
               {member.role || "No role set"}
               {member.active ? "" : " (inactive)"}
@@ -585,7 +589,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
         <section aria-label="Trends" className="mt-4">
           <Trends
             unit={sz.unit}
-            name={member.name}
+            name={name}
             points={trend(s, flows, new Date(), member.id)}
             team={trend(loaded, flows, new Date())}
           />

@@ -39,6 +39,9 @@ let PresencePage: typeof import("@/app/presence/page").default;
 let TeamPage: typeof import("@/app/team/page").default;
 let MemberForm: typeof import("@/app/team/manage/team-list").MemberForm;
 let TeamList: typeof import("@/app/team/manage/team-list").TeamList;
+let PersonPage: typeof import("@/app/people/[id]/page").default;
+let generateMetadata: typeof import("@/app/people/[id]/page").generateMetadata;
+let submitMember: typeof import("@/app/team/actions").submitMember;
 
 /** Wednesday 7 January 2026, mid-morning: a working day. */
 const NOW = new Date(2026, 0, 7, 10);
@@ -50,6 +53,8 @@ beforeAll(async () => {
   PresencePage = (await import("@/app/presence/page")).default;
   TeamPage = (await import("@/app/team/page")).default;
   ({ MemberForm, TeamList } = await import("@/app/team/manage/team-list"));
+  ({ default: PersonPage, generateMetadata } = await import("@/app/people/[id]/page"));
+  ({ submitMember } = await import("@/app/team/actions"));
   db.setMode("live");
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
@@ -174,5 +179,38 @@ describe("namesakes on the Team page", () => {
       }),
     );
     expect(form).toContain('value="Dana"');
+  });
+});
+
+describe("namesakes on the person page", () => {
+  it("names the QA Dana in the tab title, the heading and the Trends legend", async () => {
+    const id = String(db.listMembers().find((m) => m.role === "QA")?.id);
+    const params = Promise.resolve({ id });
+    const searchParams = Promise.resolve({});
+    expect((await generateMetadata({ params, searchParams })).title).toBe("Dana (QA)");
+    const html = renderToStaticMarkup(await PersonPage({ params, searchParams }));
+    expect(html).toContain("Dana (QA)");
+    expect(html).not.toContain(">Dana<");
+  });
+});
+
+describe("namesakes in the already linked errors", () => {
+  const newMember = { name: "Sam", role: "", focus: 100, jiraAccountId: "", githubLogin: "", groupName: "" };
+
+  it("names the holder of a Jira account", async () => {
+    const result = await submitMember({ ...newMember, jiraAccountId: "j2" }, "live");
+    expect(result).toEqual({ ok: false, error: "That Jira account is already linked to Dana (QA)." });
+  });
+
+  it("names the holder of a GitHub login", async () => {
+    const qa = db.listMembers().find((m) => m.role === "QA");
+    if (!qa) throw new Error("the QA Dana is missing");
+    db.saveMember({ ...qa, githubLogin: "dana-qa" });
+    try {
+      const result = await submitMember({ ...newMember, githubLogin: "dana-qa" }, "live");
+      expect(result).toEqual({ ok: false, error: "That GitHub login is already linked to Dana (QA)." });
+    } finally {
+      db.saveMember({ ...qa, githubLogin: null });
+    }
   });
 });
