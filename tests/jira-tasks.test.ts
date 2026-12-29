@@ -255,7 +255,8 @@ describe("Jira tasks from a meeting", () => {
     const [point = 0] = points;
     post = () => json({}, 500);
     await create(id, draft(point));
-    chat = () => json({}, 500);
+    // 400, not 500: a server error is retried with real waits.
+    chat = () => json({}, 400);
     const answer = (await send({ action: "draft", meetingId: id, from: "live" })).body as DraftAnswer;
     expect(answer.ok).toBe(false);
     expect(answer.message).not.toBe("");
