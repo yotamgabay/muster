@@ -16,19 +16,23 @@ const hooks = vi.hoisted(() => ({ on: false, slots: [] as unknown[], cursor: 0 }
 vi.mock("react", async (original) => {
   const react = await original<typeof import("react")>();
   const { en } = await import("@/strings/en");
+  // The real hooks are kept under other names, so each draw picks one set by hooks.on, whole, and never calls a hook by name in a branch.
+  const realContext = react.useContext;
+  const realState = react.useState;
+  const realTransition = react.useTransition;
+  const fakeState = (init: unknown) => {
+    const i = hooks.cursor++;
+    if (!(i in hooks.slots)) hooks.slots[i] = init;
+    const set = (v: unknown) => {
+      hooks.slots[i] = v;
+    };
+    return [hooks.slots[i], set];
+  };
   return {
     ...react,
-    useContext: (c: Parameters<typeof react.useContext>[0]) => (hooks.on ? en : react.useContext(c)),
-    useState: (init: unknown) => {
-      if (!hooks.on) return react.useState(init);
-      const i = hooks.cursor++;
-      if (!(i in hooks.slots)) hooks.slots[i] = init;
-      const set = (v: unknown) => {
-        hooks.slots[i] = v;
-      };
-      return [hooks.slots[i], set];
-    },
-    useTransition: () => (hooks.on ? [false, (run: () => unknown) => void run()] : react.useTransition()),
+    useContext: (c: Parameters<typeof react.useContext>[0]) => (hooks.on ? en : realContext(c)),
+    useState: (init: unknown) => (hooks.on ? fakeState(init) : realState(init)),
+    useTransition: () => (hooks.on ? [false, (run: () => unknown) => void run()] : realTransition()),
   };
 });
 vi.mock("@/app/meetings/actions", () => ({ setVoice: vi.fn(async () => ({ ok: true, message: "" })) }));
