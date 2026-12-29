@@ -5,6 +5,7 @@ import { isValidElement } from "react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+
 import type { Asker } from "@/lib/meetings/models";
 
 const mocks = vi.hoisted(() => ({ ask: vi.fn() }));
