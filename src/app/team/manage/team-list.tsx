@@ -123,6 +123,7 @@ export function TeamList({
           }}
           onToggleActive={() => {
             if (pending) return;
+            setDeleting(null);
             refocus.current = m.id;
             run(() => setActive(m.id, !m.active, mode));
           }}
