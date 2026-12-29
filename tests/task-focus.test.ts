@@ -11,6 +11,7 @@ type Out = ReactElement<{
   "aria-disabled"?: boolean;
   onChange?: (e: { target: { checked: boolean } }) => void;
   onClick?: () => void;
+  onBlur?: (e: { currentTarget: unknown }) => void;
 }>;
 
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, effects: [] as Effect[] }));
@@ -163,6 +164,25 @@ it("after a tick that takes the row away, focus goes to the nearest task control
   await Promise.resolve();
   expect(tick3.focus).toHaveBeenCalledTimes(1);
   expect(tick1.focus).not.toHaveBeenCalled();
+});
+
+it.each([
+  { left: "for elsewhere on the page", stays: false, calls: 0 },
+  { left: "only with the window", stays: true, calls: 1 },
+])("after focus left the control $left, its removal moves focus $calls times", async ({ stays, calls }) => {
+  const own = task("tick-2");
+  const tick3 = task("tick-3");
+  page.tasks = [own, tick3];
+  const { out: box, effects } = call(controlOf("TickBox", 2, [row(2, "middle")]), { onTick: vi.fn() });
+  box.props.onChange?.({ target: { checked: true } });
+  page.activeElement = stays ? own : page.body;
+  box.props.onBlur?.({ currentTarget: own });
+  // Later the row goes, with focus on the body.
+  page.activeElement = page.body;
+  page.tasks = [tick3];
+  unmount(effects);
+  await Promise.resolve();
+  expect(tick3.focus).toHaveBeenCalledTimes(calls);
 });
 
 it("leaves the focus alone when it is not on the page body", async () => {

@@ -105,7 +105,8 @@ function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemov
 /**
  * Keeps focus on a task control that a save may redraw: a claim moves its row to another list, and a tick can take it
  * away. Pressing the control records the task controls nearest to it, its own first. Once its control is gone with
- * focus on the body, focus goes to the first of those still in the page.
+ * focus on the body, focus goes to the first of those still in the page. Moving focus elsewhere forgets them, so a
+ * later removal of the row is left to Remove.
  */
 function useTaskFocus(task: string) {
   const near = useRef<string[]>([]);
@@ -128,10 +129,16 @@ function useTaskFocus(task: string) {
     },
     [],
   );
-  return () => {
-    const all = Array.from(document.querySelectorAll<HTMLElement>("[data-task]"), (el) => el.dataset.task ?? "");
-    const at = all.indexOf(task);
-    near.current = at < 0 ? [task] : [task, ...all.slice(at + 1), ...all.slice(0, at).reverse()];
+  return {
+    arm: () => {
+      const all = Array.from(document.querySelectorAll<HTMLElement>("[data-task]"), (el) => el.dataset.task ?? "");
+      const at = all.indexOf(task);
+      near.current = at < 0 ? [task] : [task, ...all.slice(at + 1), ...all.slice(0, at).reverse()];
+    },
+    onBlur: (e: { currentTarget: Element }) => {
+      // A switch to another window blurs too, but leaves the control as the active element.
+      if (document.activeElement !== e.currentTarget) near.current = [];
+    },
   };
 }
 
@@ -146,7 +153,7 @@ function TickBox({
   busy: boolean;
   onTick: (checked: boolean) => void;
 }) {
-  const arm = useTaskFocus(`tick-${id}`);
+  const { arm, onBlur } = useTaskFocus(`tick-${id}`);
   return (
     <input
       id={`point-${id}`}
@@ -159,6 +166,7 @@ function TickBox({
         arm();
         onTick(e.target.checked);
       }}
+      onBlur={onBlur}
       className="mt-0.5 size-5 shrink-0 accent-brand aria-disabled:opacity-50"
     />
   );
@@ -177,7 +185,7 @@ function ClaimButton({
   busy: boolean;
   onClaim: () => void;
 }) {
-  const arm = useTaskFocus(`claim-${id}`);
+  const { arm, onBlur } = useTaskFocus(`claim-${id}`);
   return (
     <button
       type="button"
@@ -189,6 +197,7 @@ function ClaimButton({
         arm();
         onClaim();
       }}
+      onBlur={onBlur}
       className="underline underline-offset-2 hover:text-ink aria-disabled:opacity-50"
     >
       <bdi dir="ltr">{mine ? "Not mine" : "Mine"}</bdi>
