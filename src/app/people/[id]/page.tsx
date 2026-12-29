@@ -552,7 +552,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
           {points.length > 0 && (
             <ul className="mb-4 grid gap-2">
               {points.map((x) => (
-                <li key={x.text} className="rounded-md bg-ground px-3 py-2">
+                <li key={x.text} className="rounded-md bg-sunk px-3 py-2">
                   <TicketText text={x.text} links={links} />
                   {x.from && <SourceMark from={x.from} />}
                 </li>

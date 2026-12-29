@@ -227,7 +227,7 @@ main > :not(dialog, [data-shlomi]) {
   width: 56%;
   height: 8px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / 0.28), transparent);
+  background: rgb(0 0 0 / 0.18);
 }
 /* The '!' when he is alert. */
 .monkey-bang {
