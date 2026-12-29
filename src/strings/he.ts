@@ -339,8 +339,8 @@ export const he: typeof en = {
     files: "הקבצים שהשתנו הכי הרבה",
     noFiles: "סנכרון GitHub יציג את הקבצים",
     noPulls: "אין PRs פתוחים",
-    notConnected: "GitHub לא מחובר",
     connect: "חיבור GitHub בהגדרות",
+    unknown: "–",
   },
   library: {
     title: "פגישות",

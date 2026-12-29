@@ -74,7 +74,18 @@ export function QueueList({
 }
 
 /** One block per check. A sync from before the counts were kept has one block for the last commit's result. */
-function Checks({ commit, t, today }: { commit: Commit | undefined; t: Words; today: typeof en.today }) {
+function Checks({
+  commit,
+  t,
+  today,
+  unread,
+}: {
+  commit: Commit | undefined;
+  t: Words;
+  today: typeof en.today;
+  /** No activity is stored, so nothing about the checks is known. */
+  unread: boolean;
+}) {
   const { passed, failed, running } = commit?.runs ?? { passed: 0, failed: 0, running: 0 };
   const total = passed + failed + running;
   const result = commit?.checks ?? null;
@@ -85,17 +96,19 @@ function Checks({ commit, t, today }: { commit: Commit | undefined; t: Words; to
         ...Array<string>(running).fill("bg-track"),
       ]
     : [result === "passed" ? "bg-brand" : result === "failed" ? "bg-spark" : "bg-track"];
-  const text = total
-    ? failed
-      ? t.passedFailed(passed, failed)
-      : running
-        ? t.passedRunning(passed, running)
-        : t.allPassed(total)
-    : result === "passed"
-      ? today.passed
-      : result === "failed"
-        ? today.failed
-        : today.noChecks;
+  const text = unread
+    ? t.unknown
+    : total
+      ? failed
+        ? t.passedFailed(passed, failed)
+        : running
+          ? t.passedRunning(passed, running)
+          : t.allPassed(total)
+      : result === "passed"
+        ? today.passed
+        : result === "failed"
+          ? today.failed
+          : today.noChecks;
   return (
     <div>
       <h2 className={heading}>{today.checks}</h2>
@@ -138,6 +151,7 @@ export function QueueDetail({
   files: PullActivity["files"];
 }) {
   const { pull } = row;
+  const unread = row.state === "unread";
   const scale = Math.max(380, pull.additions + pull.deletions);
   const most = Math.max(170, ...(files ?? []).map((f) => f.lines));
   return (
@@ -150,7 +164,7 @@ export function QueueDetail({
         </p>
       </div>
       <div className="grid grid-cols-3 gap-7 max-[900px]:grid-cols-1">
-        <Checks commit={commit} t={t} today={today} />
+        <Checks commit={commit} t={t} today={today} unread={unread} />
         <div>
           <h2 className={heading}>{today.approvals}</h2>
           <div className="flex min-h-7 flex-wrap gap-1.5">
@@ -169,7 +183,9 @@ export function QueueDetail({
               />
             ))}
           </div>
-          <p className={note}>{row.need ? t.approvalsOf(approvers.length, row.need) : t.noneAsked}</p>
+          <p className={note}>
+            {unread ? t.unknown : row.need ? t.approvalsOf(approvers.length, row.need) : t.noneAsked}
+          </p>
         </div>
         <div>
           <h2 className={heading}>{today.size}</h2>

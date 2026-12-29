@@ -348,8 +348,8 @@ export const en = {
     files: "Most changed files",
     noFiles: "Sync GitHub to see files",
     noPulls: "No open pull requests",
-    notConnected: "GitHub is not connected",
     connect: "Connect GitHub in Settings",
+    unknown: "–",
   },
   /** The meetings list, its New meeting dialog, filters and open items. */
   library: {

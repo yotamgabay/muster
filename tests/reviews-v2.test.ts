@@ -158,9 +158,11 @@ describe("the Reviews page", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("says GitHub is not connected, keeps the figures link and opens nothing", async () => {
+  it("offers only the Settings link when GitHub is not connected, keeps the figures link and opens nothing", async () => {
     const html = await render();
-    expect(html).toContain("GitHub is not connected");
+    expect(html).toContain("Connect GitHub in Settings");
+    expect(html).not.toContain("GitHub is not connected");
+    expect(html).not.toContain("No open pull requests");
     expect(html).toContain('href="/settings"');
     expect(html).toContain('href="/reviews/figures"');
     expect(titles(html)).toHaveLength(0);
@@ -248,5 +250,17 @@ describe("the Reviews page", () => {
     env.path = "/reviews/figures";
     expect(frame()).toContain('dir="ltr"');
     env.path = "/reviews";
+  });
+
+  it("states nothing about a pull request with no stored activity: a dash, no 'No checks' or 'None asked'", async () => {
+    db.saveGithub({ pulls: [pull(3, { title: "Unread pull" })], users: [], activity: [] });
+    const html = await render("a/b#3");
+    expect(titles(html)[0]).toContain("Unread pull");
+    expect(html).toContain("No review data");
+    expect(html).not.toContain("No checks");
+    expect(html).not.toContain("None asked");
+    expect(count(html, "data-check")).toBe(1);
+    expect(count(html, "data-missing")).toBe(0);
+    expect(count(html, ">–<")).toBe(2);
   });
 });
