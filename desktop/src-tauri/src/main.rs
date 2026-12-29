@@ -394,15 +394,16 @@ fn add_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &autostart, &quit])?;
     let icon = app.default_window_icon().cloned().ok_or("no window icon")?;
+    let tick = autostart.clone();
     TrayIconBuilder::new()
         .icon(icon)
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| {
+        .on_menu_event(move |app, event| {
             let id: &str = event.id().as_ref();
             match id {
                 "open" => show(app),
-                "autostart" => toggle_autostart(app),
+                "autostart" => toggle_autostart(app, &tick),
                 "quit" => app.exit(0),
                 _ => {}
             }
@@ -421,11 +422,12 @@ fn add_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn toggle_autostart(app: &AppHandle) {
+fn toggle_autostart(app: &AppHandle, tick: &CheckMenuItem<tauri::Wry>) {
     let autostart = app.autolaunch();
     let _ = if autostart.is_enabled().unwrap_or(false) {
         autostart.disable()
     } else {
         autostart.enable()
     };
+    let _ = tick.set_checked(autostart.is_enabled().unwrap_or(false));
 }

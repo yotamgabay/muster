@@ -88,6 +88,12 @@ describe("desktop shell", () => {
     }
     expect(main).not.toContain("0.0.0.0");
   });
+
+  it("sets the Start with computer tick from the real setting after a click", () => {
+    const main = read("desktop/src-tauri/src/main.rs");
+    const toggle = main.split("fn toggle_autostart(")[1] ?? "";
+    expect(toggle).toMatch(/set_checked\(autostart\.is_enabled\(\)\.unwrap_or\(false\)\)/);
+  });
 });
 
 describe("desktop release job", () => {
