@@ -109,7 +109,7 @@ export function Find({ people, unchecked }: { people: string[]; unchecked: strin
           aria-label="Who is talking"
           value={picked}
           onChange={(e) => setWho(e.target.value)}
-          className={`${inputClass} w-auto! min-w-0 max-w-44 flex-1 basis-32`}
+          className={`${inputClass} w-auto! min-w-0 max-w-64 flex-1 basis-32`}
         >
           <option value="">Everyone</option>
           {people.map((p) => (
