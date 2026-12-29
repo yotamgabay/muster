@@ -1,9 +1,11 @@
 /** Hand-made HTML/SVG charts. Every value is also written out as text or in an accessible label. */
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { dayText } from "@/app/flow/shared";
 import { formatDay, formatDays } from "@/lib/dates";
 import { amount, type Unit } from "@/lib/metrics";
 import type { IssueFlow, SizeRow, WeekPoint } from "@/lib/types";
+import { en } from "@/strings/en";
 import { type From, reviewFrom, SourceMark } from "./source";
 import { Info, labelClass } from "./ui";
 
@@ -56,6 +58,7 @@ function Columns({
   color,
   height,
   describe,
+  weekOf,
 }: {
   points: WeekPoint[];
   value: (p: WeekPoint) => number | null;
@@ -63,6 +66,7 @@ function Columns({
   color: string;
   height: string;
   describe: (p: WeekPoint) => string;
+  weekOf: (date: string) => string;
 }) {
   const max = Math.max(0, ...points.map((p) => value(p) ?? 0));
   const every = Math.ceil(points.length / 6);
@@ -70,7 +74,7 @@ function Columns({
     <ol dir="ltr" className="flex items-stretch gap-0.5 sm:gap-1">
       {points.map((p, i) => {
         const v = value(p);
-        const text = `Week of ${formatDay(p.weekStart)}: ${describe(p)}`;
+        const text = `${weekOf(formatDay(p.weekStart))}: ${describe(p)}`;
         // Centred when every column is labelled; otherwise right-aligned, except the first, which stays inside the left edge.
         const dateAlign = every === 1 ? "left-1/2 -translate-x-1/2" : i === 0 ? "left-0" : "right-0";
         return (
@@ -98,35 +102,41 @@ function Columns({
   );
 }
 
-/** A unit's plural words. */
-const UNIT_WORDS: Record<Unit, string> = { days: "estimated days", tickets: "tickets" };
 const oneDecimal = (n: number) => Math.round(n * 10) / 10;
 
 /** Two separate charts: work done and median cycle time never share an axis. */
-export function WeeklyTrend({ points, unit }: { points: WeekPoint[]; unit: Unit }) {
-  if (!points.some((p) => p.issues)) return <p className="text-dim">Nothing finished in this range.</p>;
-  const words = UNIT_WORDS[unit];
+export function WeeklyTrend({
+  points,
+  unit,
+  t = en.delivery.weekly,
+}: {
+  points: WeekPoint[];
+  unit: Unit;
+  t?: typeof en.delivery.weekly;
+}) {
+  if (!points.some((p) => p.issues)) return <p className="text-dim">{t.none}</p>;
   return (
     <div className="grid gap-6">
       <div>
-        <h3 className="mb-2 text-sm font-medium">{words.charAt(0).toUpperCase() + words.slice(1)} finished per week</h3>
+        <h3 className="mb-2 text-sm font-medium">{t.done[unit]}</h3>
         <Columns
           points={points}
           value={(p) => p.points}
           format={(n) => String(oneDecimal(n))}
           color="bg-brand"
           height="h-32"
+          weekOf={t.weekOf}
           describe={(p) =>
             unit === "tickets"
-              ? `${amount(p.issues, unit)} finished`
-              : `${amount(p.points, unit)}, ${p.issues} finished`
+              ? t.finished(t.amount(p.issues, unit))
+              : t.withPoints(t.amount(p.points, unit), p.issues)
           }
         />
       </div>
       <div>
         <div className="mb-2 flex items-center gap-2">
-          <h3 className="text-sm font-medium">Cycle time, days</h3>
-          <Info>The first and last columns may be partial weeks.</Info>
+          <h3 className="text-sm font-medium">{t.cycle}</h3>
+          <Info>{t.partialWeeks}</Info>
         </div>
         <Columns
           points={points}
@@ -134,12 +144,13 @@ export function WeeklyTrend({ points, unit }: { points: WeekPoint[]; unit: Unit 
           format={(n) => n.toFixed(1)}
           color="bg-dim"
           height="h-20"
+          weekOf={t.weekOf}
           describe={(p) =>
             p.issues === 0
-              ? "no finished work"
+              ? t.noWork
               : p.medianCycle === null
-                ? `no cycle time for the ${p.issues} finished`
-                : `${p.medianCycle.toFixed(1)} days median cycle, ${p.issues} finished`
+                ? t.noCycle(p.issues)
+                : t.medianCycle(p.medianCycle.toFixed(1), p.issues)
           }
         />
       </div>
@@ -220,46 +231,65 @@ export function FinishedTable({
   names,
   jiraNames,
   unit,
+  t = en.delivery,
+  src = en.source,
+  locale = "en-GB",
 }: {
   flows: (IssueFlow & { doneDay: string })[];
   names?: Map<number, string>;
   jiraNames?: Map<string, string>;
   unit: Unit;
+  /** The page's words for the table, dayText's words included. Left out, English. */
+  t?: typeof en.delivery;
+  src?: { jira: string; github: string };
+  locale?: string;
 }) {
-  type Col = { head: string; value: (f: IssueFlow) => number | null; text: (n: number) => string };
+  const w = t.table;
+  type Col = {
+    head: string;
+    key: "dev" | "review" | "cycle" | "estimate";
+    value: (f: IssueFlow) => number | null;
+    text: (n: number) => string;
+  };
   const cols: Col[] = [
     ...(unit === "days"
       ? [
           {
-            head: "Estimate",
+            head: w.estimate,
+            key: "estimate" as const,
             value: (f: IssueFlow) => (typeof f.issue.estimate === "number" ? f.issue.estimate : null),
             text: (n: number) => `${oneDecimal(n)}d`,
           },
         ]
       : []),
-    { head: "Dev", value: (f) => f.devDays, text: formatDays },
-    { head: "Review", value: (f) => f.reviewDays, text: formatDays },
-    { head: "Cycle", value: (f) => f.cycleDays, text: formatDays },
+    { head: t.dev, key: "dev", value: (f) => f.devDays, text: (n) => dayText(n, t) },
+    { head: t.review, key: "review", value: (f) => f.reviewDays, text: (n) => dayText(n, t) },
+    { head: w.cycle, key: "cycle", value: (f) => f.cycleDays, text: (n) => dayText(n, t) },
   ];
   // A column stays only when at least one listed ticket has a value in it (0 counts as a value).
   const shown = cols.filter((c) => flows.some((f) => c.value(f) !== null));
   const num = "whitespace-nowrap py-2 ps-3 text-end tabular-nums";
-  const from: Record<string, From> = { Dev: reviewFrom(flows, "devDays"), Review: reviewFrom(flows, "reviewDays") };
+  const from: Partial<Record<Col["key"], From>> = {
+    dev: reviewFrom(flows, "devDays"),
+    review: reviewFrom(flows, "reviewDays"),
+  };
   return (
     <div className="relative overflow-x-auto">
       <table className="w-full min-w-[560px] text-sm">
         <thead className={`${labelClass} text-start`}>
           <tr className="border-b border-line">
             <th className="whitespace-nowrap py-2 pe-3">
-              Ticket
-              <SourceMark from="jira" />
+              {w.ticket}
+              <SourceMark from="jira" labels={src} />
             </th>
-            {names && <th className="py-2 pe-3">Person</th>}
-            <th className="py-2">Finished</th>
+            {names && <th className="py-2 pe-3">{w.person}</th>}
+            <th className="py-2">{w.finished}</th>
             {shown.map((c) => (
-              <th key={c.head} className="whitespace-nowrap py-2 ps-3 text-end">
+              <th key={c.key} className="whitespace-nowrap py-2 ps-3 text-end">
                 {c.head}
-                {(c.head === "Dev" || c.head === "Review") && from[c.head] === "both" && <SourceMark from="github" />}
+                {(c.key === "dev" || c.key === "review") && from[c.key] === "both" && (
+                  <SourceMark from="github" labels={src} />
+                )}
               </th>
             ))}
           </tr>
@@ -277,22 +307,22 @@ export function FinishedTable({
                 <td className="whitespace-nowrap py-2 pe-3">
                   {f.memberId === null ? (
                     f.issue.assigneeId ? (
-                      (jiraNames?.get(f.issue.assigneeId) ?? "Someone else")
+                      (jiraNames?.get(f.issue.assigneeId) ?? w.someone)
                     ) : (
-                      "Unassigned"
+                      w.unassigned
                     )
                   ) : (
                     <Link className="hover:underline" href={`/people/${f.memberId}`}>
-                      {names.get(f.memberId) ?? "Former member"}
+                      {names.get(f.memberId) ?? w.former}
                     </Link>
                   )}
                 </td>
               )}
-              <td className="whitespace-nowrap py-2">{formatDay(f.doneDay)}</td>
+              <td className="whitespace-nowrap py-2">{formatDay(f.doneDay, undefined, locale)}</td>
               {shown.map((c) => {
                 const v = c.value(f);
                 return (
-                  <td key={c.head} className={num}>
+                  <td key={c.key} className={num}>
                     {v === null ? "–" : c.text(v)}
                   </td>
                 );
@@ -305,7 +335,16 @@ export function FinishedTable({
   );
 }
 
-export function RangeSwitch({ base, days }: { base: string; days: number }) {
+export function RangeSwitch({
+  base,
+  days,
+  label = (d) => en.delivery.range(d),
+}: {
+  base: string;
+  days: number;
+  /** The words for a range of N days. Left out, English. */
+  label?: (d: number) => string;
+}) {
   return (
     <nav aria-label="Range" className="flex gap-1 rounded-md bg-panel p-1">
       {[30, 60, 90].map((d) => (
@@ -315,7 +354,7 @@ export function RangeSwitch({ base, days }: { base: string; days: number }) {
           aria-current={d === days ? "true" : undefined}
           className={`flex min-h-9 items-center rounded px-3 font-medium ${d === days ? "bg-brand text-on-brand" : "text-dim hover:text-ink"}`}
         >
-          {d} days
+          {label(d)}
         </Link>
       ))}
     </nav>

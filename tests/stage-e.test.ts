@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConfirmDelete, MemberForm, TeamList } from "@/app/team/manage/team-list";
 import { DialogButton } from "@/components/dialog-button";
 import type { DirectoryUser, Member } from "@/lib/types";
+import { en } from "@/strings/en";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
@@ -241,8 +242,8 @@ describe("stage E source", () => {
   });
 
   it("says Jira times a ticket with no linked pull request on the delivery page", () => {
-    const page = read("../src/app/flow/page.tsx").replace(/\s+/g, " ");
-    expect(page).toContain(
+    // The sentence is one of the delivery page's measured-how rules, kept in the English strings.
+    expect(en.delivery.measureRules.join(" ")).toContain(
       "With no linked pull request, Dev ends at the first move into a review status, and Review at Done.",
     );
   });

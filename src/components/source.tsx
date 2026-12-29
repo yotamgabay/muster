@@ -1,4 +1,5 @@
 import type { IssueFlow } from "@/lib/types";
+import { en } from "@/strings/en";
 
 /** Where a figure comes from: Jira (tickets), GitHub (pull requests), or both. */
 export type From = "jira" | "github" | "both";
@@ -13,16 +14,17 @@ const GITHUB =
 
 function Mark({
   name,
+  label,
   d,
   evenodd = false,
   large = false,
 }: {
   name: "Jira" | "GitHub";
+  label: string;
   d: string;
   evenodd?: boolean;
   large?: boolean;
 }) {
-  const label = `From ${name}`;
   // Large marks take their system's colour; the small grey ones stay quiet beside text.
   const size = large ? "size-4" : "size-3";
   const colour = large ? (name === "Jira" ? "text-remote" : "text-other") : "text-dim";
@@ -42,13 +44,23 @@ function Mark({
   );
 }
 
-/** A small mark that says which system a figure or item comes from. */
-export function SourceMark({ from, large = false }: { from: From; large?: boolean }) {
+/** A small mark that says which system a figure or item comes from. `labels` are the words said for each mark. */
+export function SourceMark({
+  from,
+  large = false,
+  labels = en.source,
+}: {
+  from: From;
+  large?: boolean;
+  labels?: { jira: string; github: string };
+}) {
   // A browser may break before any icon even after a word joiner, so the marks are kept in one no-wrap span.
   return (
     <span className="whitespace-nowrap">
-      {(from === "jira" || from === "both") && <Mark name="Jira" d={JIRA} evenodd large={large} />}
-      {(from === "github" || from === "both") && <Mark name="GitHub" d={GITHUB} large={large} />}
+      {(from === "jira" || from === "both") && (
+        <Mark name="Jira" label={labels.jira} d={JIRA} evenodd large={large} />
+      )}
+      {(from === "github" || from === "both") && <Mark name="GitHub" label={labels.github} d={GITHUB} large={large} />}
     </span>
   );
 }

@@ -1,28 +1,66 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Bar, FinishedTable, Legend, RangeSwitch, TextLink, WeeklyTrend } from "@/components/charts";
 import { DialogButton } from "@/components/dialog-button";
 import { EpicsPanel } from "@/components/epics";
+import { DemoNotice } from "@/components/shell-context";
 import { reviewFrom, SourceMark } from "@/components/source";
 import { TeamTabs } from "@/components/team-tabs";
 import { Trends } from "@/components/trends";
-import { Chip, Empty, Info, Initials, Note, PageHead, Panel } from "@/components/ui";
-import { plural, reviewStat } from "@/lib/brief";
-import { formatDay, formatDays } from "@/lib/dates";
+import { Chip, Empty, headingClass, Info, Initials, Note } from "@/components/ui";
+import { reviewStat } from "@/lib/brief";
+import { formatDay } from "@/lib/dates";
 import { listDirectory, listEpics, listEpicTickets, loadSnapshot } from "@/lib/db";
 import { epicProgress } from "@/lib/epics";
+import { LANG_COOKIE, parseLang } from "@/lib/lang";
 import { memberName } from "@/lib/member-name";
 import { issueFlows, memberStats, sizing, weeklyTrend } from "@/lib/metrics";
 import { trend } from "@/lib/trends";
-import { finishedIn, lastDays, parseDays, partialNote, type Search, syncNote } from "./shared";
+import { en } from "@/strings/en";
+import { he } from "@/strings/he";
+import { dayText, finishedIn, lastDays, parseDays, partialNote, type Search, syncNote } from "./shared";
 
 export const metadata: Metadata = { title: "Delivery times" };
 
+/** The page's frame: one narrow column, the same as Standup. */
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex max-w-none! flex-1">
+      <div className="flex max-w-[800px] flex-col gap-[30px] px-14 pt-8 pb-12 max-[900px]:px-4 max-[900px]:py-6">
+        <div className="empty:hidden">
+          <DemoNotice />
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** The title row: the heading and its source mark, a date line, and the actions on the right. */
+function Head({ title, sub, actions }: { title: ReactNode; sub?: string; actions?: ReactNode }) {
+  return (
+    <header className="flex flex-wrap items-start gap-4">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-[30px] leading-[1.2] font-semibold tracking-[-0.015em]">{title}</h1>
+        {sub && <p className="mt-1 text-[13px] font-medium text-dim">{sub}</p>}
+      </div>
+      {actions && <div className="ms-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+/** Delivery times: how long work took, per person and per week, in the v2 look. */
 export default async function FlowPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const strings = parseLang((await cookies()).get(LANG_COOKIE)?.value) === "he" ? he : en;
+  const t = strings.delivery;
+  const src = strings.source;
+  const locale = strings.today.fresh.locale;
   const days = parseDays((await searchParams).days);
   const s = loadSnapshot();
   const { start, end } = lastDays(days);
-  const partial = partialNote(days, s.settings);
+  const partial = partialNote(days, s.settings, t);
   const members = s.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
   const names = new Map(s.members.map((m) => [m.id, memberName(m, s.members)]));
   const jiraNames = new Map(
@@ -30,26 +68,32 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
       .filter((u) => u.source === "jira")
       .map((u): [string, string] => [u.id, u.name]),
   );
-  const reviewsLink = <TextLink href="/reviews">Reviews →</TextLink>;
+  const tabs = (
+    <TeamTabs
+      current="delivery"
+      labels={{ list: strings.team.teamList, delivery: strings.team.delivery, presence: strings.team.presence }}
+    />
+  );
+  const reviewsLink = <TextLink href="/reviews">{t.reviewsLink}</TextLink>;
 
   if (!members.length || !s.issues.length) {
     return (
-      <>
-        <PageHead title="Team" />
-        <TeamTabs current="delivery" />
+      <Frame>
+        <Head title={t.title} />
+        {tabs}
         {!members.length ? (
-          <Empty title="No one on the team yet">
-            <TextLink href="/team/manage">Add your people</TextLink>
+          <Empty title={strings.standup.noOne}>
+            <TextLink href="/team/manage">{strings.standup.addYourPeople}</TextLink>
           </Empty>
         ) : (
           <>
-            <Empty title="No Jira data synced yet">
-              <TextLink href="/settings">Connect Jira in Settings</TextLink>
+            <Empty title={t.noJiraYet}>
+              <TextLink href="/settings">{strings.today.connectInSettings}</TextLink>
             </Empty>
             <p className="mt-4">{reviewsLink}</p>
           </>
         )}
-      </>
+      </Frame>
     );
   }
   const stats = new Map(memberStats(s, start, end).map((x) => [x.memberId, x]));
@@ -63,7 +107,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const clock = new Date();
   const flows = issueFlows(s, clock);
   const recent = reviewStat(s, flows, clock);
-  const sync = syncNote(s.settings);
+  const sync = syncNote(s.settings, t);
   const review = reviewFrom(
     finished.filter((f) => members.some((m) => m.id === f.memberId)),
     "devDays",
@@ -71,114 +115,123 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   );
   const epics = epicProgress(listEpics(), listEpicTickets(), new Date());
   const epicBlock = epics.length ? (
-    <EpicsPanel rows={epics} />
+    <EpicsPanel rows={epics} t={t.epics} src={src} />
   ) : s.settings.epicsSynced ? (
-    <Empty title="No open or recently updated epics" />
+    <Empty title={t.epics.noneRecent} />
   ) : (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <Chip>Sync Jira to see epics</Chip>
-      <TextLink href="/settings">Settings</TextLink>
+      <Chip>{t.epics.sync}</Chip>
+      <TextLink href="/settings">{strings.nav.settings}</TextLink>
     </div>
   );
 
   return (
-    <>
-      <PageHead
-        title="Team"
-        mark={<SourceMark from={review} />}
-        sub={`${formatDay(start)} to ${formatDay(end)}, in working days`}
+    <Frame>
+      <Head
+        title={
+          <>
+            {t.title}
+            <SourceMark from={review} labels={src} />
+          </>
+        }
+        sub={t.sub(formatDay(start, undefined, locale), formatDay(end, undefined, locale))}
         actions={
           <>
-            <RangeSwitch base="/flow" days={days} />
+            <RangeSwitch base="/flow" days={days} label={t.range} />
             <DialogButton
-              label="Recently finished"
-              title="Recently finished"
-              mark={<SourceMark from="jira" />}
+              label={t.recent}
+              title={t.recent}
+              mark={<SourceMark from="jira" labels={src} />}
               variant="wide"
             >
               <p className="mb-3 text-sm text-dim">
-                {finished.length > 20 ? `Latest 20 of ${finished.length}` : `${finished.length} in this range`}
+                {finished.length > 20 ? t.latest(finished.length) : t.inRange(finished.length)}
               </p>
               {partial && <p className="mb-3 text-sm text-dim">{partial}</p>}
               {finished.length ? (
-                <FinishedTable flows={finished.slice(0, 20)} names={names} jiraNames={jiraNames} unit={unit} />
+                <FinishedTable
+                  flows={finished.slice(0, 20)}
+                  names={names}
+                  jiraNames={jiraNames}
+                  unit={unit}
+                  t={t}
+                  src={src}
+                  locale={locale}
+                />
               ) : (
-                <p className="text-dim">Nothing finished in this range.</p>
+                <p className="text-dim">{t.nothing}</p>
               )}
             </DialogButton>
-            <DialogButton label="How this is measured" title="How this is measured" variant="drawer">
-              <p className="mb-3 max-w-[70ch]">How long work took. All durations are working days.</p>
+            <DialogButton label={t.measure} title={t.measure} variant="drawer">
+              <p className="mb-3 max-w-[70ch]">{t.measureIntro}</p>
               <ul className="max-w-[70ch] list-disc space-y-1 ps-5">
-                <li>Working days exclude weekends, holidays and the person’s days off.</li>
-                <li>
-                  Dev runs from In progress until the pull request is ready for review; Review runs from there to merge.
-                  With no linked pull request, Dev ends at the first move into a review status, and Review at Done.
-                </li>
-                <li>
-                  Medians add up differently from totals, so median dev plus median review need not equal median cycle.
-                </li>
-                <li>"85% ≤" means 85% of timed tickets took that long or less. The median is the middle one.</li>
-                <li>These numbers describe the work, not a person’s worth.</li>
+                {t.measureRules.map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
               </ul>
             </DialogButton>
           </>
         }
       />
-      <TeamTabs current="delivery" />
-      <section aria-label="How the team is doing" className="mb-4">
+      {tabs}
+      <section aria-label="How the team is doing" className="grid gap-3">
         <Trends
           unit={unit}
-          name="Team"
+          name={strings.trends.team}
           points={trend(s, flows, clock)}
-          counts={recent ? { review: `Median of ${plural(recent.n, "ticket")} in the last 4 weeks` } : undefined}
+          counts={recent ? { review: strings.trends.medianOf(recent.n) } : undefined}
+          t={strings.trends}
+          src={src}
         />
         {sync && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            <Note label="Sync needed">{sync}</Note>
-            <TextLink href="/settings">Settings</TextLink>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Note label={t.syncChip}>{sync}</Note>
+            <TextLink href="/settings">{strings.nav.settings}</TextLink>
           </div>
         )}
       </section>
       {partial && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <Note label="Partial data">{partial}</Note>
-          <TextLink href="/settings">Settings</TextLink>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Note label={t.partialChip}>{partial}</Note>
+          <TextLink href="/settings">{strings.nav.settings}</TextLink>
         </div>
       )}
-      <div className="grid gap-4">
-        <div id="epics" className="grid min-w-0 gap-4">
-          {epicBlock}
+      <div id="epics" className="grid min-w-0 gap-4">
+        {epicBlock}
+      </div>
+      <section className="min-w-0 border-t border-line pt-4">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+          <h2 className={headingClass}>
+            {t.personHeading}
+            <SourceMark from={review} labels={src} />
+          </h2>
+          <Info label={t.measure}>{t.personInfo}</Info>
         </div>
-        <Panel
-          title={
-            <>
-              Dev and review time by person
-              <SourceMark from={review} />
-            </>
-          }
-          actions={<Info>Median dev plus median review. Listed by name.</Info>}
-        >
-          <Legend
-            items={[
-              ["size-3 rounded-sm bg-brand", "Dev"],
-              ["size-3 rounded-sm bg-review", "Review"],
-            ]}
-          />
-          <ul className="divide-y divide-line">
-            {rows.map(({ m, st }) => {
-              const label = names.get(m.id) ?? m.name;
-              const text = `${label}: median dev ${formatDays(st.dev.median)}, median review ${formatDays(st.review.median)}`;
-              return (
-                <li
-                  key={m.id}
-                  className="grid gap-x-4 gap-y-1 py-3 md:grid-cols-[10rem_minmax(0,1fr)_21rem] md:items-center"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Initials name={label} />
-                    <Link href={`/people/${m.id}?days=${days}`} className="min-w-0 font-medium hover:underline">
-                      {label}
-                    </Link>
-                  </div>
+        <Legend
+          items={[
+            ["size-3 rounded-sm bg-brand", t.dev],
+            ["size-3 rounded-sm bg-review", t.review],
+          ]}
+        />
+        <ul className="flex flex-col">
+          {rows.map(({ m, st }) => {
+            const label = names.get(m.id) ?? m.name;
+            const text = t.bar(label, dayText(st.dev.median, t), dayText(st.review.median, t));
+            return (
+              <li
+                key={m.id}
+                className="grid gap-x-6 gap-y-3 border-t border-line py-4 md:grid-cols-[12rem_minmax(0,1fr)]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <Initials name={label} />
+                  <Link
+                    href={`/people/${m.id}?days=${days}`}
+                    className="min-w-0 text-lg font-medium [overflow-wrap:anywhere] hover:underline"
+                  >
+                    {label}
+                  </Link>
+                </div>
+                <div className="grid min-w-0 gap-2 tabular-nums">
                   <Bar
                     className="h-6"
                     max={max}
@@ -187,60 +240,55 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                       {
                         value: st.dev.median ?? 0,
                         color: "bg-brand",
-                        title: `${label} dev: ${formatDays(st.dev.median)} (${st.dev.n} timed)`,
+                        title: t.devPart(label, dayText(st.dev.median, t), st.dev.n),
                       },
                       {
                         value: st.review.median ?? 0,
                         color: "bg-review",
-                        title: `${label} review: ${formatDays(st.review.median)} (${st.review.n} timed)`,
+                        title: t.reviewPart(label, dayText(st.review.median, t), st.review.n),
                       },
                     ]}
                   />
-                  <div className="grid gap-1 tabular-nums">
-                    <dl className="flex flex-wrap gap-x-5 gap-y-1">
-                      <div>
-                        <dt className="sr-only">Dev</dt>
-                        <dd className="flex items-center gap-1.5 text-lg font-medium">
-                          <span aria-hidden className="size-2.5 rounded-sm bg-brand" />
-                          {formatDays(st.dev.median)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="sr-only">Review</dt>
-                        <dd className="flex items-center gap-1.5 text-lg font-medium">
-                          <span aria-hidden className="size-2.5 rounded-sm bg-review" />
-                          {formatDays(st.review.median)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-dim">Total</dt>
-                        <dd className="text-lg font-medium">{formatDays(st.cycle.median)}</dd>
-                      </div>
-                    </dl>
-                    {st.cycle.n > 0 && (
-                      <p className="flex flex-wrap items-center gap-2 text-sm text-dim">
-                        85% ≤ {formatDays(st.cycle.p85)} · {st.cycle.n} timed
-                        {st.cycle.n < 5 && <Chip title={`Only ${st.cycle.n}, too few to judge`}>Too few</Chip>}
-                      </p>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </Panel>
-        <Panel
-          title={
-            <>
-              Week by week
-              <SourceMark from="jira" />
-            </>
-          }
-        >
-          <WeeklyTrend points={weeklyTrend(s, start, end)} unit={unit} />
-        </Panel>
-      </div>
-      <p className="mt-4">{reviewsLink}</p>
-    </>
+                  <dl className="flex flex-wrap gap-x-5 gap-y-1">
+                    <div>
+                      <dt className="sr-only">{t.dev}</dt>
+                      <dd className="flex items-center gap-1.5 text-lg font-medium">
+                        <span aria-hidden className="size-2.5 rounded-sm bg-brand" />
+                        {dayText(st.dev.median, t)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{t.review}</dt>
+                      <dd className="flex items-center gap-1.5 text-lg font-medium">
+                        <span aria-hidden className="size-2.5 rounded-sm bg-review" />
+                        {dayText(st.review.median, t)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-dim">{t.total}</dt>
+                      <dd className="text-lg font-medium">{dayText(st.cycle.median, t)}</dd>
+                    </div>
+                  </dl>
+                  {st.cycle.n > 0 && (
+                    <p className="flex flex-wrap items-center gap-2 text-sm text-dim">
+                      {t.p85(dayText(st.cycle.p85, t), st.cycle.n)}
+                      {st.cycle.n < 5 && <Chip title={t.tooFew(st.cycle.n)}>{t.tooFewChip}</Chip>}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section className="min-w-0 border-t border-line pt-4">
+        <h2 className={`mb-4 ${headingClass}`}>
+          {t.weekly.title}
+          <SourceMark from="jira" labels={src} />
+        </h2>
+        <WeeklyTrend points={weeklyTrend(s, start, end)} unit={unit} t={t.weekly} />
+      </section>
+      <p>{reviewsLink}</p>
+    </Frame>
   );
 }
