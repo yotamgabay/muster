@@ -71,6 +71,7 @@ export default async function PresencePage({ searchParams }: { searchParams: Pro
     <TeamTabs
       current="presence"
       labels={{ list: w.tabList, delivery: w.tabDelivery, presence: strings.team.presence }}
+      navLabel={w.tabsLabel}
     />
   );
 

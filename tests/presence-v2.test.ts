@@ -123,6 +123,9 @@ describe("the Presence page", () => {
     const month = dates.formatDay(DAY, { month: "long", year: "numeric" }, "he-IL");
     expect(html).toContain(month);
     expect(html).not.toContain(dates.formatDay(DAY, { month: "long", year: "numeric" }, "en-GB"));
+    // The Team views group is named in Hebrew too, not only its tabs.
+    expect(html).toContain(`aria-label="${he.presencePage.tabsLabel}"`);
+    expect(html).not.toContain('aria-label="Team views"');
   });
 
   it("has no English words of three letters or more in Hebrew, and keeps the Hebrew words", async () => {
@@ -191,9 +194,9 @@ describe("the Presence page", () => {
       }),
     );
     for (const m of members) expect(html).toContain(`<bdi>${m.name}</bdi>`);
-    expect(html.split("<dt").length - 1).toBe(members.length * 6);
+    // Per person: six counts for the month, then five for the last 12 months.
+    expect(html.split("<dt").length - 1).toBe(members.length * 11);
     expect(html).toContain(he.presencePage.unmarked);
-    expect(html).toContain(he.presencePage.twelveMonths);
   });
 
   it("uses tokens only in the presence screens, with no new colour", () => {

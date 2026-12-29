@@ -10,13 +10,16 @@ const TABS = [
 export function TeamTabs({
   current,
   labels,
+  navLabel,
 }: {
   current: "list" | "delivery" | "presence";
   /** The tab names in the page's language; English when not given. */
   labels?: Partial<Record<"list" | "delivery" | "presence", string>>;
+  /** The group's name for screen readers, in the page's language; English when not given. */
+  navLabel?: string;
 }) {
   return (
-    <nav aria-label="Team views" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
+    <nav aria-label={navLabel ?? "Team views"} className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
       {TABS.map(([id, label, href]) => {
         const on = id === current;
         return (

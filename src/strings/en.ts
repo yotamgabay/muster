@@ -1008,7 +1008,7 @@ export const en = {
     markedToday: (n: number) => `Marked ${n} ${n === 1 ? "person" : "people"} in the office today.`,
     alreadyMarked: "Everyone is already marked for today.",
     notSaved: (text: string) => `Not saved. ${text}`,
-    unreachable: "Not saved. The server could not be reached, so your last change was undone.",
+    unreachable: "Not saved. Server unreachable, change undone.",
     errors: {
       "unknown-status": "Unknown status.",
       stale: "Troop now shows other data than this page. Reload the page.",
@@ -1024,7 +1024,7 @@ export const en = {
     totalsSub: (month: string) => `${month} and the last 12 months`,
     unmarked: "Unmarked",
     otherShort: "Other",
-    twelveMonths: "12 months",
+    tabsLabel: "Team views",
     tabList: "Team list",
     tabDelivery: "Delivery times",
     emptyTitle: "No one to mark yet",

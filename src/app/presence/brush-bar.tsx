@@ -26,7 +26,7 @@ export function BrushBar({
           aria-pressed={brush === b}
           title={w.keyHint(b ? PRESENCE_META[b].letter : w.backspace)}
           onClick={() => onPick(b)}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-2.5 font-medium ${brush === b ? "border-brand bg-sunk ring-1 ring-brand" : "border-line hover:border-ink"}`}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-2.5 font-medium ${brush === b ? "border-brand bg-sel ring-1 ring-brand" : "border-line hover:border-ink"}`}
         >
           <span
             aria-hidden

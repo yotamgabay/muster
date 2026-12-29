@@ -1,7 +1,7 @@
 "use client";
 import { type ReactNode, useMemo, useOptimistic, useState, useTransition } from "react";
 import { Dialog } from "@/components/dialog";
-import { Button, PageHead, Panel } from "@/components/ui";
+import { Button, Panel } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { Mode } from "@/lib/db";
 import type { PresenceCount, PresenceEntry, PresenceStatus } from "@/lib/types";
@@ -144,19 +144,19 @@ export function Board({
 
   return (
     <>
-      <PageHead
-        title={w.title}
-        sub={title}
-        actions={
-          <>
-            {nav}
-            <Button onClick={() => setTotalsOpen(true)}>{w.totals}</Button>
-            <Button kind="primary" onClick={() => setBooking(true)}>
-              {w.book}
-            </Button>
-          </>
-        }
-      />
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="text-[30px] font-semibold leading-[1.2] tracking-[-0.015em]">{w.title}</h1>
+          <p className="mt-0.5 text-dim">{title}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {nav}
+          <Button onClick={() => setTotalsOpen(true)}>{w.totals}</Button>
+          <Button kind="primary" onClick={() => setBooking(true)}>
+            {w.book}
+          </Button>
+        </div>
+      </header>
       {tabs}
       <div className="space-y-4">
         <Panel>

@@ -48,9 +48,14 @@ export function Totals({
                 )}
               </dl>
               {long && (
-                <p className="mt-1 text-sm text-dim">
-                  {w.twelveMonths}: {PRESENCE.map((s) => `${statusName(s).toLowerCase()} ${long.counts[s]}`).join(", ")}
-                </p>
+                <dl className="mt-1 grid grid-cols-3 gap-x-3 gap-y-1 text-sm text-dim">
+                  {PRESENCE.map((s) => (
+                    <div key={s} className="flex items-baseline gap-1.5">
+                      <dt>{statusName(s)}</dt>
+                      <dd className="tabular-nums">{long.counts[s]}</dd>
+                    </div>
+                  ))}
+                </dl>
               )}
             </li>
           );

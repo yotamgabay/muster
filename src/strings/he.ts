@@ -1208,7 +1208,7 @@ export const he: typeof en = {
     markedToday: (n: number) => `סומנו ${n === 1 ? "אדם אחד" : `${n} אנשים`} במשרד להיום.`,
     alreadyMarked: "כולם כבר מסומנים להיום.",
     notSaved: (text: string) => `לא נשמר. ${text}`,
-    unreachable: "לא נשמר. לא ניתן להגיע לשרת, ולכן השינוי האחרון בוטל.",
+    unreachable: "לא נשמר. השרת לא זמין, השינוי בוטל.",
     errors: {
       "unknown-status": "סטטוס לא מוכר.",
       stale: "Troop מציג עכשיו נתונים אחרים מהדף הזה. טענו מחדש את הדף.",
@@ -1224,7 +1224,7 @@ export const he: typeof en = {
     totalsSub: (month: string) => `${month} ו-12 החודשים האחרונים`,
     unmarked: "לא סומן",
     otherShort: "אחר",
-    twelveMonths: "12 חודשים",
+    tabsLabel: "תצוגות הצוות",
     tabList: "רשימת הצוות",
     tabDelivery: "זמני אספקה",
     emptyTitle: "אין אנשים לסמן עדיין",
