@@ -98,6 +98,8 @@ Troop records a retro or planning, writes down who said what, and turns it into 
 
 Choose **With other teams** as the kind for a meeting with product or another lead. Its summary says what the sides agreed on and which questions are still open, instead of what your team should change. While you record one, only points from earlier meetings with other teams are listed. You can change the kind later under **Change this meeting**.
 
+Choose **1:1** and a team member for a one-to-one. Its summary says what was agreed and what to follow up. Its open points are listed only while you record the next 1:1 with that person, never under **Open items**.
+
 Before the next meeting, the **Open items** tab of **Meetings** lists under **For your next meeting** the open tasks and what the last meeting wanted to change. Tick off what has happened.
 
 **Create Jira tasks** on a meeting drafts tickets from its open items. You review and edit every draft, and nothing is created until you press **Create**. An item that has a ticket is not created again. How titles and descriptions are written is under **Settings > Meetings > Jira tasks**.

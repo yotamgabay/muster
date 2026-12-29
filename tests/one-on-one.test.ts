@@ -218,6 +218,22 @@ describe("the follow-up list", () => {
     const boList = for_(boMeeting);
     expect(boList).toContain("Bo question zq3");
     expect(boList).not.toContain("zq2");
+    expect(boList).toContain("To follow up");
+    expect(boList).not.toContain("Open questions");
+  });
+
+  it("keeps the last team meeting's open changes when a newer meeting is filed as a 1:1", async () => {
+    const ana = member("Ana Levi");
+    const retro = store.addMeeting({ title: "Retro zq7", day, kind: "retro" }, transcript);
+    store.addPoint(retro, "change", "Retro change zq7");
+    const later = store.addMeeting({ title: "Sync zq8", day: "2026-01-09", kind: "retro" }, transcript);
+    store.addPoint(later, "change", "Later change zq8");
+    expect(store.openChanges().map((p) => p.text)).toContain("Later change zq8");
+
+    expect(await actions.editMeeting(later, "1:1 zq8", "oneonone", "live", ana)).toMatchObject({ ok: true });
+    const changes = store.openChanges().map((p) => p.text);
+    expect(changes).toContain("Retro change zq7");
+    expect(changes).not.toContain("Later change zq8");
   });
 });
 

@@ -174,6 +174,7 @@ export const openChanges = (): OpenPoint[] => {
     `SELECT p.*, m.title, m.day, m.kind AS meetingKind, m.withId, m.withName, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
      WHERE p.kind = 'change' AND p.done = 0 AND m.id = (
        SELECT x.id FROM meeting x JOIN meeting_point c ON c.meetingId = x.id AND c.kind = 'change'
+       WHERE x.kind <> 'oneonone'
        ORDER BY x.day DESC, x.id DESC LIMIT 1)
      ORDER BY p.id`,
   ).map(({ mine, ...p }) => {

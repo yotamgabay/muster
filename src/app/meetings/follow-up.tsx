@@ -86,7 +86,6 @@ function Group({
 
 /**
  * What to come back to in the next meeting. Nothing when earlier meetings left nothing open, or `empty` when given.
- * A 1:1's points are shown only to a 1:1 with the same person; a team's or another team's are never shown to a 1:1.
  */
 export function FollowUp({
   title,
@@ -121,7 +120,7 @@ export function FollowUp({
   const unassigned = todos.filter((p) => p.bucket === "unassigned");
   const others = todos.filter((p) => p.bucket === "others");
   const lists = [
-    { title: "Open questions", points: openQuestions().filter(fits) },
+    { title: meeting?.kind === "oneonone" ? "To follow up" : "Open questions", points: openQuestions().filter(fits) },
     { title: "What to change", points: openChanges().filter(fits) },
   ].filter((l) => l.points.length);
   if (!todos.length && !lists.length) return empty ?? null;
