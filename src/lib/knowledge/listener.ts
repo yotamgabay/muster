@@ -17,18 +17,26 @@ import { addNote, deleteSince } from "./store";
 export const QUIET_MS = 15_000;
 /** Forget the last part: notes made this long ago or less are deleted. */
 export const FORGET_MS = 2 * 60_000;
+/** Sound that may wait for a worker that does not read yet: 60 s of 16 kHz, 16 bit, mono. */
+export const QUEUE_BYTES = 60 * 16_000 * 2;
 
 export type Report = { mb: number; cpu: number; share: number; error: string };
-type Listen = { child?: ChildProcess; quiet?: ReturnType<typeof setTimeout>; report: Report };
+type Listen = {
+  child?: ChildProcess;
+  quiet?: ReturnType<typeof setTimeout>;
+  report: Report;
+  /** Workers that were stopped and may still be writing down what is open. Forget kills them all. */
+  children: Set<ChildProcess>;
+  /** Workers that were killed: what they say after that is dropped. */
+  killed: WeakSet<ChildProcess>;
+};
 
 /** One listener for the whole computer. Global, because pages can get their own copy of this module. */
 const shared = globalThis as { troopListen?: Listen };
 const state = (): Listen => {
-  if (!shared.troopListen) shared.troopListen = { report: fresh() };
+  if (!shared.troopListen) shared.troopListen = { report: fresh(), children: new Set(), killed: new WeakSet() };
   return shared.troopListen;
 };
-/** Children that were killed: what they say after that is dropped. */
-const killed = new WeakSet<ChildProcess>();
 
 const fresh = (): Report => ({ mb: 0, cpu: 0, share: 0, error: "" });
 
@@ -46,7 +54,8 @@ export function feed(bytes: Uint8Array): Report {
     s.report = fresh();
     start(s);
   }
-  s.child?.stdin?.write(bytes);
+  // While the models are fetched the worker does not read yet: sound beyond a minute is not kept.
+  if ((s.child?.stdin?.writableLength ?? 0) <= QUEUE_BYTES) s.child?.stdin?.write(bytes);
   arm(s);
   return current();
 }
@@ -58,20 +67,23 @@ export function stop() {
   const child = s.child;
   s.child = undefined;
   s.report = fresh();
+  if (child) s.children.add(child);
   child?.stdin?.end();
 }
 
-/** Kills the worker, dropping the part open now, and deletes the notes of the last two minutes. */
+/** Kills the workers, dropping the part open now, and deletes the notes of the last two minutes. */
 export function forget(): number {
   const s = state();
   clearTimeout(s.quiet);
   const child = s.child;
   s.child = undefined;
   s.report = fresh();
-  if (child) {
-    killed.add(child);
-    child.kill();
+  if (child) s.children.add(child);
+  for (const c of s.children) {
+    s.killed.add(c);
+    c.kill();
   }
+  s.children.clear();
   return deleteSince(Date.now() - FORGET_MS);
 }
 
@@ -80,7 +92,7 @@ const arm = (s: Listen) => {
   s.quiet = setTimeout(() => {
     if (!s.child) return;
     const child = s.child;
-    killed.add(child);
+    s.killed.add(child);
     child.kill();
     s.child = undefined;
     s.report = fresh();
@@ -108,7 +120,7 @@ function start(s: Listen) {
   }
   s.child = child;
   createInterface({ input: child.stdout as NodeJS.ReadableStream }).on("line", (line) => {
-    if (killed.has(child)) return;
+    if (s.killed.has(child)) return;
     try {
       receive(s, JSON.parse(line));
     } catch {
@@ -122,11 +134,12 @@ function start(s: Listen) {
     s.child = undefined;
     clearTimeout(s.quiet);
     // A crash is shown, and is not tried again until the page stops listening.
-    s.report.error ||= "Not listening";
+    s.report.error ||= "The speech engine stopped.";
   };
   // A worker that cannot start reports an error, and then closes: both end it the same way.
   child.on("error", gone);
   child.on("close", gone);
+  child.on("close", () => s.children.delete(child));
 }
 
 type Line = { passage: string } | { mb: number; cpu: number } | { stage: string; share: number } | { error: string };

@@ -49,9 +49,12 @@ describe("mayListen", () => {
   });
 
   it("needs all three browser features", () => {
-    expect(supported({ documentPictureInPicture: {}, getBattery: () => {}, IdleDetector: class {} })).toBe(true);
-    expect(supported({ getBattery: () => {}, IdleDetector: class {} })).toBe(false);
-    expect(supported({})).toBe(false);
+    expect(supported({ documentPictureInPicture: {}, IdleDetector: class {} }, { getBattery: () => {} })).toBe(true);
+    expect(supported({ IdleDetector: class {} }, { getBattery: () => {} })).toBe(false);
+    expect(supported({ documentPictureInPicture: {}, IdleDetector: class {} }, {})).toBe(false);
+    // getBattery sits on the navigator, not the window: on the window alone it does not count.
+    expect(supported({ documentPictureInPicture: {}, IdleDetector: class {}, getBattery: () => {} }, {})).toBe(false);
+    expect(supported({}, {})).toBe(false);
   });
 });
 
@@ -88,6 +91,11 @@ describe("judge", () => {
   it("drops a passage about pay, health, leave, performance or dismissal", () => {
     expect(judge("We decided because Dana's salary is too low, and jira", terms)).toBeNull();
     expect(judge("החלטנו כי המשכורת של הצוות נמוכה", terms)).toBeNull();
+  });
+
+  it("counts Hebrew כי as a reason only as a word of its own", () => {
+    expect(judge("הצוות ישתמש בשיטה הזאת כי זה מהיר", terms)).toEqual({ topic: "צוות" });
+    expect(judge("הצוות הכי טוב", terms)).toBeNull();
   });
 
   it("keeps a ticket key on its own, and nothing with no terms at all", () => {

@@ -71,6 +71,7 @@ export class Passage {
 }
 
 const write = (r: Out) => new Promise<void>((sent) => process.stdout.write(`${JSON.stringify(r)}\n`, () => sent()));
+const memoryMb = () => Math.round(process.memoryUsage().rss / 1048576);
 
 /** Sound as it arrived, for the last LIMIT seconds only: a ring, so nothing is copied in bulk. */
 export class Ring {
@@ -98,7 +99,13 @@ async function main([dir]: string[]) {
   const speech = speechStream(sherpa, m, 20);
   const recognizer = new sherpa.OnlineRecognizer(liveConfig(m));
   const ring = new Ring();
-  const passage = new Passage((text) => void write({ passage: text }));
+  // The models are loaded: the page can show the memory now, not only after the first half minute.
+  void write({ mb: memoryMb(), cpu: 0 });
+  // The last passage written: the worker waits for it before it exits, or it is cut off.
+  let last: Promise<void> = Promise.resolve();
+  const passage = new Passage((text) => {
+    last = write({ passage: text });
+  });
 
   // The speech finder takes whole chunks of 512 samples; the rest waits for the next bytes.
   let pending = new Float32Array(0);
@@ -142,7 +149,7 @@ async function main([dir]: string[]) {
     const cpu = Math.round(((used.user + used.system) / 1000 / wall / cores) * 1000) / 10;
     lastCpu = process.cpuUsage();
     lastWall = Date.now();
-    void write({ mb: Math.round(process.memoryUsage().rss / 1048576), cpu });
+    void write({ mb: memoryMb(), cpu });
   }, REPORT_EVERY);
 
   for await (const chunk of process.stdin) {
@@ -161,6 +168,7 @@ async function main([dir]: string[]) {
   clearInterval(timer);
   for (const seg of speech.flush()) decode(seg);
   passage.flush();
+  await last;
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {

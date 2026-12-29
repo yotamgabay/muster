@@ -19,9 +19,11 @@ const DECISIONS = [
   "החלטנו",
   "הסיבה",
   "בגלל ש",
-  "כי ",
   "סיכמנו",
 ];
+
+/** Hebrew "because" (כי) as a word of its own, so that "הכי" (most) is not one. Only ו or ש may be glued in front. */
+const BECAUSE_HE = /(?<![\p{L}\p{N}_])[וש]?כי(?![\p{L}\p{N}_])/u;
 
 const SENSITIVE = [
   "salary",
@@ -69,7 +71,7 @@ export function termsFrom(teamWords: TeamWord[], jiraProjects: string[], githubR
 export function judge(text: string, terms: Term[]): Judged | null {
   if (SENSITIVE_RES.some((re) => re.test(text))) return null;
   const lower = text.toLowerCase();
-  if (!DECISIONS.some((p) => lower.includes(p))) return null;
+  if (!BECAUSE_HE.test(text) && !DECISIONS.some((p) => lower.includes(p))) return null;
   const hit = terms.find((t) => t.match && whole(t.match).test(text));
   if (hit) return { topic: hit.topic };
   const key = text.match(TICKET)?.[0];

@@ -4,6 +4,7 @@
  * The engine is mounted once in the header, so it goes on while the lead moves between pages. Whether the microphone
  * may be open is checked by mayListen() on every change, and the microphone is closed the moment it says no.
  */
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { MICROPHONE_DENIED, NO_MICROPHONE, useRecorder } from "@/app/meetings/recorder";
@@ -180,9 +181,18 @@ async function startSound() {
       freeLock = null;
       return;
     }
+    let context: AudioContext | null = null;
     try {
-      const context = new AudioContext({ sampleRate: RATE });
+      context = new AudioContext({ sampleRate: RATE });
       await context.audioWorklet.addModule("/recorder-worklet.js");
+      // The gate may have closed while the worklet loaded: then the microphone is not kept open.
+      if (!mayListen(gateOf(state))) {
+        for (const t of stream.getTracks()) t.stop();
+        void context.close().catch(() => {});
+        freeLock?.();
+        freeLock = null;
+        return;
+      }
       const node = new AudioWorkletNode(context, "recorder", { numberOfOutputs: 0 });
       context.createMediaStreamSource(stream).connect(node);
       const queue: Int16Array<ArrayBuffer>[] = [];
@@ -195,6 +205,7 @@ async function startSound() {
       set({ running: true, problem: "" });
     } catch {
       for (const t of stream.getTracks()) t.stop();
+      void context?.close().catch(() => {});
       freeLock?.();
       freeLock = null;
       set({ problem: "The microphone could not start. Reload the page and try again." });
@@ -237,7 +248,27 @@ function openOverlay() {
       win.addEventListener("pagehide", () => set({ pip: null }));
       set({ pip: win, problem: "" });
     })
-    .catch(() => set({ problem: "The floating window could not open, so listening stays off." }));
+    .catch(() => set({ problem: "The floating window could not open." }));
+}
+
+/**
+ * Forget the last part: the sound not yet sent goes first, then the worker's part and the last two minutes of notes.
+ * Resolves false, with the problem shown, when the server did not forget.
+ */
+export async function forgetLast(): Promise<boolean> {
+  // Emptied in place: the worklet's handler pushes into this same array.
+  sound?.queue.splice(0);
+  try {
+    const res = await fetch("/api/listen?forget=1", { method: "DELETE" });
+    if (res.ok) {
+      set({ problem: "" });
+      return true;
+    }
+  } catch {
+    // Shown below, like any other failure.
+  }
+  set({ problem: "Could not forget. Try again." });
+  return false;
 }
 
 const ICON = {
@@ -245,22 +276,29 @@ const ICON = {
   lock: "M7 11h10v9H7zM9 11V8a3 3 0 0 1 6 0v3",
   away: "M12 3a9 9 0 1 0 .01 0M12 7v5l3 2",
 } as const;
+const WHY = { plug: "Not charging", lock: "Locked", away: "Away" } as const;
 
-/** The state as a dot, a word, and the reason when it is not listening. */
-function Mark({ s }: { s: Listen }) {
+/** The state as a dot, a word, and the reason when it is not listening. `dark` is for the top bar. */
+function Mark({ s, dark = false }: { s: Listen; dark?: boolean }) {
   const reason = !s.charging ? "plug" : s.locked ? "lock" : s.idle ? "away" : null;
   const [tone, label] = s.paused
-    ? ["bg-dim", "Paused"]
+    ? [dark ? "bg-side-dim" : "bg-dim", "Paused"]
     : s.recording
-      ? ["bg-ink", "Recording"]
+      ? [dark ? "bg-side-ink" : "bg-ink", "Recording"]
       : s.running
         ? ["bg-spark", "Listening"]
-        : ["bg-dim", "Not listening"];
+        : [dark ? "bg-side-dim" : "bg-dim", "Not listening"];
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
       <span aria-hidden className={`size-2.5 rounded-full ${tone}`} />
       {reason && !s.running && (
-        <svg aria-hidden viewBox="0 0 24 24" className="size-3.5 fill-none stroke-current stroke-2">
+        <svg
+          role="img"
+          aria-label={WHY[reason]}
+          viewBox="0 0 24 24"
+          className="size-3.5 fill-none stroke-current stroke-2"
+        >
+          <title>{WHY[reason]}</title>
           <path d={ICON[reason]} strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
@@ -269,9 +307,14 @@ function Mark({ s }: { s: Listen }) {
   );
 }
 
-/** The overlay: the state, Pause or Resume, Forget the last part, and what listening costs. */
+/**
+ * The overlay: the state, Pause or Resume, Forget the last part, and what listening costs. While the speech model is
+ * fetched, a bar shows how far that has got, in place of the numbers.
+ */
 function Overlay({ s }: { s: Listen }) {
+  const router = useRouter();
   const button = "min-h-8 flex-1 rounded-md border border-line bg-panel text-sm hover:border-ink";
+  const pct = Math.round(s.report.share * 100);
   return (
     <div className="flex h-full flex-col justify-between gap-2 bg-panel p-3 text-ink">
       <Mark s={s} />
@@ -282,14 +325,38 @@ function Overlay({ s }: { s: Listen }) {
         <button
           type="button"
           className={button}
-          onClick={() => void fetch("/api/listen?forget=1", { method: "DELETE" })}
+          onClick={() => {
+            void forgetLast().then((ok) => {
+              if (ok) router.refresh();
+            });
+          }}
         >
           Forget the last part
         </button>
       </div>
-      <p className="text-xs text-dim tabular-nums">
-        {s.report.mb} MB · {Math.round(s.report.cpu)}%
-      </p>
+      {s.problem && (
+        <p role="status" className="text-xs text-ink">
+          {s.problem}
+        </p>
+      )}
+      {s.report.mb > 0 ? (
+        <p className="text-xs text-dim tabular-nums">
+          {s.report.mb} MB · {Math.round(s.report.cpu)}%
+        </p>
+      ) : (
+        s.report.share < 1 && (
+          <div
+            role="progressbar"
+            aria-label="Getting the speech model"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            className="h-1 w-full overflow-hidden rounded-full bg-sunk"
+          >
+            <div className="h-full bg-spark" style={{ width: `${pct}%` }} />
+          </div>
+        )
+      )}
     </div>
   );
 }
@@ -317,6 +384,14 @@ export function ListenSwitch() {
         <input type="checkbox" role="switch" aria-checked={false} disabled aria-label="Listening" /> Listening
       </label>
     );
+  // Asks the browser for idle detection. Called straight from the click: the browser allows the question only then.
+  // Once granted, the browser answers at once, so this is also the way on for every later turn-on.
+  const turnOn = async () => {
+    const cls = idleApi();
+    const granted = cls ? (await cls.requestPermission()) === "granted" : false;
+    setRefused(!granted);
+    if (granted) setOn(true);
+  };
   return (
     <>
       <label className="inline-flex items-center gap-2 text-sm">
@@ -328,25 +403,22 @@ export function ListenSwitch() {
           checked={s.on}
           onChange={() => {
             if (s.on) setOn(false);
-            else if (localStorage.getItem(NOTICED)) setOn(true);
+            else if (localStorage.getItem(NOTICED)) void turnOn();
             else setAsking(true);
           }}
         />
         Listening
       </label>
-      {refused && <p className="text-sm text-dim">Idle detection was refused, so listening stays off.</p>}
+      {refused && <p className="text-sm text-dim">Allow idle detection in the browser.</p>}
       <Dialog open={asking} onClose={() => setAsking(false)} title="Listening">
         <p className="mb-4 text-sm">Tell the others present that Troop is listening.</p>
         <button
           type="button"
           className="h-9 rounded-md bg-ink px-4 text-sm text-panel"
-          onClick={async () => {
+          onClick={() => {
             localStorage.setItem(NOTICED, "yes");
             setAsking(false);
-            const cls = idleApi();
-            const granted = cls ? (await cls.requestPermission()) === "granted" : false;
-            if (granted) setOn(true);
-            else setRefused(true);
+            void turnOn();
           }}
         >
           OK
@@ -367,7 +439,7 @@ export function Listening({ demo }: { demo: boolean }) {
 
   useEffect(() => {
     set({
-      supported: browserSupports(window),
+      supported: browserSupports(window, navigator),
       on: localStorage.getItem(KEY) === "on",
       paused: localStorage.getItem(PAUSED) === "yes",
     });
@@ -403,7 +475,12 @@ export function Listening({ demo }: { demo: boolean }) {
       () => set({ idle: det.userState !== "active", locked: det.screenState !== "unlocked" }),
       { signal: ctrl.signal },
     );
-    det.start({ threshold: 300_000, signal: ctrl.signal }).catch(() => set({ on: false }));
+    det.start({ threshold: 300_000, signal: ctrl.signal }).catch(() => {
+      // Stopped on purpose: nothing to say.
+      if (ctrl.signal.aborted) return;
+      setOn(false);
+      set({ problem: "Allow idle detection in the browser." });
+    });
     return () => ctrl.abort();
   }, [s.on]);
 
@@ -419,6 +496,9 @@ export function Listening({ demo }: { demo: boolean }) {
   if (!s.supported || !s.on || demo) return null;
   return (
     <>
+      <span className="text-side-ink">
+        <Mark s={s} dark />
+      </span>
       {s.pip ? (
         createPortal(<Overlay s={s} />, s.pip.document.body)
       ) : (

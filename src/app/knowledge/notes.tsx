@@ -7,13 +7,12 @@ import { removeNote } from "./actions";
 /** Newest first, as given. Searching matches the topic and the text, ignoring case. */
 export function Notes({ notes }: { notes: Note[] }) {
   const [query, setQuery] = useState("");
-  const [gone, setGone] = useState<Set<number>>(new Set());
   const [asking, setAsking] = useState<Note | null>(null);
   const [pending, start] = useTransition();
 
   const q = query.trim().toLocaleLowerCase();
   const shown = notes.filter(
-    (n) => !gone.has(n.id) && (!q || n.topic.toLocaleLowerCase().includes(q) || n.text.toLocaleLowerCase().includes(q)),
+    (n) => !q || n.topic.toLocaleLowerCase().includes(q) || n.text.toLocaleLowerCase().includes(q),
   );
 
   if (!notes.length)
@@ -83,8 +82,7 @@ export function Notes({ notes }: { notes: Note[] }) {
               if (id === undefined) return;
               setAsking(null);
               start(async () => {
-                const { ok } = await removeNote(id);
-                if (ok) setGone((g) => new Set(g).add(id));
+                await removeNote(id);
               });
             }}
           >

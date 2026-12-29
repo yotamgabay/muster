@@ -4,7 +4,7 @@
 export type Gate = {
   /** The lead turned listening on. */
   on: boolean;
-  /** Paused from the overlay or the top bar. */
+  /** Paused from the overlay. */
   paused: boolean;
   /** On charge. A computer without a battery counts as charging. */
   charging: boolean;
@@ -23,9 +23,10 @@ export function mayListen(g: Gate): boolean {
   return g.on && !g.paused && g.charging && !g.idle && g.screen === "unlocked" && !g.recording && g.overlay && !g.demo;
 }
 
-/** The browser features listening needs. Without all three, the switch is disabled. */
-export const NEEDED = ["documentPictureInPicture", "getBattery", "IdleDetector"] as const;
-
-export function supported(env: object): boolean {
-  return NEEDED.every((name) => name in env);
+/**
+ * The browser features listening needs. Without all of them, the switch is disabled. `getBattery` lives on the
+ * navigator, the others on the window.
+ */
+export function supported(win: object, nav: object): boolean {
+  return "documentPictureInPicture" in win && "IdleDetector" in win && "getBattery" in nav;
 }
