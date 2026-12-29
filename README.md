@@ -47,6 +47,10 @@ Updates are for the installed version; a source checkout is updated with `git pu
 
 Press Ctrl+K (Cmd+K on a Mac) to open Ask Shlomi: jump to any page, person or meeting, start a standup or a recording, or type a question.
 
+## Desktop app (trial)
+
+A desktop program opens Troop in its own window with a tray icon and starts the server itself. Download `troop-linux-x64` or `troop-win-x64.exe` from the [latest release](https://github.com/yotamgabay/muster/releases/latest) into the `muster` folder, check its `.sha256`, and start it. Requirements, the trial checklist and the memory figures are in [desktop/README.md](desktop/README.md).
+
 ## Connect your own data
 
 Open **Settings** and choose **My own data**. Your data and the sample team are stored separately.
