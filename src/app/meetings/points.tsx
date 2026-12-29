@@ -1,5 +1,5 @@
 "use client";
-import { type FormEvent, useState, useTransition } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { PointKind } from "@/lib/types";
@@ -59,12 +59,35 @@ function useRun() {
 /** Asks once more, because what the model wrote cannot be brought back. */
 function Remove({ text, busy, onRemove }: { text: string; busy: boolean; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
+  // Where focus goes once the row is gone: the next row's Remove, then the previous one's, then the add control.
+  const next = useRef<(HTMLElement | null | undefined)[]>([]);
+  useLayoutEffect(
+    () => () => {
+      if (!next.current.some(Boolean)) return;
+      // The commit that drops the row also enables the buttons beside it, so focus waits until it is done.
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return;
+        next.current.find((el) => el?.isConnected)?.focus();
+      });
+    },
+    [],
+  );
   return (
     <button
       type="button"
       disabled={busy}
+      data-remove
       aria-label={asking ? `Yes, remove: ${text}` : `Remove: ${text}`}
-      onClick={() => (asking ? onRemove() : setAsking(true))}
+      onClick={(e) => {
+        if (!asking) return setAsking(true);
+        const row = e.currentTarget.closest("li");
+        next.current = [
+          row?.nextElementSibling?.querySelector<HTMLElement>("[data-remove]"),
+          row?.previousElementSibling?.querySelector<HTMLElement>("[data-remove]"),
+          e.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-add]"),
+        ];
+        onRemove();
+      }}
       onBlur={() => setAsking(false)}
       className={`grid h-6 shrink-0 place-items-center rounded-sm text-sm ${asking ? "bg-bad-soft px-2 font-medium" : "w-6 text-dim hover:bg-sunk hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"}`}
     >
@@ -241,6 +264,7 @@ export function AddPoint({
         type="button"
         // biome-ignore lint/a11y/noAutofocus: it takes back the focus its input had when Escape removed it
         autoFocus={escaped}
+        data-add
         onClick={() => setOpen(true)}
         className="mt-3 min-h-6 text-sm text-dim underline underline-offset-2 hover:text-ink"
       >
@@ -253,6 +277,7 @@ export function AddPoint({
         <input
           // biome-ignore lint/a11y/noAutofocus: it replaces the button that was just pressed
           autoFocus
+          data-add
           aria-label={label}
           placeholder={label}
           dir={text ? dirOf(text) : dir}
