@@ -39,7 +39,7 @@ function DeleteNote({ busy, onDelete }: { busy: boolean; onDelete: () => void })
         // A switch to another window blurs too, but leaves the button as the active element.
         if (document.activeElement !== e.currentTarget) next.current = [];
       }}
-      className="text-sm underline underline-offset-2"
+      className="text-sm underline underline-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       Delete
     </button>
