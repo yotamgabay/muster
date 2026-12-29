@@ -200,3 +200,57 @@ describe("GET /api/ask uses stored GitHub activity only while GitHub is connecte
     expect(answer.notes.map((n) => n.code)).not.toContain("notConnected");
   });
 });
+
+describe("GET /api/ask leaves 1:1s out of meetings and tasks", () => {
+  let store: typeof import("@/lib/meetings/store");
+  let dates: typeof import("@/lib/dates");
+  beforeAll(async () => {
+    store = await import("@/lib/meetings/store");
+    dates = await import("@/lib/dates");
+  });
+  beforeEach(() => {
+    db.setMode("live");
+    db.db("live").exec(
+      "DELETE FROM meeting_point; DELETE FROM voice; DELETE FROM meeting; DELETE FROM setting; DELETE FROM member;",
+    );
+  });
+
+  /** Asks for the chips and returns the whole answer as text, so any row that shows can be looked for. */
+  async function askText(what: string, who: "team" | number[]) {
+    const chips = { who, what, period: "d5", filter: "all", view: "list" };
+    const res = route.GET(new Request(`http://localhost/api/ask?q=${encodeURIComponent(JSON.stringify(chips))}`));
+    return JSON.stringify(await res.json());
+  }
+
+  it("shows a team meeting's to-do and none of a 1:1's, for the team and for the person", async () => {
+    const anaId = db.saveMember({
+      name: "Ana Levi",
+      role: "Developer",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    });
+    const ana = db.listMembers().find((m) => m.id === anaId);
+    if (!ana) throw new Error("no such member");
+    const day = dates.today();
+    const transcript = { voices: ["S1"], lines: [{ voice: 0, at: 0, text: "Hello." }], seconds: 10 };
+    const retro = store.addMeeting({ title: "Retro rq1", day, kind: "retro" }, transcript);
+    store.addPoint(retro, "todo", "Retro task rq2", null, ana);
+    const oneOnOne = store.addMeeting(
+      { title: "1:1 with Ana rq3", day, kind: "oneonone", withId: anaId, withName: "Ana Levi" },
+      transcript,
+    );
+    store.addPoint(oneOnOne, "todo", "Private task rq4", null, ana);
+
+    for (const who of ["team", [anaId]] as ("team" | number[])[]) {
+      for (const what of ["meetings", "tasks"]) {
+        const text = await askText(what, who);
+        expect(text).toContain("Retro task rq2");
+        expect(text).not.toContain("rq3");
+        expect(text).not.toContain("rq4");
+      }
+    }
+  });
+});
