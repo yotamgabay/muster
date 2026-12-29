@@ -275,8 +275,9 @@ function Install({ tone, bar = false }: { tone: string; bar?: boolean }) {
       >
         {working ? "Updating…" : "Update"}
       </Button>
+      {/* Changes every second, so it is not read out; failures below still are. */}
       {working && (
-        <div className={note}>
+        <div className={note} aria-live="off">
           <Bar
             share={phase === "restarting" ? 1 : progress.share}
             label={phase === "restarting" ? "Restarting" : progress.label}
