@@ -308,10 +308,10 @@ export default async function MeetingPage({ params }: Props) {
     const [day = "", time = ""] = (mark?.at ?? "").split(" ");
     return { url: mark?.url ?? "", when: day && time ? `${formatDay(day)} ${time}` : "", day: m.day };
   };
-  // A point's day: the calendar event's, else the day its own words name, else none.
+  // A point's day: the calendar event's, else the due day the summary read from the words said, else the day its own words name, else none.
   const dayOf = (p: MeetingPoint) => {
     const [calendarDay = ""] = (calendarMarks.get(p.id)?.at ?? "").split(" ");
-    return calendarDay || findWhen(p.text, m.day).day || "";
+    return calendarDay || p.due || findWhen(p.text, m.day).day || "";
   };
   const tickets = new Map(
     taskMarks(m.id, from)
