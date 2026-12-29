@@ -140,7 +140,9 @@ describe("sentences in both languages", () => {
     const english = renderToStaticMarkup(createElement(Explain, { text }));
     expect(english).toContain("Details");
     expect(english).toContain("Copy details");
-    const hebrew = renderToStaticMarkup(createElement(StringsProvider, { lang: "he" }, createElement(Explain, { text })));
+    const hebrew = renderToStaticMarkup(
+      createElement(StringsProvider, { lang: "he" }, createElement(Explain, { text })),
+    );
     expect(hebrew).toContain(he.ask.details);
     expect(hebrew).toContain(he.update.copyDetails);
     expect(hebrew).not.toContain("Details");
