@@ -54,16 +54,17 @@ const reply = (todos: unknown, extra: object = {}) => ({
 const partCalls = () => mocks.ask.mock.calls.filter(([a]) => !a.last && !a.system.includes("shared memory")).length;
 
 /** Writes a meeting of the given lines and summarises it, as the app does. */
-async function run(texts: string[], ats: number[] = texts.map((_, i) => 5 + i * 10)) {
+async function run(
+  texts: string[],
+  ats: number[] = texts.map((_, i) => 5 + i * 10),
+  people: { memberId: number | null; name: string }[] = [],
+) {
   const meetingId = meetings.addMeeting(
     { title: "Retro", day: DAY, kind: "retro" },
     { voices: ["S1"], lines: texts.map((text, i) => ({ voice: 0, at: ats[i] ?? 0, text })), seconds: 100 },
   );
   const lines = meetings.listLines(meetingId).map((l) => ({ ...l, who: "Speaker 1" }));
-  await summary.summarise(
-    { meetingId, kind: "retro", model: "litellm:team/chat", lines, fix: false, people: [] },
-    true,
-  );
+  await summary.summarise({ meetingId, kind: "retro", model: "litellm:team/chat", lines, fix: false, people }, true);
   return meetingId;
 }
 const tasks = (id: number) => meetings.listPoints(id).filter((p) => p.kind === "todo");
@@ -105,6 +106,38 @@ describe("task rules", () => {
     const id = await run(far);
     const dueOf = Object.fromEntries(tasks(id).map((t) => [t.text, t.due]));
     expect(dueOf).toEqual({ "Send the notes": null, "Ship the release": "2026-01-06", "Check the alerts": null });
+  });
+
+  it("sets no due day for 'next Thursday' said when the model says 'Thursday', but keeps a plain 'Thursday'", async () => {
+    part = () => reply([todo("Ship the build", 1, "Speaker 1", "Thursday")]);
+    const id = await run(["We ship next Thursday.", "Fine."]);
+    expect(tasks(id)[0]?.due).toBeNull();
+    const plain = await run(["We ship Thursday.", "Fine."]);
+    expect(tasks(plain)[0]?.due).toBe("2026-01-08");
+  });
+
+  it("sets no due day for 'day after tomorrow' said when the model says 'tomorrow', and keeps the model's own phrase", async () => {
+    part = () => reply([todo("Test the build", 1, "Speaker 1", "tomorrow")]);
+    const id = await run(["We test the day after tomorrow.", "Fine."]);
+    expect(tasks(id)[0]?.due).toBeNull();
+    part = () => reply([todo("Test the build", 1, "Speaker 1", "day after tomorrow")]);
+    const same = await run(["We test the day after tomorrow.", "Fine."]);
+    expect(tasks(same)[0]?.due).toBe("2026-01-07");
+  });
+
+  it("names a known person only when the meeting says their name, and keeps a full name the model gives", async () => {
+    const people = [{ memberId: null, name: "Dana Okafor" }];
+    part = () => reply([todo("Check the build", 1, "Dana")]);
+    const silent = await run(LINES, undefined, people);
+    expect(tasks(silent)[0]).toMatchObject({ owner: "", memberId: null, flag: "no_owner" });
+
+    const said = ["Dana will check the build.", "Then the review.", "Last one."];
+    const named = await run(said, undefined, people);
+    expect(tasks(named)[0]).toMatchObject({ owner: "Dana Okafor", flag: null });
+
+    part = () => reply([todo("Check the build", 1, "Dana Okafor")]);
+    const full = await run(said, undefined, people);
+    expect(tasks(full)[0]).toMatchObject({ owner: "Dana Okafor", flag: null });
   });
 
   it("keeps two alike tasks and flags the later one against the earlier; numbers that differ are not alike", async () => {
@@ -158,7 +191,22 @@ describe("task rules", () => {
         .filter((p) => p.kind === "decision")
         .map((p) => p.text),
     ).toEqual(["Ship it"]);
-    expect(await shown(id)).toContain("The tasks could not be read. Check the transcript.");
+    expect(await shown(id)).toContain("The tasks could not be read.");
+    expect(await shown(id)).not.toContain("Check the transcript");
+  });
+
+  it("keeps the decisions when the to-dos stay unreadable and the retry breaks off", async () => {
+    let n = 0;
+    part = () => (++n === 1 ? reply("nope", { decisions: [{ text: "Ship it", line: 1 }] }) : "not json");
+    const id = await run(LINES);
+    expect(partCalls()).toBe(2);
+    expect(meetings.getMeeting(id)).toMatchObject({ summary: "We talked.", tasksUnread: 1 });
+    expect(
+      meetings
+        .listPoints(id)
+        .filter((p) => p.kind === "decision")
+        .map((p) => p.text),
+    ).toEqual(["Ship it"]);
   });
 
   it("keeps the tasks of a second answer that is readable", async () => {
@@ -176,7 +224,7 @@ describe("task rules", () => {
     expect(partCalls()).toBe(2);
     expect(meetings.jobView(id)).toMatchObject({
       state: "failed",
-      message: "The tasks could not be read from this meeting. The transcript is still here. Try another model.",
+      message: "The tasks could not be read from this meeting. Try another model.",
     });
     expect(meetings.getMeeting(id)?.summary).toBe("");
     expect(meetings.listLines(id).map((l) => l.text)).toEqual(LINES);

@@ -323,11 +323,17 @@ function saidAsWord(name: string, said: string): boolean {
 function dueOn(words: string, line: number, lines: Said[], day: string): string {
   const resolved = day ? resolveDue(words, day) : null;
   if (!resolved) return "";
+  const said = dueWords(words);
+  // "next Thursday" and "last Thursday" are other days than "Thursday", and "day after tomorrow" is not "tomorrow".
+  // Those phrases are taken out of the window, so a bare word said elsewhere in it still counts.
   const near = lines
     .filter((l) => Math.abs(l.n - line) <= 2)
     .map((l) => l.text.toLowerCase())
-    .join("\n");
-  return saidAsWord(dueWords(words), near) ? resolved : "";
+    .join("\n")
+    .replace(/(?<![\p{L}\p{N}])(?:next|last) \p{L}+/gu, " ")
+    .replace(/(?<![\p{L}\p{N}])\p{L}+ (?:הבא|שעבר)(?![\p{L}\p{N}])/gu, " ");
+  const scope = said === "day after tomorrow" ? near : near.replace(/day after tomorrow/g, " ");
+  return saidAsWord(said, scope) ? resolved : "";
 }
 function points(
   kind: MeetingPoint["kind"],
@@ -522,14 +528,18 @@ async function readPartOf(job: Job, lines: Said[]): Promise<Part | null> {
   const known = new Set(lines.map((l) => l.n));
   const text = lines.map((l) => `[${l.n}] ${l.who}: ${l.text}`).join("\n");
   const system = withTerms(partPrompt(m.kind), m.terms ?? []);
-  let tries = 0;
-  const part = await twice(async () => {
-    tries++;
-    const p = readPart(await ask({ system, text, schema: partSchema(raised), signal }), known, raised);
-    // Unreadable to-dos are asked for once more; if they are still unreadable, the notes and decisions are kept.
-    if (p.todos === null && tries === 1) throw new SyntaxError("no to-dos");
-    return p;
-  });
+  // The first answer whose notes are readable but whose to-dos are not. A retry that breaks off keeps it.
+  let noTodos: Part | null = null;
+  const part =
+    (await twice(async () => {
+      const p = readPart(await ask({ system, text, schema: partSchema(raised), signal }), known, raised);
+      // Unreadable to-dos are asked for once more; if they are still unreadable, the notes and decisions are kept.
+      if (p.todos === null && !noTodos) {
+        noTodos = p;
+        throw new SyntaxError("no to-dos");
+      }
+      return p;
+    })) ?? noTodos;
   checkRun(job);
   keep(job, first(lines), lines, part);
   return part;
@@ -657,7 +667,7 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   const good = notes.filter((p) => p !== null);
   if (!good.length)
     throw new ModelError(
-      "The tasks could not be read from this meeting. The transcript is still here. Try another model.",
+      "The tasks could not be read from this meeting. Try another model.",
     );
   const { summary, results, unwritten } = await conclude(job, good);
   checkRun(job);
