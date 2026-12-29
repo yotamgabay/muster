@@ -150,7 +150,6 @@ export function Library({ rows, today, lang }: { rows: Row[]; today: string; lan
                   aria-hidden
                   viewBox="0 0 1000 44"
                   preserveAspectRatio="none"
-                  dir="ltr"
                   className="block h-11 w-full"
                 >
                   {m.strip.map((s, i) => (
