@@ -431,7 +431,11 @@ export function runTool(name: unknown, args: unknown, data: ToolData, now: Date)
         const words = text(a, "text");
         if (words === "") throw new Error("text is needed: the words to find in the transcripts.");
         return result(
-          searchLines(words, MAX_LINES, data.meetings.map((m) => m.id)).map((h) =>
+          searchLines(
+            words,
+            MAX_LINES,
+            data.meetings.map((m) => m.id),
+          ).map((h) =>
             row(`line:${h.meetingId}:${h.n}`, `/meetings/${h.meetingId}#l${h.n}`, `${h.title} · ${h.who}`, {
               meeting: h.title,
               day: h.day,

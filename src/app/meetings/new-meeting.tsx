@@ -130,7 +130,13 @@ export function NewMeeting({
           </Field>
         </div>
         <Field label="Kind" htmlFor="kind">
-          <select id="kind" name="kind" value={chosen} onChange={(e) => setChosen(e.target.value)} className={inputClass}>
+          <select
+            id="kind"
+            name="kind"
+            value={chosen}
+            onChange={(e) => setChosen(e.target.value)}
+            className={inputClass}
+          >
             {MEETING_KINDS.map((k) => (
               <option key={k} value={k}>
                 {KIND_LABEL[k]}

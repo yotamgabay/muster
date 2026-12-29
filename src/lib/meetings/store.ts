@@ -223,14 +223,8 @@ const insertMeeting = (d: DatabaseSync, m: About) => {
   return Number(
     d
       .prepare("INSERT INTO meeting (id, title, day, kind, withId, withName) VALUES (?,?,?,?,?,?)")
-      .run(
-        top + 1,
-        m.title,
-        m.day,
-        m.kind,
-        oneOnOne ? (m.withId ?? null) : null,
-        oneOnOne ? (m.withName ?? "") : "",
-      ).lastInsertRowid,
+      .run(top + 1, m.title, m.day, m.kind, oneOnOne ? (m.withId ?? null) : null, oneOnOne ? (m.withName ?? "") : "")
+      .lastInsertRowid,
   );
 };
 

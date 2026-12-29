@@ -108,7 +108,9 @@ export function FollowUp({
     if (!meeting) return true;
     if (meeting.kind === "oneonone") {
       const same =
-        meeting.withId != null ? p.withId === meeting.withId : meeting.withName !== "" && p.withName === meeting.withName;
+        meeting.withId != null
+          ? p.withId === meeting.withId
+          : meeting.withName !== "" && p.withName === meeting.withName;
       return p.meetingKind === "oneonone" && same;
     }
     return p.meetingKind !== "oneonone" && (p.meetingKind === "outside") === (meeting.kind === "outside");

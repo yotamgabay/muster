@@ -122,8 +122,9 @@ describe("a 1:1 meeting: who it is with", () => {
 
   it("keeps the meeting and the name when the member is deleted", async () => {
     const dana = member("Dana Park");
-    const id = (await actions.importMeeting({ title: "1:1 with Dana", day, kind: "oneonone", withId: dana }, transcript))
-      .id!;
+    const id = (
+      await actions.importMeeting({ title: "1:1 with Dana", day, kind: "oneonone", withId: dana }, transcript)
+    ).id!;
     db.deleteMember(dana);
     expect(store.getMeeting(id)).toMatchObject({ kind: "oneonone", withId: null, withName: "Dana Park" });
     await actions.removeMeeting(id, "live");
@@ -142,7 +143,12 @@ describe("the summary of a 1:1", () => {
     await vi.waitFor(() => expect(store.jobView(id)?.state).not.toBe("running"), 5000);
 
     expect(store.getMeeting(id)?.summary).toBe("The report ships on Friday.");
-    expect(store.listPoints(id).map((p) => p.kind).sort()).toEqual(["decision", "question", "todo"]);
+    expect(
+      store
+        .listPoints(id)
+        .map((p) => p.kind)
+        .sort(),
+    ).toEqual(["decision", "question", "todo"]);
     expect(asked.some((a) => a.system.includes("- followups:"))).toBe(true);
     expect(asked.at(-1)?.text).toContain("Follow-ups:");
     await actions.removeMeeting(id, "live");

@@ -26,7 +26,7 @@ import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { findWhen } from "@/lib/when";
 import { Check } from "../bar";
-import { type Doc, fileName, labelsFor, type Lang, localeOf, longDay, toHtml, toMarkdown } from "../document";
+import { type Doc, fileName, type Lang, labelsFor, localeOf, longDay, toHtml, toMarkdown } from "../document";
 import { FollowUp } from "../follow-up";
 import { Marked } from "../marked";
 import { AddPoint, Points, type Row } from "../points";
