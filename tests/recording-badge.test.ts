@@ -43,4 +43,9 @@ describe("RecorderBadge", () => {
     expect(html).toContain("bg-spark");
     expect(html).not.toContain("bg-accent");
   });
+
+  it("draws the dot without any pulse while recording", () => {
+    const html = render(false, createElement(RecorderBadge));
+    expect(html).not.toContain("animate-pulse");
+  });
 });

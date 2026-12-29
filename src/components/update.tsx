@@ -228,7 +228,7 @@ function Close({ onClose }: { onClose: () => void }) {
  * running update, a failure or a message is shown.
  */
 function Install({ tone, bar = false, offer = true }: { tone: string; bar?: boolean; offer?: boolean }) {
-  const recorder = useRecorder();
+  const recorder = useRecorder("status");
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState<UpdateStatus>({ running: false });
   const [copied, setCopied] = useState(false);

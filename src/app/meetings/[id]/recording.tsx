@@ -10,24 +10,13 @@ import { pause, stop, useRecorder } from "../recorder";
 import { dirOf, length, shown, stamp, timeLeft } from "../shared";
 import { useProgress } from "../use-progress";
 
-/** The last quarter of a minute, a bar for every piece of sound. */
-const BARS = 60;
+/** The last quarter of a minute: a bar for every half second of sound, as the meter is drawn. */
+const BARS = 30;
 const height = (level: number) => Math.max(4, Math.min(100, Math.sqrt(level) * 100));
-
-/** How many words left the front of the line. The last word may still have been growing. */
-function movedBy(before: string[], after: string[]): number {
-  const at = before.findIndex((_, i) => before.slice(i, -1).every((w, j) => w === after[j]));
-  return at < 0 ? before.length : at;
-}
 
 /** The last words said, so that the lead sees at a glance whether the microphone picks the room up. */
 function Heard({ words, on }: { words: string[]; on: boolean }) {
   const [hidden, setHidden] = useState(false);
-  // Words are numbered as they come, so that only a new one fades in while the older ones move along.
-  const [seen, setSeen] = useState({ words, first: 0 });
-  if (seen.words.join(" ") !== words.join(" ")) {
-    setSeen({ words, first: seen.first + movedBy(seen.words, words) });
-  }
   // The whole line at once, so that the marks see the words on both sides of a stop.
   const drawn = shown(words.join(" ")).split(" ");
   return (
@@ -50,9 +39,9 @@ function Heard({ words, on }: { words: string[]; on: boolean }) {
                 const age = words.length - 1 - i;
                 const shade = !on || age > 8 ? "text-dim" : age > 0 ? "text-ink" : "font-medium text-brand";
                 return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: counted from the first word ever shown
-                  <Fragment key={seen.first + i}>
-                    <span className={`heard ${shade}`}>{w}</span>{" "}
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the line is redrawn as a whole, a word is its place
+                  <Fragment key={i}>
+                    <span className={shade}>{w}</span>{" "}
                   </Fragment>
                 );
               })}
@@ -83,10 +72,7 @@ function Live() {
   return (
     <div className="grid justify-items-center gap-5 py-4 text-center sm:py-8">
       <h2 className="flex items-center gap-2 text-lg font-bold">
-        <span
-          aria-hidden
-          className={`size-3 rounded-full ${status === "on" ? "bg-accent dark:animate-pulse dark:motion-reduce:animate-none" : "border-2 border-dim"}`}
-        />
+        <span aria-hidden className={`size-3 rounded-full ${status === "on" ? "bg-accent" : "border-2 border-dim"}`} />
         {status === "paused" ? "Paused" : status === "saving" ? "Saving the last seconds" : "Recording"}
       </h2>
       <p className="text-6xl font-medium leading-none tracking-tight tabular-nums sm:text-7xl" role="timer">
@@ -104,7 +90,7 @@ function Live() {
       </div>
       {/* The same without anything that moves. */}
       <p className="hidden motion-reduce:block">
-        {status !== "on" ? "Not listening" : heard.slice(-12).some((l) => l >= 0.01) ? "Sound is coming in" : "Quiet"}
+        {status !== "on" ? "Not listening" : heard.slice(-6).some((l) => l >= 0.01) ? "Sound is coming in" : "Quiet"}
       </p>
       {words && <Heard words={words} on={status === "on"} />}
       <div className="flex flex-wrap justify-center gap-3">
@@ -197,7 +183,7 @@ function Drafting({
 
 /** What is done, what runs now with how long it still takes, and what comes next. */
 function Working({ rec, onStop, busy, draft }: { rec: Recording; onStop: () => void; busy: boolean; draft?: Draft[] }) {
-  const { problem } = useRecorder();
+  const { problem } = useRecorder("badge");
   const { stage, share } = rec;
   const [seen, setSeen] = useState({ stage, first: { at: Date.now(), share }, now: { at: Date.now(), share } });
   if (seen.stage !== stage || seen.now.share !== share) {
@@ -322,7 +308,7 @@ export function RecordingPanel({
   /** The words before the names, while the names are worked out. */
   draft?: Draft[];
 }) {
-  const recorder = useRecorder();
+  const recorder = useRecorder("id");
   const [busy, start] = useTransition();
   const live = recorder.id === rec.meetingId;
   if (live)

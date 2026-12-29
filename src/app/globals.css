@@ -137,19 +137,6 @@ main > :not(dialog, [data-shlomi]) {
   text-decoration: underline 2px var(--c-accent);
 }
 
-/* A new word on the recording screen. */
-@media (prefers-reduced-motion: no-preference) {
-  .heard {
-    animation: heard 0.5s ease-out;
-    transition: color 0.4s;
-  }
-}
-@keyframes heard {
-  from {
-    opacity: 0;
-  }
-}
-
 /* Dialogs fade in; the drawer variant slides in from the right (see components/dialog.tsx). */
 @media (prefers-reduced-motion: no-preference) {
   .dialog[open] {

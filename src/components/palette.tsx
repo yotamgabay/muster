@@ -25,7 +25,7 @@ export function Palette({
   tickets: Ticket[];
 }) {
   const router = useRouter();
-  const { id: recordingId, status } = useRecorder();
+  const { id: recordingId, status } = useRecorder("status");
   const demo = useDemo();
   const box = useRef<HTMLButtonElement>(null);
   const { party } = useShlomi();

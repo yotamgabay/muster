@@ -35,7 +35,7 @@ export function NewMeeting({
   const router = useRouter();
   // The kind decides whether a 1:1 asks who it is with.
   const [chosen, setChosen] = useState<string>(MEETING_KINDS[0]);
-  const recorder = useRecorder();
+  const recorder = useRecorder("status");
   const form = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const recordButton = useRef<HTMLButtonElement | null>(null);

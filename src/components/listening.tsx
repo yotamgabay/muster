@@ -453,7 +453,7 @@ export function ListenSwitch() {
  */
 export function Listening({ demo }: { demo: boolean }) {
   const s = useListen();
-  const rec = useRecorder();
+  const rec = useRecorder("status");
   const recording = rec.status !== "idle";
 
   useEffect(() => {

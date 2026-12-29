@@ -25,17 +25,44 @@ export interface RecorderState {
 const IDLE: RecorderState = { id: 0, status: "idle", seconds: 0, saved: 0, level: 0, words: null, problem: "" };
 let state = IDLE;
 const listeners = new Set<() => void>();
+/** The words as one text, so that a new list with the same words is no change. null stays apart from []. */
+const wordsText = (words: string[] | null) => (words ? words.join(" ") : null);
 const set = (patch: Partial<RecorderState>) => {
-  state = { ...state, ...patch };
+  const next = { ...state, ...patch };
+  const moved = (Object.keys(patch) as (keyof RecorderState)[]).some((k) =>
+    k === "words" ? wordsText(state.words) !== wordsText(next.words) : state[k] !== next[k],
+  );
+  if (!moved) return;
+  state = next;
   for (const l of listeners) l();
 };
-export function useRecorder(): RecorderState {
+
+/**
+ * A view of the state for the pages that show only some of it. It hands out the same object until one of the values
+ * `pick` returns has changed, so a page that shows only the id or the status is not redrawn for each meter step.
+ */
+function viewOf(pick: (s: RecorderState) => unknown[]): () => RecorderState {
+  let last = IDLE;
+  return () => {
+    const before = pick(last);
+    const now = pick(state);
+    if (before.some((v, i) => v !== now[i])) last = state;
+    return last;
+  };
+}
+const views = {
+  id: viewOf((s) => [s.id]),
+  status: viewOf((s) => [s.id, s.status]),
+  badge: viewOf((s) => [s.id, s.status, s.problem, Math.floor(s.seconds)]),
+};
+/** Without a name the whole state; with one, only what that view shows. */
+export function useRecorder(what?: "id" | "status" | "badge"): RecorderState {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => state,
+    what ? views[what] : () => state,
     () => IDLE,
   );
 }
@@ -99,6 +126,13 @@ interface Session {
   handed: (() => void) | null;
   /** Samples heard so far, counted even while the page is hidden. */
   heard: number;
+  /** The loudest peak since the meter was last shown. */
+  peak: number;
+  /** The value of `heard` when the meter was last shown. */
+  shown: number;
+  /** Seconds and words Troop has answered with; they are shown only while the page is shown. */
+  saved: number;
+  words: string[] | null;
   battery: Battery | null;
   charging: boolean;
   /** Hidden or on battery: sends are slower, Troop writes no captions, and the words are not shown. */
@@ -108,13 +142,13 @@ interface Session {
 }
 let session: Session | null = null;
 
-/** Sends every second with the page shown on mains; every five seconds when it is hidden or on battery. */
+/** Sends every two seconds with the page shown on mains; every five seconds when it is hidden or on battery. */
 function pace(s: Session) {
   const quiet = document.hidden || !s.charging;
   if (s.timer !== undefined && quiet === s.quiet) return;
   s.quiet = quiet;
   clearInterval(s.timer);
-  s.timer = setInterval(() => flush(s), quiet ? 5000 : 1000);
+  s.timer = setInterval(() => flush(s), quiet ? 5000 : 2000);
 }
 
 /** Sends what is waiting. Whatever fails to arrive stays in the queue for the next time. */
@@ -133,7 +167,10 @@ function flush(s: Session): Promise<void> {
           s.charging = !answer.onBattery;
           pace(s);
         }
-        set({ saved: s.sent / 2 / RATE, words: s.charging ? answer.words : null });
+        s.saved = s.sent / 2 / RATE;
+        s.words = answer.words;
+        // Hidden, nothing is shown: the page is redrawn when it is shown again.
+        if (!document.hidden) set({ saved: s.saved, words: s.charging ? s.words : null });
       }
       if (state.problem) set({ problem: "" });
     } catch (e) {
@@ -178,7 +215,8 @@ export async function record(about: About, people: number): Promise<number | str
     set(IDLE);
     return (e as Error).name === "NotFoundError" ? NO_MICROPHONE : MICROPHONE_DENIED;
   }
-  const context = new AudioContext({ sampleRate: RATE });
+  // Bigger audio buffers mean fewer wake-ups; the samples are the same.
+  const context = new AudioContext({ sampleRate: RATE, latencyHint: "playback" });
   const giveUp = (message: string) => {
     for (const t of stream.getTracks()) t.stop();
     void context.close();
@@ -204,13 +242,20 @@ export async function record(about: About, people: number): Promise<number | str
       lock: null,
       handed: null,
       heard: 0,
+      peak: 0,
+      shown: 0,
+      saved: 0,
+      words: null,
       battery,
       charging: battery?.charging ?? true,
       quiet: false,
       // Hidden or on battery, the page stops asking for words and seconds; they are shown again when it is shown.
       view() {
         pace(s);
-        if (!document.hidden) set({ seconds: s.heard / RATE });
+        if (document.hidden) return;
+        set({ seconds: s.heard / RATE, saved: s.saved, words: s.charging ? s.words : null });
+        s.shown = s.heard;
+        s.peak = 0;
       },
       power() {
         s.charging = battery?.charging ?? true;
@@ -227,7 +272,13 @@ export async function record(about: About, people: number): Promise<number | str
       if (data.samples.length > 0) {
         s.waiting.push(data.samples);
         s.heard += data.samples.length;
-        if (!document.hidden) set({ seconds: s.heard / RATE, level: data.peak });
+        s.peak = Math.max(s.peak, data.peak);
+        // The meter and the timer are shown at most twice a second, and not at all while the page is hidden.
+        if (!document.hidden && s.heard - s.shown >= RATE / 2) {
+          set({ seconds: s.heard / RATE, level: s.peak });
+          s.shown = s.heard;
+          s.peak = 0;
+        }
       }
       if (data.last) s.handed?.();
     };
@@ -248,6 +299,8 @@ export async function record(about: About, people: number): Promise<number | str
 
 export async function pause(on: boolean) {
   if (!session) return;
+  // Go on must not show the peak of the sound from before the pause.
+  session.peak = 0;
   await (on ? session.context.suspend() : session.context.resume());
   set({ status: on ? "paused" : "on", level: 0 });
 }

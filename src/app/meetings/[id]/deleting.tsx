@@ -52,7 +52,7 @@ function Ask({
 
 export function Deleting({ meetingId, sound, from }: { meetingId: number; sound: boolean; from: Mode }) {
   const router = useRouter();
-  const recorder = useRecorder();
+  const recorder = useRecorder("id");
   // Not while people are talking: finish the recording first.
   if (from === "live" && recorder.id === meetingId) return null;
   return (

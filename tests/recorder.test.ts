@@ -25,7 +25,12 @@ class FakeWorkletNode {
   }
 }
 
+// What the recorder asked the audio context for.
+let contextOptions: unknown;
 class FakeAudioContext {
+  constructor(options?: unknown) {
+    contextOptions = options;
+  }
   audioWorklet = { addModule: vi.fn(async () => {}) };
   suspend = vi.fn(async () => {});
   resume = vi.fn(async () => {});
@@ -69,11 +74,11 @@ describe("recorder", () => {
     await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
 
     await pause(true);
-    await vi.advanceTimersByTimeAsync(1000); // the timer runs on an empty queue
+    await vi.advanceTimersByTimeAsync(2000); // the timer runs on an empty queue
     await pause(false);
 
     worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith("/api/sound/1?at=0", expect.objectContaining({ method: "POST" }));
 
@@ -104,7 +109,7 @@ describe("recorder", () => {
     lastBlock = new Int16Array(0);
     await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
     worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
-    await vi.advanceTimersByTimeAsync(1000); // the full block is sent, so an empty one would go by itself
+    await vi.advanceTimersByTimeAsync(2000); // the full block is sent, so an empty one would go by itself
     await pause(true);
 
     const stopping = stop();
@@ -177,7 +182,7 @@ describe("recorder", () => {
     battery.charging = true;
     battery.dispatchEvent(new Event("chargingchange"));
     pushSound(4000);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000);
     expect(fetchMock).toHaveBeenLastCalledWith("/api/sound/1?at=0", expect.anything());
 
     const stopping = stop();
@@ -197,7 +202,7 @@ describe("recorder", () => {
     await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
 
     pushSound(4000);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenLastCalledWith(
       "/api/sound/1?at=0",
@@ -206,20 +211,166 @@ describe("recorder", () => {
     expect(useRecorder().words).toBeNull();
 
     pushSound(4000);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(4000);
+    await vi.advanceTimersByTimeAsync(3000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock).toHaveBeenLastCalledWith("/api/sound/1?at=8000&quiet=1", expect.anything());
 
-    // The answer without the header says the computer is on mains again: one-second sends are back.
+    // The answer without the header says the computer is on mains again: two-second sends are back.
     pushSound(4000);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000);
     expect(fetchMock).toHaveBeenLastCalledWith(
       "/api/sound/1?at=16000",
       expect.objectContaining({ headers: { "x-ask-power": "1" } }),
     );
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+  });
+
+  /** The listeners the page added for one event, as the recorder registered them with the fake document. */
+  function listenersOf(name: string): (() => void)[] {
+    const calls = (document.addEventListener as unknown as { mock: { calls: [string, () => void][] } }).mock.calls;
+    return calls.filter(([event]) => event === name).map(([, handler]) => handler);
+  }
+
+  it("on a shown page, the meter and timer are drawn at most twice a second, with the loudest peak of each step", async () => {
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    // Each block is a quarter second; the meter is drawn only after every second block, so the state is read after each one.
+    const levels: number[] = [];
+    let last = useRecorder();
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.1 } });
+    let now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.4 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.2 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.3 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.05 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.02 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.6 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    last = now;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.1 } });
+    now = useRecorder();
+    if (now !== last) levels.push(now.level);
+    expect(levels).toEqual([0.4, 0.3, 0.05, 0.6]);
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+  });
+
+  it("a page that shows only the id or the status keeps the same state through meter steps", async () => {
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    const id = useRecorder("id");
+    const status = useRecorder("status");
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.5 } });
+    expect(useRecorder("id")).toBe(id);
+    expect(useRecorder("status")).toBe(status);
+
+    await pause(true);
+    expect(useRecorder("status")).not.toBe(status);
+    expect(useRecorder("status").status).toBe("paused");
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+  });
+
+  it("while the page is hidden, the meter, timer, saved seconds and words stay as they were until it is shown", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({ words: ["hello"] }),
+    } as unknown as Response);
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    const before = useRecorder();
+
+    (document as { hidden: boolean }).hidden = true;
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.9 } });
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.9 } });
+    await vi.advanceTimersByTimeAsync(2000); // a send is answered while hidden
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(useRecorder()).toBe(before);
+
+    (document as { hidden: boolean }).hidden = false;
+    for (const show of listenersOf("visibilitychange")) show();
+    const shown = useRecorder();
+    expect(shown.seconds).toBe(0.5);
+    expect(shown.saved).toBe(0.5);
+    expect(shown.words).toEqual(["hello"]);
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+  });
+
+  it("on mains with the page shown, sends every two seconds", async () => {
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    pushSound(4000);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/sound/1?at=0", expect.anything());
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+  });
+
+  it("sends every sample the worklet gave, the block handed over at Stop included", async () => {
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    for (let i = 0; i < 8; i++) pushSound(4000);
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+
+    const sent = fetchMock.mock.calls.reduce((total, [, init]) => total + ((init as RequestInit).body as Blob).size, 0);
+    expect(sent).toBe((32_000 + 128) * 2);
+  });
+
+  it("opens the audio at 16 kHz with the playback latency hint", async () => {
+    contextOptions = undefined;
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    expect(contextOptions).toEqual({ sampleRate: 16000, latencyHint: "playback" });
+
+    const stopping = stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    await stopping;
+  });
+
+  it("after Go on, the meter shows no peak from before the pause", async () => {
+    await record({ title: "Sprint review", day: "2026-12-27", kind: "sprint" }, 3);
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.9 } });
+    await pause(true);
+    await pause(false);
+
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.1 } });
+    worklet?.port.onmessage?.({ data: { samples: new Int16Array(4000), peak: 0.05 } });
+    expect(useRecorder().level).toBe(0.1);
 
     const stopping = stop();
     await vi.advanceTimersByTimeAsync(1000);

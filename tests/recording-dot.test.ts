@@ -33,13 +33,10 @@ function dot(status: string): string[] {
   return (cls ?? "").split(" ");
 }
 
-it("draws a solid accent dot while recording, pulsing only in dark mode", () => {
+it("draws a solid accent dot while recording, without any pulse", () => {
   const cls = dot("on");
   expect(cls).toContain("bg-accent");
-  expect(cls).toContain("dark:animate-pulse");
-  expect(cls).toContain("dark:motion-reduce:animate-none");
-  expect(cls).not.toContain("animate-pulse");
-  expect(cls).not.toContain("motion-reduce:animate-none");
+  expect(cls.some((c) => c.includes("animate-pulse"))).toBe(false);
 });
 
 it.each(["paused", "saving"])("draws a hollow dot while %s", (status) => {
