@@ -42,14 +42,14 @@ const rows = (html: string) =>
     .filter((s) => s.includes("scroll-mt-8"))
     .map((s) => s.slice(0, s.indexOf("<dialog")));
 
-const NAMES = ["Jira", "GitHub", "LiteLLM", "Google Calendar"];
+const NAMES = ["Jira", "GitHub", "LiteLLM", "Google Calendar", "Brain"];
 
 describe("Settings: the Connections list", () => {
-  it("is one list of four rows, in order, each with an icon, its name and one button before its dialog", () => {
+  it("is one list of five rows, in order, each with an icon, its name and one button before its dialog", () => {
     const html = page();
     expect(html).toContain('<ul class="divide-y divide-line rounded-[10px] border border-line bg-panel">');
     const found = rows(html);
-    expect(found).toHaveLength(4);
+    expect(found).toHaveLength(5);
     for (const [i, head] of found.entries()) {
       const name = NAMES[i] ?? "";
       expect(head).toContain("<svg");
