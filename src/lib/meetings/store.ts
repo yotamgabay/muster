@@ -895,6 +895,31 @@ export function savePart(mode: Mode, meetingId: number, n: number, value: string
 }
 /** Points that left for the calendar or for Jira, answered or not. */
 const SENT = "SELECT pointId FROM point_event WHERE url <> '' UNION SELECT pointId FROM jira_task";
+const SAME_TASK_SKIPS = new Set(["a", "an", "the", "to", "את"]);
+/**
+ * Two tasks say the same when their words mostly match (at least 6 in 10 of all the words) and they name the same
+ * numbers. Such tasks are both kept; only the later one is flagged.
+ */
+export function alike(a: string, b: string): boolean {
+  const wordsOf = (s: string) =>
+    new Set(
+      s
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim()
+        .split(" ")
+        .filter((w) => w && !SAME_TASK_SKIPS.has(w)),
+    );
+  const [x, y] = [wordsOf(a), wordsOf(b)];
+  const union = new Set([...x, ...y]).size;
+  const shared = [...x].filter((w) => y.has(w)).length;
+  const numbers = (s: Set<string>) =>
+    [...s]
+      .filter((w) => /\d/.test(w))
+      .sort()
+      .join(" ");
+  return union > 0 && shared / union >= 0.6 && numbers(x) === numbers(y);
+}
 /** Replaces what an earlier summary wrote. Points added by hand or already ticked off stay. */
 export function finishJob(
   mode: Mode,
@@ -903,16 +928,19 @@ export function finishJob(
     summary: string;
     missed: number;
     unwritten?: Meeting["unwritten"];
+    /** True when some part's tasks could not be read: the list of tasks is then incomplete. */
+    tasksUnread?: boolean;
     points: (Pick<MeetingPoint, "kind" | "text" | "voiceId" | "line"> &
-      Partial<Pick<MeetingPoint, "memberId" | "owner">>)[];
+      Partial<Pick<MeetingPoint, "memberId" | "owner" | "due" | "flag">>)[];
   },
 ) {
   const d = db(mode);
   tx(d, () => {
-    d.prepare("UPDATE meeting SET summary=?, missed=?, unwritten=?, summaryEdited=0 WHERE id=?").run(
+    d.prepare("UPDATE meeting SET summary=?, missed=?, unwritten=?, summaryEdited=0, tasksUnread=? WHERE id=?").run(
       result.summary,
       result.missed,
       result.unwritten ?? "",
+      Number(result.tasksUnread === true),
       meetingId,
     );
     // A point sent to the calendar or to Jira stays with its mark, as a ticked one does. So does one the lead claimed,
@@ -930,12 +958,32 @@ export function finishJob(
     }
     const add = d.prepare(
       // A member deleted while the summary was being written leaves the name, not a broken link.
-      "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, memberId, owner, auto) VALUES (?,?,?,?,?,(SELECT id FROM member WHERE id=?),?,1)",
+      "INSERT INTO meeting_point (meetingId, kind, text, voiceId, line, memberId, owner, due, flag, duplicateOf, auto) VALUES (?,?,?,?,?,(SELECT id FROM member WHERE id=?),?,?,?,?,1)",
     );
+    // The tasks kept, and the ones added now, so a new task alike to one of them is flagged against the earlier one.
+    const tasks = d
+      .prepare("SELECT id, text FROM meeting_point WHERE meetingId=? AND kind='todo' AND state <> 'dismissed'")
+      .all(meetingId)
+      .map((r) => ({ id: Number(r.id), text: String(r.text) }));
     for (const p of result.points) {
       // Same kind and text as a kept point: that one stands, so its mark is not lost to a copy.
       if (has.has(`${p.kind}\n${p.text}`)) continue;
-      add.run(meetingId, p.kind, p.text, p.voiceId, p.line, p.memberId ?? null, p.owner ?? "");
+      // A possible duplicate is never dropped: it is kept and flagged. That flag wins over "no owner".
+      const twin = p.kind === "todo" ? tasks.find((t) => alike(t.text, p.text)) : undefined;
+      const flag = twin ? "possible_duplicate" : (p.flag ?? null);
+      const id = add.run(
+        meetingId,
+        p.kind,
+        p.text,
+        p.voiceId,
+        p.line,
+        p.memberId ?? null,
+        p.owner ?? "",
+        p.due ?? null,
+        flag,
+        twin?.id ?? null,
+      ).lastInsertRowid;
+      if (p.kind === "todo") tasks.push({ id: Number(id), text: p.text });
     }
     d.prepare("DELETE FROM summary_part WHERE meetingId=? AND n<?").run(meetingId, FIX_FROM);
     d.prepare("DELETE FROM summary_job WHERE meetingId=?").run(meetingId);
@@ -1040,7 +1088,9 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
     d.prepare("DELETE FROM word_undo WHERE meetingId=?").run(meetingId);
     // The topics were read from the old transcript, so they go with it.
     d.prepare("DELETE FROM meeting_topic WHERE meetingId=?").run(meetingId);
-    d.prepare("UPDATE meeting SET summary='', missed=0, unwritten='', summaryEdited=0 WHERE id=?").run(meetingId);
+    d.prepare("UPDATE meeting SET summary='', missed=0, unwritten='', summaryEdited=0, tasksUnread=0 WHERE id=?").run(
+      meetingId,
+    );
     d.prepare("UPDATE recording SET state='done', message='' WHERE meetingId=?").run(meetingId);
   });
 }

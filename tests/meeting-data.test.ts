@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const dir = mkdtempSync(join(tmpdir(), "muster-meeting-data-"));
@@ -391,5 +392,33 @@ describe("persistence", () => {
       state: "checked",
       original: { text: "Ship the build" },
     });
+  });
+});
+
+describe("an old database for tasks", () => {
+  it("gains tasksUnread as 0 and keeps its meetings", async () => {
+    const old = mkdtempSync(join(tmpdir(), "muster-old-tasks-"));
+    const file = new DatabaseSync(join(old, "muster.db"));
+    file.exec(
+      "CREATE TABLE meeting (id INTEGER PRIMARY KEY, title TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, summary TEXT NOT NULL DEFAULT '', missed INTEGER NOT NULL DEFAULT 0);" +
+        "INSERT INTO meeting (id, title, day, kind, summary) VALUES (1, 'Old retro', '2025-12-01', 'retro', 'Kept.');",
+    );
+    file.close();
+    vi.resetModules();
+    process.env.MUSTER_DATA_DIR = old;
+    const fresh = await import("@/lib/db");
+    const handle = fresh.db("live");
+    const cols = handle
+      .prepare("PRAGMA table_info(meeting)")
+      .all()
+      .map((c) => c.name);
+    expect(cols).toContain("tasksUnread");
+    expect({ ...handle.prepare("SELECT title, summary, tasksUnread FROM meeting WHERE id=1").get() }).toEqual({
+      title: "Old retro",
+      summary: "Kept.",
+      tasksUnread: 0,
+    });
+    handle.close();
+    rmSync(old, { recursive: true, force: true });
   });
 });

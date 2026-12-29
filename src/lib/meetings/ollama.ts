@@ -70,7 +70,7 @@ export async function ask(o: {
       think: false,
       format: o.schema,
       keep_alive: o.last ? 0 : "2m",
-      options: { temperature: 0.1, num_ctx: 8192, num_predict: 1500 },
+      options: { temperature: 0.1, num_ctx: 8192, num_predict: 2000 },
       messages: [
         { role: "system", content: o.system },
         { role: "user", content: o.text },

@@ -251,6 +251,8 @@ export interface Meeting {
   withName?: string;
   /** True once the lead has changed the summary by hand. Absent or 0 for a summary Troop wrote. */
   summaryEdited?: boolean | number;
+  /** 1 when some part's tasks could not be read by the last summary. Absent or 0 otherwise. */
+  tasksUnread?: number;
 }
 /** A heading on the transcript: where a topic starts, and what it is called. */
 export interface Topic {
