@@ -57,7 +57,8 @@ export function fill(template: string, values: TaskFields): string {
       ? kept
           .replace(new RegExp(`${gone}${S}:${S}`, "g"), "")
           .replace(new RegExp(`${S}[-–—:]${S}${gone}`, "g"), "")
-          .replace(new RegExp(`(^|[[(])${S}${gone}${S}[-–—]${S}`, "gm"), "$1")
+          .replace(new RegExp(`${S}[,;|·]${S}${gone}(?=${S}(?:[\\]),;|·]|$))`, "gm"), "")
+          .replace(new RegExp(`(^|[[(])${S}${gone}${S}[-–—,;|·]${S}`, "gm"), "$1")
           .replace(new RegExp(gone, "g"), "")
       : kept;
   const filled = bare
