@@ -83,6 +83,8 @@ describe("the summary as Markdown, in English", () => {
     expect(md).toContain("Keep `<Link>` as is.");
     expect(md).toContain("People: Dana \\<QA>");
     expect(md).toContain("- Drop \\<Modal> (\\<ops>)");
+    // Backticks of different lengths make no code span, so the tag between them still needs the backslash.
+    expect(toMarkdown({ ...english, title: "Odd ` <Tab> ``" })).toContain("# Odd ` \\<Tab> ``");
   });
 });
 
