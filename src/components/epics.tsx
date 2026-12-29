@@ -2,10 +2,10 @@ import type { EpicProgress } from "@/lib/epics";
 import type { EpicTicket } from "@/lib/types";
 import { Bar, Legend } from "./charts";
 import { SourceMark } from "./source";
-import { Chip, Empty, Fold, labelClass, Panel } from "./ui";
+import { Chevron, Chip, Empty, Fold, labelClass, Panel } from "./ui";
 
 const LEGEND: [string, string][] = [
-  ["size-3 rounded-sm bg-brand", "Done"],
+  ["size-3 rounded-sm bg-brand", "Finished"],
   ["size-3 rounded-sm bg-brand/40", "In progress"],
   ["size-3 rounded-sm border border-line bg-sunk", "To do"],
 ];
@@ -52,9 +52,10 @@ function EpicRow({ p }: { p: EpicProgress }) {
   const { epic, done, doing, todo, total, recent, planned, finished } = p;
   const pending = doing + todo;
   return (
-    <details className="group min-w-0 py-3">
+    <details className="group/epic min-w-0 py-3">
       <summary className="grid cursor-pointer list-none gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:items-center [&::-webkit-details-marker]:hidden">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <Chevron className="group-open/epic:rotate-90" />
           <a
             href={epic.url}
             target="_blank"
@@ -79,8 +80,19 @@ function EpicRow({ p }: { p: EpicProgress }) {
               { value: todo, color: "border border-line bg-sunk", title: `To do: ${todo}` },
             ]}
           />
-          <p className="text-sm">
-            {done} finished · {pending} planned
+          <p aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-1 text-lg font-medium">
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm bg-brand" />
+              {done}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm bg-brand/40" />
+              {doing}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm border border-line bg-sunk" />
+              {todo}
+            </span>
           </p>
         </div>
       </summary>

@@ -77,6 +77,21 @@ export function Panel({
     </section>
   );
 }
+/**
+ * A disclosure arrow. Pass a rotate class that matches the group it belongs to, such as
+ * `group-open:rotate-90` or, inside a named group, `group-open/name:rotate-90`.
+ */
+export function Chevron({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 12 12"
+      className={`size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform motion-reduce:transition-none ${className}`}
+    >
+      <path d="M4 1.5 8.500 6 4 10.500" />
+    </svg>
+  );
+}
 /** A panel that starts closed. For detail most visits do not need. */
 export function Fold({
   title,
@@ -92,13 +107,7 @@ export function Fold({
   return (
     <details className={`group min-w-0 rounded-[10px] border border-line bg-panel shadow-card ${className}`}>
       <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
-        <svg
-          aria-hidden
-          viewBox="0 0 12 12"
-          className="size-3 shrink-0 fill-none stroke-dim stroke-2 transition-transform group-open:rotate-90 motion-reduce:transition-none"
-        >
-          <path d="M4 1.5 8.500 6 4 10.500" />
-        </svg>
+        <Chevron className="group-open:rotate-90" />
         <span className="min-w-0">
           <span className="font-medium">{title}</span>
           {note && <span className="ml-3 text-sm text-dim">{note}</span>}
