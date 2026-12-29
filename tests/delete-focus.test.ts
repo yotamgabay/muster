@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { expect, it, vi } from "vitest";
-import { removeMeeting } from "@/app/meetings/actions";
 import { Deleting } from "@/app/meetings/[id]/deleting";
+import { removeMeeting } from "@/app/meetings/actions";
 
 // There is no DOM here, so Ask is called by hand. Its state lives in its own slots, which the mocked hooks reuse.
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0 }));
