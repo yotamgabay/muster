@@ -201,7 +201,7 @@ export interface Settings {
   jiraFields?: { id: string; name: string }[];
   /** The estimate field the stored estimates were read from. Null when none. */
   estimateReadId?: string | null;
-  /** True once a Jira sync has read the epics, so an empty list means none exist. */
+  /** True once a Jira sync has read the epics, so an empty list means none are open or were updated in the history window. */
   epicsSynced?: boolean;
   /** OAuth client ID of the Google Desktop app. "" when none is saved. */
   googleClientId: string;

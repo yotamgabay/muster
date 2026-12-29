@@ -249,3 +249,34 @@ describe("Team list counts finished tickets that have no time", () => {
     syncJira();
   });
 });
+
+describe("Epics empty state says only what the sync read", () => {
+  it("says no open or recently updated epics when the sync stored none", async () => {
+    db.saveJira({
+      issues: [
+        {
+          key: "WEB-1",
+          summary: "Thing",
+          type: "Story",
+          status: "In Progress",
+          statusCategory: "doing",
+          assigneeId: "j1",
+          points: 1,
+          createdAt: "2026-01-02T10:00:00.000Z",
+          resolvedAt: null,
+          sprintId: null,
+          url: "",
+        },
+      ],
+      transitions: [],
+      sprints: [],
+      users: [],
+      epics: [],
+      epicTickets: [],
+    });
+    const html = await flow();
+    expect(html).toContain("No open or recently updated epics");
+    expect(html).not.toContain("No epics in Jira");
+    syncJira();
+  });
+});
