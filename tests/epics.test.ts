@@ -147,7 +147,10 @@ function jiraWith(epics: string[], children: Child[], epicPage = 100) {
       sent.push({ jql, fields: body.fields });
       if (jql.includes("issuetype in")) {
         const page = body.nextPageToken ? epics.slice(epicPage) : epics.slice(0, epicPage);
-        return json({ issues: page.map(epicRaw), ...(body.nextPageToken ? { isLast: true } : { nextPageToken: "p2" }) });
+        return json({
+          issues: page.map(epicRaw),
+          ...(body.nextPageToken ? { isLast: true } : { nextPageToken: "p2" }),
+        });
       }
       if (jql.startsWith("parent in")) {
         const keys = [...jql.matchAll(/"([^"]+)"/g)].map((m) => m[1]);

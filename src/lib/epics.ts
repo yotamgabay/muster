@@ -27,9 +27,7 @@ export function epicProgress(epics: Epic[], tickets: EpicTicket[], now: Date): E
     const finished = mine
       .filter((t) => t.statusCategory === "done")
       .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? "") || byKey(a, b));
-    const planned = mine
-      .filter((t) => t.statusCategory !== "done")
-      .sort((a, b) => rank(a) - rank(b) || byKey(a, b));
+    const planned = mine.filter((t) => t.statusCategory !== "done").sort((a, b) => rank(a) - rank(b) || byKey(a, b));
     const recent = finished.filter((t) => {
       if (!t.finishedAt) return false;
       const day = toDay(new Date(t.finishedAt));
