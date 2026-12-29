@@ -264,7 +264,6 @@ function openOverlay() {
  * Resolves false, with the problem shown, when the server did not forget.
  */
 export async function forgetLast(): Promise<boolean> {
-  // Nothing is sent from here until the server has forgotten, so no sound from before the click can follow it.
   forgetting = true;
   try {
     // Emptied in place: the worklet's handler pushes into this same array.
@@ -278,7 +277,7 @@ export async function forgetLast(): Promise<boolean> {
   } catch {
     // Shown below, like any other failure.
   } finally {
-    // Sound the worklet delivered during the wait was captured before the click: it is dropped, not sent.
+    // What came in during the wait may start before the click, so all of it is dropped.
     sound?.queue.splice(0);
     forgetting = false;
   }

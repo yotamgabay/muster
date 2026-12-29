@@ -217,3 +217,22 @@ it("still sends Forget when the sound does not arrive", async () => {
   only(FORGET, "DELETE").ok();
   expect(await done).toBe(true);
 });
+
+it("sends nothing while it forgets, drops what came meanwhile, then sends again", async () => {
+  await listen();
+  hear();
+  const piece = () => nodes[0]?.port.onmessage?.({ data: { samples: new Int16Array(1600) } });
+  const done = forgetLast();
+  piece();
+  vi.advanceTimersByTime(2000);
+  expect(sent(POST)).toHaveLength(1);
+  only(POST).ok();
+  await flush();
+  only(FORGET, "DELETE").ok();
+  await done;
+  vi.advanceTimersByTime(2000);
+  expect(sent(POST)).toHaveLength(1);
+  piece();
+  vi.advanceTimersByTime(2000);
+  expect(sent(POST)).toHaveLength(2);
+});
