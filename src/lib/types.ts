@@ -317,7 +317,13 @@ export interface MeetingPoint {
   /** The point this one repeats. Null when it repeats none, or its target was deleted. */
   duplicateOf?: number | null;
   /** What Troop first wrote, kept once a person edits the point. Null or absent when never edited. */
-  original?: { text: string; voiceId: number | null; memberId: number | null; owner: string; due: string | null } | null;
+  original?: {
+    text: string;
+    voiceId: number | null;
+    memberId: number | null;
+    owner: string;
+    due: string | null;
+  } | null;
 }
 /** The sound of a meeting. It stays on this computer; see meetings/recording.ts. */
 export interface Recording {

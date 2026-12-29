@@ -238,11 +238,10 @@ describe("fixed lines", () => {
 
 describe("word fix", () => {
   it("sets the originals and the summary's edited mark, and the undo clears them", () => {
-    const id = written(
-      [{ kind: "todo", text: "Ship the bild", owner: "Dana" }],
-      "The bild ships Friday.",
-      { ...transcript, lines: [{ voice: 0, at: 0, text: "Ship the bild on Friday." }, transcript.lines[1]!] },
-    );
+    const id = written([{ kind: "todo", text: "Ship the bild", owner: "Dana" }], "The bild ships Friday.", {
+      ...transcript,
+      lines: [{ voice: 0, at: 0, text: "Ship the bild on Friday." }, transcript.lines[1]!],
+    });
     const token = store.fixWordInMeeting(id, "bild", "build");
     expect(token).toBeTruthy();
     expect(store.getMeeting(id)).toMatchObject({ summary: "The build ships Friday.", summaryEdited: 1 });

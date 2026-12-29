@@ -1,6 +1,7 @@
 /** Meetings in SQLite. `mode` is passed where a long job must keep writing to the file it started in. */
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { isDay } from "../dates";
 import {
   all,
   allIn,
@@ -14,7 +15,6 @@ import {
   tx,
   upsert,
 } from "../db";
-import { isDay } from "../dates";
 import { memberName } from "../member-name";
 import { foldName, tidyName } from "../names";
 import type {
@@ -132,10 +132,9 @@ export const listPoints = (meetingId: number) =>
     meetingId,
   ).map(point);
 export const listDismissed = (meetingId: number) =>
-  all<PointRow>(
-    "SELECT * FROM meeting_point WHERE meetingId=? AND state = 'dismissed' ORDER BY id",
-    meetingId,
-  ).map(point);
+  all<PointRow>("SELECT * FROM meeting_point WHERE meetingId=? AND state = 'dismissed' ORDER BY id", meetingId).map(
+    point,
+  );
 /** Every voice and every to-do point, for Ask Shlomi. Read only. */
 export const listAllVoices = () => all<Voice>("SELECT * FROM voice ORDER BY id");
 export const listAllPoints = () =>
