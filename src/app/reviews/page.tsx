@@ -70,11 +70,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams?: Pro
         }
         empty={
           <div className="mx-5 mb-5 text-sm">
-            {connected ? (
-              <p className="font-medium">{t.noPulls}</p>
-            ) : (
-              <TextLink href="/settings">{t.connect}</TextLink>
-            )}
+            {connected ? <p className="font-medium">{t.noPulls}</p> : <TextLink href="/settings">{t.connect}</TextLink>}
           </div>
         }
         rows={rows}
