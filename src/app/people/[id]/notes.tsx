@@ -1,11 +1,50 @@
 "use client";
-import { type FormEvent, useState, useTransition } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { shown } from "@/app/meetings/shared";
 import { Button, inputClass } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { Mode } from "@/lib/db";
 import type { Note } from "@/lib/types";
 import { createNote, type Result, removeNote, tickNote } from "./actions";
+
+function DeleteNote({ busy, onDelete }: { busy: boolean; onDelete: () => void }) {
+  // Where focus goes once the row is gone: the next row's tick box, then the previous one's, then the New note field.
+  const next = useRef<(HTMLElement | null | undefined)[]>([]);
+  useLayoutEffect(
+    () => () => {
+      if (!next.current.some(Boolean)) return;
+      // The commit that drops the row also enables the tick boxes beside it, so focus waits until it is done.
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return;
+        next.current.find((el) => el?.isConnected)?.focus();
+      });
+    },
+    [],
+  );
+  return (
+    <button
+      type="button"
+      aria-disabled={busy}
+      onClick={(e) => {
+        if (busy) return;
+        const row = e.currentTarget.closest("li");
+        next.current = [
+          row?.nextElementSibling?.querySelector<HTMLElement>("input"),
+          row?.previousElementSibling?.querySelector<HTMLElement>("input"),
+          document.getElementById("note"),
+        ];
+        onDelete();
+      }}
+      onBlur={(e) => {
+        // A switch to another window blurs too, but leaves the button as the active element.
+        if (document.activeElement !== e.currentTarget) next.current = [];
+      }}
+      className="text-sm underline underline-offset-2"
+    >
+      Delete
+    </button>
+  );
+}
 
 export function Notes({ memberId, notes, mode }: { memberId: number; notes: Note[]; mode: Mode }) {
   const [text, setText] = useState("");
@@ -70,16 +109,7 @@ export function Notes({ memberId, notes, mode }: { memberId: number; notes: Note
               {shown(n.text)}
             </label>
             <span className="whitespace-nowrap text-sm text-dim">{formatDay(n.day)}</span>
-            {n.done && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => run(() => removeNote(n.id, mode))}
-                className="text-sm underline underline-offset-2"
-              >
-                Delete
-              </button>
-            )}
+            {n.done && <DeleteNote busy={busy} onDelete={() => run(() => removeNote(n.id, mode))} />}
           </li>
         ))}
       </ul>
