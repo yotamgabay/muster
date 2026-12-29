@@ -143,6 +143,21 @@ Durations are in working days. Weekends, team holidays and the person's own days
 
 These numbers describe how work flows, not how good someone is. They can't see harder tasks, mentoring or reviews done for others, so Troop shows how much data is behind them and has no overall score or ranking.
 
+## Battery
+
+Not measured yet; run the script to fill in the table. On the desktop app, find its process id, then:
+
+    node desktop/measure.mjs <pid> --power 60
+
+It samples CPU and wake-ups for 60 seconds and prints `CPU x.x % of one core, y wake-ups/s`. Add the browser's pids too, several at once, to measure a browser setup. Run it in each of four cases, on the previous release and on the new one, on battery:
+
+| Case | Previous: CPU, wake-ups/s | New: CPU, wake-ups/s |
+| --- | --- | --- |
+| Idle in the tray | | |
+| Tab open, untouched for 1 minute | | |
+| Recording | | |
+| Transcribing | | |
+
 ## Development
 
 ```bash

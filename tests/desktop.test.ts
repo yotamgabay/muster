@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { treeTotal } from "../desktop/measure.mjs";
+import { powerBetween, treeTotal } from "../desktop/measure.mjs";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -28,6 +28,36 @@ describe("desktop measure", () => {
       { pid: 2, ppid: 1, bytes: 7 },
     ];
     expect(treeTotal(rows, 1)).toBe(12);
+  });
+});
+
+describe("desktop power", () => {
+  it("gives the CPU % of one core and the wake-ups a second", () => {
+    const before = [
+      { pid: 1, cpuSeconds: 10, switches: 100 },
+      { pid: 2, cpuSeconds: 5, switches: 50 },
+    ];
+    const after = [
+      { pid: 1, cpuSeconds: 11, switches: 160 },
+      { pid: 2, cpuSeconds: 5.5, switches: 70 },
+    ];
+    const { cpuPercent, wakeUpsPerSecond } = powerBetween(before, after, 60);
+    expect(cpuPercent).toBeCloseTo(1.5 * (100 / 60), 6);
+    expect(wakeUpsPerSecond).toBeCloseTo(80 / 60, 6);
+  });
+
+  it("skips a process that is missing from either sample", () => {
+    const before = [
+      { pid: 1, cpuSeconds: 0, switches: 0 },
+      { pid: 2, cpuSeconds: 0, switches: 0 },
+    ];
+    const after = [
+      { pid: 1, cpuSeconds: 2, switches: 20 },
+      { pid: 3, cpuSeconds: 100, switches: 1000 },
+    ];
+    const { cpuPercent, wakeUpsPerSecond } = powerBetween(before, after, 10);
+    expect(cpuPercent).toBeCloseTo(20, 6);
+    expect(wakeUpsPerSecond).toBeCloseTo(2, 6);
   });
 });
 

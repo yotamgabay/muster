@@ -236,6 +236,14 @@ export async function saveWordsModel(page: unknown, value: unknown): Promise<Res
   return done("Saved.");
 }
 
+/** Whether the words are written while a meeting is recorded, or only after the recording. Anything else is refused. */
+export async function saveLiveWords(page: unknown, value: unknown): Promise<Result> {
+  if (page !== getMode()) return fail(STALE);
+  if (value !== "live" && value !== "after") return fail("Choose when the words are written.");
+  saveSettings({ liveWords: value });
+  return done("Saved.");
+}
+
 /** How Jira tasks are drafted. */
 export async function saveTaskSettings(page: unknown, form: FormData): Promise<Result> {
   if (page !== getMode()) return fail(STALE);

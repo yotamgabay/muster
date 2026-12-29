@@ -1645,6 +1645,26 @@ describe("sound", () => {
     expect((await get()).status).toBe(404);
   });
 
+  it("sets the quiet flag from ?quiet=1 and clears it on a piece without it", async () => {
+    const { soundFile, RECORDED } = await import("@/lib/meetings/recording");
+    const { POST } = await import("@/app/api/sound/[id]/route");
+    const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 0);
+    const flag = `${soundFile(id, RECORDED)}.quiet`;
+    const send = (at: number, query: string) =>
+      POST(
+        new Request(`http://localhost:4747/api/sound/${id}?at=${at}${query}`, {
+          method: "POST",
+          body: new Uint8Array([1, 2, 3, 4]),
+          headers: { origin: "http://localhost:4747", host: "localhost:4747" },
+        }),
+        { params: Promise.resolve({ id: String(id) }) },
+      );
+    expect((await send(0, "&quiet=1")).status).toBe(204);
+    expect(existsSync(flag)).toBe(true);
+    expect((await send(4, "")).status).toBe(204);
+    expect(existsSync(flag)).toBe(false);
+  });
+
   it("keeps taking the pieces of a live recording after the switch to the sample team", async () => {
     const id = store.addRecording({ title: "R", day: "2026-01-05", kind: "retro" }, 0);
     const piece = new Uint8Array([1, 2, 3, 4]);

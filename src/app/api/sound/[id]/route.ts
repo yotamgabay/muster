@@ -5,6 +5,7 @@ import {
   MAX_BYTES,
   RATE,
   RECORDED,
+  setQuiet,
   soundBytes,
   soundFile,
   takesSound,
@@ -37,6 +38,8 @@ export async function POST(req: Request, c: Context) {
     return say(400, "That is not sound.");
   if (at + bytes.length > MAX_BYTES) return say(413, "A recording can be 6 hours long at most.");
   if (!writeSound(id, at, bytes, RECORDED)) return say(409, "A piece is missing.");
+  // Sent with ?quiet=1 while the page is hidden or on battery; the captions then wait.
+  setQuiet(id, new URL(req.url).searchParams.get("quiet") === "1", RECORDED);
   // The answer carries the last words made out, for the recording screen.
   const words = lastWords(id, RECORDED);
   return words ? Response.json({ words }) : new Response(null, { status: 204 });

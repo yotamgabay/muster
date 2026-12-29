@@ -417,6 +417,7 @@ export const DEFAULT_SETTINGS: Settings = {
   summaryModel: "",
   llmModel: "",
   wordsModel: "fast",
+  liveWords: "live",
   googleClientId: "",
   taskHow: "",
   taskTitle: "{title}",
