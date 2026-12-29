@@ -287,7 +287,12 @@ export default async function MeetingPage({ params }: Props) {
     const mark = calendarMarks.get(p.id);
     if (!calendarOn && !mark?.url) return undefined;
     const [day = "", time = ""] = (mark?.at ?? "").split(" ");
-    return { url: mark?.url ?? "", when: day && time ? `${formatDay(day)} ${time}` : "", day: m.day };
+    return {
+      url: mark?.url ?? "",
+      when: day && time ? `${formatDay(day)} ${time}` : "",
+      day: m.day,
+      event: day && time ? { day, time } : undefined,
+    };
   };
   // A point's day: the calendar event's, else the due day the summary read from the words said, else the day its own words name, else none.
   const dayOf = (p: MeetingPoint) => {
@@ -660,13 +665,7 @@ export default async function MeetingPage({ params }: Props) {
         known={fixable}
         unread={!!m.tasksUnread}
         writing={!!job || writing}
-        whoAmI={
-          !me && tasks.length > 0 ? (
-            <div dir="ltr" lang="en">
-              <WhoAmI from={from} names={pickable} />
-            </div>
-          ) : null
-        }
+        whoAmI={!me && tasks.length > 0 ? <WhoAmI from={from} names={pickable} /> : null}
         add={add("todo")}
       />
       <Sections

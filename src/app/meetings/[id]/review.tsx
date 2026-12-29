@@ -43,7 +43,7 @@ export interface PointData {
   line: number | null;
   quote: Quote | null;
   /** Google Calendar, as in points.tsx. Absent = no button. */
-  calendar?: { url: string; when: string; day: string };
+  calendar?: { url: string; when: string; day: string; event?: { day: string; time: string } };
   ticket?: { key: string; url: string };
 }
 export interface TaskData extends PointData {
@@ -128,7 +128,10 @@ function showLine({ id, line }: Moment) {
   for (const name of ["troop:who", "troop:picked"]) window.dispatchEvent(new CustomEvent(name, { detail: "" }));
   setTimeout(() => {
     const column = said.closest("[data-col]");
-    if (column && column.scrollHeight > column.clientHeight) said.scrollIntoView({ block: "center" });
+    // Only the column moves: scrollIntoView would move the page's header out of sight as well.
+    if (column && column.scrollHeight > column.clientHeight)
+      column.scrollTop +=
+        said.getBoundingClientRect().top - column.getBoundingClientRect().top - column.clientHeight / 2;
   }, 0);
 }
 
@@ -276,7 +279,7 @@ export function Summary({
     <section className="mb-[30px]">
       <div className="flex min-h-8 items-center justify-between">
         <h2 className="text-lg font-semibold">{t.summary}</h2>
-        <button type="button" disabled={busy} onClick={press} className={QUIET}>
+        <button type="button" data-after-words disabled={busy} onClick={press} className={QUIET}>
           {draft === null ? t.edit : t.saveSummary}
         </button>
       </div>
@@ -324,7 +327,7 @@ function SaidBy({ quote }: { quote: Quote }) {
   const name = quote.name || voiceText(quote.label, strings.timeline);
   return (
     <span className="text-sm text-dim">
-      <bdi>{strings.review.said(quote.unchecked ? `${name}, ${strings.timeline.unchecked}` : name)}</bdi>{" "}
+      {strings.review.said(`\u2068${quote.unchecked ? `${name}, ${strings.timeline.unchecked}` : name}\u2069`)}{" "}
       {quote.at !== null && (
         <span dir="ltr" className="tabular-nums text-brand">
           {stamp(quote.at)}
@@ -336,13 +339,18 @@ function SaidBy({ quote }: { quote: Quote }) {
 
 function CalendarControl({ point, done, onAdd }: { point: PointData; done: boolean; onAdd: () => void }) {
   const t = useStrings().review;
+  const lang = useLang();
   if (!point.calendar) return null;
-  if (point.calendar.url)
+  if (point.calendar.url) {
+    // The day is written in the screen's language, so the event's time is formatted here.
+    const { event } = point.calendar;
+    const when = event ? `${formatDay(event.day, undefined, localeOf(lang))} ${event.time}` : point.calendar.when;
     return (
       <a href={point.calendar.url} target="_blank" rel="noreferrer" className={LINK}>
-        {t.inCalendar(point.calendar.when)}
+        {t.inCalendar(when)}
       </a>
     );
+  }
   return done ? null : (
     <button type="button" onClick={onAdd} className={LINK}>
       {t.addCalendar}
@@ -508,12 +516,14 @@ export function Tasks({
     const short = word(name);
     return tasks.some((k) => k.owner !== name && word(k.owner) === short) ? name : short;
   };
+  // The day names only for the coming week: a meeting from last week must not say "Thursday" for a day already past.
+  const inWeek = (due: string) => due >= days.today && due <= addDays(days.today, 7);
   const when = (due: string) => {
     if (due === days.today) return t.dueToday;
-    if (due === days.tomorrow) return t.tomorrow;
-    if (due === days.thursday) return t.thursday;
-    if (due === days.sunday) return t.sunday;
-    if (due === days.nextSprint) return t.nextSprint;
+    if (due === addDays(days.today, 1)) return t.dueTomorrow;
+    if (due === days.thursday && inWeek(due)) return t.thursday;
+    if (due === days.sunday && inWeek(due)) return t.sunday;
+    if (due === days.nextSprint) return t.dueNextSprint;
     return formatDay(due, undefined, localeOf(lang));
   };
   /** Picks the next unchecked task: a later one first, else the first. */
@@ -563,7 +573,7 @@ export function Tasks({
         const on = selected === k.id;
         const edit = editing === k.id && on && !k.checked;
         const owner = k.ownerUnchecked ? `${k.owner}, ${strings.timeline.unchecked}` : first(k.owner);
-        const meta = [k.owner ? owner : t.noOwner, k.due ? t.by(when(k.due)) : t.noDate].join(", ");
+        const meta = [k.owner ? `\u2068${owner}\u2069` : t.noOwner, k.due ? t.by(when(k.due)) : t.noDate].join(", ");
         const press = () => (on && k.checked ? selectMoment(NOTHING) : pick(k, true));
         const words = <bdi dir={dirOf(k.text)}>{shown(k.text)}</bdi>;
         return (
@@ -589,7 +599,7 @@ export function Tasks({
                   </button>
                 )}
                 <button type="button" onClick={press} aria-pressed={on} className="block text-start text-sm text-dim">
-                  <bdi>{meta}</bdi>
+                  {meta}
                 </button>
               </div>
               {k.checked && (
@@ -639,9 +649,10 @@ export function Tasks({
                 onClick={() => pick(k, true)}
                 className="mt-[7px] block w-full ps-[47px] text-start"
               >
-                <SaidBy quote={k.quote} />
-                <span dir={dirOf(k.quote.text)} className="block text-base leading-normal [overflow-wrap:anywhere]">
-                  {shown(k.quote.text)}
+                {/* The whole quote reads in the words' direction: its speaker and time sit on the same side as the text. */}
+                <span dir={dirOf(k.quote.text)} className="block">
+                  <SaidBy quote={k.quote} />
+                  <span className="block text-base leading-normal [overflow-wrap:anywhere]">{shown(k.quote.text)}</span>
                 </span>
               </button>
             )}
@@ -784,7 +795,6 @@ export function Sections({
               s.kind === "decision" && r.saved ? t.inKnowledge : s.kind === "question" && r.checked ? t.nowTask : "";
             const press = () => (on ? selectMoment(NOTHING) : pick(r, true));
             const said = r.quote;
-            const who = said ? said.name || voiceText(said.label, strings.timeline) : "";
             return (
               <div
                 key={r.id}
@@ -802,42 +812,54 @@ export function Sections({
                       className="size-5 shrink-0 accent-brand"
                     />
                   )}
-                  <button
-                    type="button"
-                    onClick={press}
-                    aria-expanded={on}
-                    className="flex min-h-[50px] min-w-0 flex-1 items-center gap-4 py-[9px] text-start"
-                  >
-                    <span
-                      className={`min-w-0 flex-1 leading-[1.4] font-medium [overflow-wrap:anywhere] ${r.done ? "text-dim line-through" : ""}`}
+                  {on && known ? (
+                    // An open row shows its words to fix, outside the button, and its time closes the row.
+                    <>
+                      <p
+                        className={`min-w-0 flex-1 py-[9px] leading-[1.4] font-medium [overflow-wrap:anywhere] ${r.done ? "text-dim line-through" : ""}`}
+                      >
+                        <Marked text={r.text} known={known} />
+                      </p>
+                      {status && <span className="text-sm whitespace-nowrap text-ok">{status}</span>}
+                      {said && said.at !== null && (
+                        <button type="button" onClick={press} className="min-h-11 text-sm tabular-nums text-brand">
+                          <span dir="ltr">{stamp(said.at)}</span>
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={press}
+                      aria-expanded={on}
+                      className="flex min-h-[50px] min-w-0 flex-1 items-center gap-4 py-[9px] text-start"
                     >
-                      <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>
-                    </span>
-                    {status && <span className="text-sm whitespace-nowrap text-ok">{status}</span>}
-                    {said && said.at !== null && (
-                      <span dir="ltr" className="text-sm tabular-nums text-brand">
-                        {stamp(said.at)}
+                      <span
+                        className={`min-w-0 flex-1 leading-[1.4] font-medium [overflow-wrap:anywhere] ${r.done ? "text-dim line-through" : ""}`}
+                      >
+                        <bdi dir={dirOf(r.text)}>{shown(r.text)}</bdi>
                       </span>
-                    )}
-                  </button>
+                      {status && <span className="text-sm whitespace-nowrap text-ok">{status}</span>}
+                      {said && said.at !== null && (
+                        <span dir="ltr" className="text-sm tabular-nums text-brand">
+                          {stamp(said.at)}
+                        </span>
+                      )}
+                    </button>
+                  )}
                 </div>
                 {on && (
                   <div className="flex flex-col gap-[14px] pt-[2px] pb-4">
-                    {known && (
-                      <p className="font-medium">
-                        <Marked text={r.text} known={known} />
-                      </p>
-                    )}
                     {said && (
-                      <div className="flex items-start gap-3">
-                        <Avatar name={who} color={color(said.name)} size={28} />
+                      <div dir={dirOf(said.text)} className="flex items-start gap-3">
+                        <Avatar name={said.name} color={color(said.name)} size={28} />
                         <p dir={dirOf(said.text)} className="min-w-0 flex-1 text-base [overflow-wrap:anywhere]">
                           {shown(said.text)}
                         </p>
                       </div>
                     )}
                     <div className="flex flex-wrap items-center gap-[10px]">
-                      {s.kind === "decision" && from === "live" && (
+                      {s.kind === "decision" && from === "live" && (!oneOnOne || r.saved) && (
                         <Button
                           kind={r.saved ? "plain" : "primary"}
                           disabled={busy}

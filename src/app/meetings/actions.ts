@@ -7,6 +7,7 @@ import { deleteSound, follow, RECORDED, soundBytes, stopTranscribing, transcribe
 import * as store from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
 import { foldName, tidyName } from "@/lib/names";
+import { findWhen } from "@/lib/when";
 import {
   MEETING_KINDS,
   type MeetingKind,
@@ -313,7 +314,14 @@ const NO_OWNER = "Choose who does it first.";
 export async function checkTask(id: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
   if (!isId(id)) return fail(NO_POINT);
-  return store.setPointState(id, "checked") ? done() : fail(NO_OWNER);
+  const point = store.pointById(id);
+  if (!store.setPointState(id, "checked")) return fail(NO_OWNER);
+  // A checked task shows no day the words name, so the day is kept now, once the check has gone through.
+  if (point?.kind === "todo" && !point.due && !point.original) {
+    const day = findWhen(point.text, store.getMeeting(point.meetingId)?.day ?? "").day;
+    if (day) store.editPoint(id, { due: day });
+  }
+  return done();
 }
 export async function uncheckTask(id: unknown, from: unknown): Promise<Result> {
   if (from !== getMode()) return fail(STALE);

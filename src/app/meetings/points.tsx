@@ -24,7 +24,7 @@ export interface Row {
    * Google Calendar. Undefined = no button. `url` is the event once it is added, and `when` says when; `day` is the
    * meeting's day, which "Thursday" and similar words are read from.
    */
-  calendar?: { url: string; when: string; day: string };
+  calendar?: { url: string; when: string; day: string; event?: { day: string; time: string } };
   /** The day of a task with no calendar event, already formatted. It shows in the meta line, and alone makes it appear. */
   due?: string;
   /** The Jira ticket made from this point. */

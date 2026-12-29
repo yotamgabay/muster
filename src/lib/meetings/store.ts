@@ -94,6 +94,16 @@ export function editMeeting(
       "DELETE FROM summary_part WHERE meetingId IN (SELECT id FROM meeting WHERE id=? AND kind<>?) AND n < ?",
     ).run(id, kind, FIX_FROM);
     const oneOnOne = kind === "oneonone";
+    if (oneOnOne) {
+      // A 1:1's words never stay in Knowledge, where Ask Shlomi reads them: the notes saved from its points go.
+      const saved = d
+        .prepare("SELECT noteId FROM meeting_point WHERE meetingId=? AND noteId IS NOT NULL")
+        .all(id) as { noteId: number }[];
+      for (const { noteId } of saved) deleteNote(noteId);
+      d.prepare("UPDATE meeting_point SET noteId=NULL, state='suggested' WHERE meetingId=? AND noteId IS NOT NULL").run(
+        id,
+      );
+    }
     d.prepare("UPDATE meeting SET title=?, kind=?, withId=?, withName=? WHERE id=?").run(
       title,
       kind,
@@ -746,6 +756,8 @@ export function saveDecision(id: number, on: boolean): boolean {
   if (getMode() !== "live") return false;
   const p = pointById(id);
   if (!p || p.kind !== "decision") return false;
+  // A 1:1's words never reach Knowledge. Taking a note out still works.
+  if (on && getMeeting(p.meetingId)?.kind === "oneonone") return false;
   const saved = savedNote(p);
   if (on && saved) return true;
   let noteId: number | null = null;

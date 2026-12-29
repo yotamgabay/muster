@@ -14,13 +14,19 @@ interface Done {
 }
 const FAILED = "Not saved. Is Troop still running?";
 
-/** Moves focus to the selected meeting tab, the control just below the bar, before the bar goes. */
-const focusTab = () =>
-  document.querySelector<HTMLElement>('[role="tablist"][aria-label="Meeting"] [aria-selected="true"]')?.focus();
+/**
+ * Moves focus to the Summary's Edit button, the control just below the bar, before the bar goes.
+ * The header's first link when it is not there.
+ */
+const focusAfter = () => {
+  const el =
+    document.querySelector<HTMLElement>("[data-after-words]") ?? document.querySelector<HTMLElement>("header a");
+  el?.focus();
+};
 
 /**
  * Fixes a word everywhere it is in this meeting. A click or Enter on a word (data-word, see marked.tsx) opens the dialog;
- * one listener serves the whole page. After a fix, one bar above the tabs offers Undo.
+ * one listener serves the whole page. After a fix, one bar above the summary offers Undo.
  */
 export function FixWords({ meetingId, from }: { meetingId: number; from: Mode }) {
   const [open, setOpen] = useState(false);
@@ -80,7 +86,7 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
       try {
         const r = await undoWord(meetingId, done.undo, from);
         if (r.ok) {
-          focusTab();
+          focusAfter();
           setDone(null);
         } else setError(r.message);
       } catch {
@@ -118,7 +124,7 @@ export function FixWords({ meetingId, from }: { meetingId: number; from: Mode })
             type="button"
             aria-label="Close"
             onClick={() => {
-              focusTab();
+              focusAfter();
               setDone(null);
             }}
             className="ms-auto grid size-6 place-items-center rounded-sm text-dim hover:bg-sunk hover:text-ink"

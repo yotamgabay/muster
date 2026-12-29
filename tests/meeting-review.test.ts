@@ -88,6 +88,19 @@ describe("checking a task", () => {
     expect((await actions.checkTask(task, "demo")).ok).toBe(false);
   });
 
+  it("keeps the day the words name after Correct, and saves nothing when the check is refused", async () => {
+    const id = meeting();
+    const noa = member("Noa Due");
+    store.addPoint(id, "todo", "Send it tomorrow", null, db.listMembers().find((m) => m.id === noa)!);
+    const task = store.listPoints(id).find((p) => p.text === "Send it tomorrow")!.id;
+    expect((await actions.checkTask(task, "live")).ok).toBe(true);
+    expect(store.pointById(task)).toMatchObject({ state: "checked", due: "2026-01-06" });
+
+    const unowned = added(id, "todo", "Send it tomorrow too");
+    expect((await actions.checkTask(unowned, "live")).ok).toBe(false);
+    expect(store.pointById(unowned)).toMatchObject({ state: "suggested", due: null });
+  });
+
   it("hides a task that is not one, and brings it back unchecked", async () => {
     const id = meeting();
     const task = added(id, "todo", "Not really a task");
@@ -131,6 +144,32 @@ describe("summary, decisions and questions", () => {
   });
 });
 
+describe("a 1:1 and Knowledge", () => {
+  const noteTexts = async () => (await import("@/lib/ask-tools")).loadData().notes.map((n) => n.text);
+
+  it("refuses a 1:1 decision, and takes out the notes of a meeting that becomes a 1:1", async () => {
+    const noa = member("Noa One");
+    const retro = meeting();
+    const decision = added(retro, "decision", "Plan for Noa zs1", 2);
+    expect((await actions.saveDecision(decision, true, "live")).ok).toBe(true);
+    expect(await noteTexts()).toContain("Plan for Noa zs1");
+
+    expect((await actions.editMeeting(retro, "1:1 with Noa", "oneonone", "live", noa)).ok).toBe(true);
+    expect(await noteTexts()).not.toContain("Plan for Noa zs1");
+    expect(store.pointById(decision)).toMatchObject({ noteId: null, state: "suggested" });
+    expect((await actions.saveDecision(decision, true, "live")).ok).toBe(false);
+
+    const oneOnOne = store.addMeeting(
+      { title: "1:1 zs2", day: "2026-01-05", kind: "oneonone", withId: noa, withName: "Noa One" },
+      { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Private words zs2." }], seconds: 10 },
+    );
+    const private_ = added(oneOnOne, "decision", "Private plan zs2", 1);
+    expect((await actions.saveDecision(private_, true, "live")).ok).toBe(false);
+    expect(await noteTexts()).not.toContain("Private plan zs2");
+    expect(state(private_)).toBe("suggested");
+  });
+});
+
 describe("a draft of one task", () => {
   it("holds only that point", async () => {
     db.setMode("demo");
@@ -166,5 +205,19 @@ describe("the screen", () => {
       expect(html).toContain(words);
     for (const words of ["Tasks from this meeting", "Choose owner", "No owner yet", "Decisions", "Check next task"])
       expect(html).not.toContain(words);
+  });
+
+  it("says a due day of an old meeting as a date, never as tomorrow", async () => {
+    const id = meeting();
+    const noa = member("Noa Old");
+    const task = added(id, "todo", "Ship the old thing", 1);
+    store.editPoint(task, { due: "2026-01-06", who: { voiceId: null, memberId: noa, owner: "Noa Old" } });
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const { StringsProvider } = await import("@/components/strings");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const html = renderToStaticMarkup(createElement(StringsProvider, { lang: "he" }, page));
+    expect(html).toContain("Ship the old thing");
+    // "by tomorrow" would count from the meeting's day, a date already past.
+    expect(html).not.toContain("עד מחר");
   });
 });
