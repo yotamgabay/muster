@@ -557,7 +557,7 @@ async function work(job: Job, correct: boolean, fixes: Said[][], early: Said[][]
   const { summary, results, unwritten } = await conclude(job, good);
   checkRun(job);
   const voices = new Map(m.lines.map((l) => [l.who, l.voiceId]));
-  const said = foldName(m.lines.map((l) => l.who + " " + l.text).join(" "));
+  const said = foldName(m.lines.map((l) => `${l.who} ${l.text}`).join(" "));
   const named = (who: string) => namedOwner(who, m.people, said);
   finishJob(mode, m.meetingId, {
     summary,

@@ -446,14 +446,17 @@ export default async function MeetingPage({ params }: Props) {
         {parts.map(([b, heading, tick]) => {
           const rows = rowsIn(b);
           if (!rows.length) return null;
-          const list = <Points tick={tick} remove rows={rows} dir={dir} from={from} known={known} />;
           return heading ? (
             <Fragment key={heading}>
               <h4 className="mb-2 mt-4 text-sm text-dim">{heading}</h4>
-              <div className="text-sm text-dim">{list}</div>
+              <div className="text-sm text-dim">
+                <Points tick={tick} remove rows={rows} dir={dir} from={from} known={known} />
+              </div>
             </Fragment>
           ) : (
-            <Fragment key="own">{list}</Fragment>
+            <Fragment key="own">
+              <Points tick={tick} remove rows={rows} dir={dir} from={from} known={known} />
+            </Fragment>
           );
         })}
         <AddPoint
