@@ -474,9 +474,7 @@ export function Transcript({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-[10px] pt-[18px] pb-[10px]">
-        <h2 className="flex-1 text-base font-semibold">
-          {picked ? t.only(`\u2068${nameOf(picked)}\u2069`) : t.title}
-        </h2>
+        <h2 className="flex-1 text-base font-semibold">{picked ? t.only(`\u2068${nameOf(picked)}\u2069`) : t.title}</h2>
         {!timed && people.length > 1 && (
           <select
             aria-label={t.whoTalking}
