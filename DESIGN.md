@@ -34,7 +34,7 @@ Colours change with `light-dark()`, so a chosen theme and the computer's setting
 - Ask windows: a `side` band on top holds the box; the close button sits in it.
 - Names and meeting titles are wrapped in `<bdi>` so Hebrew and English sit correctly.
 
-Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark teal, blue, violet, plum, brown and green tones that take white letters. The first six members added each have their own tone, in order; later ones keep the name-based colour. Replay lanes give each voice its own of 12 tones (`voiceColors`).
+Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark teal, blue, violet, plum, brown and green tones that take white letters. The first six members added each have their own tone, in order; later ones keep the name-based colour. The meeting timeline's lanes give each voice its own of 12 tones (`voiceColors`).
 
 ## Shape
 

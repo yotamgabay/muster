@@ -32,21 +32,32 @@ export function remembered(rows: { memberId: number; print: number[]; seconds: n
   });
 }
 
+/** Each person's closest print, as [id, likeness], closest first. Short speech and other lengths are left out. */
+function ranked(p: VoicePrint | null, known: Known[]): [number, number][] {
+  if (!p || p.seconds < MIN_SECONDS) return [];
+  const best = new Map<number, number>();
+  for (const k of known) {
+    if (k.seconds < MIN_SECONDS || k.print.length !== p.print.length) continue;
+    const c = cosine(p.print, k.print);
+    if (c > (best.get(k.memberId) ?? Number.NEGATIVE_INFINITY)) best.set(k.memberId, c);
+  }
+  return [...best].sort((a, b) => b[1] - a[1]);
+}
+
+/** The ids of the people a voice sounds most like, best first, however unlike: the lead chooses. */
+export function likeliest(print: VoicePrint | null, known: Known[], n: number): number[] {
+  return ranked(print, known)
+    .slice(0, n)
+    .map(([id]) => id);
+}
+
 /**
  * For each voice, the person it sounds like, or null. Only when the voice has enough speech, the nearest person is
  * close enough, and no other person is nearly as close. Vectors of another length never match.
  */
 export function match(prints: (VoicePrint | null)[], known: Known[]): (number | null)[] {
   return prints.map((p) => {
-    if (!p || p.seconds < MIN_SECONDS) return null;
-    // Each person's closest print, then the two closest people.
-    const best = new Map<number, number>();
-    for (const k of known) {
-      if (k.seconds < MIN_SECONDS || k.print.length !== p.print.length) continue;
-      const c = cosine(p.print, k.print);
-      if (c > (best.get(k.memberId) ?? Number.NEGATIVE_INFINITY)) best.set(k.memberId, c);
-    }
-    const [first, second] = [...best].sort((a, b) => b[1] - a[1]);
+    const [first, second] = ranked(p, known);
     if (!first || first[1] < LIKE) return null;
     return first[1] - (second?.[1] ?? 0) >= GAP ? first[0] : null;
   });

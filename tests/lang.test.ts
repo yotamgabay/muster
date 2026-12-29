@@ -160,13 +160,13 @@ describe("English without a provider", () => {
 });
 
 describe("time runs left to right", () => {
-  it("marks the column charts, the trend plot, the roll-call table and the replay timeline as LTR", () => {
+  it("marks the column charts, the trend plot, the roll-call table and the meeting timeline as LTR", () => {
     expect(read("../src/components/charts.tsx")).toContain('<ol dir="ltr"');
     expect(read("../src/components/review-charts.tsx")).toContain('<ol dir="ltr"');
     const trend = read("../src/components/trend-chart.tsx");
     expect(trend.indexOf('dir="ltr"')).toBeLessThan(trend.indexOf('role="slider"'));
     expect(read("../src/app/presence/roll-call.tsx")).toContain('dir="ltr"');
-    expect(read("../src/app/meetings/[id]/replay.tsx")).toContain('<div dir="ltr"');
+    expect(read("../src/app/meetings/[id]/timeline.tsx")).toContain('<div dir="ltr"');
   });
 
   it("lets the tab arrows follow the direction, and the drawer slide in from its own side", () => {

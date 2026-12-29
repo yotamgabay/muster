@@ -3,24 +3,19 @@ import { expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-it("orders the meeting tabs Summary, Replay, Transcript, with no Tasks tab", () => {
+it("orders the meeting tabs Summary, Transcript, with no Replay or Tasks tab", () => {
   const page = read("../src/app/meetings/[id]/page.tsx");
   const at = (id: string) => page.indexOf(`id: "${id}"`);
   expect(at("summary")).toBeGreaterThan(-1);
-  expect(at("summary")).toBeLessThan(at("replay"));
-  expect(at("replay")).toBeLessThan(at("transcript"));
+  expect(at("summary")).toBeLessThan(at("transcript"));
+  expect(at("replay")).toBe(-1);
   expect(at("tasks")).toBe(-1);
 });
 
-it("words the Replay summary link by what is left: writing, naming, or getting the summary", () => {
+it("shows the timeline above the tabs", () => {
   const page = read("../src/app/meetings/[id]/page.tsx");
-  const start = page.indexOf("function replayWording(");
-  expect(start).toBeGreaterThan(-1);
-  const helper = page.slice(start, page.indexOf("\n}", start));
-  const at = (text: string) => helper.indexOf(text);
-  expect(at('return "Writing the summary"')).toBeGreaterThan(-1);
-  expect(at('return "Writing the summary"')).toBeLessThan(at('return "Name the voices and get the summary"'));
-  expect(at('return "Name the voices and get the summary"')).toBeLessThan(at('"Get the summary"'));
+  expect(page.indexOf("<Timeline")).toBeGreaterThan(-1);
+  expect(page.indexOf("<Timeline")).toBeLessThan(page.indexOf('<Tabs label="Meeting"'));
 });
 
 it("offers no summary while the transcript is being written again", () => {
@@ -30,11 +25,8 @@ it("offers no summary while the transcript is being written again", () => {
   expect(page).toContain("running || writing || !lines.length");
   expect(page).toContain("writing && !running");
   expect(page).toContain("The transcript is being written. You can get the summary when it is done.");
-  expect(page).toContain("m.summary ? null : writing ? null : replayWording(");
 });
 
-it("opens on Summary, or on Replay when there is no summary yet", () => {
-  expect(read("../src/app/meetings/[id]/page.tsx")).toContain(
-    'initial={!m.summary && hasReplay ? "replay" : "summary"}',
-  );
+it("opens on Summary", () => {
+  expect(read("../src/app/meetings/[id]/page.tsx")).toContain('initial="summary"');
 });

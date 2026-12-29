@@ -7,8 +7,8 @@ const PHYSICAL =
 
 /** Lines that stay physical on purpose: the date labels of the column charts, the trend plot's label, the sticky name column of roll-call. */
 const KEPT_LINES = [/dateAlign/, /sticky left-0/, /bottom-0\.5 left-0 text-xs/];
-/** Whole files that stay physical: the replay timeline is left to right by design (time runs that way). */
-const KEPT_FILES = ["app/meetings/[id]/replay.tsx"];
+/** Whole files that stay physical. None now. */
+const KEPT_FILES: string[] = [];
 
 const files = (dir: URL): string[] =>
   readdirSync(dir, { recursive: true })

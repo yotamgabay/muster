@@ -2,6 +2,8 @@ import type { MeetingLine, MeetingPoint } from "@/lib/types";
 
 /** Seconds a line is taken to last on its own, so a long pause does not paint a long block. */
 export const CAP = 8;
+/** How many bars a lane's waveform has over the whole meeting. */
+export const BARS = 260;
 
 export interface Block {
   n: number;
@@ -11,6 +13,10 @@ export interface Block {
 export interface Lane {
   name: string;
   share: number;
+  /** How long this lane is heard: the sum of its block lengths. */
+  seconds: number;
+  /** The ids of the voices in this lane. */
+  voices: number[];
   blocks: Block[];
   unchecked?: boolean;
 }
@@ -21,11 +27,9 @@ export interface Lanes {
 }
 export interface Marker {
   id: number;
-  n: number;
-  kind: "todo" | "decision";
+  kind: "todo" | "decision" | "question";
   text: string;
   at: number;
-  row: number;
 }
 
 /**
@@ -40,7 +44,10 @@ export function lanes(
   unchecked?: Set<number>,
 ): Lanes {
   const timed = lines.filter((l): l is MeetingLine & { at: number } => l.at !== null).sort((a, b) => a.at - b.at);
-  const byName = new Map<string, { name: string; blocks: Block[]; len: number; unchecked?: true }>();
+  const byName = new Map<
+    string,
+    { name: string; voices: Set<number>; blocks: Block[]; len: number; unchecked?: true }
+  >();
   let talk = 0;
   let last = 0;
   timed.forEach((l, i) => {
@@ -51,8 +58,9 @@ export function lanes(
     const name = names.get(l.voiceId) ?? "";
     const flag = unchecked?.has(l.voiceId) ? true : undefined;
     const key = flag ? `${name}\u0000unchecked` : name;
-    const lane = byName.get(key) ?? { name, blocks: [], len: 0, unchecked: flag };
+    const lane = byName.get(key) ?? { name, voices: new Set<number>(), blocks: [], len: 0, unchecked: flag };
     byName.set(key, lane);
+    lane.voices.add(l.voiceId);
     lane.blocks.push({ n: l.n, from: at, to });
     lane.len += to - at;
     talk += to - at;
@@ -63,6 +71,8 @@ export function lanes(
     lanes: [...byName.values()].map((lane) => ({
       name: lane.name,
       share: talk ? Math.round((100 * lane.len) / talk) : 0,
+      seconds: lane.len,
+      voices: [...lane.voices],
       blocks: lane.blocks,
       ...(lane.unchecked ? { unchecked: true as const } : {}),
     })),
@@ -70,35 +80,55 @@ export function lanes(
   };
 }
 
-/**
- * The decisions and tasks that have a time, numbered in order of that time. Each gets a row (0 to 2) so that
- * markers close together do not sit on each other.
- */
-export function markers(points: MeetingPoint[], lines: MeetingLine[], end: number): Marker[] {
+/** The tasks, decisions and questions that have a time, in order of that time. */
+export function markers(points: MeetingPoint[], lines: MeetingLine[]): Marker[] {
   const at = new Map(lines.map((l) => [l.n, l.at]));
-  const found = points
-    .filter((p): p is MeetingPoint & { kind: "todo" | "decision" } => p.kind === "todo" || p.kind === "decision")
+  return points
     .flatMap((p) => {
       const t = p.line === null ? undefined : at.get(p.line);
-      return typeof t === "number" ? [{ p, t }] : [];
+      return p.kind !== "change" && typeof t === "number" ? [{ id: p.id, kind: p.kind, text: p.text, at: t }] : [];
     })
-    .sort((a, b) => a.t - b.t || a.p.id - b.p.id);
-  const lastAt = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
-  const gap = 0.03 * end;
-  return found.map(({ p, t }, i) => {
-    let row = lastAt.findIndex((x) => t - x >= gap);
-    if (row < 0) row = lastAt.indexOf(Math.min(...lastAt));
-    lastAt[row] = t;
-    return { id: p.id, n: i + 1, kind: p.kind, text: p.text, at: t, row };
-  });
+    .sort((a, b) => a.at - b.at || a.id - b.id);
 }
 
-/** The line being heard and the window of at most nine lines around it. current is -1 before the first line. */
-export function around(lines: { at: number | null }[], time: number) {
-  let current = -1;
-  lines.forEach((l, i) => {
-    if (l.at !== null && l.at <= time + 0.05) current = i;
-  });
-  const from = Math.max(0, current - 3);
-  return { current, from, to: from + 9 };
+/**
+ * The SVG path of a lane's bars between two times, in a box 1000 wide and 30 high. A block too short to hold a
+ * bar's sample still gets one bar.
+ */
+export function wave(blocks: Block[], end: number, from: number, to: number): string {
+  if (!(end > 0)) return "M0 0";
+  const bars = new Set<number>();
+  for (const b of blocks) {
+    let i = Math.max(0, Math.ceil((b.from / end) * BARS - 0.5));
+    let held = false;
+    for (; i < BARS && ((i + 0.5) / BARS) * end < b.to; i++) {
+      bars.add(i);
+      held = true;
+    }
+    if (!held) bars.add(Math.min(BARS - 1, Math.floor((b.from / end) * BARS)));
+  }
+  let d = "";
+  for (const i of [...bars].sort((a, b) => a - b)) {
+    const q = ((i + 0.5) / BARS) * end;
+    if (q < from || q >= to) continue;
+    const h = 3 + 10 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.61));
+    d += `M${(((i + 0.5) / BARS) * 1000).toFixed(1)} ${(15 - h).toFixed(1)}V${(15 + h).toFixed(1)}`;
+  }
+  return d || "M0 0";
+}
+
+/** Marks, sorted by time, that are within 1.5% of the meeting of a group's first one. They are drawn side by side. */
+export function groupMarks<T extends { at: number }>(marks: T[], end: number): T[][] {
+  const groups: T[][] = [];
+  for (const m of marks) {
+    const group = groups.at(-1);
+    if (group?.[0] && m.at - group[0].at <= end * 0.015) group.push(m);
+    else groups.push([m]);
+  }
+  return groups;
+}
+
+/** The moment before or after this position, from times in order. A second of slack, so a press moves on. */
+export function step(times: number[], pos: number, dir: "prev" | "next"): number | undefined {
+  return dir === "prev" ? times.findLast((t) => t < pos - 1) : times.find((t) => t > pos + 1);
 }
