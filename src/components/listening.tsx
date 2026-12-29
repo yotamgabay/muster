@@ -344,7 +344,7 @@ function Overlay({ s }: { s: Listen }) {
           {s.report.mb} MB · {Math.round(s.report.cpu)}%
         </p>
       ) : (
-        s.report.share < 1 && (
+        s.report.share > 0 && s.report.share < 1 && (
           <div
             role="progressbar"
             aria-label="Getting the speech model"
@@ -409,7 +409,9 @@ export function ListenSwitch() {
         />
         Listening
       </label>
-      {refused && <p className="text-sm text-dim">Allow idle detection in the browser.</p>}
+      {!s.on && (refused || s.problem) && (
+        <p className="text-sm text-dim">{s.problem || "Allow idle detection in the browser."}</p>
+      )}
       <Dialog open={asking} onClose={() => setAsking(false)} title="Listening">
         <p className="mb-4 text-sm">Tell the others present that Troop is listening.</p>
         <button
