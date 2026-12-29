@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Bar } from "@/app/meetings/bar";
-import { Button } from "@/components/ui";
+import { Button, Chip, Note } from "@/components/ui";
 import { UpdateNotice, UpdatePanel } from "@/components/update";
 
 // There is no DOM here, so the components are called by hand. Each call keeps its state in its own slots, which the mocked hooks reuse.
@@ -244,13 +244,59 @@ it("a failed update says the step, why and what to do, with Copy details and Try
   }
 });
 
-it("the panel gives the launcher's reason when the new version did not start", async () => {
+it("the panel gives the launcher's reason behind a failed tag when the new version did not start", async () => {
   fetched.mockImplementationOnce(async () =>
     Response.json({ ...info, failed: 38, why: "It stopped right away (code 3)." }),
   );
   const panel = await openPanel([]);
-  expect(text(panel)).toContain("Version 38 did not start");
-  expect(text(panel)).toContain("It stopped right away (code 3).");
+  const note = elements(panel).find((el) => el.type === Note)!;
+  expect(note.props.label).toBe("Version 38 failed");
+  expect(text(note.props.children)).toBe("It stopped right away (code 3).");
+  // The reason sits behind the mark, not in a paragraph.
+  for (const p of elements(panel).filter((el) => el.type === "p")) {
+    expect(text(p)).not.toContain("It stopped right away");
+  }
+  expect(text(panel)).not.toContain("did not start");
+  expect(text(panel)).not.toContain("you are still on");
+});
+
+it("a failed version without a reason shows a plain failed tag", async () => {
+  fetched.mockImplementationOnce(async () => Response.json({ ...info, failed: 38 }));
+  const panel = await openPanel([]);
+  const chip = elements(panel).find((el) => el.type === Chip && text(el.props.children) === "Version 38 failed")!;
+  expect(chip).toBeDefined();
+  expect(elements(panel).some((el) => el.type === Note)).toBe(false);
+  expect(text(panel)).not.toContain("did not start");
+  expect(text(panel)).not.toContain("you are still on");
+});
+
+it("shows a Latest tag when the current version is the newest, and no failed tag", async () => {
+  fetched.mockImplementationOnce(async () => Response.json({ build: 37, latest: 37, failed: null }));
+  const panel = await openPanel([]);
+  const chip = elements(panel).find((el) => el.type === Chip && text(el.props.children) === "Latest");
+  expect(chip).toBeDefined();
+  expect(elements(panel).some((el) => el.type === Note)).toBe(false);
+  expect(text(panel)).not.toContain("You have the latest version");
+});
+
+it("shows no Latest tag on an error, or when a newer version is out", async () => {
+  fetched.mockImplementationOnce(async () =>
+    Response.json({ build: 37, latest: null, failed: null, error: "Could not check for updates." }),
+  );
+  const errored = await openPanel([]);
+  expect(elements(errored).some((el) => el.type === Chip && text(el.props.children) === "Latest")).toBe(false);
+
+  const newer = await openPanel([]);
+  expect(elements(newer).some((el) => el.type === Chip && text(el.props.children) === "Latest")).toBe(false);
+});
+
+it("shows no failed tag when the failed version is the current one", async () => {
+  fetched.mockImplementationOnce(async () => Response.json({ ...info, failed: 37 }));
+  const panel = await openPanel([]);
+  expect(elements(panel).some((el) => el.type === Note)).toBe(false);
+  expect(
+    elements(panel).some((el) => el.type === Chip && text(el.props.children).startsWith("Version 37 failed")),
+  ).toBe(false);
 });
 
 it("the top bar does not keep an old failure on load, and its failure note has a Close button", async () => {
