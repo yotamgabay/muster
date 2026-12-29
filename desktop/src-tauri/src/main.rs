@@ -169,6 +169,7 @@ fn follow(app: AppHandle, shared: Arc<Shared>) {
         let mut on_troop = false;
         let mut told = false;
         let mut free_since: Option<Instant> = None;
+        let mut other = false;
         loop {
             if shared.quitting.load(Ordering::SeqCst) {
                 return;
@@ -190,8 +191,9 @@ fn follow(app: AppHandle, shared: Arc<Shared>) {
                     None => (false, false),
                 }
             };
-            if owned {
-                // Our own server: only its exit counts. An in-app update frees the port but keeps the launcher alive. Another Troop may still answer after our own exits.
+            other |= exited && port == Port::Troop;
+            if owned && !other {
+                // Our own server: only its exit counts. An in-app update frees the port but keeps the launcher alive. If another Troop answers after ours exited, watch it as one we did not start.
                 if exited && (!up || port == Port::Free) {
                     if shared.quitting.load(Ordering::SeqCst) {
                         return;
