@@ -55,8 +55,8 @@ describe("quiet recordings", () => {
     const acceptWaveform = vi.fn();
     const isReady = vi.fn(() => false);
     const recognizer = {
-      createStream: () => ({}),
-      acceptWaveform,
+      // As in sherpa-onnx: the audio goes into the stream, not the recogniser.
+      createStream: () => ({ acceptWaveform }),
       isReady,
       decode: vi.fn(),
       getResult: () => ({ tokens: [], timestamps: [] }),
