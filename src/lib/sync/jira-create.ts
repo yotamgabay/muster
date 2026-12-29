@@ -99,9 +99,7 @@ function refusal(status: number, body: string, project: string, token: string, m
       const named = (text: string) => text.replace(/\bcustomfield_\d+\b/g, (id) => names.get(id) ?? id);
       const said = [
         ...(r.errorMessages ?? []).map((m) => named(String(m))),
-        ...Object.entries(r.errors ?? {}).map(
-          ([field, why]) => `${names.get(field) ?? field}: ${named(String(why))}`,
-        ),
+        ...Object.entries(r.errors ?? {}).map(([field, why]) => `${names.get(field) ?? field}: ${named(String(why))}`),
       ].join(" ");
       if (said) return `Jira did not accept it. ${shown(said, token)}`;
     } catch {
