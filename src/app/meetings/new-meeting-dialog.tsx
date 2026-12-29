@@ -10,7 +10,16 @@ import { NewMeeting } from "./new-meeting";
  * The header's "New meeting" button. It opens the new-meeting form in a dialog. `?new=` (from the palette,
  * or Today's "Record meeting") opens it too, and focuses Record without starting anything.
  */
-export function NewMeetingButton({ live, today }: { live: boolean; today: string }) {
+export function NewMeetingButton({
+  live,
+  today,
+  members,
+}: {
+  live: boolean;
+  today: string;
+  /** The active team members, for a 1:1. */
+  members: { id: number; name: string }[];
+}) {
   const fresh = useSearchParams().get("new");
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -34,7 +43,7 @@ export function NewMeetingButton({ live, today }: { live: boolean; today: string
       {/* Kept mounted, so a running import or a recording survives closing the dialog. */}
       <Dialog open={open} onClose={close} title="New meeting" keepMounted>
         {live ? (
-          <NewMeeting today={today} focusKey={fresh ?? ""} onError={() => setOpen(true)} />
+          <NewMeeting today={today} members={members} focusKey={fresh ?? ""} onError={() => setOpen(true)} />
         ) : (
           <p>
             <Link href="/settings" className="font-medium underline underline-offset-2">

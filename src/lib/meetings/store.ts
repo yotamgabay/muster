@@ -53,6 +53,8 @@ const peopleByMeeting = () => {
        UNION
        SELECT p.meetingId, COALESCE(p.memberId, CASE WHEN p.owner = '' AND v.suggested = 0 THEN v.memberId END) AS memberId
        FROM meeting_point p LEFT JOIN voice v ON v.id = p.voiceId WHERE p.kind = 'todo'
+       UNION
+       SELECT id, withId FROM meeting WHERE kind = 'oneonone'
      ) WHERE memberId IS NOT NULL ORDER BY memberId`,
   );
   for (const r of pairs) people.set(r.meetingId, [...(people.get(r.meetingId) ?? []), Number(r.memberId)]);
@@ -74,14 +76,27 @@ export const meetingRows = (): MeetingRow[] => {
 };
 /** Parts are filed under their first line; word corrections from here up, so both kinds fit in one list. */
 export const FIX_FROM = 1_000_000;
-export function editMeeting(id: number, title: string, kind: MeetingKind) {
+/** `person` is kept only for a 1:1; any other kind clears it. */
+export function editMeeting(
+  id: number,
+  title: string,
+  kind: MeetingKind,
+  person: { id: number | null; name: string } | null = null,
+) {
   const d = db();
   tx(d, () => {
     // Notes from a summary that broke off were taken for the old kind. Word corrections stay: they do not depend on it.
     d.prepare(
       "DELETE FROM summary_part WHERE meetingId IN (SELECT id FROM meeting WHERE id=? AND kind<>?) AND n < ?",
     ).run(id, kind, FIX_FROM);
-    d.prepare("UPDATE meeting SET title=?, kind=? WHERE id=?").run(title, kind, id);
+    const oneOnOne = kind === "oneonone";
+    d.prepare("UPDATE meeting SET title=?, kind=?, withId=?, withName=? WHERE id=?").run(
+      title,
+      kind,
+      oneOnOne ? (person?.id ?? null) : null,
+      oneOnOne ? (person?.name ?? "") : "",
+      id,
+    );
   });
 }
 export const listVoices = (meetingId: number) =>
@@ -107,6 +122,9 @@ export type OpenPoint = MeetingPoint & {
   title: string;
   day: string;
   meetingKind: MeetingKind;
+  /** The member a 1:1 is with, and their name then. Null and "" for other kinds. */
+  withId?: number | null;
+  withName?: string;
   who: string;
   /** Mine, someone else's, or nobody's. See mine.ts. */
   bucket: Bucket;
@@ -125,7 +143,7 @@ const open = (kind: PointKind): OpenPoint[] => {
       suggested: number | null;
     }
   >(
-    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, v.memberId AS voiceMember, v.name AS voiceName, v.suggested,
+    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, m.withId, m.withName, v.memberId AS voiceMember, v.name AS voiceName, v.suggested,
        COALESCE(pm.name, NULLIF(p.owner, ''), CASE WHEN v.suggested = 1 THEN COALESCE(mb.name, NULLIF(v.name, '')) || ', not checked' ELSE COALESCE(mb.name, NULLIF(v.name, '')) END, CASE WHEN p.kind = 'todo' AND v.id IS NOT NULL THEN COALESCE(NULLIF(v.label, ''), 'Unknown voice') END, '') AS who FROM meeting_point p
      JOIN meeting m ON m.id = p.meetingId LEFT JOIN voice v ON v.id = p.voiceId LEFT JOIN member mb ON mb.id = v.memberId
      LEFT JOIN member pm ON pm.id = p.memberId
@@ -153,9 +171,10 @@ export const openQuestions = () => open("question");
 export const openChanges = (): OpenPoint[] => {
   const me = leadOf(getSettings().me, listMembers());
   return all<Omit<OpenPoint, "mine" | "bucket"> & { mine: number | null }>(
-    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
+    `SELECT p.*, m.title, m.day, m.kind AS meetingKind, m.withId, m.withName, '' AS who FROM meeting_point p JOIN meeting m ON m.id = p.meetingId
      WHERE p.kind = 'change' AND p.done = 0 AND m.id = (
        SELECT x.id FROM meeting x JOIN meeting_point c ON c.meetingId = x.id AND c.kind = 'change'
+       WHERE x.kind <> 'oneonone'
        ORDER BY x.day DESC, x.id DESC LIMIT 1)
      ORDER BY p.id`,
   ).map(({ mine, ...p }) => {
@@ -193,15 +212,19 @@ export function searchLines(words: string, limit = 50, only?: number[]): Hit[] {
   });
 }
 
-type About = { title: string; day: string; kind: MeetingKind };
+/** `withId` and `withName` are used only by a 1:1; other kinds store none. */
+export type About = { title: string; day: string; kind: MeetingKind; withId?: number | null; withName?: string };
 // Called only inside a transaction, so two meetings cannot take the same number.
 const insertMeeting = (d: DatabaseSync, m: About) => {
   // Above every meeting now and every one deleted before, so a deleted meeting's number is never given out again.
   const top = Number(
     d.prepare("SELECT MAX(id) AS m FROM (SELECT id FROM meeting UNION ALL SELECT id FROM meeting_gone)").get()?.m ?? 0,
   );
+  const oneOnOne = m.kind === "oneonone";
   return Number(
-    d.prepare("INSERT INTO meeting (id, title, day, kind) VALUES (?,?,?,?)").run(top + 1, m.title, m.day, m.kind)
+    d
+      .prepare("INSERT INTO meeting (id, title, day, kind, withId, withName) VALUES (?,?,?,?,?,?)")
+      .run(top + 1, m.title, m.day, m.kind, oneOnOne ? (m.withId ?? null) : null, oneOnOne ? (m.withName ?? "") : "")
       .lastInsertRowid,
   );
 };

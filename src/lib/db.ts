@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS directory (source TEXT, id TEXT, name TEXT, PRIMARY K
 CREATE TABLE IF NOT EXISTS sync_run (id INTEGER PRIMARY KEY, source TEXT, finishedAt TEXT, ok INTEGER, message TEXT);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS secret (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS meeting (id INTEGER PRIMARY KEY, title TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, summary TEXT NOT NULL DEFAULT '', missed INTEGER NOT NULL DEFAULT 0, unwritten TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS meeting (id INTEGER PRIMARY KEY, title TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, summary TEXT NOT NULL DEFAULT '', missed INTEGER NOT NULL DEFAULT 0, unwritten TEXT NOT NULL DEFAULT '', withId INTEGER REFERENCES member(id) ON DELETE SET NULL, withName TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS meeting_gone (id INTEGER PRIMARY KEY);
 CREATE TRIGGER IF NOT EXISTS meeting_deleted AFTER DELETE ON meeting BEGIN INSERT OR IGNORE INTO meeting_gone VALUES (OLD.id); END;
 CREATE TABLE IF NOT EXISTS voice (id INTEGER PRIMARY KEY, meetingId INTEGER NOT NULL REFERENCES meeting(id) ON DELETE CASCADE, label TEXT NOT NULL, memberId INTEGER REFERENCES member(id) ON DELETE SET NULL, name TEXT NOT NULL DEFAULT '');
@@ -101,6 +101,7 @@ export function db(mode: Mode = getMode()): DatabaseSync {
     addVoiceSuggestedColumn(d);
     addVoiceGuestColumn(d);
     addMeetingUnwrittenColumn(d);
+    addMeetingWithColumns(d);
     // Merges made by an earlier version left prints on voices with a typed name: nothing is learnt of those people.
     // A guest's voice keeps its print: it is learnt for that guest.
     d.exec(
@@ -248,6 +249,17 @@ function addMeetingUnwrittenColumn(d: DatabaseSync) {
     const cols = d.prepare("PRAGMA table_info(meeting)").all();
     if (!cols.some((c) => c.name === "unwritten"))
       d.exec("ALTER TABLE meeting ADD COLUMN unwritten TEXT NOT NULL DEFAULT ''");
+  });
+}
+
+/** Meetings made before 1:1s existed get the columns; none of them is a 1:1. */
+function addMeetingWithColumns(d: DatabaseSync) {
+  tx(d, () => {
+    const cols = d.prepare("PRAGMA table_info(meeting)").all();
+    if (!cols.some((c) => c.name === "withId"))
+      d.exec("ALTER TABLE meeting ADD COLUMN withId INTEGER REFERENCES member(id) ON DELETE SET NULL");
+    if (!cols.some((c) => c.name === "withName"))
+      d.exec("ALTER TABLE meeting ADD COLUMN withName TEXT NOT NULL DEFAULT ''");
   });
 }
 

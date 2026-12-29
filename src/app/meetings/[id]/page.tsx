@@ -26,11 +26,11 @@ import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
 import { findWhen } from "@/lib/when";
 import { Check } from "../bar";
-import { type Doc, fileName, LABELS, type Lang, localeOf, longDay, toHtml, toMarkdown } from "../document";
+import { type Doc, fileName, type Lang, labelsFor, localeOf, longDay, toHtml, toMarkdown } from "../document";
 import { FollowUp } from "../follow-up";
 import { Marked } from "../marked";
 import { AddPoint, Points, type Row } from "../points";
-import { dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
+import { apart, dirOf, KIND_LABEL, length, shown, stamp } from "../shared";
 import { WhoAmI } from "../who-am-i";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
@@ -73,11 +73,24 @@ function quotes(lines: MeetingLine[], voiceId: number) {
     .map((l) => ({ text: l.text.slice(0, 240), at: l.at }));
 }
 
+/** A 1:1 asks for what was agreed and for follow-ups, not for decisions and open questions. */
+const ONE_ADD_LABEL: Record<PointKind, string> = {
+  ...ADD_LABEL,
+  decision: "Add an agreed point",
+  question: "Add a follow-up",
+};
+
 const POINT_LABEL: Record<PointKind, string> = {
   todo: "To do",
   decision: "Decided",
   change: "To change",
   question: "Open question",
+};
+/** The chip on a transcript line: a 1:1 reads "Agreed" and "Follow up". */
+const pointLabel = (k: PointKind, oneOnOne: boolean): string => {
+  if (oneOnOne && k === "decision") return "Agreed";
+  if (oneOnOne && k === "question") return "Follow up";
+  return POINT_LABEL[k];
 };
 
 function TranscriptLines({
@@ -87,6 +100,7 @@ function TranscriptLines({
   points,
   sound,
   fixable,
+  oneOnOne,
 }: {
   lines: MeetingLine[];
   names: Map<number, string>;
@@ -96,6 +110,7 @@ function TranscriptLines({
   sound: boolean;
   /** Each name opens the dialog that changes who said the line; see fix.tsx. */
   fixable: boolean;
+  oneOnOne: boolean;
 }) {
   const kinds = Map.groupBy(points, (p) => p.line);
   const timed = lines.some((l) => l.at !== null);
@@ -166,7 +181,7 @@ function TranscriptLines({
               </bdi>
               {[...new Set(kinds.get(l.n)?.map((p) => p.kind))].map((k) => (
                 <span key={k} className="ms-2 inline-block rounded-sm bg-sunk px-1.5 text-sm">
-                  {POINT_LABEL[k]}
+                  {pointLabel(k, oneOnOne)}
                 </span>
               ))}
               <a
@@ -358,11 +373,16 @@ export default async function MeetingPage({ params }: Props) {
   const dir = dirOf([m.summary, ...points.map((p) => p.text)].join(" ") || m.title);
   // The document follows the meeting's direction: a Hebrew meeting has Hebrew headings and date.
   const lang: Lang = dir === "rtl" ? "he" : "en";
-  const L = LABELS[lang];
+  const oneOnOne = m.kind === "oneonone";
+  const L = labelsFor(lang, oneOnOne);
+  // Who a 1:1 is with: the member's name now, else the name kept when they were deleted.
+  const withMember = members.find((x) => x.id === m.withId);
+  const withName = withMember ? memberName(withMember, members) : (m.withName ?? "");
   // What the Copy and Download buttons give: the summary and the lists, never the transcript.
   const doc: Doc = {
     lang,
     title: m.title,
+    oneOnOne,
     day: m.day,
     people: [
       ...new Set(
@@ -419,10 +439,12 @@ export default async function MeetingPage({ params }: Props) {
         unchecked={suggested > 0}
       />
     );
-  // With other teams, what is still open matters more than how the team works.
+  // With other teams and in a 1:1, what is still open matters more than how the team works.
   const outside = m.kind === "outside";
-  const last: PointKind = outside ? "question" : "change";
-  const other: PointKind = outside ? "change" : "question";
+  const questions = outside || oneOnOne;
+  const last: PointKind = questions ? "question" : "change";
+  const other: PointKind = questions ? "change" : "question";
+  const addLabel = oneOnOne ? ONE_ADD_LABEL : ADD_LABEL;
   const group = (kind: PointKind, nested = false) => {
     const rowsIn = (b?: Bucket) =>
       points.filter((p) => p.kind === kind && (b === undefined || bucket(p) === b)).map(row);
@@ -462,7 +484,7 @@ export default async function MeetingPage({ params }: Props) {
         <AddPoint
           meetingId={m.id}
           kind={kind}
-          label={ADD_LABEL[kind]}
+          label={addLabel[kind]}
           dir={dir}
           choices={kind === "todo" ? choices : undefined}
           from={from}
@@ -507,7 +529,11 @@ export default async function MeetingPage({ params }: Props) {
             <Step
               n={2}
               title={running ? "Writing the summary" : "Get the summary"}
-              note={`The main points, who does what, what was decided and what ${outside ? "is still open" : "to change"}.`}
+              note={
+                oneOnOne
+                  ? "The main points, who does what, what was agreed and what to follow up."
+                  : `The main points, who does what, what was decided and what ${outside ? "is still open" : "to change"}.`
+              }
             >
               {writer}
             </Step>
@@ -585,6 +611,7 @@ export default async function MeetingPage({ params }: Props) {
         points={points}
         sound={sound}
         fixable={!writing}
+        oneOnOne={oneOnOne}
       />
       {!writing && <FixLines meetingId={m.id} voices={offers} from={from} />}
     </Panel>
@@ -617,7 +644,17 @@ export default async function MeetingPage({ params }: Props) {
   const changes = (
     <div className="divide-y divide-line">
       <Part title="Name and kind">
-        <Rename key={m.title + m.kind} meetingId={m.id} title={m.title} kind={m.kind} from={from} />
+        <Rename
+          key={`${m.title}\n${m.kind}\n${m.withId ?? ""}`}
+          meetingId={m.id}
+          title={m.title}
+          kind={m.kind}
+          withId={m.withId ?? null}
+          members={members
+            .filter((x) => x.active || x.id === m.withId)
+            .map((x) => ({ id: x.id, name: memberName(x, members) }))}
+          from={from}
+        />
       </Part>
       {m.summary && !unnamed && !suggested && <Part title="Who is who?">{naming}</Part>}
       {m.summary && <Part title="Write the summary again">{writer}</Part>}
@@ -638,7 +675,7 @@ export default async function MeetingPage({ params }: Props) {
       <PageHead
         title={shown(m.title)}
         sub={[
-          KIND_LABEL[m.kind],
+          oneOnOne && withName ? `1:1 with ${apart(withName)}` : KIND_LABEL[m.kind],
           formatDay(m.day, { weekday: "long", day: "numeric", month: "long" }),
           m.seconds ? length(m.seconds) : "",
           people.length ? (people.length === 1 ? "1 voice" : `${people.length} people`) : "",
@@ -647,7 +684,7 @@ export default async function MeetingPage({ params }: Props) {
           .join(" · ")}
         actions={
           <>
-            {points.length > 0 && <JiraTasks meetingId={m.id} from={from} />}
+            {points.length > 0 && !oneOnOne && <JiraTasks meetingId={m.id} from={from} />}
             {(m.summary || points.length > 0) && (
               <Share key={markdown} markdown={markdown} html={toHtml(doc)} file={fileName(m.title, m.day)} />
             )}
@@ -658,7 +695,7 @@ export default async function MeetingPage({ params }: Props) {
       <div className="grid gap-4">
         {rec && rec.state !== "done" && !(kept && !bytes) && (
           <RecordingPanel rec={rec} seconds={bytes / 2 / RATE} warn={warn} kept={kept} from={from} draft={draft}>
-            <FollowUp title="From earlier meetings" outside={outside} />
+            <FollowUp title="From earlier meetings" meeting={m} />
           </RecordingPanel>
         )}
         {!writing && <FixWords meetingId={m.id} from={from} />}

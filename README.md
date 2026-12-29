@@ -98,6 +98,8 @@ Troop records a retro or planning, writes down who said what, and turns it into 
 
 Choose **With other teams** as the kind for a meeting with product or another lead. Its summary says what the sides agreed on and which questions are still open, instead of what your team should change. While you record one, only points from earlier meetings with other teams are listed. You can change the kind later under **Change this meeting**.
 
+Choose **1:1** and a team member for a one-to-one. Its summary says what was agreed and what to follow up. Its open points are listed only while you record the next 1:1 with that person, never under **Open items**.
+
 Before the next meeting, the **Open items** tab of **Meetings** lists under **For your next meeting** the open tasks and what the last meeting wanted to change. Tick off what has happened.
 
 **Create Jira tasks** on a meeting drafts tickets from its open items. You review and edit every draft, and nothing is created until you press **Create**. An item that has a ticket is not created again. How titles and descriptions are written is under **Settings > Meetings > Jira tasks**.
@@ -113,7 +115,7 @@ Before the next meeting, the **Open items** tab of **Meetings** lists under **Fo
 | Team words | Stay on your computer until you ask for a summary. Then the correct spellings go to the LiteLLM server you connected. |
 | Drafting Jira tasks | When you ask, the meeting's title and summary, its open items, your instructions, project names and the titles of open tickets go to your language model. |
 | Creating Jira tasks | Only the drafts you press Create on go to Jira. |
-| Asking Shlomi a typed question | When you ask, the question, your recent turns, today's date, your team's names and the data needed to answer go to the LiteLLM server you connected. That data can include tickets, pull requests, presence, meeting summaries, transcript lines and Knowledge notes. Recordings, keys and private 1:1 notes are never sent. |
+| Asking Shlomi a typed question | When you ask, the question, your recent turns, today's date, your team's names and the data needed to answer go to the LiteLLM server you connected. That data can include tickets, pull requests, presence, meeting summaries, transcript lines and Knowledge notes. Recordings, keys, private 1:1 notes and 1:1 meetings are never sent. |
 | Talking to Shlomi (hold the microphone button) | Transcribed on your computer with the meeting transcript's model, made for Hebrew with English terms. The sound is never saved, and the words only go into the box. |
 | Listening (Knowledge page, off until you turn it on) | Heard on your computer, only while charging, unlocked and not idle, with a floating window open. No sound is kept. Only passages that name your team's words, projects, repos or tickets and give a decision or reason are kept, as text. Listening sends nothing; a kept note goes to your LiteLLM server only when a question you ask Shlomi needs it. |
 

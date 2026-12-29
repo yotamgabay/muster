@@ -202,7 +202,7 @@ export interface Settings {
 }
 export type SecretName = "jiraToken" | "githubToken" | "llmKey" | "googleSecret" | "googleRefresh" | "googleAccess";
 
-export const MEETING_KINDS = ["retro", "planning", "outside", "other"] as const;
+export const MEETING_KINDS = ["retro", "planning", "oneonone", "outside", "other"] as const;
 export type MeetingKind = (typeof MEETING_KINDS)[number];
 export interface Meeting {
   id: number;
@@ -217,6 +217,10 @@ export interface Meeting {
   missed: number;
   /** The list the last summary could not write, or "". */
   unwritten: "" | "change" | "question";
+  /** The team member a 1:1 is with. Null for other kinds, and once the member is deleted. */
+  withId?: number | null;
+  /** Their name at the time, kept when the member is deleted. "" for other kinds. */
+  withName?: string;
 }
 /** One voice the transcription tool told apart. Two voices may be the same person. */
 export interface Voice {

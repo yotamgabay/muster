@@ -7,6 +7,7 @@ import { getMode, getSettings, listMembers, type Mode } from "@/lib/db";
 import { leadOf } from "@/lib/meetings/mine";
 import { listGuests, type OpenPoint, openChanges, openQuestions, openTodos } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
+import type { Meeting } from "@/lib/types";
 import { Points } from "./points";
 import { copied, dirOf, lead, shown } from "./shared";
 import { WhoAmI } from "./who-am-i";
@@ -83,28 +84,43 @@ function Group({
   );
 }
 
-/** What to come back to in the next meeting. Nothing when earlier meetings left nothing open, or `empty` when given. */
+/**
+ * What to come back to in the next meeting. Nothing when earlier meetings left nothing open, or `empty` when given.
+ */
 export function FollowUp({
   title,
-  outside,
+  meeting,
   className = "",
   empty,
 }: {
   title: string;
-  /** Only from meetings with other teams, or only from the team's own: the screen may be shared. Both when left out. */
-  outside?: boolean;
+  /**
+   * The meeting the list is for. Team and other-team meetings see only their own kind of points, so the screen may be
+   * shared. A 1:1 sees only the points of the same person. Left out, the team's list: never a 1:1's points.
+   */
+  meeting?: Pick<Meeting, "kind" | "withId" | "withName">;
   className?: string;
   /** Shown instead of nothing when no point is open. */
   empty?: ReactNode;
 }) {
-  const fits = (p: OpenPoint) => outside === undefined || (p.meetingKind === "outside") === outside;
+  const fits = (p: OpenPoint) => {
+    if (!meeting) return p.meetingKind !== "oneonone";
+    if (meeting.kind === "oneonone") {
+      const same =
+        meeting.withId != null
+          ? p.withId === meeting.withId
+          : meeting.withName !== "" && p.withName === meeting.withName;
+      return p.meetingKind === "oneonone" && same;
+    }
+    return p.meetingKind !== "oneonone" && (p.meetingKind === "outside") === (meeting.kind === "outside");
+  };
   const from = getMode();
   const todos = openTodos().filter(fits);
   const mine = todos.filter((p) => p.bucket === "mine");
   const unassigned = todos.filter((p) => p.bucket === "unassigned");
   const others = todos.filter((p) => p.bucket === "others");
   const lists = [
-    { title: "Open questions", points: openQuestions().filter(fits) },
+    { title: meeting?.kind === "oneonone" ? "To follow up" : "Open questions", points: openQuestions().filter(fits) },
     { title: "What to change", points: openChanges().filter(fits) },
   ].filter((l) => l.points.length);
   if (!todos.length && !lists.length) return empty ?? null;

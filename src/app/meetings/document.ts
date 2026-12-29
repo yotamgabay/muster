@@ -63,9 +63,20 @@ export interface Doc {
   people: string[];
   summary: string;
   items: Item[];
+  /** A 1:1 says what was agreed and what to follow up, so its labels differ. */
+  oneOnOne?: boolean;
 }
 
 const SUFFIX = ", not checked";
+
+/** A 1:1's labels: what was decided is "Agreed", and the open list is "To follow up". Other kinds keep LABELS. */
+export function labelsFor(lang: Lang, oneOnOne: boolean): Labels {
+  const L = LABELS[lang];
+  if (!oneOnOne) return L;
+  return lang === "he"
+    ? { ...L, decision: "סוכם", question: "למעקב" }
+    : { ...L, decision: "Agreed", question: "To follow up" };
+}
 
 export const localeOf = (lang: Lang) => (lang === "he" ? "he-IL" : "en-GB");
 
@@ -105,7 +116,7 @@ function itemLine(it: Item, lang: Lang): string {
 }
 
 export function toMarkdown(doc: Doc): string {
-  const L = LABELS[doc.lang];
+  const L = labelsFor(doc.lang, !!doc.oneOnOne);
   const list = (kind: PointKind) =>
     doc.items
       .filter((it) => it.kind === kind)
@@ -143,7 +154,7 @@ const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 export function toHtml(doc: Doc): string {
-  const L = LABELS[doc.lang];
+  const L = labelsFor(doc.lang, !!doc.oneOnOne);
   const itemHtml = (it: Item) => {
     const parts = partsOf(it, doc.lang);
     const text = oneLine(copied(it.text));

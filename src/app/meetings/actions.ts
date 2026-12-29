@@ -54,8 +54,10 @@ interface About {
   title: string;
   day: string;
   kind: MeetingKind;
+  withId?: number | null;
+  withName?: string;
 }
-/** A string says what is wrong. */
+/** A string says what is wrong. A 1:1 needs an active team member; its name is kept with the meeting. */
 function checkAbout(about: unknown): About | string {
   if (getMode() === "demo") return "This is the sample team. Switch to your own data in Settings to add meetings.";
   const a = isObj(about) ? about : {};
@@ -63,7 +65,12 @@ function checkAbout(about: unknown): About | string {
   if (!title) return NAMELESS;
   if (!isDay(a.day)) return "Choose the day of the meeting.";
   const kind = MEETING_KINDS.find((k) => k === a.kind);
-  return kind ? { title, day: a.day, kind } : KINDLESS;
+  if (!kind) return KINDLESS;
+  if (kind !== "oneonone") return { title, day: a.day, kind };
+  const members = listMembers();
+  const member = members.find((m) => m.id === a.withId && m.active);
+  if (!member) return "Choose who the 1:1 is with.";
+  return { title, day: a.day, kind, withId: member.id, withName: memberName(member, members) };
 }
 export type Added = Result & { id?: number };
 
@@ -126,16 +133,37 @@ export async function removeSound(id: unknown, from: unknown): Promise<Result> {
   return done();
 }
 
-export async function editMeeting(id: unknown, title: unknown, kind: unknown, from: unknown): Promise<Result> {
+/**
+ * `withId` is the team member a 1:1 is with. A 1:1 that already has a person keeps that person when `withId` is the
+ * same or empty, so an inactive or deleted member is not lost by saving the title.
+ */
+export async function editMeeting(
+  id: unknown,
+  title: unknown,
+  kind: unknown,
+  from: unknown,
+  withId: unknown = null,
+): Promise<Result> {
   if (from !== getMode()) return fail(STALE);
-  if (!isId(id) || !store.getMeeting(id)) return fail(GONE);
+  if (!isId(id)) return fail(GONE);
+  const current = store.getMeeting(id);
+  if (!current) return fail(GONE);
   const words = clean(title, 120);
   if (!words) return fail(NAMELESS);
   const known = MEETING_KINDS.find((k) => k === kind);
   if (!known) return fail(KINDLESS);
-  if (store.getMeeting(id)?.kind !== known && store.stillRunning(getMode(), id))
+  if (current.kind !== known && store.stillRunning(getMode(), id))
     return fail("A summary of this meeting is being written. Change the kind when it is finished, or stop it first.");
-  store.editMeeting(id, words, known);
+  let person: { id: number | null; name: string } | null = null;
+  if (known === "oneonone") {
+    const members = listMembers();
+    const member = members.find((m) => m.id === withId && m.active);
+    const kept = current.kind === "oneonone" && (withId === null || withId === current.withId);
+    if (member) person = { id: member.id, name: memberName(member, members) };
+    else if (kept) person = { id: current.withId ?? null, name: current.withName ?? "" };
+    else return fail("Choose who the 1:1 is with.");
+  }
+  store.editMeeting(id, words, known, person);
   return done("Saved.");
 }
 export async function removeMeeting(id: unknown, from: unknown): Promise<Result> {

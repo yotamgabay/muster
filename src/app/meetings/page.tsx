@@ -121,6 +121,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const all = listMembers();
   const members = all.filter((m) => named.has(m.id)).map((m) => ({ id: m.id, name: memberName(m, all) }));
   const filterRows = meetings.map(({ kind, people }) => ({ kind, people }));
+  /** A 1:1's person: the member's name now, else the name kept when they were deleted. "" for other kinds. */
+  const withNameOf = (m: { kind: string; withId?: number | null; withName?: string }) => {
+    if (m.kind !== "oneonone") return "";
+    const who = all.find((x) => x.id === m.withId);
+    return who ? memberName(who, all) : (m.withName ?? "");
+  };
   return (
     <>
       <PageHead
@@ -129,7 +135,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
         actions={
           <>
             {meetings.length > 0 && <Search key={words} words={words} />}
-            <NewMeetingButton live={getMode() === "live"} today={today()} />
+            <NewMeetingButton
+              live={getMode() === "live"}
+              today={today()}
+              members={all.filter((m) => m.active).map((m) => ({ id: m.id, name: memberName(m, all) }))}
+            />
           </>
         }
       />
@@ -149,14 +159,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
               label: "Meetings",
               content: (
                 <MeetingTable
-                  rows={meetings.map(({ id, title, kind, day, seconds, next, people }) => ({
-                    id,
-                    title,
-                    kind,
-                    day,
-                    seconds,
-                    next,
-                    people,
+                  rows={meetings.map((m) => ({
+                    id: m.id,
+                    title: m.title,
+                    kind: m.kind,
+                    day: m.day,
+                    seconds: m.seconds,
+                    next: m.next,
+                    people: m.people,
+                    withName: withNameOf(m),
                   }))}
                   members={members}
                 />

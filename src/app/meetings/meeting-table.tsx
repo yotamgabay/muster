@@ -21,7 +21,10 @@ const NEXT: Record<MeetingRow["next"], string> = {
 };
 const SHOWN = 10;
 
-export type Row = Pick<MeetingRow, "id" | "title" | "kind" | "day" | "seconds" | "next" | "people">;
+export type Row = Pick<MeetingRow, "id" | "title" | "kind" | "day" | "seconds" | "next" | "people"> & {
+  /** The person of a 1:1; "" for other kinds. */
+  withName: string;
+};
 
 /**
  * The meetings as a table, filtered by kind and by people (see Filters). The whole row is the link.
@@ -65,7 +68,9 @@ export function MeetingTable({ rows, members = [] }: { rows: Row[]; members?: { 
                         <bdi>{shown(m.title)}</bdi>
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-dim">{KIND_LABEL[m.kind]}</td>
+                    <td className="px-4 py-3 text-dim">
+                      {m.kind === "oneonone" && m.withName ? <bdi>{`1:1 · ${m.withName}`}</bdi> : KIND_LABEL[m.kind]}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3">{formatDay(m.day, FULL)}</td>
                     {timed && (
                       <td className="whitespace-nowrap px-4 py-3 text-dim">{m.seconds ? length(m.seconds) : ""}</td>

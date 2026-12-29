@@ -38,7 +38,16 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const count = (html: string, s: string) => html.split(s).length - 1;
 
 function meeting(over: Partial<Row> & Pick<Row, "id">): Row {
-  return { title: "Sprint retro", kind: "retro", day: "2026-12-20", seconds: 3725, next: "", people: [], ...over };
+  return {
+    title: "Sprint retro",
+    kind: "retro",
+    day: "2026-12-20",
+    seconds: 3725,
+    next: "",
+    people: [],
+    withName: "",
+    ...over,
+  };
 }
 
 const members: Person[] = [
@@ -227,7 +236,7 @@ describe("FollowUp", () => {
 
 describe("NewMeetingButton", () => {
   it("shows the button and the Record form while live", () => {
-    const out = renderToStaticMarkup(createElement(NewMeetingButton, { live: true, today: "2026-12-10" }));
+    const out = renderToStaticMarkup(createElement(NewMeetingButton, { live: true, today: "2026-12-10", members }));
     expect(out).toContain("New meeting");
     expect(out).toContain("Record");
     expect(out).toContain("Choose a file");
@@ -235,7 +244,7 @@ describe("NewMeetingButton", () => {
   });
 
   it("asks for your own data instead of the form while on sample data", () => {
-    const out = renderToStaticMarkup(createElement(NewMeetingButton, { live: false, today: "2026-12-10" }));
+    const out = renderToStaticMarkup(createElement(NewMeetingButton, { live: false, today: "2026-12-10", members }));
     expect(out).toContain("New meeting");
     expect(out).toContain("Switch to your own data");
     expect(out).not.toContain("Choose a file");
