@@ -169,6 +169,8 @@ export interface Stages {
   current: number;
 }
 
+const sameStatus = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** Time an unfinished ticket has spent in each stage. */
 export function stageDays(s: Snapshot, key: string, now: Date = new Date()): Stages {
   const flow = issueFlows(s, now).find((f) => f.issue.key === key);
@@ -178,11 +180,17 @@ export function stageDays(s: Snapshot, key: string, now: Date = new Date()): Sta
   const dev = flow?.devStartedAt ?? null;
   // Review without development: the work started in review.
   let review = dev ? null : (flow?.startedAt ?? null);
+  let current = review ? 2 : 0;
   if (dev) {
     const moves = s.transitions
       .filter((t) => t.issueKey === key && Date.parse(t.at) >= Date.parse(dev))
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     review = moves.find((t) => isReviewIssue(s, { ...issue, status: t.to }))?.at ?? null;
+    // The stage is the last development or review status the ticket moved into, so a move back from review counts.
+    const last = moves.findLast(
+      (t) => isReviewIssue(s, { ...issue, status: t.to }) || s.settings.devStatuses.some((x) => sameStatus(x, t.to)),
+    );
+    current = last && isReviewIssue(s, { ...issue, status: last.to }) ? 2 : 1;
   }
   const between = (from: string, to: string) => workingDaysBetween(s, null, from, to);
   return {
@@ -192,7 +200,7 @@ export function stageDays(s: Snapshot, key: string, now: Date = new Date()): Sta
       review ? between(review, nowIso) : null,
       null,
     ],
-    current: review ? 2 : dev ? 1 : 0,
+    current,
   };
 }
 

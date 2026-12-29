@@ -4,25 +4,14 @@ import Link from "next/link";
 import { TextLink } from "@/components/charts";
 import { DemoNotice } from "@/components/shell-context";
 import { buttonClass, Empty, PageHead } from "@/components/ui";
-import {
-  type Attention,
-  type Headcount,
-  headcount,
-  isCount,
-  sprintHealth,
-  sprintWords,
-  type TeamGroup,
-  teamGroups,
-  todayText,
-  workItems,
-} from "@/lib/brief";
-import { dayRange, formatDay, toDay } from "@/lib/dates";
+import { headcount, teamGroups, todayText, workItems } from "@/lib/brief";
+import { dayRange, toDay } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, listPullActivity, loadSnapshot } from "@/lib/db";
 import { freshness } from "@/lib/freshness";
 import { LANG_COOKIE, type Lang, parseLang } from "@/lib/lang";
 import { libraryRows, listPoints, searchLines } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
-import { issueFlows, isWorkingDay, loginKey, overdue, sizing } from "@/lib/metrics";
+import { isWorkingDay, loginKey, sizing } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
 import { ticketLinks } from "@/lib/tickets";
 import {
@@ -37,7 +26,7 @@ import {
   type TodayItem,
   todayItems,
 } from "@/lib/today";
-import type { Snapshot, SprintPlan } from "@/lib/types";
+import type { Snapshot } from "@/lib/types";
 import { en } from "@/strings/en";
 import { he } from "@/strings/he";
 import { speakerName } from "./meetings/library-data";
@@ -47,50 +36,10 @@ import { type ListRow, PullDetail, type Said, TaskDetail, TodayList } from "./to
 
 export const metadata: Metadata = { title: "Today" };
 
-/** The Hebrew text behind Copy: the same lines as todayText, from the strings. No names beyond those it has. */
-function hebrewText(
-  s: Snapshot,
-  now: Date,
-  count: Headcount,
-  sprint: { name: string; plan: SprintPlan; left: number } | null,
-  work: Attention[],
-  groups: TeamGroup[],
-): string {
-  const t = he.today.text;
-  const day = toDay(now);
-  const holiday = s.holidays.find((h) => h.day === day);
-  const lines = [formatDay(day, { weekday: "long", day: "numeric", month: "long" }, "he-IL"), ""];
-  if (isCount(count)) {
-    lines.push(t.count(count.here, count.total, count.away, count.unmarked));
-    for (const g of groups) {
-      const name = g.name === "No group" ? t.noGroup : g.name;
-      lines.push(`- ${t.groupCount(name, g.here, g.total)}`);
-    }
-  } else lines.push(holiday ? t.holiday(holiday.name) : t.nobody);
-  if (sprint) {
-    const { unit } = sizing(s);
-    const load = Math.round((sprint.plan.assigned + sprint.plan.unassigned) * 10) / 10;
-    const amount = unit === "days" ? t.estimated(load) : t.tickets(load);
-    lines.push(`${t.health[sprintHealth(sprint.plan)](sprint.name)}. ${t.left(amount, sprint.left)}`);
-  }
-  if (work.length) {
-    const slow = new Map(overdue(s, issueFlows(s, now), day).map((x) => [x.flow.issue.key, x.usual]));
-    const detail = (w: Attention) => {
-      const time = he.today.duration(w.days ?? 0);
-      if (w.kind === "blocked") return t.blocked(time);
-      if (w.kind === "review") return t.review(time);
-      return t.slow(time, he.today.duration(slow.get(w.title.split(" ", 1).join("")) ?? 0));
-    };
-    lines.push("", t.attention);
-    for (const w of work.slice(0, 5)) lines.push(`- ${w.title}: ${detail(w)}`);
-    if (work.length > 5) lines.push(`- ${t.more(work.length - 5)}`);
-  }
-  return lines.join("\n");
-}
-
 /** The text behind Copy, in the page's language. */
 function copyText(s: Snapshot, clock: Date, lang: Lang): string {
   const now = toDay(clock);
+  const words = lang === "he" ? he.today : en.today;
   const count = headcount(s, now);
   const groups = teamGroups(s, now);
   const active = s.sprints.find((x) => x.state === "active" && x.endAt);
@@ -100,12 +49,17 @@ function copyText(s: Snapshot, clock: Date, lang: Lang): string {
   const end = overrunning ? now : due;
   const plan = active && s.issues.length > 0 ? planSprint(s, { start: now, end, sprintId: active.id }) : null;
   const left = plan && !overrunning ? dayRange(now, end).filter((d) => isWorkingDay(s, null, d)).length : 0;
-  const work = workItems(s, clock);
-  if (lang === "he") {
-    return hebrewText(s, clock, count, plan && active ? { name: active.name, plan, left } : null, work, groups);
-  }
-  const sprint = plan && active ? sprintWords(active.name, plan, left, sizing(s).unit) : null;
-  return todayText(now, count, sprint, work, groups);
+  const sprint = plan && active ? { name: active.name, plan, left, unit: sizing(s).unit } : null;
+  return todayText(
+    now,
+    count,
+    sprint,
+    workItems(s, clock),
+    groups,
+    words.text,
+    lang === "he" ? "he-IL" : "en-GB",
+    words.duration,
+  );
 }
 
 /** Task rows: blocked or slow. */

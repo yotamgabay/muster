@@ -279,7 +279,6 @@ export const he: typeof en = {
       nobody: "אף אחד לא אמור לעבוד היום.",
       noGroup: "ללא קבוצה",
       groupCount: (name, here, total) => `${name}: ${here} מתוך ${total}`,
-      groupSize: (name, total) => `${name}: ${total === 1 ? "אדם אחד" : `${total} אנשים`}`,
       health: {
         good: (name) => `${name} בקצב`,
         tight: (name) => `${name} צפוף`,
@@ -289,11 +288,12 @@ export const he: typeof en = {
       tickets: (n) => (n === 1 ? "טיקט אחד" : `${n} טיקטים`),
       estimated: (n) => (n === 1 ? "יום מוערך אחד" : `${n} ימים מוערכים`),
       left: (amount, days) =>
-        `נשארו ${amount} ו${days === 0 ? "אין ימי עבודה" : days === 1 ? "יום עבודה אחד" : `-${days} ימי עבודה`}.`,
+        `${amount.endsWith(" אחד") ? "נשאר" : "נשארו"} ${amount} ו${days === 0 ? "אין ימי עבודה" : days === 1 ? "יום עבודה אחד" : `-${days} ימי עבודה`}.`,
       attention: "דורש תשומת לב:",
       blocked: (time) => `תקוע ${time}.`,
       review: (time) => `PR ממתין ${time} לסוקר.`,
-      slow: (time, usual) => `בעבודה ${time}. עבודה דומה לוקחת עד ${usual}.`,
+      usual: (n, duration) => `עד ${duration(n)}`,
+      slow: (time, usual) => `בעבודה ${time}. עבודה דומה לוקחת ${usual}.`,
       more: (n) => `ועוד ${n}`,
     },
   },

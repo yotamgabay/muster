@@ -4,8 +4,11 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Attention, todayText } from "@/lib/brief";
 import { doingNow, newestMention, sprintPace, stageDays, type TodayMeeting, todayItems } from "@/lib/today";
-import type { Issue, MeetingPoint, Member, PullActivity, PullRequest, Snapshot, Transition } from "@/lib/types";
+import type { Issue, MeetingPoint, Member, PullActivity, PullRequest, Snapshot, SprintPlan, Transition } from "@/lib/types";
+import { en } from "@/strings/en";
+import { he } from "@/strings/he";
 
 const env = vi.hoisted(() => ({ lang: "en" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: env.lang }) }) }));
@@ -231,6 +234,58 @@ it("times each stage a ticket reached", () => {
   expect(stages.days[3]).toBeNull();
 });
 
+it("shows the stage a ticket is in now, when it moves back from review to In Progress", () => {
+  const s = base({
+    issues: [issue("A-1")],
+    transitions: [
+      { issueKey: "A-1", at: at(2), from: "To Do", to: "In Progress" },
+      { issueKey: "A-1", at: at(4), from: "In Progress", to: "In Review" },
+      { issueKey: "A-1", at: at(6), from: "In Review", to: "In Progress" },
+    ],
+  });
+  expect(stageDays(s, "A-1", now).current).toBe(1);
+});
+
+it("writes the copied text in English and in Hebrew from the same lines", () => {
+  const count = { total: 3, here: 2, away: 1, unmarked: 0, title: "2 of 3 in today", holiday: null };
+  const plan = { assigned: 4, unassigned: 0, likely: 6, high: 8, members: [{ basis: "own" }] } as unknown as SprintPlan;
+  const work: Attention[] = [
+    { kind: "blocked", title: "WEB-1 Thing", href: "", days: 2 },
+    { kind: "slow", title: "WEB-2 Thing", href: "", days: 3, usual: 1.5 },
+  ];
+  const english = todayText("2026-01-07", count, { name: "S24", plan, left: 3, unit: "tickets" }, work);
+  expect(english.split("\n").slice(2)).toEqual([
+    "2 of 3 in, 1 away, 0 not marked.",
+    "S24 is on track. 4 tickets left and 3 working days to go.",
+    "",
+    "Needs attention:",
+    "- WEB-1 Thing: Blocked for 2 days.",
+    "- WEB-2 Thing: Under way for 3 days. Similar work takes up to 1.5 days.",
+  ]);
+  const hebrew = todayText(
+    "2026-01-07",
+    count,
+    { name: "ספרינט 24", plan, left: 3, unit: "tickets" },
+    work,
+    [],
+    he.today.text,
+    "he-IL",
+    he.today.duration,
+  );
+  expect(hebrew.split("\n").slice(2)).toEqual([
+    "2 מתוך 3 היום, 1 לא זמינים, 0 לא סומנו.",
+    "ספרינט 24 בקצב. נשארו 4 טיקטים ו-3 ימי עבודה.",
+    "",
+    "דורש תשומת לב:",
+    "- WEB-1 Thing: תקוע יומיים.",
+    "- WEB-2 Thing: בעבודה 3 ימים. עבודה דומה לוקחת עד יומיים.",
+  ]);
+  // One of a thing takes the singular verb; more than one takes the plural.
+  expect(he.today.text.left("טיקט אחד", 1)).toBe("נשאר טיקט אחד ויום עבודה אחד.");
+  expect(he.today.text.left("יום מוערך אחד", 0)).toBe("נשאר יום מוערך אחד ואין ימי עבודה.");
+  expect(he.today.text.left("4 טיקטים", 3)).toBe("נשארו 4 טיקטים ו-3 ימי עבודה.");
+});
+
 it("says what each person is doing", () => {
   const s = base({
     issues: [issue("A-1")],
@@ -364,5 +419,112 @@ describe("the Today page", () => {
     vi.setSystemTime(new Date(2026, 0, 8, 10));
     expect(await render()).toContain("3 things need you");
     vi.setSystemTime(now);
+  });
+
+  it("draws the sprint's fill and today's marker, 40 of 60 on day 8 of 10, as 67% and 80%", async () => {
+    const { TodayList } = await import("@/app/today");
+    const pace = { name: "S", unit: "tickets" as const, total: 60, done: 40, day: 8, days: 10, behind: 8, end: day(16), ended: false };
+    const html = renderToStaticMarkup(
+      createElement(TodayList, {
+        t: en.today,
+        locale: "en-GB",
+        presence: en.presence,
+        actions: null,
+        notice: null,
+        pace,
+        empty: null,
+        rows: [],
+        selected: null,
+        people: [],
+      }),
+    );
+    expect(html).toContain("width:67%");
+    expect(html).toContain("inset-inline-start:80%");
+    expect(html).toContain("8 tickets behind pace.");
+  });
+
+  it("links a ticket key in a detail title", async () => {
+    const { TaskDetail } = await import("@/app/today");
+    const item = {
+      kind: "blocked" as const,
+      id: "task:A-9",
+      issue: issue("A-9", { summary: "Blocked by WEB-1", url: "https://jira.example/A-9" }),
+      memberId: null,
+      days: 2,
+    };
+    const html = renderToStaticMarkup(
+      createElement(TaskDetail, {
+        item,
+        t: en.today,
+        who: "No owner",
+        stages: { days: [1, null, null, null], current: 0 },
+        said: null,
+        links: { "WEB-1": "https://jira.example/WEB-1" },
+      }),
+    );
+    expect(html).toMatch(/<a href="https:\/\/jira\.example\/WEB-1"[^>]*>WEB-1<\/a>/);
+  });
+
+  it("shows a pull request in both languages: why, author and reviewer, checks, approvals, size and its link", async () => {
+    db.saveMember({ name: "עומר לוי", role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: "omer", active: true });
+    db.saveMember({ name: "רחל בן דוד", role: "", groupName: "", focus: 100, jiraAccountId: null, githubLogin: "rachel", active: true });
+    const pr = (n: number, over: Partial<PullRequest>): PullRequest => ({
+      id: `acme/web#${n}`,
+      repo: "acme/web",
+      number: n,
+      title: "Fix login",
+      author: "omer",
+      createdAt: at(5),
+      firstReviewAt: at(6),
+      mergedAt: null,
+      closedAt: null,
+      additions: 40,
+      deletions: 10,
+      draft: false,
+      issueKey: null,
+      url: `https://github.com/acme/web/pull/${n}`,
+      ...over,
+    });
+    const act = (n: number, over: Partial<PullActivity>): PullActivity => ({
+      pullId: `acme/web#${n}`,
+      readyAt: null,
+      requests: [],
+      reviews: [],
+      comments: [],
+      commits: [],
+      ...over,
+    });
+    db.saveGithub({
+      pulls: [pr(7, {}), pr(8, { title: "Add cache", additions: 2, deletions: 2 })],
+      users: [],
+      activity: [
+        act(7, {
+          reviews: [
+            { author: "rachel", state: "approved", at: at(6) },
+            { author: "noa", state: "approved", at: at(6) },
+          ],
+          commits: [{ at: at(5), checks: "passed", checkedAt: null }],
+        }),
+        act(8, { commits: [{ at: at(5), checks: "failed", checkedAt: null }] }),
+      ],
+    });
+
+    const ready = await render("pull:acme/web#7");
+    expect(titles(ready)[0]).toContain("Fix login");
+    for (const words of ["Approved and ready to merge", "Passed", "2 approved", "+40  −10", "Open in GitHub"])
+      expect(ready).toContain(words);
+    expect(ready).toContain("עומר לוי → רחל בן דוד");
+
+    env.lang = "he";
+    const readyHe = await render("pull:acme/web#7");
+    for (const words of ["מאושר ומוכן למיזוג", "עומר לוי → רחל בן דוד", "עברו", "2 אישורים", "+40  −10", "פתיחה ב-GitHub"])
+      expect(readyHe).toContain(words);
+    const failingHe = await render("pull:acme/web#8");
+    expect(titles(failingHe)[0]).toContain("Add cache");
+    for (const words of ["בדיקות נכשלות", "נכשלו", "+2  −2"]) expect(failingHe).toContain(words);
+
+    env.lang = "en";
+    const failing = await render("pull:acme/web#8");
+    for (const words of ["Checks are failing", "Failed", "+2  −2"]) expect(failing).toContain(words);
   });
 });

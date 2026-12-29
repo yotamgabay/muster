@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Burndown, FinishedTable, WeeklyTrend } from "@/components/charts";
+import { FinishedTable, WeeklyTrend } from "@/components/charts";
 import { Trends } from "@/components/trends";
-import { burndown, sprintHealth, sprintWords } from "@/lib/brief";
+import { sprintHealth, todayText } from "@/lib/brief";
 import { readEstimate } from "@/lib/estimate";
 import { amount, memberStats, sizeTable, sizing } from "@/lib/metrics";
 import { planSprint } from "@/lib/planner";
@@ -248,22 +248,17 @@ describe("a sprint without points", () => {
     });
 
   it.each([
-    ["days", true, 4.5],
-    ["tickets", false, 2],
-  ] as const)("never says points when counting %s", (unit, field, total) => {
+    ["days", true],
+    ["tickets", false],
+  ] as const)("never says points when counting %s", (unit, field) => {
     const s = data(field);
     // Stray story points must not bring points back when a field is picked.
     expect(sizing(s).unit).toBe(unit);
     const plan = planSprint(s, { start: d(19), end: d(23), sprintId: 7 }, now);
     const person = plan.members[0] as MemberPlan;
     expect(person.basis).toBe("own");
-    const burn = burndown(s, sprint, now);
-    expect(burn?.total).toBe(total);
     const text = [
-      sprintWords("S7", plan, 3, unit).left,
-      renderToStaticMarkup(
-        createElement(Burndown, { total, ideal: [total, 0], actual: [total], carry: 1, unit }),
-      ).replace(/ points="[^"]*"/g, ""),
+      sprintLine("S7", plan, 3, unit),
       renderToStaticMarkup(
         createElement(WeeklyTrend, { points: [{ weekStart: d(5), issues: 2, points: 4, medianCycle: 1 }], unit }),
       ),
@@ -281,7 +276,6 @@ describe("a sprint without points", () => {
     const plan = planSprint(pointsOnly, { start: d(19), end: d(23), sprintId: 7 }, now);
     const load = plan.assigned + plan.unassigned;
     expect(load).toBe(open.length);
-    expect(burndown(pointsOnly, sprint, now)?.total).toBe(open.length);
     const stats = memberStats(pointsOnly, d(6), d(11), now)[0];
     expect(stats?.donePoints).toBe(stats?.doneIssues);
     expect(sizeTable(pointsOnly, d(6), d(11))).toEqual([]);
@@ -302,12 +296,7 @@ describe("a sprint without points", () => {
       doneDay: d(6),
     };
     const text = [
-      sprintWords("S7", plan, 3, "tickets").left,
-      bare(
-        renderToStaticMarkup(
-          createElement(Burndown, { total: 2, ideal: [2, 0], actual: [2], carry: 1, unit: "tickets" }),
-        ),
-      ),
+      sprintLine("S7", plan, 3, "tickets"),
       bare(
         renderToStaticMarkup(
           createElement(WeeklyTrend, {
@@ -331,6 +320,15 @@ describe("a sprint without points", () => {
   });
 });
 
+/** The sprint line of the copied text, for a sprint with the given work left. */
+const sprintLine = (name: string, plan: SprintPlan, left: number, unit: "tickets" | "days" = "tickets") =>
+  todayText(
+    "2026-01-19",
+    { total: 0, here: 0, away: 0, unmarked: 0, title: "", holiday: null },
+    { name, plan, left, unit },
+    [],
+  ).split("\n")[3]!;
+
 describe("wording without points", () => {
   it("says the sprint's work left in its unit", () => {
     const sprint: SprintPlan = {
@@ -344,8 +342,10 @@ describe("wording without points", () => {
       unassigned: 0,
       others: 0,
     };
-    expect(sprintWords("S1", sprint, 0, "days").left).toBe("3 estimated days left and no working days to go.");
-    expect(sprintWords("S1", sprint, 0).left).toBe("3 tickets left and no working days to go.");
+    expect(sprintLine("S1", sprint, 0, "days")).toBe(
+      "S1 is running. 3 estimated days left and no working days to go.",
+    );
+    expect(sprintLine("S1", sprint, 0)).toBe("S1 is running. 3 tickets left and no working days to go.");
   });
 });
 
@@ -379,35 +379,16 @@ describe("Today's sprint card with stray story points", () => {
     expect(sizing(s).unit).toBe("tickets");
   });
 
-  it("burns down tickets: the total is the ticket count and drops by 1 per finished ticket", () => {
-    const burn = burndown(s, sprint, now);
-    expect(burn?.total).toBe(3);
-    expect(burn?.actual[0]).toBe(3);
-    expect(burn?.actual[1]).toBe(2);
-  });
-
   it("plans the open tickets as the load", () => {
     const plan = planSprint(s, { start: d(19), end: d(23), sprintId: 7 }, now);
     expect(plan.assigned + plan.unassigned).toBe(2);
   });
 
-  it("words and draws the card with no points", () => {
+  it("words the card with no points", () => {
     const unit = sizing(s).unit;
     const plan = planSprint(s, { start: d(19), end: d(23), sprintId: 7 }, now);
-    const burn = burndown(s, sprint, now);
-    const text = [
-      sprintWords("S7", plan, 3, unit).left,
-      renderToStaticMarkup(
-        createElement(Burndown, {
-          total: burn?.total ?? 0,
-          ideal: burn?.ideal ?? [],
-          actual: burn?.actual ?? [],
-          carry: null,
-          unit,
-        }),
-      ).replace(/ points="[^"]*"/g, ""),
-    ].join("\n");
-    expect(sprintWords("S7", plan, 3, unit).left).toContain("2 tickets left");
+    const text = sprintLine("S7", plan, 3, unit);
+    expect(text).toContain("2 tickets left");
     expect(text).not.toMatch(/\bpoints?\b/i);
   });
 

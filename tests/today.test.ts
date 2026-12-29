@@ -1,9 +1,6 @@
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { Burndown } from "@/components/charts";
-import { awayAhead, burndown, needsYou, plural, reviewStat, todayPeople, workItems } from "@/lib/brief";
+import { headcount, plural, reviewStat, todayPeople, todayText, workItems } from "@/lib/brief";
 import { issueFlows, overdue, usualDays } from "@/lib/metrics";
 import type { Issue, IssueFlow, Member, PullRequest, Snapshot, Transition } from "@/lib/types";
 
@@ -128,10 +125,8 @@ it("marks each attention item with its kind, and counts a blocked-and-slow task 
       { issueKey: "A-1", at: at(5), from: "In Progress", to: "Blocked" },
     ],
   });
-  const items = needsYou(s, now);
+  const items = workItems(s, now);
   expect(items.map((i) => [i.kind, i.title])).toEqual([["blocked", "A-1 Thing"]]);
-  const lone = base({ members: [member(1, "Ana Lee"), member(2, "Bo Ek"), member(3, "Cy Fox")], presence: [] });
-  expect(needsYou(lone, now).map((i) => i.kind)).toEqual(["unmarked"]);
 });
 
 it("lists each active person once in name order", () => {
@@ -224,8 +219,9 @@ it("says similar work takes less than a day, not 0.0 days, when it takes only mi
     issues: [...quick, issue("A-1", { url: "u/A-1" })],
     transitions: [...quickMoves, { issueKey: "A-1", at: at(1), from: "To Do", to: "In Progress" }],
   });
-  const slow = needsYou(s, now).find((i) => i.kind === "slow");
-  expect(slow?.detail).toContain("Similar work takes less than a day.");
+  expect(todayText(day(7), headcount(s, day(7)), null, workItems(s, now))).toMatch(
+    /- A-1 Thing: Under way for [^\n]+\. Similar work takes less than a day\./,
+  );
 });
 
 it("puts a waiting pull request from an unmatched author under no member", () => {
@@ -283,24 +279,6 @@ it("leaves out an outsider's draft, reviewed, merged, closed and fresh pull requ
   expect(workItems(s, now)).toEqual([]);
 });
 
-it("lists who is away in the coming week by their days, never the office or remote", () => {
-  const s = base({
-    presence: [
-      { memberId: 1, day: day(8), status: "vacation" },
-      { memberId: 1, day: day(9), status: "vacation" },
-      { memberId: 2, day: day(7), status: "sick" },
-      { memberId: 3, day: day(7), status: "office" },
-      ...Array.from({ length: 12 }, (_, i) => ({ memberId: 3, day: day(12 + i), status: "other" as const })),
-    ],
-  });
-  const away = awayAhead(s, day(7));
-  expect(away.map((a) => [a.member.name, a.from, a.to])).toEqual([
-    ["Ana Lee", day(8), day(9)],
-    ["Bo Ek", day(7), day(7)],
-    ["Cy Fox", day(12), day(23)],
-  ]);
-});
-
 it("says what the Team page's review median counts, in words that match the number", () => {
   const source = readFileSync(new URL("../src/app/team/page.tsx", import.meta.url), "utf8");
   // The "$" and "{" are joined so this test string is not itself a template placeholder.
@@ -331,40 +309,3 @@ it("gives the review time with how many reviews it rests on, and nothing with no
   expect(stat!.now).toBe(2);
 });
 
-it("draws the burndown from the sprint's dates, with the ideal line reaching zero at the end", () => {
-  const sprint = {
-    id: 1,
-    name: "S1",
-    state: "active" as const,
-    startAt: new Date(2026, 0, 5).toISOString(),
-    endAt: new Date(2026, 0, 9, 17).toISOString(),
-  };
-  const s = base({
-    sprints: [sprint],
-    issues: [
-      issue("A-1", { estimate: 3, sprintId: 1, status: "Done", statusCategory: "done" }),
-      issue("A-2", { estimate: 2, sprintId: 1 }),
-    ],
-    transitions: [
-      { issueKey: "A-1", at: at(5, 9), from: "To Do", to: "In Progress" },
-      { issueKey: "A-1", at: at(6, 10), from: "In Progress", to: "Done" },
-    ],
-  });
-  const chart = burndown(s, sprint, now);
-  expect(chart).not.toBeNull();
-  expect(chart!.total).toBe(5);
-  expect(chart!.actual[0]).toBe(5);
-  expect(chart!.actual).toEqual([5, 5, 2, 2]);
-  expect(chart!.ideal.at(-1)).toBe(0);
-  expect(chart!.ideal).toHaveLength(chart!.days.length + 1);
-  expect(burndown(s, { ...sprint, startAt: null }, now)).toBeNull();
-  expect(burndown(base({ sprints: [sprint] }), sprint, now)).toBeNull();
-});
-
-it("shows the burndown without a projected carry-over paragraph", () => {
-  const html = renderToStaticMarkup(
-    createElement(Burndown, { total: 10, ideal: [10, 5, 0], actual: [10, 8, 8], carry: 3, unit: "tickets" }),
-  );
-  expect(html).not.toContain("Projected carry-over:");
-  expect(html).toContain("projected carry-over 3");
-});

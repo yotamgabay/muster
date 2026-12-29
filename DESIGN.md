@@ -44,10 +44,8 @@ Avatar colours come from `avatarColor` in `src/lib/palette.ts`: six fixed dark t
 - Panels, folds, empty states and table boxes: 10px radius with a 1px `line` border. No card shadows and no gradients; depth comes from the border and the tone of the fill.
 - A box with a coloured top edge always has square corners. The owner dislikes a coloured edge bending round a corner.
 - Lists and tables use hairline rows (`divide-line`) rather than big cards.
-- Today is one table, grouped by person in name order: Person, Ticket, Status and Days. Each person's rows follow, blocked first. A blocked row is tinted `wbg`, with no side stripe. Presence is a small badge on the avatar. Today has no number cards.
-- Days is a bar of five segments with the figure beside it. Slow is a word in the flag column, not a colour alone.
-- Today's right column (290px on large screens) holds the sprint's days left with its burndown, then Away.
-- On a phone Today is one column, and the table scrolls inside its own box if it must.
+- Today is the v2 three-column screen in `docs/v2/`.
+- Below 900px the list stacks above the open item.
 
 ## Show, do not tell
 

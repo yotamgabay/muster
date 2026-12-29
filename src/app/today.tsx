@@ -5,7 +5,7 @@ import { Button, buttonClass, Initials } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { Doing, Pace, PullItem, Stages, TaskItem, TodayItem } from "@/lib/today";
 import type { en } from "@/strings/en";
-import { mmss, shown } from "./meetings/shared";
+import { dirOf, mmss, shown } from "./meetings/shared";
 import { snooze } from "./today-actions";
 
 type Words = typeof en.today;
@@ -24,13 +24,15 @@ export interface ListRow {
 
 /** A round avatar at the given size; a dashed question mark for nobody. */
 function Avatar({ name, small = false }: { name: string | null; small?: boolean }) {
-  const size = small ? "[&>span]:size-7 [&>span]:text-xs" : "[&>span]:size-[34px]";
+  const size = small
+    ? "[&>span]:size-7 [&>span]:text-xs [&>span]:font-semibold"
+    : "[&>span]:size-[34px] [&>span]:text-xs [&>span]:font-semibold";
   return (
     <span className={`shrink-0 ${size}`}>
       {name === null ? (
         <span
           aria-hidden
-          className={`grid place-items-center rounded-full border-[1.5px] border-dashed border-accent text-accent ${small ? "size-7" : "size-[34px]"}`}
+          className={`grid place-items-center rounded-full border-[1.5px] border-dashed border-accent text-xs font-semibold text-accent ${small ? "size-7" : "size-[34px]"}`}
         >
           ?
         </span>
@@ -63,7 +65,7 @@ function SprintBlock({ pace, t, locale }: { pace: Pace; t: Words; locale: string
           />
         )}
       </div>
-      <p className="mt-2 text-[13px] text-dim">
+      <p className="mt-[9px] text-[13px] text-dim">
         {ended
           ? t.ended(formatDay(end, { day: "numeric", month: "short" }, locale))
           : `${
@@ -105,7 +107,7 @@ export function TodayList({
   return (
     <section className="flex w-[372px] shrink-0 flex-col border-e border-line max-[900px]:w-full max-[900px]:border-0">
       <header className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3.5">
-        <h2 className="text-xl font-semibold tracking-tight">{t.listTitle(rows.length)}</h2>
+        <h2 className="text-xl font-semibold tracking-[-0.01em]">{t.listTitle(rows.length)}</h2>
         <div className="flex flex-wrap gap-2">{actions}</div>
       </header>
       {notice}
@@ -146,7 +148,7 @@ export function TodayList({
               href={`/people/${p.member.id}`}
               className="flex gap-3 py-1.5 text-sm hover:underline"
             >
-              <span className="w-[52px] shrink-0 truncate text-dim">
+              <span className="w-[52px] shrink-0 text-dim [overflow-wrap:anywhere]">
                 <bdi>{p.name}</bdi>
               </span>
               <span className="min-w-0 flex-1 truncate">
@@ -169,7 +171,7 @@ function Why({ tone, children }: { tone: Tone; children: ReactNode }) {
 
 function Title({ text, links }: { text: string; links: Record<string, string> }) {
   return (
-    <h1 className="text-[30px] font-semibold leading-[1.2] tracking-tight [overflow-wrap:anywhere]">
+    <h1 className="text-[30px] font-semibold leading-[1.2] tracking-[-0.015em] [overflow-wrap:anywhere]">
       <span dir="auto">
         <TicketText text={text} links={links} />
       </span>
@@ -193,13 +195,13 @@ function LastSaid({ said, t }: { said: Said; t: Words }) {
   return (
     <div>
       <h2 className={heading}>{t.lastSaid}</h2>
-      <div className="rounded-xl bg-side px-[22px] py-5">
+      <div dir={dirOf(said.text)} className="rounded-xl bg-side px-[22px] py-5">
         <p dir="auto" className="text-lg leading-[1.55] [overflow-wrap:anywhere]">
           {shown(said.text)}
         </p>
         <Link
           href={`/meetings/${said.meetingId}#l${said.n}`}
-          className="mt-2.5 inline-flex min-h-7 flex-wrap items-center gap-x-1 text-sm text-brand"
+          className="mt-2.5 block min-h-7 text-sm text-brand"
         >
           <bdi>{said.speaker}</bdi>, <bdi>{said.meeting}</bdi>
           {said.at !== null && (
@@ -263,7 +265,7 @@ export function TaskDetail({
             return (
               <div key={name} className="min-w-0" style={{ flex: `${Math.max(1.3, days ?? 0)} 1 0` }}>
                 <div className={`h-3 rounded-[3px] ${bar}`} />
-                <p className="mt-2 text-sm font-medium">{name}</p>
+                <p className="mt-[9px] text-sm font-medium">{name}</p>
                 <p className="text-[13px] text-dim">{days === null ? t.notYet : t.duration(days)}</p>
               </div>
             );
@@ -333,7 +335,7 @@ export function PullDetail({
         </div>
         <div>
           <h2 className={heading}>{t.size}</h2>
-          <div className="flex h-7 items-center gap-0.5">
+          <div dir="ltr" className="flex h-7 items-center gap-0.5">
             {pull.additions > 0 && <span className="h-3 rounded-[3px] bg-brand" style={{ width: `${added}%` }} />}
             {pull.deletions > 0 && <span className="h-3 rounded-[3px] bg-dim" style={{ width: `${100 - added}%` }} />}
           </div>

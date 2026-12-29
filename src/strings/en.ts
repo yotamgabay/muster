@@ -276,7 +276,7 @@ export const en = {
       notYet: "Not synced yet",
       failed: (sources: string[]) => `${sources.join(" and ")} sync failed.`,
     },
-    /** The text behind Copy, for languages other than English (English comes from todayText in brief.ts). */
+    /** The text behind Copy, in either language. */
     text: {
       count: (here: number, total: number, away: number, unmarked: number) =>
         `${here} of ${total} in, ${away} away, ${unmarked} not marked.`,
@@ -284,7 +284,6 @@ export const en = {
       nobody: "Nobody is due in today.",
       noGroup: "No group",
       groupCount: (name: string, here: number, total: number) => `${name}: ${here} of ${total} in`,
-      groupSize: (name: string, total: number) => `${name}: ${total === 1 ? "1 person" : `${total} people`}`,
       health: {
         good: (name: string) => `${name} is on track`,
         tight: (name: string) => `${name} is tight`,
@@ -298,7 +297,10 @@ export const en = {
       attention: "Needs attention:",
       blocked: (time: string) => `Blocked for ${time}.`,
       review: (time: string) => `Pull request waiting ${time} for a reviewer.`,
-      slow: (time: string, usual: string) => `Under way for ${time}. Similar work takes up to ${usual}.`,
+      /** How long similar work usually takes: the number, and the duration function for the language. */
+      usual: (n: number, _duration: (n: number) => string) =>
+        n < 0.05 ? "less than a day" : `up to ${n.toFixed(1)} days`,
+      slow: (time: string, usual: string) => `Under way for ${time}. Similar work takes ${usual}.`,
       more: (n: number) => `And ${n} more`,
     },
   },
