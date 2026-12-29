@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConnectionCard } from "@/app/settings/card";
 import { OpenOnHash } from "@/app/settings/open-hash";
+import { Dialog } from "@/components/dialog";
 
 // There is no DOM here, so the components are called by hand. Their state lives in slots, and an effect runs again
 // only when its deps change, as in React. A render that sets state runs again, as React does.
@@ -55,12 +56,12 @@ function render<T>(component: () => T): T {
   }
 }
 
-type Rendered = { props: { children: { props: { open: boolean; onClose: () => void } }[] } };
+type Rendered = { props: { children: ({ type: unknown; props: { open: boolean; onClose: () => void } } | null)[] } };
 
-/** The props of the dialog a card renders, which is its second child. */
+/** The props of the dialog a card renders. Found by its type, since the icon and name come before it in the row. */
 function dialogOf(element: unknown) {
-  const [, dialog] = (element as Rendered).props.children;
-  if (dialog === undefined) throw new Error("no dialog rendered");
+  const dialog = (element as Rendered).props.children.find((child) => child?.type === Dialog);
+  if (!dialog) throw new Error("no dialog rendered");
   return dialog.props;
 }
 
@@ -101,7 +102,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it("opens the LiteLLM form when its hash arrives after Settings is open, and the next press works too", () => {
-  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", connected: false });
+  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", icon: null, connected: false });
   expect(dialogOf(render(card)).open).toBe(false);
 
   // Ask Shlomi's button pushes /settings#llm while this page is already showing.
@@ -122,7 +123,7 @@ it("opens the LiteLLM form when its hash arrives after Settings is open, and the
 });
 
 it("leaves the URL alone when a form closes that the hash did not name", () => {
-  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", connected: false });
+  const card = () => ConnectionCard({ id: "llm", name: "LiteLLM", icon: null, connected: false });
   render(card);
   page.hash = "#llm";
   hooks.params = new URLSearchParams("tab=workflow");

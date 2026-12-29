@@ -4,22 +4,19 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { HeadsUpBubble, MonkeyArt, MonkeyProvider, MonkeySwitch, ShlomiNotes } from "@/components/monkey";
+import { HeadsUpBubble, MonkeyArt, MonkeyProvider, ShlomiNotes } from "@/components/monkey";
 import { PageHead } from "@/components/ui";
 import type { HeadsUp } from "@/lib/headsup";
 import {
   cheeredCookie,
   cheerFor,
   findTarget,
-  isMuted,
   type Mood,
-  monkeyCookie,
   type PageHit,
   POSES,
   panelMood,
   poseFor,
   readCheered,
-  readMuted,
   tiltFor,
 } from "@/lib/monkey";
 import { SAMPLE_HREF } from "@/lib/sample-link";
@@ -53,13 +50,16 @@ describe("the top bar box, and no floating monkey", () => {
     expect(layout).not.toMatch(/fixed bottom-2/);
   });
 
-  it("renders no mark and no card with nothing to say, awake or muted", () => {
-    for (const muted of [false, true]) {
-      const html = renderToStaticMarkup(
-        createElement(MonkeyProvider, { muted }, createElement(ShlomiNotes, { box: { current: null } })),
-      );
-      expect(html).toBe('<div class="contents"></div>');
-    }
+  it("renders no mark and no card with nothing to say", () => {
+    const html = renderToStaticMarkup(
+      createElement(MonkeyProvider, {}, createElement(ShlomiNotes, { box: { current: null } })),
+    );
+    expect(html).toBe('<div class="contents"></div>');
+  });
+
+  it("has no mute left: no reader of the old mute cookie, no Mute in the card", () => {
+    expect(sourceText()).not.toMatch(/muster_monkey=|setMuted|onMute|\bMuted\b|\bmuted\b/);
+    expect(sourceText()).not.toContain("MonkeySwitch");
   });
 
   it("lets the heads-up card catch the pointer, so it can be read and clicked", () => {
@@ -75,10 +75,9 @@ describe("the top bar box, and no floating monkey", () => {
       ref: "#3",
     };
     const noop = () => {};
-    const html = renderToStaticMarkup(
-      createElement(HeadsUpBubble, { item, onOpen: noop, onSnooze: noop, onMute: noop }),
-    );
+    const html = renderToStaticMarkup(createElement(HeadsUpBubble, { item, onOpen: noop, onSnooze: noop }));
     expect(html).toContain('role="status"');
+    expect(html).not.toContain("Mute");
     expect(html).toContain('data-note=""');
     expect(html).toContain("pointer-events-auto");
   });
@@ -199,7 +198,7 @@ describe("nothing shows words before a click", () => {
     const cheer = cheerFor([sprint], new Date());
     expect(cheer).not.toBeNull();
     const html = renderToStaticMarkup(
-      createElement(MonkeyProvider, { muted: false, cheer }, createElement(ShlomiNotes, { box: { current: null } })),
+      createElement(MonkeyProvider, { cheer }, createElement(ShlomiNotes, { box: { current: null } })),
     );
     expect(html).not.toContain('role="status"');
     expect(html).not.toContain("closed with nothing left over");
@@ -212,38 +211,6 @@ describe("nothing shows words before a click", () => {
     expect(source).not.toMatch(/\btip=/);
     expect(source).not.toMatch(/data-tip=/);
     expect(source).not.toMatch(/\bTIPS\b|pickBubble|MonkeyBubble/);
-  });
-});
-
-describe("the mute cookie", () => {
-  it("round-trips muted and awake", () => {
-    expect(readMuted(monkeyCookie(true))).toBe(true);
-    expect(readMuted(monkeyCookie(false))).toBe(false);
-    expect(readMuted(`muster_theme=dark; ${monkeyCookie(true)}`)).toBe(true);
-  });
-
-  it("counts a missing or unknown value as awake", () => {
-    expect(isMuted(undefined)).toBe(false);
-    expect(isMuted("")).toBe(false);
-    expect(isMuted("zzz")).toBe(false);
-    expect(readMuted("")).toBe(false);
-    expect(readMuted("muster_monkey=zzz")).toBe(false);
-  });
-
-  it("is kept for the whole site", () => {
-    expect(monkeyCookie(true)).toContain("path=/");
-    expect(monkeyCookie(true)).toContain("max-age=34560000");
-    expect(monkeyCookie(true)).toContain("samesite=lax");
-  });
-});
-
-describe("the Settings switch", () => {
-  it("leaves the Settings checkbox unchecked when muted", () => {
-    const switchFor = (muted: boolean) =>
-      renderToStaticMarkup(createElement(MonkeyProvider, { muted }, createElement(MonkeySwitch)));
-    expect(switchFor(false)).toMatch(/<input[^>]*checked=""/);
-    expect(switchFor(true)).not.toMatch(/<input[^>]*checked=""/);
-    expect(switchFor(true)).toContain("Shlomi is awake");
   });
 });
 
@@ -324,10 +291,9 @@ describe("the picture, the tilt and the Ask panel's mood", () => {
   });
 
   it("gives the Ask panel's monkey its mood", () => {
-    expect(panelMood({ muted: true, thinking: true, answered: true })).toBe("sleep");
-    expect(panelMood({ muted: false, thinking: true, answered: true })).toBe("thinking");
-    expect(panelMood({ muted: false, thinking: false, answered: true })).toBe("talking");
-    expect(panelMood({ muted: false, thinking: false, answered: false })).toBe("idle");
+    expect(panelMood({ thinking: true, answered: true })).toBe("thinking");
+    expect(panelMood({ thinking: false, answered: true })).toBe("talking");
+    expect(panelMood({ thinking: false, answered: false })).toBe("idle");
   });
 });
 

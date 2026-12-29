@@ -5,7 +5,7 @@ import { useRecorder } from "@/app/meetings/recorder";
 import type { Result } from "@/app/settings/actions";
 import type { UpdateCheck } from "@/app/settings/check";
 import type { Failure, Progress, Step, UpdateStatus } from "@/lib/update";
-import { Button, Panel } from "./ui";
+import { Button, labelClass } from "./ui";
 
 const SIX_HOURS = 6 * 60 * 60_000;
 const POLL_MS = 1000;
@@ -348,21 +348,25 @@ export function UpdatePanel() {
     }
   }
 
+  const heading = <h2 className={`${labelClass} mb-3`}>Updates</h2>;
   if (!info)
     return problem ? (
-      <Panel title="Updates" className="mt-6">
+      <div className="mt-6 border-t border-line pt-4">
+        {heading}
         <p className="text-dim">{problem}</p>
-      </Panel>
+      </div>
     ) : null;
   const { build, latest, failed, error, why } = info;
   if (build === null)
     return (
-      <Panel title="Updates" className="mt-6">
-        <p className="text-dim">Running from source. Updates are for an installed Troop.</p>
-      </Panel>
+      <div className="mt-6 border-t border-line pt-4">
+        {heading}
+        <p className="text-dim">Running from source</p>
+      </div>
     );
   return (
-    <Panel title="Updates" className="mt-6">
+    <div className="mt-6 border-t border-line pt-4">
+      {heading}
       <p className="mb-4">Version {build}</p>
       <Button onClick={check} disabled={checking}>
         {checking ? "Checking…" : "Check for updates"}
@@ -388,6 +392,6 @@ export function UpdatePanel() {
         )}
         {!error && latest !== null && latest <= build && <p className="text-dim">You have the latest version.</p>}
       </div>
-    </Panel>
+    </div>
   );
 }

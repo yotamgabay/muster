@@ -173,10 +173,10 @@ describe("Settings page source", () => {
     );
   });
 
-  it("shows the sample team's connections panel as a title and a button, with no note", () => {
+  it("shows the sample team's connections as one button, with no card and no note", () => {
     const page = read("../src/app/settings/page.tsx");
     expect(page).not.toContain("Switch to your own data to connect them");
-    expect(page).toContain('<Panel title="Jira, GitHub, LiteLLM and Google Calendar">');
+    expect(page).not.toContain('<Panel title="Jira, GitHub, LiteLLM and Google Calendar">');
     expect(page).toMatch(/action=\{switchMode\.bind\(null, "live"\)\}[^>]*>\s*Switch to my own data\s*</);
   });
 });

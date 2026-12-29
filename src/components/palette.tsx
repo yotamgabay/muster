@@ -28,7 +28,7 @@ export function Palette({
   const { id: recordingId, status } = useRecorder();
   const demo = useDemo();
   const box = useRef<HTMLButtonElement>(null);
-  const { muted, party } = useShlomi();
+  const { party } = useShlomi();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -108,9 +108,9 @@ export function Palette({
           className="flex h-10 w-32 items-center gap-2 rounded-lg bg-side-raised px-2 text-side-ink hover:bg-side-raised/80 sm:w-44 xl:w-[270px]"
         >
           <img
-            src={muted ? "/shlomi/sleeping.webp" : "/shlomi/happy.webp"}
+            src="/shlomi/happy.webp"
             alt=""
-            className={`size-[26px] shrink-0 rounded-md bg-white object-cover object-[50%_18%]${party && !muted ? " face-party" : ""}`}
+            className={`size-[26px] shrink-0 rounded-md bg-white object-cover object-[50%_18%]${party ? " face-party" : ""}`}
           />
           <span className="min-w-0 flex-1 truncate text-left">Ask Shlomi</span>
           <kbd className="rounded border border-side-dim/40 px-1.5 text-xs text-side-dim max-sm:hidden">Ctrl K</kbd>

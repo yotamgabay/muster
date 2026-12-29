@@ -2,16 +2,17 @@
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "@/components/dialog";
-import { Button, Panel } from "@/components/ui";
+import { Button } from "@/components/ui";
 import type { LastSync } from "./connections";
 
 /**
- * One connection as a compact card. Its button opens the existing form in a dialog.
+ * One connection as a row in the list: its icon, name, state and one button that opens the existing form in a dialog.
  * Leave `last` out for a connection that does not sync (LiteLLM).
  */
 export function ConnectionCard({
   id,
   name,
+  icon,
   connected,
   last,
   note,
@@ -19,9 +20,10 @@ export function ConnectionCard({
 }: {
   id?: string;
   name: string;
+  icon: ReactNode;
   connected: boolean;
   last?: LastSync | null;
-  /** Shown in the card's corner instead of Connected / Not connected. */
+  /** Shown instead of Connected / Not connected. */
   note?: string;
   children?: ReactNode;
 }) {
@@ -41,10 +43,14 @@ export function ConnectionCard({
     }
   };
   return (
-    <div id={id} className="h-full scroll-mt-8">
-      <Panel title={name} note={note ?? (connected ? "Connected" : "Not connected")} className="flex h-full flex-col">
-        {last !== undefined && (
-          <p className="mb-4 text-sm break-words text-dim">
+    <li id={id} className="flex flex-wrap items-center gap-3 px-3 py-2 scroll-mt-8">
+      {icon}
+      <span className="font-semibold">{name}</span>
+      <span className="text-sm text-dim">
+        {note ?? (connected ? "Connected" : "Not connected")}
+        {last !== undefined && (last || connected) && (
+          <>
+            {" · "}
             {last ? (
               <>
                 Last sync {last.at}
@@ -53,15 +59,19 @@ export function ConnectionCard({
             ) : (
               "Not synced yet."
             )}
-          </p>
+          </>
         )}
-        <div className="mt-auto">
-          <Button onClick={() => setOpen(true)}>{connected ? `Manage ${name}` : `Set up ${name}`}</Button>
-        </div>
-      </Panel>
+      </span>
+      <Button
+        className="ml-auto"
+        aria-label={`${connected ? "Manage" : "Set up"} ${name}`}
+        onClick={() => setOpen(true)}
+      >
+        {connected ? "Manage" : "Set up"}
+      </Button>
       <Dialog open={open} onClose={close} title={name} keepMounted>
         {children}
       </Dialog>
-    </div>
+    </li>
   );
 }

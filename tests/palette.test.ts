@@ -342,10 +342,10 @@ describe("palette source", () => {
     expect(src).not.toContain("Nothing found");
   });
 
-  it("keeps the Ask Shlomi box's face and Ctrl K hint, and the palette title", () => {
+  it("keeps the Ask Shlomi box's face, always awake, and the Ctrl K hint and palette title", () => {
     const src = read("../src/components/palette.tsx");
-    expect(src).toContain('"/shlomi/happy.webp"');
-    expect(src).toContain('"/shlomi/sleeping.webp"');
+    expect(src).toContain('src="/shlomi/happy.webp"');
+    expect(src).not.toContain("sleeping");
     expect(src).toContain("<kbd");
     expect(src).toContain("Ctrl K");
     expect(src).toContain('title="Ask Shlomi"');

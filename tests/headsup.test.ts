@@ -365,7 +365,7 @@ describe("the rules' texts", () => {
 describe("HeadsUpBubble", () => {
   const noop = () => {};
 
-  it("shows the text, one button-styled link, Snooze and Mute, and no Later or Dismiss", () => {
+  it("shows the text, one button-styled link, Snooze, and no Mute, Later or Dismiss", () => {
     const html = renderToStaticMarkup(
       createElement(HeadsUpBubble, {
         item: item("live:review:x", {
@@ -376,7 +376,6 @@ describe("HeadsUpBubble", () => {
         }),
         onOpen: noop,
         onSnooze: noop,
-        onMute: noop,
       }),
     );
     expect(html).toContain("Pull request billing#3 has waited 2 days for a review.");
@@ -384,7 +383,7 @@ describe("HeadsUpBubble", () => {
     expect(html).toContain('target="_blank"');
     expect(html).toContain(">Open pull request</a>");
     expect(html).toContain(">Snooze</button>");
-    expect(html).toContain(">Mute</button>");
+    expect(html).not.toContain(">Mute</button>");
     expect(html).not.toContain("Later");
     expect(html).not.toContain("Dismiss");
     expect(html).not.toContain(">Next<");
@@ -400,7 +399,6 @@ describe("HeadsUpBubble", () => {
         item: item("live:unowned:7", { href: "/meetings/7", action: "Open meeting" }),
         onOpen: noop,
         onSnooze: noop,
-        onMute: noop,
       }),
     );
     expect(html).toContain('href="/meetings/7"');
@@ -414,7 +412,6 @@ describe("HeadsUpBubble", () => {
         next: { label: "Next", onClick: noop },
         onOpen: noop,
         onSnooze: noop,
-        onMute: noop,
       }),
     );
     expect(next).toContain(">Next</button>");
@@ -424,7 +421,6 @@ describe("HeadsUpBubble", () => {
         next: { label: "Done", onClick: noop },
         onOpen: noop,
         onSnooze: noop,
-        onMute: noop,
       }),
     );
     expect(done).toContain(">Done</button>");

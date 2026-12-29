@@ -124,13 +124,13 @@ describe("Dialog", () => {
 describe("ConnectionCard", () => {
   const render = (props: { connected: boolean; last?: { ok: boolean; at: string; message: string } | null }) =>
     renderToStaticMarkup(
-      createElement(ConnectionCard, { name: "Jira", ...props }, createElement("p", null, "FORM-INSIDE")),
+      createElement(ConnectionCard, { name: "Jira", icon: null, ...props }, createElement("p", null, "FORM-INSIDE")),
     );
 
-  it("shows Not connected and a set-up button", () => {
+  it("shows Not connected and a set-up button, named by its aria-label", () => {
     const html = render({ connected: false });
     expect(html).toContain("Not connected");
-    expect(html).toContain("Set up Jira");
+    expect(html).toMatch(/<button[^>]*aria-label="Set up Jira"[^>]*>Set up<\/button>/);
     expect(html).not.toContain("Last sync");
     // The form stays mounted inside the closed dialog, so a sync still running survives closing it.
     expect(html).toMatch(/<dialog[^>]*>[\s\S]*FORM-INSIDE[\s\S]*<\/dialog>/);
@@ -141,7 +141,7 @@ describe("ConnectionCard", () => {
     expect(html).toContain("Connected");
     expect(html).not.toContain("Not connected");
     expect(html).toContain("Not synced yet.");
-    expect(html).toContain("Manage Jira");
+    expect(html).toMatch(/<button[^>]*aria-label="Manage Jira"[^>]*>Manage<\/button>/);
   });
 
   it("shows the last sync time", () => {
@@ -158,25 +158,17 @@ describe("ConnectionCard", () => {
 
   it("leaves out the sync line for a connection that does not sync", () => {
     const html = renderToStaticMarkup(
-      createElement(ConnectionCard, { name: "LiteLLM", connected: true }, createElement("p", null, "x")),
+      createElement(ConnectionCard, { name: "LiteLLM", icon: null, connected: true }, createElement("p", null, "x")),
     );
     expect(html).not.toContain("Last sync");
     expect(html).not.toContain("Not synced yet.");
   });
 
-  it("fills the card height and pins the button to its bottom, so the buttons of a row line up", () => {
-    const cases = [
-      { name: "LiteLLM", props: { connected: false } },
-      { name: "Jira", props: { connected: false, last: null } },
-    ];
-    for (const { name, props } of cases) {
-      const html = renderToStaticMarkup(createElement(ConnectionCard, { name, ...props }));
-      const section = html.match(/<section class="([^"]*)"/);
-      expect((section?.[1] ?? "").split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col", "h-full"]));
-      expect(html).toMatch(
-        new RegExp(`<div class="mt-auto"><button[^>]*>[^<]*Set up ${name}</button></div></section>`),
-      );
-    }
+  it("is one row of the list, its button at the end and the row free to wrap on a phone", () => {
+    const html = renderToStaticMarkup(createElement(ConnectionCard, { name: "LiteLLM", icon: null, connected: false }));
+    expect(html).toMatch(/^<li[^>]*class="[^"]*\bflex\b[^"]*\bflex-wrap\b[^"]*"/);
+    expect(html).not.toContain("<section");
+    expect(html).toMatch(/<button[^>]*class="[^"]*\bml-auto\b[^"]*"[^>]*>Set up<\/button>/);
   });
 });
 
@@ -441,7 +433,7 @@ describe("settings and shell source", () => {
 
   it("gives the Data panel no note, only its title and the two buttons", () => {
     const src = read("../src/app/settings/page.tsx");
-    expect(src).toContain('<Panel title="Data">');
+    expect(src).not.toContain('title="Data"');
     expect(src).not.toContain("kept apart");
     expect(src).toContain('["demo", "Sample team"]');
     expect(src).toContain('["live", "My own data"]');

@@ -1,8 +1,9 @@
-import { Button, inputClass, Panel } from "@/components/ui";
+import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { TeamWord } from "@/lib/meetings/words";
 import { removeTeamWord, saveTeamWord } from "./actions";
 import { ActionButton, SaveForm } from "./form";
+import { Group } from "./group";
 
 /** The two inputs. The visible labels show only with `labels`; a list has its own header. */
 const fields = (heard: string, word: string, labels: boolean) => (
@@ -36,7 +37,7 @@ const fields = (heard: string, word: string, labels: boolean) => (
 export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
   const listed = words.length > 0;
   return (
-    <Panel title="Team words">
+    <Group title="Team words">
       {listed && (
         // The same columns as a row: a hidden copy of its button holds the width.
         <div aria-hidden="true" className="flex gap-x-3 text-sm text-dim">
@@ -71,7 +72,7 @@ export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
           </ul>
         </div>
       )}
-      <div className={listed ? "mt-4 border-t border-line pt-4" : undefined}>
+      <div className={listed ? "mt-4" : undefined}>
         <SaveForm
           action={saveTeamWord.bind(null, mode, null)}
           label="Add"
@@ -81,6 +82,6 @@ export function TeamWords({ words, mode }: { words: TeamWord[]; mode: Mode }) {
           {fields("", "", !listed)}
         </SaveForm>
       </div>
-    </Panel>
+    </Group>
   );
 }

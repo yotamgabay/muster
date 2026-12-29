@@ -240,7 +240,7 @@ export function AskPanel({
   const router = useRouter();
   const { id: recordingId, status } = useRecorder();
   const demo = useDemo();
-  const { muted, setMuted, tour, recording: shlomiRecording, moving } = useShlomi();
+  const { tour, recording: shlomiRecording, moving } = useShlomi();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [chips, setChips] = useState<Chips>(DEFAULT_CHIPS);
@@ -309,7 +309,7 @@ export function AskPanel({
     };
   }, [open, chipsKey, attempt]);
 
-  // Shlomi talks for a moment after each new answer. Muted, he stays asleep (see panelMood).
+  // Shlomi talks for a moment after each new answer.
   useEffect(() => {
     if (load.status !== "ok" && turns.length === 0) {
       setTalking(false);
@@ -486,7 +486,6 @@ export function AskPanel({
           className="pr-10"
           recording={recordingId !== 0 || shlomiRecording}
           mood={panelMood({
-            muted,
             thinking: said?.kind === "thinking" || load.status === "loading",
             answered: said !== null || talking,
           })}
@@ -870,9 +869,6 @@ export function AskPanel({
         )}
         {turns.length === 0 && hasRows && <CopyButton key={copyText} text={copyText} />}
         <span className="ml-auto flex flex-wrap gap-4 text-xs text-dim">
-          <button type="button" onClick={() => setMuted(!muted)} className="underline underline-offset-2">
-            {muted ? "Wake Shlomi" : "Mute Shlomi"}
-          </button>
           {tour.length > 0 && (
             <button
               type="button"
