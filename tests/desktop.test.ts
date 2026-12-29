@@ -94,6 +94,16 @@ describe("desktop shell", () => {
     const toggle = main.split("fn toggle_autostart(")[1] ?? "";
     expect(toggle).toMatch(/set_checked\(autostart\.is_enabled\(\)\.unwrap_or\(false\)\)/);
   });
+
+  it("hides the window on Quit and waits for the server off the event loop", () => {
+    const main = read("desktop/src-tauri/src/main.rs");
+    const quit = main.split("fn quit(")[1]?.split("\n}\n")[0] ?? "";
+    expect(quit).toMatch(/\.hide\(\)[\s\S]*thread::spawn[\s\S]*shut_down[\s\S]*\.exit\(0\)/);
+    expect(main).toMatch(/"quit" => quit\(app\)/);
+    // A local named `quit` in the tray setup would shadow the function and not compile.
+    expect(main).not.toMatch(/let quit\b\s*=/);
+    expect(main).toMatch(/--quit"\) \{\s*quit\(app\);/);
+  });
 });
 
 describe("desktop release job", () => {

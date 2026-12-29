@@ -58,9 +58,11 @@ enum Port {
 
 fn main() {
     tauri::Builder::default()
+        // Managed here, not in setup: a second copy can call show() or quit() before setup has run.
+        .manage(Arc::new(Shared::default()))
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|arg| arg == "--quit") {
-                app.exit(0);
+                quit(app);
             } else {
                 show(app);
             }
@@ -72,8 +74,7 @@ fn main() {
                 std::process::exit(0);
             }
             let hidden = std::env::args().any(|arg| arg == "--hidden");
-            let shared = Arc::new(Shared::default());
-            app.manage(shared.clone());
+            let shared = app.state::<Arc<Shared>>().inner().clone();
             let window = build_window(app.handle(), hidden)?;
             guard_close(&window);
             #[cfg(target_os = "linux")]
@@ -279,7 +280,28 @@ fn signal_tree(pid: u32, _hard: bool) {
         .status();
 }
 
+/// Hides the window at once, then stops the server off the event loop so the hide is drawn.
+fn quit(app: &AppHandle) {
+    let shared = app.state::<Arc<Shared>>().inner().clone();
+    // A second Quit must not exit while the first is still stopping the server.
+    if shared.quitting.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        let _ = window.hide();
+    }
+    let app = app.clone();
+    thread::spawn(move || {
+        shut_down(&shared);
+        app.exit(0);
+    });
+}
+
 fn show(app: &AppHandle) {
+    // Once Quit is chosen, nothing brings the window back while the server stops.
+    if app.state::<Arc<Shared>>().quitting.load(Ordering::SeqCst) {
+        return;
+    }
     if let Some(window) = app.get_webview_window(WINDOW) {
         let _ = window.show();
         let _ = window.unminimize();
@@ -391,8 +413,9 @@ fn add_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let open = MenuItem::with_id(app, "open", "Open Troop", true, None::<&str>)?;
     let on = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(app, "autostart", "Start with computer", true, on, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &autostart, &quit])?;
+    // Not named `quit`: that would hide the function the menu handler below calls.
+    let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &autostart, &quit_item])?;
     let icon = app.default_window_icon().cloned().ok_or("no window icon")?;
     let tick = autostart.clone();
     TrayIconBuilder::new()
@@ -404,7 +427,7 @@ fn add_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             match id {
                 "open" => show(app),
                 "autostart" => toggle_autostart(app, &tick),
-                "quit" => app.exit(0),
+                "quit" => quit(app),
                 _ => {}
             }
         })
