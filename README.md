@@ -18,18 +18,25 @@ Troop runs on your own computer. It reads Jira Cloud and GitHub (including GitHu
 
 ## Quick start
 
-Download the archive for your system from the [latest release](https://github.com/yotamgabay/muster/releases/latest): `muster-win-x64.tar.gz` on Windows, `muster-linux-x64.tar.gz` on Linux. Unpack it where you want Troop to live. Windows 10 and later include `tar`.
+Download one file from the [latest release](https://github.com/yotamgabay/muster/releases/latest) and start it:
+
+- **Windows:** run `Troop-win-x64-setup.exe`. It is not code signed, so if SmartScreen stops it, choose **More info > Run anyway**.
+- **Linux:** mark `Troop-linux-x64.AppImage` as executable (`chmod +x`), then start it. It needs FUSE 2: `sudo apt install libfuse2` (`libfuse2t64` on Ubuntu 24.04 and later).
+
+Troop opens in its own window, with a tray icon. If you used Troop from a folder before, it offers to copy your data from there; the old folder is not changed. Otherwise it starts with an invented sample team, so you can look around before connecting anything. More in [desktop/README.md](desktop/README.md).
+
+### Folder archive
+
+To run Troop in your browser instead, download `muster-win-x64.tar.gz` or `muster-linux-x64.tar.gz` and unpack it where you want Troop to live. Windows 10 and later include `tar`.
 
 - **Windows:** `tar -xzf muster-win-x64.tar.gz`, then double-click `muster\start.cmd`.
 - **Linux:** `tar -xzf muster-linux-x64.tar.gz`, then run `./muster/start.sh`.
 
-Files and folders keep the old name, `muster`.
-
-Open <http://localhost:4747>. Troop starts with an invented sample team, so you can look around before connecting anything.
+Files and folders keep the old name, `muster`. Open <http://localhost:4747>.
 
 Troop checks for new releases a few times a day. When one is out, the top bar shows **Update**; **Settings > Updates** shows the version in use and checks on demand. An update never touches your data, and a new version that does not start brings the previous one back. While it runs, a bar shows each step; if it fails, the notice names the step and the reason, and **Copy details** copies them.
 
-If you already used Troop from source, copy your `data` folder into the `muster` folder before the first start, so your meetings and connections come with you.
+With the folder archive, if you already used Troop from source, copy your `data` folder into the `muster` folder before the first start, so your meetings and connections come with you.
 
 ## From source
 
@@ -46,10 +53,6 @@ npm start
 Updates are for the installed version; a source checkout is updated with `git pull`.
 
 Press Ctrl+K (Cmd+K on a Mac) to open Ask Shlomi: jump to any page, person or meeting, start a standup or a recording, or type a question.
-
-## Desktop app (trial)
-
-A desktop program opens Troop in its own window with a tray icon and starts the server itself. Download `troop-linux-x64` or `troop-win-x64.exe` from the [latest release](https://github.com/yotamgabay/muster/releases/latest) into the `muster` folder, check its `.sha256`, and start it. Requirements, the trial checklist and the memory figures are in [desktop/README.md](desktop/README.md).
 
 ## Connect your own data
 
