@@ -35,6 +35,11 @@ vi.mock("react", async (original) => ({
   },
   useTransition: () => [hooks.busy, (job: () => unknown) => job()],
 }));
+// Notes reads the words through useStrings, which needs a React context; this file calls it by hand.
+vi.mock("@/components/strings", async () => {
+  const { en } = await import("@/strings/en");
+  return { useStrings: () => en };
+});
 vi.mock("@/app/people/[id]/actions", () => ({
   createNote: vi.fn(),
   removeNote: vi.fn(async () => ({ ok: true })),

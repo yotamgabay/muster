@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/people/1",
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/app/people/[id]/actions", () => ({ createNote: vi.fn(), removeNote: vi.fn(), tickNote: vi.fn() }));
 // The "All statistics" dialog renders nothing while closed, so the mock lets its content render.
 vi.mock("@/components/dialog-button", () => ({ DialogButton: ({ children }: { children: ReactNode }) => children }));

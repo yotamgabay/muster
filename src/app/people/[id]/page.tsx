@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import {
   Bar,
@@ -13,6 +14,7 @@ import {
 import { DialogButton } from "@/components/dialog-button";
 import { ReviewPanel } from "@/components/reviews";
 import { type From, reviewFrom, SourceMark } from "@/components/source";
+import { DemoNotice } from "@/components/shell-context";
 import { TicketText } from "@/components/ticket-text";
 import { Trends } from "@/components/trends";
 import {
@@ -23,7 +25,6 @@ import {
   Info,
   Initials,
   Note,
-  PageHead,
   Panel,
   PRESENCE_META,
   PresenceTag,
@@ -39,6 +40,7 @@ import {
   listPullActivity,
   loadSnapshot,
 } from "@/lib/db";
+import { LANG_COOKIE, parseLang } from "@/lib/lang";
 import { memberName } from "@/lib/member-name";
 import {
   amount,
@@ -57,6 +59,8 @@ import { closedCoverageOf, coverageOf, reviewFigures, reviewPeriods } from "@/li
 import { ticketLinks } from "@/lib/tickets";
 import { trend } from "@/lib/trends";
 import { type Dist, PRESENCE, type PullRequest } from "@/lib/types";
+import { en } from "@/strings/en";
+import { he } from "@/strings/he";
 import { finishedIn, lastDays, median, parseDays, partialNote, type Search, syncNote } from "../../flow/shared";
 import { Notes } from "./notes";
 
@@ -71,6 +75,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PersonPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const strings = parseLang((await cookies()).get(LANG_COOKIE)?.value) === "he" ? he : en;
+  const t = strings.person;
   const days = parseDays((await searchParams).days);
   const loaded = loadSnapshot();
   const member = loaded.members.find((m) => String(m.id) === id);
@@ -105,21 +111,35 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const site = s.settings.jiraSite;
   // Sample logins can be real people's accounts, so on the sample team they are shown as plain text.
   const sample = mode === "demo";
-  const githubLink = githubConnected ? "Sync GitHub in Settings" : "Connect GitHub and sync in Settings";
+  const githubLink = githubConnected ? t.empty.syncGithub : t.empty.connectGithub;
+  const range = t.figures.range(formatDay(start), formatDay(end));
+  const noun = (key: string) => (key === "firstReview" ? t.figures.reviewed : t.figures.timed);
 
   // Each figure says GitHub only when a linked pull request gave it a number, from the team's tickets it is compared with.
   const mineReview = reviewFrom(mine, "devDays", "reviewDays");
   const unread = (me.mergedPulls ?? 0) - me.readPulls;
-  const unreadNote = unread > 0 ? `, no review data for ${unread} of ${me.mergedPulls}` : "";
-  const durations: { label: string; d: Dist; team: number | null; from: From }[] = (
+  const unreadNote = unread > 0 ? t.figures.unread(unread, me.mergedPulls ?? 0) : "";
+  const durations: { key: string; label: string; d: Dist; team: number | null; from: From }[] = (
     [
-      ["Dev time", "devDays", me.dev, reviewFrom(teamDone, "devDays")],
-      ["Review time", "reviewDays", me.review, reviewFrom(teamDone, "reviewDays")],
-      ["Cycle time", "cycleDays", me.cycle, "jira"],
+      ["dev", "devDays", me.dev, reviewFrom(teamDone, "devDays")],
+      ["review", "reviewDays", me.review, reviewFrom(teamDone, "reviewDays")],
+      ["cycle", "cycleDays", me.cycle, "jira"],
     ] as const
-  ).map(([label, k, d, from]) => ({ label, d, team: dist(teamDone.map((f) => f[k])).median, from }));
+  ).map(([key, k, d, from]) => ({
+    key,
+    label: t.durations[key],
+    d,
+    team: dist(teamDone.map((f) => f[k])).median,
+    from,
+  }));
   const firstReviewTeam = median(all.map((x) => x.firstReview.median));
-  durations.push({ label: "First review", d: me.firstReview, team: firstReviewTeam, from: "github" });
+  durations.push({
+    key: "firstReview",
+    label: t.durations.firstReview,
+    d: me.firstReview,
+    team: firstReviewTeam,
+    from: "github",
+  });
   const num = (n: number | null, digits = 0) => (n === null ? "–" : n.toFixed(digits));
   const sz = sizing(s);
   // Counting tickets, the two size rows would only repeat "Finished tickets".
@@ -128,49 +148,49 @@ export default async function PersonPage({ params, searchParams }: Props) {
       ? []
       : ([
           [
-            "Finished estimated days",
+            t.output.estimated,
             num(me.donePoints, Number.isInteger(me.donePoints) ? 0 : 1),
             num(median(all.map((x) => x.donePoints)), 1),
             "",
             "jira",
           ],
           [
-            "Estimated days per available day",
+            t.output.perDay,
             num(me.pointsPerDay, 2),
             num(median(all.map((x) => x.pointsPerDay)), 2),
-            `${me.availableDays} available days`,
+            t.figures.availableDays(me.availableDays),
             "jira",
           ],
         ] as const);
   const counts = [
-    ["Finished tickets", num(me.doneIssues), num(median(all.map((x) => x.doneIssues)), 1), "", "jira"],
+    [t.output.tickets, num(me.doneIssues), num(median(all.map((x) => x.doneIssues)), 1), "", "jira"],
     ...sizeRows,
     [
-      "Merged pull requests",
+      t.output.merged,
       num(showGithub ? me.mergedPulls : null),
       num(median(all.map((x) => x.mergedPulls)), 1),
       "",
       "github",
     ],
     [
-      "Median pull request size",
+      t.output.pullSize,
       num(showGithub ? me.medianPullSize : null),
       num(median(all.map((x) => x.medianPullSize))),
-      "lines changed",
+      t.output.lines,
       "github",
     ],
   ] as const;
   const total = PRESENCE.reduce((n, p) => n + presence.counts[p], presence.unmarked);
   const segments = [
-    ...PRESENCE.map((p) => ({ label: PRESENCE_META[p].label, n: presence.counts[p], color: PRESENCE_META[p].bg })),
-    { label: "Not marked", n: presence.unmarked, color: "border border-dim" },
+    ...PRESENCE.map((p) => ({ label: strings.presence[p], n: presence.counts[p], color: PRESENCE_META[p].bg })),
+    { label: t.actions.notMarked, n: presence.unmarked, color: "border border-dim" },
   ].filter((x) => x.n > 0);
   const hasWork = s.issues.length > 0;
   // Without a Jira account the person's Jira figures are unknown, not zero.
   const linked = !!member.jiraAccountId;
   // The in-progress age bars share one scale: the longest time under way fills its bar. Blocked work has no bar.
   const oldest = Math.max(0, ...me.inProgress.flatMap((f) => (f.blockedSince ? [] : [f.ageDays ?? 0])));
-  const points = talkingPoints(s, member.id);
+  const points = talkingPoints(s, member.id, new Date(), strings);
   const links = ticketLinks(s.issues);
   // GitHub review figures: the period against the earlier one. Activity is read once; each period is counted once.
   const periods = reviewPeriods(s, new Date());
@@ -190,184 +210,83 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const earlierOthersUnread = coverageOf(s, activity, periods.before.start, periods.before.end, others);
 
   return (
-    <>
-      <PageHead
-        title={name}
-        sub={
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <Initials name={name} />
-            <span>
-              {member.role || "No role set"}
-              {member.active ? "" : " (inactive)"}
-            </span>
-            {showToday && (
-              <span className="inline-flex items-center gap-2">
-                Today: <PresenceTag status={status} />
+    <div className="flex max-w-none! flex-1">
+      <div className="flex max-w-[800px] flex-col gap-[30px] px-14 pt-8 pb-12 max-[900px]:px-4 max-[900px]:py-6">
+        <div className="empty:hidden">
+          <DemoNotice />
+        </div>
+        <header className="flex flex-wrap items-start gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[30px] leading-[1.2] font-semibold tracking-[-0.015em]">
+              <bdi>{name}</bdi>
+            </h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium text-dim">
+              <Initials name={name} />
+              <span>
+                {member.role || t.header.noRole}
+                {member.active ? "" : t.header.inactive}
               </span>
-            )}
-            <span className="flex items-center gap-1">
-              <SourceMark from="jira" />
-              {!member.jiraAccountId ? (
-                "not linked"
-              ) : site && !sample ? (
-                <a
-                  className="underline underline-offset-2"
-                  href={`https://${site}/jira/people/${encodeURIComponent(member.jiraAccountId)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {jiraName}
-                </a>
-              ) : (
-                jiraName
+              {showToday && (
+                <span className="inline-flex items-center gap-2">
+                  {t.header.today} <PresenceTag status={status} />
+                </span>
               )}
-            </span>
-            <span className="flex items-center gap-1">
-              <SourceMark from="github" />
-              {!member.githubLogin ? (
-                "not linked"
-              ) : sample ? (
-                member.githubLogin
-              ) : (
-                <a
-                  className="underline underline-offset-2"
-                  href={`https://${s.settings.githubHost}/${encodeURIComponent(member.githubLogin)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {member.githubLogin}
-                </a>
-              )}
-            </span>
-          </span>
-        }
-        actions={
-          <>
-            <TextLink href="/team">Whole team</TextLink>
-            <DialogButton label="All statistics" title="All statistics" variant="wide">
-              <p className="mb-3 text-sm text-dim">Last {days} days</p>
+              <span className="flex items-center gap-1">
+                <SourceMark from="jira" />
+                {!member.jiraAccountId ? (
+                  t.header.notLinked
+                ) : site && !sample ? (
+                  <a
+                    className="underline underline-offset-2"
+                    href={`https://${site}/jira/people/${encodeURIComponent(member.jiraAccountId)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {jiraName}
+                  </a>
+                ) : (
+                  jiraName
+                )}
+              </span>
+              <span className="flex items-center gap-1">
+                <SourceMark from="github" />
+                {!member.githubLogin ? (
+                  t.header.notLinked
+                ) : sample ? (
+                  member.githubLogin
+                ) : (
+                  <a
+                    className="underline underline-offset-2"
+                    href={`https://${s.settings.githubHost}/${encodeURIComponent(member.githubLogin)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {member.githubLogin}
+                  </a>
+                )}
+              </span>
+            </p>
+          </div>
+          <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-3">
+            <TextLink href="/team">{t.actions.wholeTeam}</TextLink>
+            <DialogButton label={t.actions.allStats} title={t.actions.allStats} variant="wide">
+              <p className="mb-3 text-sm text-dim">{t.figures.lastDays(days)}</p>
               {hasWork && partial && (
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-                  <Note label="Partial data">{partial}</Note>
-                  <TextLink href="/settings">Settings</TextLink>
+                  <Note label={t.actions.partial}>{partial}</Note>
+                  <TextLink href="/settings">{t.actions.settings}</TextLink>
                 </div>
               )}
               <div className="mb-4 flex">
                 <RangeSwitch base={`/people/${member.id}`} days={days} />
               </div>
               <div className="grid gap-8 xl:grid-cols-2 [&>section]:p-0 sm:[&>section]:p-0 [&>section]:border-0">
-                {hasWork && (
-                  <Panel title="Time taken" note={`${formatDay(start)} to ${formatDay(end)}, working days`}>
-                    <ul className="divide-y divide-line">
-                      {durations.map((x) => (
-                        <li key={x.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-                          <span className="font-medium">
-                            {x.label}
-                            <SourceMark from={x.from} />
-                          </span>
-                          <span className={`text-3xl ${figureClass}`}>{formatDays(x.d.median)}</span>
-                          {x.d.n > 0 && (
-                            <span className="col-span-2 text-sm text-dim">
-                              85% within {formatDays(x.d.p85)},{" "}
-                              {x.d.n < 5 ? (
-                                <strong className="font-medium text-ink">
-                                  only {x.d.n} {x.label === "First review" ? "reviewed" : "timed"}
-                                  {x.label === "First review" && unreadNote}
-                                </strong>
-                              ) : (
-                                <>
-                                  {x.d.n} {x.label === "First review" ? "reviewed" : "timed"}
-                                  {x.label === "First review" && unreadNote}
-                                </>
-                              )}
-                              . Team median {formatDays(x.team)}.
-                            </span>
-                          )}
-                          {x.label === "First review" && x.d.median === null && !activity.length && (
-                            <span className="col-span-2 text-sm">
-                              <TextLink href="/settings">{githubLink}</TextLink>
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </Panel>
-                )}
-                {hasWork && (
-                  <Panel
-                    title="Output"
-                    actions={<Info label="About output">Depends on the kind of work taken on.</Info>}
-                  >
-                    <dl className="divide-y divide-line">
-                      {counts.map(([label, value, team, unit, from]) => (
-                        <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
-                          <dt className="font-medium">
-                            {label}
-                            <SourceMark from={from} />
-                          </dt>
-                          <dd className={`text-3xl ${figureClass}`}>{value}</dd>
-                          {value !== "–" && (
-                            <dd className="col-span-2 text-sm text-dim">
-                              Team median {team}
-                              {unit && `, ${unit}`}
-                              {from === "jira"
-                                ? me.doneIssues === null
-                                  ? ""
-                                  : me.doneIssues === 0
-                                    ? ". None finished"
-                                    : me.doneIssues < 5
-                                      ? `. Only ${me.doneIssues} finished`
-                                      : ""
-                                : ""}
-                            </dd>
-                          )}
-                          {from === "github" && value === "–" && !activity.length && (
-                            <dd className="col-span-2 text-sm">
-                              <TextLink href="/settings">{githubLink}</TextLink>
-                            </dd>
-                          )}
-                        </div>
-                      ))}
-                    </dl>
-                  </Panel>
-                )}
-
-                <Panel
-                  title="Presence"
-                  note={`${total} working days, ${formatDay(start)} to ${formatDay(end)}`}
-                  actions={<TextLink href="/presence">Calendar</TextLink>}
-                  className="xl:col-span-2"
-                >
-                  <div
-                    role="img"
-                    aria-label={segments.map((x) => `${x.label} ${x.n}`).join(", ")}
-                    className="mb-3 flex h-8 gap-0.5 overflow-hidden rounded-sm"
-                  >
-                    {segments.map((x) => (
-                      <span
-                        key={x.label}
-                        title={`${x.label}: ${plural(x.n, "day")}`}
-                        className={x.color}
-                        style={{ flexGrow: x.n, flexBasis: 0 }}
-                      />
-                    ))}
-                  </div>
-                  <ul className="flex flex-wrap gap-x-6 gap-y-2">
-                    {segments.map((x) => (
-                      <li key={x.label} className="flex items-center gap-2">
-                        <span aria-hidden className={`size-3 rounded-sm ${x.color}`} />
-                        {x.label} <span className="font-medium tabular-nums">{x.n}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </Panel>
-
                 {hasWork && linked && (
                   <>
                     <Panel
                       title={
                         <>
-                          Week by week
+                          {t.sections.weekly}
                           <SourceMark from="jira" />
                         </>
                       }
@@ -378,177 +297,43 @@ export default async function PersonPage({ params, searchParams }: Props) {
                       <Panel
                         title={
                           <>
-                            What each estimate takes them
+                            {t.sections.sizeChart}
                             <SourceMark from="jira" />
                           </>
                         }
-                        note="Cycle time by estimate, in working days"
+                        note={t.sections.sizeChartNote}
                       >
                         {sizes.length ? (
                           <SizeChart rows={sizes} unit={sz.unit} />
                         ) : (
-                          <p className="text-dim">No estimated tickets finished in this range.</p>
+                          <p className="text-dim">{t.empty.noEstimated}</p>
                         )}
                       </Panel>
                     )}
                     <Panel
                       title={
                         <>
-                          Recently finished
+                          {t.sections.recent}
                           <SourceMark from="jira" />
                         </>
                       }
-                      note={mine.length > 15 ? `Latest 15 of ${mine.length}` : `${mine.length} in this range`}
+                      note={mine.length > 15 ? t.figures.latest(15, mine.length) : t.figures.inRange(mine.length)}
                       className="xl:col-span-2"
                     >
                       {mine.length ? (
                         <FinishedTable flows={mine.slice(0, 15)} unit={sz.unit} />
                       ) : (
-                        <p className="text-dim">Nothing finished in this range.</p>
+                        <p className="text-dim">{t.empty.nothingFinished}</p>
                       )}
                     </Panel>
                   </>
                 )}
               </div>
             </DialogButton>
-          </>
-        }
-      />
-
-      {hasWork && partial && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          <Note label="Partial data">{partial}</Note>
-          <TextLink href="/settings">Settings</TextLink>
-        </div>
-      )}
-      <div className="grid gap-4 xl:grid-cols-2">
-        {!hasWork ? (
-          <Empty title="No Jira data synced yet">
-            <TextLink href="/settings">Connect Jira in Settings</TextLink>
-          </Empty>
-        ) : !linked ? (
-          <Empty title="Jira not linked">
-            <TextLink href="/team/manage">Link their Jira account</TextLink>
-          </Empty>
-        ) : (
-          <div className="grid content-start gap-4">
-            <Panel
-              title={
-                <>
-                  {mine.length ? "Ticket time" : "No finished work yet"}
-                  <SourceMark from={mineReview} />
-                </>
-              }
-            >
-              {me.cycle.median === null && mine.length > 0 && (
-                <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
-                  Last {days} days · {mine.length} finished
-                </p>
-              )}
-              {me.cycle.median !== null && (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <Figure value={formatDays(me.cycle.median)} label="usual" />
-                    <Figure value={formatDays(me.review.median)} label="in review" />
-                    <Figure value={formatDays(median(teamDone.map((f) => f.cycleDays)))} label="team" />
-                  </div>
-                  <p className="mt-4 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
-                    Last {days} days · {me.cycle.n} timed
-                    {me.cycle.n < 5 && <Chip title={`Only ${me.cycle.n}, too few to judge`}>Too few</Chip>}
-                  </p>
-                  <Bar
-                    className="mt-4 h-4"
-                    max={(me.dev.median ?? 0) + (me.review.median ?? 0)}
-                    label={`Development ${formatDays(me.dev.median)}, review ${formatDays(me.review.median)}`}
-                    segments={[
-                      {
-                        value: me.dev.median ?? 0,
-                        color: "bg-brand",
-                        title: `Development ${formatDays(me.dev.median)}`,
-                      },
-                      {
-                        value: me.review.median ?? 0,
-                        color: "bg-review",
-                        title: `Review ${formatDays(me.review.median)}`,
-                      },
-                    ]}
-                  />
-                  <div className="mt-3">
-                    <Legend
-                      items={[
-                        ["size-3 rounded-sm bg-brand", "Development"],
-                        ["size-3 rounded-sm bg-review", "Review"],
-                      ]}
-                    />
-                  </div>
-                </>
-              )}
-            </Panel>
-            <Panel
-              title={
-                <span className="whitespace-nowrap">
-                  In progress now
-                  <SourceMark from="jira" />
-                </span>
-              }
-            >
-              {me.inProgress.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-start">
-                    <thead className="sr-only">
-                      <tr>
-                        <th>Ticket</th>
-                        <th>Summary</th>
-                        <th>Time under way</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {me.inProgress.map((f) => (
-                        <tr key={f.issue.key} className="align-top">
-                          <td className="whitespace-nowrap py-2 pe-3">
-                            <IssueLink flow={f} />
-                          </td>
-                          <td className="min-w-0 py-2 pe-3">
-                            {f.issue.summary}
-                            {f.blockedSince && (
-                              <span className="block font-medium text-accent">
-                                {`Blocked for ${inDays(workingDaysBetween(s, null, f.blockedSince, new Date().toISOString()))}`}
-                              </span>
-                            )}
-                            <span className="block text-sm text-dim">
-                              {f.issue.status}
-                              {sz.unit !== "tickets" &&
-                                sz.of(f.issue) !== null &&
-                                `, ${amount(sz.of(f.issue) ?? 0, sz.unit)}`}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap py-2 text-end font-medium tabular-nums">
-                            {!f.blockedSince && (
-                              <>
-                                {`${formatDays(f.ageDays)} so far`}
-                                <Bar
-                                  className="ms-auto mt-1 h-1.5 w-20"
-                                  max={oldest}
-                                  label={formatDays(f.ageDays)}
-                                  segments={[
-                                    { value: f.ageDays ?? 0, color: "bg-brand", title: formatDays(f.ageDays) },
-                                  ]}
-                                />
-                              </>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="text-dim">Nothing in progress.</p>
-              )}
-            </Panel>
           </div>
-        )}
-        <Panel title="For your next 1:1" actions={<Info label="Privacy">Only you can see this.</Info>}>
+        </header>
+
+        <Panel title={t.notes.title} actions={<Info label={t.notes.privacy}>{t.notes.privacyText}</Info>}>
           {points.length > 0 && (
             <ul className="mb-4 grid gap-2">
               {points.map((x) => (
@@ -561,46 +346,288 @@ export default async function PersonPage({ params, searchParams }: Props) {
           )}
           <Notes key={mode} memberId={member.id} notes={listNotes(member.id)} mode={mode} />
         </Panel>
-      </div>
-      <div className="mt-4">
-        {!activity.length ? (
-          <Empty title={githubConnected ? "No review data from GitHub yet" : "GitHub is not connected"}>
-            <TextLink href="/settings">{githubLink}</TextLink>
-          </Empty>
-        ) : !reviewMine ? (
-          <Empty title="No GitHub account linked">
-            <TextLink href="/team/manage">Link their GitHub login</TextLink>
-          </Empty>
-        ) : (
-          <ReviewPanel
-            now={reviewMine}
-            before={reviewPrev}
-            period={periods}
-            mine={mineUnread}
-            mineClosed={mineClosedUnread}
-            others={othersUnread}
-            earlierMine={earlierMineUnread}
-            earlierMineClosed={earlierMineClosedUnread}
-            earlierOthers={earlierOthersUnread}
-          />
+        {hasWork && partial && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Note label={t.actions.partial}>{partial}</Note>
+            <TextLink href="/settings">{t.actions.settings}</TextLink>
+          </div>
         )}
-      </div>
-      {hasWork && linked && (
-        <section aria-label="Trends" className="mt-4">
-          <Trends
-            unit={sz.unit}
-            name={name}
-            points={trend(s, flows, new Date(), member.id)}
-            team={trend(loaded, flows, new Date())}
-          />
-          {syncNote(s.settings) && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <Note label="Sync needed">{syncNote(s.settings)}</Note>
-              <TextLink href="/settings">Settings</TextLink>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {hasWork && (
+            <Panel title={t.sections.timeTaken} note={t.sections.workingDays(range)}>
+              <ul className="divide-y divide-line">
+                {durations.map((x) => (
+                  <li key={x.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
+                    <span className="font-medium">
+                      {x.label}
+                      <SourceMark from={x.from} />
+                    </span>
+                    <span className={`text-3xl ${figureClass}`}>{formatDays(x.d.median)}</span>
+                    {x.d.n > 0 && (
+                      <span className="col-span-2 text-sm text-dim">
+                        {t.figures.within(formatDays(x.d.p85))},{" "}
+                        {x.d.n < 5 ? (
+                          <strong className="font-medium text-ink">
+                            {t.figures.only(x.d.n, noun(x.key))}
+                            {x.key === "firstReview" && unreadNote}
+                          </strong>
+                        ) : (
+                          <>
+                            {t.figures.count(x.d.n, noun(x.key))}
+                            {x.key === "firstReview" && unreadNote}
+                          </>
+                        )}
+                        . {t.figures.teamMedian(formatDays(x.team))}.
+                      </span>
+                    )}
+                    {x.key === "firstReview" && x.d.median === null && !activity.length && (
+                      <span className="col-span-2 text-sm">
+                        <TextLink href="/settings">{githubLink}</TextLink>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+          {hasWork && (
+            <Panel
+              title={t.sections.output}
+              actions={<Info label={t.output.about}>{t.output.help}</Info>}
+            >
+              <dl className="divide-y divide-line">
+                {counts.map(([label, value, team, unit, from]) => (
+                  <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-3">
+                    <dt className="font-medium">
+                      {label}
+                      <SourceMark from={from} />
+                    </dt>
+                    <dd className={`text-3xl ${figureClass}`}>{value}</dd>
+                    {value !== "–" && (
+                      <dd className="col-span-2 text-sm text-dim">
+                        {t.figures.teamMedian(team)}
+                        {unit && `, ${unit}`}
+                        {from === "jira"
+                          ? me.doneIssues === null
+                            ? ""
+                            : me.doneIssues === 0
+                              ? t.figures.noneFinished
+                              : me.doneIssues < 5
+                                ? t.figures.onlyFinished(me.doneIssues)
+                                : ""
+                          : ""}
+                      </dd>
+                    )}
+                    {from === "github" && value === "–" && !activity.length && (
+                      <dd className="col-span-2 text-sm">
+                        <TextLink href="/settings">{githubLink}</TextLink>
+                      </dd>
+                    )}
+                  </div>
+                ))}
+              </dl>
+            </Panel>
+          )}
+
+          <Panel
+            title={t.sections.presence}
+            note={t.actions.presenceDays(total, range)}
+            actions={<TextLink href="/presence">{t.actions.calendar}</TextLink>}
+            className="xl:col-span-2"
+          >
+            <div
+              role="img"
+              aria-label={segments.map((x) => `${x.label} ${x.n}`).join(", ")}
+              className="mb-3 flex h-8 gap-0.5 overflow-hidden rounded-sm"
+            >
+              {segments.map((x) => (
+                <span
+                  key={x.label}
+                  title={`${x.label}: ${plural(x.n, "day")}`}
+                  className={x.color}
+                  style={{ flexGrow: x.n, flexBasis: 0 }}
+                />
+              ))}
+            </div>
+            <ul className="flex flex-wrap gap-x-6 gap-y-2">
+              {segments.map((x) => (
+                <li key={x.label} className="flex items-center gap-2">
+                  <span aria-hidden className={`size-3 rounded-sm ${x.color}`} />
+                  {x.label} <span className="font-medium tabular-nums">{x.n}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+
+          {!hasWork ? (
+            <Empty title={t.empty.noJira}>
+              <TextLink href="/settings">{t.empty.connectJira}</TextLink>
+            </Empty>
+          ) : !linked ? (
+            <Empty title={t.empty.jiraNotLinked}>
+              <TextLink href="/team/manage">{t.empty.linkJira}</TextLink>
+            </Empty>
+          ) : (
+            <div className="grid content-start gap-4 xl:col-span-2">
+              <Panel
+                title={
+                  <>
+                    {mine.length ? t.sections.ticketTime : t.empty.noFinished}
+                    <SourceMark from={mineReview} />
+                  </>
+                }
+              >
+                {me.cycle.median === null && mine.length > 0 && (
+                  <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
+                    {t.figures.finishedIn(days, mine.length)}
+                  </p>
+                )}
+                {me.cycle.median !== null && (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <Figure value={formatDays(me.cycle.median)} label={t.figures.usual} />
+                      <Figure value={formatDays(me.review.median)} label={t.figures.inReview} />
+                      <Figure value={formatDays(median(teamDone.map((f) => f.cycleDays)))} label={t.figures.team} />
+                    </div>
+                    <p className="mt-4 flex flex-wrap items-center gap-2 text-sm tabular-nums text-dim">
+                      {t.figures.timedIn(days, me.cycle.n)}
+                      {me.cycle.n < 5 && <Chip title={t.figures.tooFew(me.cycle.n)}>{t.actions.tooFew}</Chip>}
+                    </p>
+                    <Bar
+                      className="mt-4 h-4"
+                      max={(me.dev.median ?? 0) + (me.review.median ?? 0)}
+                      label={t.figures.bar(formatDays(me.dev.median), formatDays(me.review.median))}
+                      segments={[
+                        {
+                          value: me.dev.median ?? 0,
+                          color: "bg-brand",
+                          title: `${t.actions.dev} ${formatDays(me.dev.median)}`,
+                        },
+                        {
+                          value: me.review.median ?? 0,
+                          color: "bg-review",
+                          title: `${t.actions.review} ${formatDays(me.review.median)}`,
+                        },
+                      ]}
+                    />
+                    <div className="mt-3">
+                      <Legend
+                        items={[
+                          ["size-3 rounded-sm bg-brand", t.actions.dev],
+                          ["size-3 rounded-sm bg-review", t.actions.review],
+                        ]}
+                      />
+                    </div>
+                  </>
+                )}
+              </Panel>
+              <Panel
+                title={
+                  <span className="whitespace-nowrap">
+                    {t.sections.inProgress}
+                    <SourceMark from="jira" />
+                  </span>
+                }
+              >
+                {me.inProgress.length ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-start">
+                      <thead className="sr-only">
+                        <tr>
+                          <th>{t.table.ticket}</th>
+                          <th>{t.table.summary}</th>
+                          <th>{t.table.timeUnder}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {me.inProgress.map((f) => (
+                          <tr key={f.issue.key} className="align-top">
+                            <td className="whitespace-nowrap py-2 pe-3">
+                              <IssueLink flow={f} />
+                            </td>
+                            <td className="min-w-0 py-2 pe-3">
+                              {f.issue.summary}
+                              {f.blockedSince && (
+                                <span className="block font-medium text-accent">
+                                  {t.figures.blockedFor(
+                                    inDays(workingDaysBetween(s, null, f.blockedSince, new Date().toISOString())),
+                                  )}
+                                </span>
+                              )}
+                              <span className="block text-sm text-dim">
+                                {f.issue.status}
+                                {sz.unit !== "tickets" &&
+                                  sz.of(f.issue) !== null &&
+                                  `, ${amount(sz.of(f.issue) ?? 0, sz.unit)}`}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap py-2 text-end font-medium tabular-nums">
+                              {!f.blockedSince && (
+                                <>
+                                  {t.figures.soFar(formatDays(f.ageDays))}
+                                  <Bar
+                                    className="ms-auto mt-1 h-1.5 w-20"
+                                    max={oldest}
+                                    label={formatDays(f.ageDays)}
+                                    segments={[
+                                      { value: f.ageDays ?? 0, color: "bg-brand", title: formatDays(f.ageDays) },
+                                    ]}
+                                  />
+                                </>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-dim">{t.empty.nothingProgress}</p>
+                )}
+              </Panel>
             </div>
           )}
-        </section>
-      )}
-    </>
+        </div>
+        <div>
+          {!activity.length ? (
+            <Empty title={githubConnected ? t.empty.noGithub : t.empty.notConnected}>
+              <TextLink href="/settings">{githubLink}</TextLink>
+            </Empty>
+          ) : !reviewMine ? (
+            <Empty title={t.empty.githubNotLinked}>
+              <TextLink href="/team/manage">{t.empty.linkGithub}</TextLink>
+            </Empty>
+          ) : (
+            <ReviewPanel
+              now={reviewMine}
+              before={reviewPrev}
+              period={periods}
+              mine={mineUnread}
+              mineClosed={mineClosedUnread}
+              others={othersUnread}
+              earlierMine={earlierMineUnread}
+              earlierMineClosed={earlierMineClosedUnread}
+              earlierOthers={earlierOthersUnread}
+            />
+          )}
+        </div>
+        {hasWork && linked && (
+          <section aria-label={t.sections.trends}>
+            <Trends
+              unit={sz.unit}
+              name={name}
+              points={trend(s, flows, new Date(), member.id)}
+              team={trend(loaded, flows, new Date())}
+            />
+            {syncNote(s.settings) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <Note label={t.actions.sync}>{syncNote(s.settings)}</Note>
+                <TextLink href="/settings">{t.actions.settings}</TextLink>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
   );
 }
