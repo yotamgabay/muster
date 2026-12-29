@@ -60,7 +60,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|arg| arg == "--quit") {
-                app.exit(0);
+                quit(app);
             } else {
                 show(app);
             }
@@ -279,7 +279,28 @@ fn signal_tree(pid: u32, _hard: bool) {
         .status();
 }
 
+/// Hides the window at once, then stops the server off the event loop so the hide is drawn.
+fn quit(app: &AppHandle) {
+    let shared = app.state::<Arc<Shared>>().inner().clone();
+    // A second Quit must not exit while the first is still stopping the server.
+    if shared.quitting.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        let _ = window.hide();
+    }
+    let app = app.clone();
+    thread::spawn(move || {
+        shut_down(&shared);
+        app.exit(0);
+    });
+}
+
 fn show(app: &AppHandle) {
+    // Once Quit is chosen, nothing brings the window back while the server stops.
+    if app.state::<Arc<Shared>>().quitting.load(Ordering::SeqCst) {
+        return;
+    }
     if let Some(window) = app.get_webview_window(WINDOW) {
         let _ = window.show();
         let _ = window.unminimize();
@@ -404,7 +425,7 @@ fn add_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             match id {
                 "open" => show(app),
                 "autostart" => toggle_autostart(app, &tick),
-                "quit" => app.exit(0),
+                "quit" => quit(app),
                 _ => {}
             }
         })
