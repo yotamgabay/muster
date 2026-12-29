@@ -322,7 +322,12 @@ it("stops presenting stored pull requests while GitHub is disconnected, and show
   const member = { ...ana, id: 1, githubLogin: "g1" };
   const now = new Date(2026, 0, 7, 10);
   const waiting = () => waitingForReview({ ...db.loadSnapshot(), members: [member] }, now);
-  db.saveSettings({ workWeek: [1, 2, 3, 4, 5], githubHost: "github.com", githubAuth: "cli", githubRepos: ["acme/app"] });
+  db.saveSettings({
+    workWeek: [1, 2, 3, 4, 5],
+    githubHost: "github.com",
+    githubAuth: "cli",
+    githubRepos: ["acme/app"],
+  });
   db.saveGithub({ pulls: [pull], users: [] });
   expect(waiting()).toHaveLength(1);
 
