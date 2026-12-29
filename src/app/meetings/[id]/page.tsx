@@ -346,7 +346,7 @@ export default async function MeetingPage({ params }: Props) {
   const onlySuggested = people.filter((p) => voices.every((v) => v.suggested || names.get(v.id) !== p));
   const rec = getRecording(m.id);
   const writing = rec?.state === "working";
-  // Words are underlined only where a click on them can open Fix word, which is not mounted while the transcript or a summary is written.
+  // Words are underlined only where a click on them can open Fix word: not while the transcript or a summary is being written.
   const fixable = writing || running ? undefined : known;
   // Before the first transcript is there, its words are shown while the names are worked out.
   const draft = writing && !lines.length ? draftOf(m.id) : undefined;
