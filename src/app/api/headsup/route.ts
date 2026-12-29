@@ -15,6 +15,11 @@ export function GET() {
   }));
   return Response.json({
     recording: recordingNow(),
-    items: candidates(loadSnapshot(), { recordings, todos: openTodos() }, new Date(), `${mode}:`),
+    items: candidates(
+      loadSnapshot(),
+      { recordings, todos: openTodos().filter((p) => p.meetingKind !== "oneonone") },
+      new Date(),
+      `${mode}:`,
+    ),
   });
 }

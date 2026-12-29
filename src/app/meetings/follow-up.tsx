@@ -97,7 +97,7 @@ export function FollowUp({
   title: string;
   /**
    * The meeting the list is for. Team and other-team meetings see only their own kind of points, so the screen may be
-   * shared. A 1:1 sees only the points of the same person. Everything when left out.
+   * shared. A 1:1 sees only the points of the same person. Left out, the team's list: never a 1:1's points.
    */
   meeting?: Pick<Meeting, "kind" | "withId" | "withName">;
   className?: string;
@@ -105,7 +105,7 @@ export function FollowUp({
   empty?: ReactNode;
 }) {
   const fits = (p: OpenPoint) => {
-    if (!meeting) return true;
+    if (!meeting) return p.meetingKind !== "oneonone";
     if (meeting.kind === "oneonone") {
       const same =
         meeting.withId != null

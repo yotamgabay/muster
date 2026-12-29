@@ -46,7 +46,7 @@ export function Rename({
         required
         autoComplete="off"
         aria-label="Name of the meeting"
-        className={`${inputClass} min-w-0 flex-1`}
+        className={`${inputClass} min-w-[12rem] flex-1`}
       />
       <div className="w-44">
         <select
