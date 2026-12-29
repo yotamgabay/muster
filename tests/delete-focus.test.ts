@@ -77,3 +77,21 @@ it("after Keep, the opening button takes the focus back from the removed Keep", 
   const tree = draw(ask());
   expect(button(tree, "Delete meeting").props.autoFocus).toBe(true);
 });
+
+it("after the recording is deleted, focus moves to the last button left in the row", () => {
+  const last = vi.fn();
+  vi.stubGlobal("document", {
+    querySelectorAll: () => [{ focus: vi.fn() }, { focus: last }],
+  });
+  try {
+    const found = elements(Deleting({ meetingId: 1, sound: true, from: "demo" })).find(
+      (el) => el.props.label === "Delete the recording",
+    );
+    if (found === undefined) throw new Error("Deleting renders no Delete the recording");
+    const after = found.props.after as (() => void) | undefined;
+    after?.();
+    expect(last).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
