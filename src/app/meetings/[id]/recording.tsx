@@ -72,10 +72,7 @@ function Live() {
   return (
     <div className="grid justify-items-center gap-5 py-4 text-center sm:py-8">
       <h2 className="flex items-center gap-2 text-lg font-bold">
-        <span
-          aria-hidden
-          className={`size-3 rounded-full ${status === "on" ? "bg-accent" : "border-2 border-dim"}`}
-        />
+        <span aria-hidden className={`size-3 rounded-full ${status === "on" ? "bg-accent" : "border-2 border-dim"}`} />
         {status === "paused" ? "Paused" : status === "saving" ? "Saving the last seconds" : "Recording"}
       </h2>
       <p className="text-6xl font-medium leading-none tracking-tight tabular-nums sm:text-7xl" role="timer">
