@@ -3,7 +3,7 @@ import { type FormEvent, type MouseEvent, useLayoutEffect, useRef, useState } fr
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { Guest } from "@/lib/meetings/store";
-import { type Result, forgetGuest, mergeGuests, renameGuest } from "./actions";
+import { forgetGuest, mergeGuests, type Result, renameGuest } from "./actions";
 import { Status, useAction } from "./form";
 import { Group } from "./group";
 

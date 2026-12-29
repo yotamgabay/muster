@@ -6,7 +6,9 @@ export function Group({ title, actions, children }: { title: string; actions?: R
   return (
     <section className="min-w-0 border-b border-line py-4 first:pt-0 last:border-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className={labelClass} tabIndex={-1}>{title}</h2>
+        <h2 className={labelClass} tabIndex={-1}>
+          {title}
+        </h2>
         {actions}
       </div>
       {children}
