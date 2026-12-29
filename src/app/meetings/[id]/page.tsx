@@ -37,7 +37,7 @@ import { BETWEEN, type Doc, fileName, type Lang, labelsFor, toHtml, toMarkdown }
 import { FollowUp } from "../follow-up";
 import { Marked } from "../marked";
 import { AddPoint, type Row } from "../points";
-import { dirOf, shown } from "../shared";
+import { dirOf, shown, UNCHECKED } from "../shared";
 import { WhoAmI } from "../who-am-i";
 import { ChangeMenu } from "./change-menu";
 import { Deleting } from "./deleting";
@@ -152,7 +152,7 @@ export default async function MeetingPage({ params }: Props) {
     if (p.mine === false && isMe(assignee(p), me)) return "";
     if (p.voiceId !== null) {
       const name = names.get(p.voiceId) || "";
-      return name && voices.some((v) => v.id === p.voiceId && v.suggested) ? `${name}, not checked` : name;
+      return name && voices.some((v) => v.id === p.voiceId && v.suggested) ? `${name}${UNCHECKED}` : name;
     }
     const owner = members.find((x) => x.id === p.memberId);
     return (owner && memberName(owner, members)) || p.owner;
@@ -204,7 +204,7 @@ export default async function MeetingPage({ params }: Props) {
         const name = voiceName(v, members);
         return [
           v.suggested ? `s${v.id}` : (v.memberId ?? name),
-          { id: v.id, name: v.suggested && name ? `${name}, not checked` : name, suggested: !!v.suggested },
+          { id: v.id, name: v.suggested && name ? `${name}${UNCHECKED}` : name, suggested: !!v.suggested },
         ] as const;
       }),
     ).values(),
@@ -256,7 +256,7 @@ export default async function MeetingPage({ params }: Props) {
       ...new Set(
         voices
           .filter((v) => v.memberId !== null || v.name)
-          .map((v) => (names.get(v.id) ?? "") + (v.suggested ? ", not checked" : "")),
+          .map((v) => (names.get(v.id) ?? "") + (v.suggested ? UNCHECKED : "")),
       ),
     ],
     summary: m.summary,
@@ -363,7 +363,6 @@ export default async function MeetingPage({ params }: Props) {
     else if (voice) value = voice.memberId === null ? byName(voice.name) : `m${voice.memberId}`;
     return named.some((c) => c.value === value) ? (value as string) : "keep";
   };
-  const UNCHECKED = ", not checked";
   const taskData = (p: MeetingPoint): TaskData => {
     const owned = bucket(p) !== "unassigned";
     // A voice nobody has named owns nothing, so its label is not shown as an owner.
@@ -572,7 +571,7 @@ export default async function MeetingPage({ params }: Props) {
           unnamed: noName(l.voiceId),
           unchecked: unchecked.has(l.voiceId),
         }))}
-        colorNames={timeline.lanes.map((l) => l.name)}
+        lanes={timeline.lanes.map(({ name, voices }) => ({ name, voices }))}
         people={voiceNames}
         unchecked={onlySuggested}
         points={points.map((p) => ({ line: p.line, kind: p.kind }))}

@@ -4,7 +4,7 @@ import { Dialog } from "@/components/dialog";
 import { useStrings } from "@/components/strings";
 import type { Mode } from "@/lib/db";
 import { moveLines } from "../actions";
-import { dirOf } from "../shared";
+import { dirOf, UNCHECKED } from "../shared";
 import { voiceText } from "./timeline";
 
 /** The line being changed, and the lines that the same voice says in a row after it. */
@@ -41,10 +41,9 @@ export function FixLines({
   const strings = useStrings();
   const t = strings.transcript;
   // The page sends a suggested name marked in English; here the mark reads in the screen's language.
-  const SUFFIX = ", not checked";
   const nameOf = (v: { name: string; suggested: boolean }) =>
-    v.suggested && v.name.endsWith(SUFFIX)
-      ? `${voiceText(v.name.slice(0, -SUFFIX.length), strings.timeline)}, ${strings.timeline.unchecked}`
+    v.suggested && v.name.endsWith(UNCHECKED)
+      ? `${voiceText(v.name.slice(0, -UNCHECKED.length), strings.timeline)}, ${strings.timeline.unchecked}`
       : voiceText(v.name, strings.timeline);
 
   useEffect(() => {

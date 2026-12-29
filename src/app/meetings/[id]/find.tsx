@@ -261,7 +261,7 @@ const CHIP = "min-h-9 rounded-full border border-line bg-ground px-[13px] text-[
  */
 export function Transcript({
   lines,
-  colorNames,
+  lanes,
   people,
   unchecked,
   points,
@@ -274,8 +274,8 @@ export function Transcript({
   children,
 }: {
   lines: Line[];
-  /** The timeline's lane names, in its order, for the same colours. */
-  colorNames: string[];
+  /** The timeline's lanes, in its order, for the same colours. */
+  lanes: { name: string; voices: number[] }[];
   people: string[];
   /** The names that only a suggested voice has. */
   unchecked: string[];
@@ -299,6 +299,8 @@ export function Transcript({
   const [current, setCurrent] = useState(0);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
+  // Counts each moment picked, so picking the line that is already current still moves the list.
+  const [asked, setAsked] = useState(0);
   const [busy, start] = useTransition();
   const list = useRef<HTMLOListElement>(null);
   const held = useRef(0);
@@ -325,15 +327,12 @@ export function Transcript({
     return unnamed ? voiceText(unnamed.label, strings.timeline) : p;
   };
 
-  // The timeline colours its lanes in the order they are first heard, a suggested name apart from a confirmed one.
-  const laneKey = (l: Line) => `${l.who}\u0000${l.unchecked}`;
-  const heard = [...lines].filter((l) => l.at !== null).sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
-  const lanes = [...new Set(heard.map(laneKey))];
-  const all = [...colorNames, ...new Set(lines.map((l) => l.who).filter((n) => !colorNames.includes(n)))];
+  const laneNames = lanes.map((x) => x.name);
+  const all = [...laneNames, ...new Set(lines.map((l) => l.who).filter((n) => !laneNames.includes(n)))];
   const colors = voiceColors(all, useTeam());
   const colorOf = (l: Line) => {
-    const lane = lanes.indexOf(laneKey(l));
-    return colors[lane >= 0 ? lane : all.indexOf(l.who)] ?? "var(--mut)";
+    const i = lanes.findIndex((x) => x.voices.includes(l.voiceId));
+    return colors[i >= 0 ? i : all.indexOf(l.who)] ?? "var(--mut)";
   };
   const kinds = useMemo(() => {
     const byLine = Map.groupBy(points, (p) => p.line);
@@ -348,8 +347,8 @@ export function Transcript({
   // Only the list moves, never the page.
   useEffect(() => {
     const line = current ? document.getElementById(`l${current}`) : null;
-    if (list.current && line) list.current.scrollTop = line.offsetTop - 90;
-  }, [current]);
+    if (list.current && line && !line.hidden) list.current.scrollTop = line.offsetTop - 90;
+  }, [current, asked]);
 
   useEffect(() => {
     const time = (e: Event) => {
@@ -401,6 +400,7 @@ export function Transcript({
       if (!m.id || m.line === null) return;
       reset();
       choose(m.line);
+      setAsked((n) => n + 1);
     });
     window.addEventListener("troop:who", asked);
     document.addEventListener("click", click);

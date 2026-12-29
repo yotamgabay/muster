@@ -119,7 +119,7 @@ function useAction() {
 }
 
 /** Brings the picked point's row into view. The transcript follows on its own, see find.tsx. */
-function showLine({ id }: Moment) {
+function showRow({ id }: Moment) {
   // After the row has opened.
   setTimeout(() => document.querySelector(`[data-row="${id}"]`)?.scrollIntoView({ block: "nearest" }), 0);
 }
@@ -127,7 +127,7 @@ function showLine({ id }: Moment) {
 /** The screen reads in the app's language. `fill` makes it the window's height, with columns that scroll apart. */
 export function Screen({ fill, children }: { fill: boolean; children: ReactNode }) {
   const lang = useLang();
-  useEffect(() => onMoment(showLine), []);
+  useEffect(() => onMoment(showRow), []);
   return (
     <div
       dir={langDir(lang)}

@@ -66,7 +66,10 @@ const column = (lang: "en" | "he", props: object = {}) =>
         { lang },
         createElement(find.Transcript, {
           lines,
-          colorNames: ["Dana", "Noor"],
+          lanes: [
+            { name: "Dana", voices: [1] },
+            { name: "Noor", voices: [2] },
+          ],
           people: ["Dana", "Noor"],
           unchecked: [],
           points: [],

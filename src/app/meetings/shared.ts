@@ -8,6 +8,9 @@ export const KIND_LABEL: Record<MeetingKind, string> = {
   other: "Meeting",
 };
 
+/** The mark a suggested voice's name ends with on the page, which is said in the screen's language where it is shown. */
+export const UNCHECKED = ", not checked";
+
 /** 3725 -> "1:02:05" */
 export function stamp(seconds: number): string {
   const s = Math.floor(seconds);
