@@ -727,7 +727,7 @@ export function editPoint(
     if (text === p.text && due === (p.due ?? null) && !whoChanged) return true;
     keepOriginal(d, id);
     // Someone named now: the "no owner" flag goes. A new owner also takes the lead's claim off the task.
-    const named = who.memberId !== null || who.owner !== "";
+    const named = bucketOfPoint({ ...who, mine: null }) !== "unassigned";
     const flag = whoChanged && named && p.flag === "no_owner" ? null : (p.flag ?? null);
     d.prepare(
       "UPDATE meeting_point SET text=?, due=?, voiceId=?, memberId=?, owner=?, flag=?, mine=CASE WHEN ? THEN NULL ELSE mine END WHERE id=?",
@@ -1003,7 +1003,8 @@ export function saveTranscript(mode: Mode, meetingId: number, t: Transcript) {
       OR meeting_point.state <> 'suggested' OR meeting_point.original IS NOT NULL)`;
     d.prepare(
       `UPDATE meeting_point SET memberId = v.memberId, owner = v.name
-       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND ${marked} AND v.name <> '' AND v.suggested = 0`,
+       FROM voice v WHERE v.id = meeting_point.voiceId AND meeting_point.meetingId = ? AND ${marked} AND v.name <> '' AND v.suggested = 0
+         AND meeting_point.memberId IS NULL AND meeting_point.owner = ''`,
     ).run(meetingId);
     // Read before the voices are replaced, so that writing again can still match this meeting's own names.
     const matches = match(t.prints ?? [], remembered(learnt(d)));
@@ -1052,7 +1053,7 @@ export function ownerWarning(meetingId: number): string {
     `SELECT v.* FROM meeting_point p JOIN voice v ON v.id = p.voiceId
      WHERE p.meetingId = ? AND p.kind = 'todo' AND p.state <> 'dismissed'
        AND (p.auto = 0 OR p.mine IS NOT NULL OR p.state = 'checked' OR p.original IS NOT NULL) AND (p.mine IS NOT 1 OR ?)
-       AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
+       AND p.memberId IS NULL AND p.owner = '' AND (v.name = '' OR v.suggested = 1) ORDER BY v.id, p.id`,
     meetingId,
     Number(!lead),
   );
@@ -1254,7 +1255,12 @@ export function undoWordFix(meetingId: number, token: string): boolean {
     if (undo.token !== token) return false;
     for (const c of undo.changes) {
       if (c.table === "meeting")
-        d.prepare("UPDATE meeting SET summary=? WHERE id=? AND summary=?").run(c.before, meetingId, c.after);
+        d.prepare("UPDATE meeting SET summary=?, summaryEdited=COALESCE(?, summaryEdited) WHERE id=? AND summary=?").run(
+          c.before,
+          undo.edited ?? null,
+          meetingId,
+          c.after,
+        );
       else if (c.table === "meeting_point") {
         const back = d.prepare("UPDATE meeting_point SET text=? WHERE id=? AND text=?").run(c.before, c.key, c.after);
         if (Number(back.changes)) clearOriginal(d, c.key, c.before);
@@ -1270,9 +1276,6 @@ export function undoWordFix(meetingId: number, token: string): boolean {
           );
       }
     }
-    // The summary is what it was before the fix: edited by the lead or not, as it was.
-    if (undo.edited !== undefined)
-      d.prepare("UPDATE meeting SET summaryEdited=? WHERE id=?").run(undo.edited, meetingId);
     for (const id of undo.added) d.prepare("DELETE FROM team_word WHERE id=?").run(id);
     for (const w of undo.words) {
       if (d.prepare("SELECT 1 FROM team_word WHERE id=?").get(w.id))

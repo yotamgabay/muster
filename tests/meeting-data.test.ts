@@ -80,6 +80,75 @@ describe("who a to-do is for", () => {
     expect(store.editPoint(p.id, { who: { voiceId: null, memberId: null, owner: "Noa" } })).toBe(true);
     expect(store.listPoints(id)[0]).toMatchObject({ owner: "Noa", mine: null });
   });
+
+  it("keeps the owner the lead chose when transcribing again, and does not warn about it", () => {
+    const id = store.addMeeting(about, transcript);
+    const voice = store.listVoices(id)[0]!;
+    const ana = addMember("Ana");
+    store.finishJob("live", id, {
+      summary: "Ship it.",
+      missed: 0,
+      points: [{ kind: "todo", text: "Ship the build", voiceId: voice.id, line: null, owner: "" }],
+    });
+    const p = store.listPoints(id)[0]!;
+    expect(store.editPoint(p.id, { who: { voiceId: voice.id, memberId: ana, owner: "Ana" } })).toBe(true);
+    expect(store.ownerWarning(id)).toBe("");
+
+    store.nameVoice(voice.id, { name: "Bob" });
+    store.saveTranscript("live", id, transcript);
+    expect(store.listPoints(id)[0]).toMatchObject({ text: "Ship the build", owner: "Ana", memberId: ana });
+  });
+
+  it("clears the no-owner flag when a confirmed voice is chosen, and keeps it for an unnamed voice", () => {
+    const id = store.addMeeting(about, transcript);
+    const [bob, unnamed] = store.listVoices(id);
+    store.nameVoice(bob!.id, { name: "Bob" });
+    store.finishJob("live", id, {
+      summary: "Ship it.",
+      missed: 0,
+      points: [{ kind: "todo", text: "Ship the build", voiceId: null, line: null, owner: "" }],
+    });
+    const p = store.listPoints(id)[0]!;
+    db.db("live").prepare("UPDATE meeting_point SET flag='no_owner' WHERE id=?").run(p.id);
+
+    expect(store.editPoint(p.id, { who: { voiceId: unnamed!.id, memberId: null, owner: "" } })).toBe(true);
+    expect(store.listPoints(id)[0]).toMatchObject({ flag: "no_owner" });
+    expect(store.editPoint(p.id, { who: { voiceId: bob!.id, memberId: null, owner: "" } })).toBe(true);
+    expect(store.listPoints(id)[0]).toMatchObject({ flag: null });
+  });
+});
+
+describe("a dismissed task stops counting", () => {
+  it("takes its member out of the meeting's people", () => {
+    const ana = addMember("Ana");
+    const id = store.addMeeting(about, transcript);
+    store.finishJob("live", id, {
+      summary: "Ship it.",
+      missed: 0,
+      points: [{ kind: "todo", text: "Write the runbook", voiceId: null, line: null, owner: "" }],
+    });
+    const p = store.listPoints(id)[0]!;
+    expect(store.editPoint(p.id, { who: { voiceId: null, memberId: ana, owner: "Ana" } })).toBe(true);
+    const people = () => store.meetingRows().find((m) => m.id === id)?.people;
+    expect(people()).toEqual([ana]);
+    expect(store.setPointState(p.id, "dismissed")).toBe(true);
+    expect(people()).toEqual([]);
+  });
+
+  it("stops the owner warning about an edited task on an unnamed voice", () => {
+    const id = store.addMeeting(about, transcript);
+    const voice = store.listVoices(id)[0]!;
+    store.finishJob("live", id, {
+      summary: "Ship it.",
+      missed: 0,
+      points: [{ kind: "todo", text: "Write the runbook", voiceId: voice.id, line: null, owner: "" }],
+    });
+    const p = store.listPoints(id)[0]!;
+    expect(store.editPoint(p.id, { text: "Write the runbook today" })).toBe(true);
+    expect(store.ownerWarning(id)).not.toBe("");
+    expect(store.setPointState(p.id, "dismissed")).toBe(true);
+    expect(store.ownerWarning(id)).toBe("");
+  });
 });
 
 describe("original words", () => {
@@ -259,6 +328,17 @@ describe("word fix", () => {
     expect(store.listPoints(id)[0]).toMatchObject({ text: "Ship the bild", original: null });
     expect(store.listLines(id)[0]).toMatchObject({ text: "Ship the bild on Friday." });
     expect(store.listLines(id)[0]).not.toHaveProperty("originalText");
+  });
+
+  it("leaves the lead's own summary and its mark alone when the fix is undone after an edit", () => {
+    const id = written([{ kind: "todo", text: "Ship the bild", owner: "Dana" }], "The bild ships Friday.", {
+      ...transcript,
+      lines: [{ voice: 0, at: 0, text: "Ship the bild on Friday." }, transcript.lines[1]!],
+    });
+    const token = store.fixWordInMeeting(id, "bild", "build");
+    expect(store.editSummary(id, "Our own words.")).toBe(true);
+    expect(store.undoWordFix(id, token!)).toBe(true);
+    expect(store.getMeeting(id)).toMatchObject({ summary: "Our own words.", summaryEdited: 1 });
   });
 });
 
