@@ -101,6 +101,15 @@
     outline: 2px solid var(--acc);
     outline-offset: 2px;
   }
+  [data-sidebar] :focus-visible {
+    outline-color: var(--ink);
+  }
+  [data-sidebar] dialog :focus-visible {
+    outline-color: var(--acc);
+  }
+  [data-sidebar] [data-note] :focus-visible {
+    outline-color: var(--acc);
+  }
   h1,
   h2,
   h3 {
