@@ -150,6 +150,26 @@ describe("the lead's tasks", () => {
     expect(store.openTodos().find((p) => p.text === "Mine task")).toMatchObject({ bucket: "mine" });
   });
 
+  it("saving the unchanged name while the lead's member is inactive keeps the member", async () => {
+    const member = {
+      name: "Dana",
+      role: "",
+      groupName: "",
+      focus: 100,
+      jiraAccountId: null,
+      githubLogin: null,
+      active: true,
+    };
+    const id = db.saveMember(member);
+    db.saveSettings({ me: { memberId: id, name: "Dana" } });
+    meetingWithTasks();
+    db.db().prepare("UPDATE meeting_point SET memberId=? WHERE text='Mine task'").run(id);
+    db.saveMember({ ...member, id, active: false });
+    expect(await actions.saveMe("Dana", "live")).toMatchObject({ ok: true });
+    expect(db.getSettings().me).toMatchObject({ memberId: id, name: "Dana" });
+    expect(store.openTodos().find((p) => p.text === "Mine task")).toMatchObject({ bucket: "mine" });
+  });
+
   it("namesakes: the lead's name carries their role, and saving that name keeps their member", async () => {
     const base = { groupName: "", focus: 100, jiraAccountId: null, githubLogin: null, active: true };
     db.saveMember({ ...base, name: "Dana", role: "Backend" });
