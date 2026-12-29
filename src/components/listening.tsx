@@ -428,9 +428,7 @@ export function ListenSwitch() {
         {name}
       </label>
       {!s.on && (refused || s.problem) && (
-        <p className="text-sm text-dim">
-          {!s.problem || s.problem === ALLOW_IDLE ? t.knowledge.allowIdle : s.problem}
-        </p>
+        <p className="text-sm text-dim">{!s.problem || s.problem === ALLOW_IDLE ? t.knowledge.allowIdle : s.problem}</p>
       )}
       <Dialog open={asking} onClose={() => setAsking(false)} title={name}>
         <p className="mb-4 text-sm">{t.knowledge.listenNotice}</p>

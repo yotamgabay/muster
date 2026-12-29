@@ -111,7 +111,10 @@ describe("the Knowledge screen", () => {
 
   it("keeps a saved decision's meeting and link after its text is edited", async () => {
     const pointId = Number(
-      db.db().prepare("SELECT id FROM meeting_point WHERE noteId = ?").get(Number(saved.key.slice(1)))?.id,
+      db
+        .db()
+        .prepare("SELECT id FROM meeting_point WHERE noteId = ?")
+        .get(Number(saved.key.slice(1)))?.id,
     );
     expect(meetings.editPoint(pointId, { text: "Release on Tuesday" })).toBe(true);
     const html = await render(saved.key);
