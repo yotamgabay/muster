@@ -42,7 +42,7 @@ function show(words: string, who: string): number | null {
  * Find in the transcript. It works on the lines that are already on the page, so a two-hour meeting is not
  * sent to the browser a second time.
  */
-export function Find({ people }: { people: string[] }) {
+export function Find({ people, unchecked }: { people: string[]; unchecked: string[] }) {
   const [words, setWords] = useState("");
   const [who, setWho] = useState("");
   const [count, setCount] = useState<number | null>(null);
@@ -113,7 +113,9 @@ export function Find({ people }: { people: string[] }) {
         >
           <option value="">Everyone</option>
           {people.map((p) => (
-            <option key={p}>{p}</option>
+            <option key={p} value={p}>
+              {unchecked.includes(p) ? `${p}, not checked` : p}
+            </option>
           ))}
         </select>
       )}

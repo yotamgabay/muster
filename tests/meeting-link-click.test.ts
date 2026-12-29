@@ -21,7 +21,7 @@ it("takes over a plain click on a line link, and leaves a modified one to the br
   vi.stubGlobal("window", { addEventListener: () => {}, setTimeout: () => 0 });
   vi.stubGlobal("history", { replaceState: () => {} });
   vi.stubGlobal("CSS", {});
-  Find({ people: [] });
+  Find({ people: [], unchecked: [] });
   effects.at(-1)!(); // the effect that listens for clicks
 
   const link = { getAttribute: () => "#l3" };
