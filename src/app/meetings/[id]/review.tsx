@@ -502,9 +502,11 @@ export function Tasks({
     focus.current = 0;
   });
 
+  // The first word of a name, without the comma of "Name, role" ("רונית,, no date said" otherwise).
+  const word = (name: string) => name.split(/[\s,]+/)[0] || name;
   const first = (name: string) => {
-    const short = name.split(" ")[0] ?? name;
-    return tasks.some((k) => k.owner !== name && k.owner.split(" ")[0] === short) ? name : short;
+    const short = word(name);
+    return tasks.some((k) => k.owner !== name && word(k.owner) === short) ? name : short;
   };
   const when = (due: string) => {
     if (due === days.today) return t.dueToday;

@@ -464,7 +464,7 @@ export default async function MeetingPage({ params }: Props) {
       .map((v) => ({ value: `v${v.id}`, name: v.name })),
     ...(me && me.memberId === null ? [{ value: "me", name: me.name }] : []),
   ].filter((c, i, all) => all.findIndex((x) => foldName(x.name) === foldName(c.name)) === i);
-  const firstOf = (name: string) => name.split(" ")[0] ?? name;
+  const firstOf = (name: string) => name.split(/[\s,]+/)[0] || name;
   const people: Person[] = named.map((c) => ({
     value: c.value,
     name: named.some((x) => x !== c && firstOf(x.name) === firstOf(c.name)) ? c.name : firstOf(c.name),
