@@ -6,7 +6,7 @@ import { Chip, Empty, Fold, labelClass, Panel } from "./ui";
 
 const LEGEND: [string, string][] = [
   ["size-3 rounded-sm bg-brand", "Done"],
-  ["size-3 rounded-sm bg-review", "In progress"],
+  ["size-3 rounded-sm bg-brand/40", "In progress"],
   ["size-3 rounded-sm border border-line bg-sunk", "To do"],
 ];
 
@@ -75,7 +75,7 @@ function EpicRow({ p }: { p: EpicProgress }) {
             label={`${done} finished, ${pending} planned of ${total}`}
             segments={[
               { value: done, color: "bg-brand", title: `Done: ${done}` },
-              { value: doing, color: "bg-review", title: `In progress: ${doing}` },
+              { value: doing, color: "bg-brand/40", title: `In progress: ${doing}` },
               { value: todo, color: "border border-line bg-sunk", title: `To do: ${todo}` },
             ]}
           />
