@@ -89,15 +89,17 @@ export async function readFields(a: JiraAccess, key: string, typeId: string, net
 type Sent =
   { kind: "created"; key: string } | { kind: "rejected"; status: number; message: string } | { kind: "unknown" };
 
-function refusal(status: number, body: string, project: string, token: string): string {
+function refusal(status: number, body: string, project: string, token: string, meta: FieldMeta[]): string {
   if (status === 401) return "Jira rejected the token.";
   if (status === 403) return noPermission(project);
   if (status === 400) {
     try {
       const r = JSON.parse(body) as { errors?: Record<string, unknown>; errorMessages?: unknown[] };
+      const names = new Map(meta.map((f) => [f.id, f.name] as const));
+      const named = (text: string) => text.replace(/\bcustomfield_\d+\b/g, (id) => names.get(id) ?? id);
       const said = [
-        ...(r.errorMessages ?? []).map(String),
-        ...Object.entries(r.errors ?? {}).map(([field, why]) => `${field}: ${String(why)}`),
+        ...(r.errorMessages ?? []).map((m) => named(String(m))),
+        ...Object.entries(r.errors ?? {}).map(([field, why]) => `${names.get(field) ?? field}: ${named(String(why))}`),
       ].join(" ");
       if (said) return `Jira did not accept it. ${shown(said, token)}`;
     } catch {
@@ -108,7 +110,13 @@ function refusal(status: number, body: string, project: string, token: string): 
 }
 
 /** One POST, never repeated: a second one could create a second ticket. So request(), which retries, is not used. */
-export async function postIssue(a: JiraAccess, fields: object, project: string, net: Net): Promise<Sent> {
+export async function postIssue(
+  a: JiraAccess,
+  fields: object,
+  project: string,
+  net: Net,
+  meta: FieldMeta[],
+): Promise<Sent> {
   try {
     const res = await net.fetch(`https://${a.site}/rest/api/3/issue`, {
       method: "POST",
@@ -128,7 +136,7 @@ export async function postIssue(a: JiraAccess, fields: object, project: string, 
     }
     if (res.status >= 300 && res.status < 500) {
       const body = await res.text().catch(() => "");
-      return { kind: "rejected", status: res.status, message: refusal(res.status, body, project, a.token) };
+      return { kind: "rejected", status: res.status, message: refusal(res.status, body, project, a.token, meta) };
     }
     return { kind: "unknown" };
   } catch {
@@ -249,7 +257,7 @@ export async function createOne(mode: Mode, a: JiraAccess, draft: Draft, cache: 
   for (const [id, value] of Object.entries(values)) if (value && has(id)) fields[id] = value;
   if (label) fields.labels = [label];
 
-  const sent = await postIssue(a, fields, project, net);
+  const sent = await postIssue(a, fields, project, net, meta);
   if (sent.kind === "rejected") {
     dropTask(mode, pointId);
     return fail(sent.message, sent.status === 401 || sent.status === 403);

@@ -339,6 +339,24 @@ describe("Jira tasks from a meeting", () => {
     expect(store.taskMarks(id)).toEqual([]);
   });
 
+  it("names the fields in a refusal instead of their ids", async () => {
+    const { id, points } = meeting("Do it");
+    const [point = 0] = points;
+    fields = [...fields, { fieldId: "customfield_1", name: "Team", required: false }];
+    post = () =>
+      json(
+        {
+          errorMessages: ["Field 'customfield_1' cannot be set."],
+          errors: { customfield_1: "Team is required.", customfield_999: "Bad." },
+        },
+        400,
+      );
+    expect((await create(id, draft(point))).results[0].message).toBe(
+      "Jira did not accept it. Field 'Team' cannot be set. Team: Team is required. customfield_999: Bad.",
+    );
+    expect(writes()).toBe(1);
+  });
+
   it("keeps a sent point through a new summary and a new transcript", async () => {
     const { id } = meeting();
     const result = {
