@@ -825,7 +825,7 @@ describe("words to fix while the transcript is written again", () => {
     store.deleteMeeting(id);
   });
 
-  it("shows no underlined words while a summary is written, and shows them once it has stopped", async () => {
+  it("shows no underlined words while a summary is written, and shows them once it has stopped or is done", async () => {
     const id = store.addRecording(about, 2);
     store.saveTranscript("live", id, {
       voices: ["Speaker 1"],
@@ -858,6 +858,15 @@ describe("words to fix while the transcript is written again", () => {
     expect(holds(stopped.page, Marked)).toBe(true);
     expect(after.length).toBeGreaterThan(0);
     expect(after.every((el) => Array.isArray(el.props.known))).toBe(true);
+
+    store.startJob("live", id, 1, true);
+    expect(holds((await summaryTab()).page, Marked)).toBe(false);
+    store.finishJob("live", id, { summary: "Ship it on Friday.", missed: 0, points: [] });
+    const finished = await summaryTab();
+    const last = elements(finished.summary).filter((el) => el.type === Points);
+    expect(holds(finished.page, Marked)).toBe(true);
+    expect(last.length).toBeGreaterThan(0);
+    expect(last.every((el) => Array.isArray(el.props.known))).toBe(true);
 
     store.deleteMeeting(id);
   });
