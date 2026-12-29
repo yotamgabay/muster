@@ -1,4 +1,5 @@
 /** Synced Jira tickets for the Find or do palette and for linking ticket keys in the app. Pure: the caller reads the rows, so client code can import the type. */
+import { memberName } from "./member-name";
 import { isDoneIssue } from "./metrics";
 import { SAMPLE_HREF } from "./sample-link";
 import type { DirectoryUser, Issue, Member, Settings } from "./types";
@@ -28,7 +29,8 @@ export function findTickets(
   const owner = (assigneeId: string | null): string => {
     if (!assigneeId) return "Unassigned";
     const member = members.find((m) => m.jiraAccountId === assigneeId);
-    return member?.name ?? jira.get(assigneeId) ?? "Unknown assignee";
+    if (member) return memberName(member, members);
+    return jira.get(assigneeId) ?? "Unknown assignee";
   };
   return issues
     .filter((i) => linked(i.url))
