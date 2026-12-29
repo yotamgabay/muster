@@ -94,7 +94,10 @@ function find(tree: unknown, pred: (el: El) => boolean): El {
 function team({
   members = [ana],
   directory = [],
-}: { members?: Member[]; directory?: DirectoryUser[] } = {}): ReactElement {
+}: {
+  members?: Member[];
+  directory?: DirectoryUser[];
+} = {}): ReactElement {
   hooks.cursor = 0;
   hooks.effects = [];
   return TeamList({ members, directory, mode: "live", embedded: true });
