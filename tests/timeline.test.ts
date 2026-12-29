@@ -5,7 +5,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { lanes, markers } from "@/app/meetings/[id]/lanes";
-import { type Ask, Timeline, type TimelineLane, WhoIs } from "@/app/meetings/[id]/timeline";
+import { type Ask, jumpTo, Timeline, type TimelineLane, WhoIs } from "@/app/meetings/[id]/timeline";
 import { ShellProvider } from "@/components/shell-context";
 import { StringsProvider } from "@/components/strings";
 import { likeliest } from "@/lib/meetings/prints";
@@ -187,9 +187,16 @@ describe("the timeline panel", () => {
     expect(none).toMatch(/disabled="" class="[^"]*"><bdi>Next moment<\/bdi>/);
   });
 
-  it("lets a long lane name wrap onto two lines instead of cutting it", () => {
+  it("lets a long lane name wrap onto two lines, but cuts a suggested lane's name so 'not checked' keeps its place", () => {
     expect(render()).toContain("line-clamp-2 text-[14px] leading-4");
-    expect(render()).not.toContain("truncate text-[14px]");
+    expect(render()).toContain("truncate text-[14px] leading-4");
+    expect(render()).toContain('<span class="text-[13px] leading-4 text-dim">not checked</span>');
+  });
+
+  it("gives lane names and topics their hover colours, and buttons the design's weight", () => {
+    expect(render()).toContain("hover:bg-sel/55");
+    expect(render()).toContain("hover:text-ink");
+    expect(render()).toContain("font-medium whitespace-nowrap");
   });
 
   it("asks who an unknown voice is, with a button for each guess", () => {
@@ -208,6 +215,20 @@ describe("the timeline panel", () => {
     for (const word of ["ניגון", "הרגע הקודם", "הרגע הבא", "מי זה קול 4?", "לא נבדק", "משימה: point 1", "8 שנ׳"])
       expect(html).toContain(word);
     for (const word of ["Previous moment", "Who is", "not checked"]) expect(html).not.toContain(word);
+  });
+});
+
+describe("jumping to a moment from the marks", () => {
+  it("moves to the moment and plays from there when there is sound", () => {
+    const calls: string[] = [];
+    jumpTo((t) => calls.push(`seek ${t}`), 30, () => calls.push("play"));
+    expect(calls).toEqual(["seek 30", "play"]);
+  });
+
+  it("only moves the time without sound", () => {
+    const calls: string[] = [];
+    jumpTo((t) => calls.push(`seek ${t}`), 90, null);
+    expect(calls).toEqual(["seek 90"]);
   });
 });
 

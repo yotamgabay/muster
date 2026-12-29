@@ -65,6 +65,15 @@ const RATES = [1, 1.5, 2];
 const player = () => document.getElementById("sound") as HTMLAudioElement | null;
 
 /**
+ * Moves to a task, decision or question, and plays from there when there is sound. The moving is `seek`; `play` is
+ * null without sound.
+ */
+export function jumpTo(seek: (t: number) => void, at: number, play: (() => void) | null) {
+  seek(at);
+  play?.();
+}
+
+/**
  * One lane's waveform. Memoised, and told the played part in whole bars, so the playhead ticking does not build the
  * paths again.
  */
@@ -157,7 +166,7 @@ export function WhoIs({ ask, lanes, from }: { ask: Ask | null; lanes: TimelineLa
               type="button"
               disabled={busy}
               onClick={() => pick(ask, g)}
-              className="min-h-11 rounded-[8px] border border-line bg-ground px-[14px] hover:border-brand"
+              className="min-h-11 rounded-[8px] border border-line bg-ground px-[14px] font-medium whitespace-nowrap hover:border-brand"
             >
               <bdi>{g.name}</bdi>
             </button>
@@ -282,7 +291,7 @@ export function Timeline({
   const percent = (at: number) => Math.min(100, (at / span) * 100);
   const played = Math.max(0, Math.min(BARS, Math.ceil((time / span) * BARS - 0.5)));
   const kind = { todo: t.task, decision: t.decision, question: t.question };
-  const quiet = "min-h-11 rounded-[8px] px-[10px] hover:bg-sel disabled:opacity-40";
+  const quiet = "min-h-11 rounded-[8px] px-[10px] font-medium whitespace-nowrap hover:bg-sel disabled:opacity-40";
 
   return (
     <div dir="ltr" lang={lang} className="overflow-x-auto rounded-[14px] bg-side px-5 pt-[14px] pb-3">
@@ -300,7 +309,7 @@ export function Timeline({
                   onClick={() => seek(start)}
                   title={topic.title}
                   aria-current={on ? "true" : undefined}
-                  className={`min-w-0 truncate rounded-[6px] px-[9px] text-[13px] ${on ? "bg-sel font-semibold text-brand" : "bg-chap text-dim"}`}
+                  className={`min-w-0 truncate rounded-[6px] px-[9px] text-[13px] hover:text-ink ${on ? "bg-sel font-semibold text-brand" : "bg-chap text-dim"}`}
                   style={{ flex: `${Math.max(0, (next ?? span) - start)} 1 0` }}
                 >
                   <bdi dir={dirOf(topic.title)}>{shown(topic.title)}</bdi>
@@ -323,7 +332,7 @@ export function Timeline({
                   aria-pressed={picked === lane.name}
                   aria-label={`${t.filterBy(name)}${lane.unchecked ? `, ${t.unchecked}` : ""}`}
                   title={name}
-                  className={`me-2 flex h-8 w-[164px] shrink-0 items-center gap-[9px] rounded-[8px] px-1.5 text-start ${picked === lane.name ? "bg-sel" : "hover:bg-sel"}`}
+                  className={`me-2 flex h-8 w-[164px] shrink-0 items-center gap-[9px] rounded-[8px] px-1.5 text-start ${picked === lane.name ? "bg-sel text-brand" : "hover:bg-sel/55"}`}
                 >
                   <span
                     aria-hidden
@@ -332,12 +341,14 @@ export function Timeline({
                   >
                     {lane.unknown ? "?" : initials(lane.name)}
                   </span>
-                  <bdi
-                    className={`min-w-0 flex-1 line-clamp-2 text-[14px] leading-4 font-medium [overflow-wrap:anywhere] ${lane.unknown ? "text-accent" : ""}`}
-                  >
-                    {name}
-                  </bdi>
-                  {lane.unchecked && <span className="shrink-0 text-[13px] text-dim">{t.unchecked}</span>}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span
+                      className={`min-w-0 ${lane.unchecked ? "truncate" : "line-clamp-2"} text-[14px] leading-4 font-medium [overflow-wrap:anywhere] ${lane.unknown ? "text-accent" : ""}`}
+                    >
+                      <bdi>{name}</bdi>
+                    </span>
+                    {lane.unchecked && <span className="text-[13px] leading-4 text-dim">{t.unchecked}</span>}
+                  </span>
                   <span className="shrink-0 text-[13px] text-dim">
                     <bdi>{minutes}</bdi>
                   </span>
@@ -369,7 +380,7 @@ export function Timeline({
                   key={m.id}
                   type="button"
                   onClick={() => {
-                    seek(m.at);
+                    jumpTo(seek, m.at, sound ? () => player()?.play().catch(() => {}) : null);
                     setSelected(m.id);
                   }}
                   aria-label={text}
