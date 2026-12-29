@@ -382,6 +382,63 @@ it("a status asked before the update failed does not hide the failure", async ()
   }
 });
 
+it("the top bar announces a failed or late update, and not its progress", async () => {
+  const failure = {
+    step: "download",
+    reason: "The download was cut short.",
+    advice: "",
+    details: "step download\nbuild 38",
+  };
+  let answerStart: (res: Response) => void = () => {};
+  let status: unknown = { running: false };
+  fetched.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === "/api/check") return Response.json(info);
+    if (url === "/api/update" && init?.method === "POST") return new Promise<Response>((done) => (answerStart = done));
+    if (url === "/api/update") return Response.json(status);
+    throw new Error("Muster is not running");
+  });
+  const noticeSlots: unknown[] = [];
+  const topSlots: unknown[] = [];
+  const noticeStops = mount(UpdateNotice, {}, noticeSlots);
+  await settle();
+  const top = elements(draw(UpdateNotice, {}, noticeSlots)).find(isInstall)!;
+  const TopInstall = top.type as (props: Record<string, unknown>) => unknown;
+  const topStops = mount(TopInstall, top.props, topSlots);
+  const topBar = () => draw(TopInstall, top.props, topSlots);
+  const button = (tree: ReactElement) => elements(tree).find((el) => el.type === Button)!;
+  const polite = (tree: ReactElement) => elements(tree).find((el) => el.props["aria-live"] === "polite");
+  await settle();
+
+  vi.useFakeTimers();
+  try {
+    // The start is still pending: the progress is drawn, but the polite region holds none of it.
+    void (button(topBar()).props.onClick as () => Promise<void>)();
+    await vi.advanceTimersByTimeAsync(1000);
+    const working = topBar();
+    expect(elements(working).find((el) => el.type === Bar)).toBeDefined();
+    expect(polite(working)).toBeDefined();
+    expect(text(polite(working))).toBe("");
+    expect(elements(polite(working)!).some((el) => el.type === Bar || el.type === Button)).toBe(false);
+
+    // The start answers with a failure, which is announced.
+    answerStart(Response.json({ ok: false, message: failure.reason, failure }));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(text(polite(topBar()))).toContain("Failed while downloading");
+
+    // Troop runs the new version, which never answers: the late note is announced, and the restarting bar is not.
+    status = { running: true, build: 38, progress: { step: "restart" } };
+    void (button(topBar()).props.onClick as () => Promise<void>)();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(text(polite(topBar()))).not.toContain("Restarting");
+    await vi.advanceTimersByTimeAsync(3 * 60_000 + 1000);
+    expect(text(polite(topBar()))).toContain("Troop is taking long to start.");
+  } finally {
+    for (const stop of [...noticeStops, ...topStops]) stop?.();
+    stopTimers(topSlots);
+    vi.useRealTimers();
+  }
+});
+
 it("the panel's polite region holds the install, so the failures inside it are still announced", async () => {
   const panel = await openPanel([]);
   const polite = elements(panel).find((el) => el.props["aria-live"] === "polite")!;
