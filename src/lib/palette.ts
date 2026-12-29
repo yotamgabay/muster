@@ -38,7 +38,7 @@ export function toneFor(name: string, team: readonly string[]): string {
   return AVATAR_TONES[i] ?? avatarColor(name);
 }
 
-/** Twelve tones for the voices in a replay: the six avatar tones, then six more that are clearly apart. */
+/** Twelve tones for the voices on a meeting's timeline: the six avatar tones, then six more that are clearly apart. */
 const VOICE_TONES: readonly string[] = [
   ...AVATAR_TONES,
   "#c0392b",

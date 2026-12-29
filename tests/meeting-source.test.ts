@@ -18,6 +18,8 @@ let Sound: typeof import("@/app/meetings/[id]/sound").Sound;
 let RecordingPanel: typeof import("@/app/meetings/[id]/recording").RecordingPanel;
 let FixLines: typeof import("@/app/meetings/[id]/fix").FixLines;
 let Find: typeof import("@/app/meetings/[id]/find").Find;
+let Timeline: typeof import("@/app/meetings/[id]/timeline").Timeline;
+let StringsProvider: typeof import("@/components/strings").StringsProvider;
 
 beforeAll(async () => {
   process.env.MUSTER_DATA_DIR = dir;
@@ -30,6 +32,8 @@ beforeAll(async () => {
   ({ RecordingPanel } = await import("@/app/meetings/[id]/recording"));
   ({ FixLines } = await import("@/app/meetings/[id]/fix"));
   ({ Find } = await import("@/app/meetings/[id]/find"));
+  ({ Timeline } = await import("@/app/meetings/[id]/timeline"));
+  ({ StringsProvider } = await import("@/components/strings"));
   db.setMode("live");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -346,10 +350,19 @@ describe("a suggested name in a Hebrew meeting", () => {
         (el) => typeof el.type === "function" && el.type.name === "TranscriptLines",
       )!,
     );
-  const replayHtml = (tabs: { id: string; content: unknown }[]) =>
-    renderToStaticMarkup(
-      createElement(ShellProvider, { demo: false, team: [] }, tabs.find((t) => t.id === "replay")!.content as never),
+  /** The timeline above the tabs, in the UI's language. */
+  const timelineHtml = async (id: number, lang: "en" | "he") => {
+    const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
+    const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
+    const timeline = elements(page).find((el) => el.type === Timeline)!;
+    return renderToStaticMarkup(
+      createElement(
+        ShellProvider,
+        { demo: false, team: [] },
+        createElement(StringsProvider, { lang }, createElement(Timeline, timeline.props as never)),
+      ),
     );
+  };
   const danaVoice = (id: number) => {
     const dana = db.saveMember({
       name: "Dana",
@@ -366,7 +379,7 @@ describe("a suggested name in a Hebrew meeting", () => {
     return dana;
   };
 
-  it("says לא נבדק in the transcript and in Replay, as the copied document does", async () => {
+  it("says לא נבדק in the transcript, as the copied document does, and on the timeline in the UI's language", async () => {
     const id = store.addMeeting(
       { title: "תכנון", day: "2026-01-06", kind: "planning" as const },
       { voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "לכתוב את המסמכים" }], seconds: 10 },
@@ -381,11 +394,11 @@ describe("a suggested name in a Hebrew meeting", () => {
     expect(transcript).toContain('aria-label="Dana, לא נבדק: Change who said line 1"');
     expect(transcript).toContain(">לא נבדק</span>");
     expect(transcript).not.toContain("not checked");
-    const replay = replayHtml(tabs);
-    expect(replay).toContain('lane, לא נבדק"');
-    expect(replay).toContain(">לא נבדק</span>");
-    expect(replay).toContain("<bdi>Dana, לא נבדק</bdi>");
-    expect(replay).not.toContain("not checked");
+    // The panel's words follow the UI's language, not the meeting's.
+    expect(await timelineHtml(id, "en")).toContain(">not checked</span>");
+    const hebrew = await timelineHtml(id, "he");
+    expect(hebrew).toContain(">לא נבדק</span>");
+    expect(hebrew).not.toContain("not checked");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
@@ -401,8 +414,6 @@ describe("a suggested name in a Hebrew meeting", () => {
     const tabs = await pageTabs(id);
     expect(transcriptHtml(tabs)).toContain(">לא נבדק</span>");
     expect(transcriptHtml(tabs)).not.toContain("not checked");
-    expect(replayHtml(tabs)).toContain(">לא נבדק</span>");
-    expect(replayHtml(tabs)).not.toContain("not checked");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);
@@ -581,7 +592,7 @@ describe("a suggested namesake in Who said this", () => {
     db.deleteMember(noor);
   });
 
-  it("marks a suggested voice's lane and lines in Replay, apart from the confirmed lane of the same name", async () => {
+  it("marks a suggested voice's lane on the timeline, apart from the confirmed lane of the same name", async () => {
     const dana = db.saveMember({
       name: "Dana",
       role: "",
@@ -610,20 +621,14 @@ describe("a suggested namesake in Who said this", () => {
 
     const { default: MeetingPage } = await import("@/app/meetings/[id]/page");
     const page = await MeetingPage({ params: Promise.resolve({ id: String(id) }) });
-    const tabs = elements(page).find((el) => el.type === Tabs)!.props.tabs as {
-      id: string;
-      content: unknown;
-    }[];
-    const replay = renderToStaticMarkup(
-      createElement(ShellProvider, { demo: false, team: [] }, tabs.find((t) => t.id === "replay")!.content as never),
+    const timeline = elements(page).find((el) => el.type === Timeline)!;
+    const html = renderToStaticMarkup(
+      createElement(ShellProvider, { demo: false, team: [] }, createElement(Timeline, timeline.props as never)),
     );
-    const [lanesHtml, confirmed, suggested] = replay.split("<li");
-    const rows = lanesHtml!.split('class="mt-2 flex items-center"').slice(1);
+    const rows = html.split('class="flex h-[34px] items-center"').slice(1);
     expect(rows).toHaveLength(2);
     expect(rows[0]).not.toContain("not checked");
     expect(rows[1]).toContain("not checked");
-    expect(confirmed).not.toContain("not checked");
-    expect(suggested).toContain("not checked");
 
     store.deleteMeeting(id);
     db.deleteMember(dana);

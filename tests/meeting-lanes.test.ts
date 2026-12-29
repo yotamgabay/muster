@@ -1,8 +1,5 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { around, CAP, lanes, markers } from "@/app/meetings/[id]/lanes";
-import { Replay } from "@/app/meetings/[id]/replay";
+import { BARS, CAP, groupMarks, lanes, markers, step, wave } from "@/app/meetings/[id]/lanes";
 import type { MeetingLine, MeetingPoint } from "@/lib/types";
 
 const names = new Map([
@@ -36,6 +33,8 @@ describe("lanes", () => {
     expect(out.lanes[0]).toEqual({
       name: "Dana",
       share: expect.any(Number),
+      seconds: 11,
+      voices: [1],
       blocks: [
         { n: 1, from: 0, to: 3 },
         { n: 3, from: 20, to: 28 },
@@ -58,9 +57,9 @@ describe("lanes", () => {
     ]);
     // Blocks: Dana 8 s (0-8) and 2 s (10-12); Omer 2 s (12-14). Talk is 12 s.
     const out = lanes([line(1, 1, 0), line(2, 2, 10), line(3, 3, 12)], same, 14);
-    expect(out.lanes.map((l) => [l.name, l.share])).toEqual([
-      ["Dana", 83],
-      ["Omer", 17],
+    expect(out.lanes.map((l) => [l.name, l.share, l.seconds, l.voices])).toEqual([
+      ["Dana", 83, 10, [1, 2]],
+      ["Omer", 17, 2, [3]],
     ]);
     expect(out.lanes[0]?.blocks).toHaveLength(2);
     expect(out.talk).toBe(12);
@@ -101,126 +100,71 @@ describe("lanes", () => {
 });
 
 describe("markers", () => {
-  it("numbers decisions and tasks by time and skips changes, questions and untimed points", () => {
+  it("lists tasks, decisions and questions by time, and skips changes and untimed points", () => {
     const lines = [line(1, 1, 50), line(2, 1, 10), line(3, 1, null), line(4, 2, 30)];
     const points = [
       point(1, "decision", 1, "late decision"),
       point(2, "change", 2, "a change"),
       point(3, "todo", 4, "a task"),
-      point(4, "question", 2, "a question"),
+      point(8, "question", 2, "a question"),
       point(5, "decision", 3, "untimed"),
       point(6, "todo", null, "no source"),
       point(7, "decision", 2, "early decision"),
     ];
-    const out = markers(points, lines, 60);
-    expect(out.map((m) => [m.n, m.id, m.kind, m.at])).toEqual([
-      [1, 7, "decision", 10],
-      [2, 3, "todo", 30],
-      [3, 1, "decision", 50],
+    expect(markers(points, lines)).toEqual([
+      { id: 7, kind: "decision", text: "early decision", at: 10 },
+      { id: 8, kind: "question", text: "a question", at: 10 },
+      { id: 3, kind: "todo", text: "a task", at: 30 },
+      { id: 1, kind: "decision", text: "late decision", at: 50 },
     ]);
   });
+});
 
-  it("gives close markers their own rows, and falls back to the oldest row when all are busy", () => {
-    const lines = [line(1, 1, 10), line(2, 1, 11), line(3, 1, 12), line(4, 1, 13), line(5, 1, 12.5)];
-    const points = [1, 2, 3, 4, 5].map((i) => point(i, "todo", i));
-    // In time order: 10, 11, 12, 12.5, 13. At 12.5 every row is busy, so it takes the oldest (row 0).
-    expect(markers(points, lines, 100).map((m) => m.row)).toEqual([0, 1, 2, 0, 1]);
+describe("wave", () => {
+  const bars = (d: string) => d.split("M").length - 1;
+
+  it("draws a bar for each sample a block holds, split at the position", () => {
+    const blocks = [{ n: 1, from: 0, to: 100 }];
+    expect(bars(wave(blocks, 100, 0, Number.POSITIVE_INFINITY))).toBe(BARS);
+    expect(bars(wave(blocks, 100, 0, 50))).toBe(BARS / 2);
+    expect(bars(wave(blocks, 100, 50, Number.POSITIVE_INFINITY))).toBe(BARS / 2);
+    // The first bar: sample 0, 3 high each way from the middle.
+    expect(wave(blocks, 100, 0, 0.3)).toBe("M1.9 12.0V18.0");
+  });
+
+  it("gives a block too short to hold a sample one bar", () => {
+    expect(bars(wave([{ n: 1, from: 100, to: 101 }], 7200, 0, Number.POSITIVE_INFINITY))).toBe(1);
+    expect(bars(wave([{ n: 1, from: 7200, to: 7200 }], 7200, 0, Number.POSITIVE_INFINITY))).toBe(1);
+  });
+
+  it("is an empty path when there is nothing to draw", () => {
+    expect(wave([], 100, 0, 100)).toBe("M0 0");
+    expect(wave([{ n: 1, from: 50, to: 60 }], 100, 0, 10)).toBe("M0 0");
+    expect(wave([], 0, 0, 0)).toBe("M0 0");
   });
 });
 
-describe("around", () => {
-  const lines = Array.from({ length: 11 }, (_, i) => ({ at: (i * 5) as number | null }));
-  it("picks the current line and at most nine lines", () => {
-    const a = around(lines, 22);
-    expect(a.current).toBe(4);
-    expect(a.from).toBe(1);
-    expect(a.to - a.from).toBe(9);
-    expect(lines.slice(a.from, a.to)).toHaveLength(9);
-  });
-  it("returns -1 before the first line", () => {
-    expect(around(lines, -5).current).toBe(-1);
-    expect(around([{ at: null }, { at: 3 }], 1).current).toBe(-1);
+describe("groupMarks", () => {
+  it("groups marks within 1.5% of the end of the group's first one", () => {
+    const marks = [0, 1, 1.5, 2, 50, 99, 100].map((at) => ({ at }));
+    expect(groupMarks(marks, 100).map((g) => g.map((m) => m.at))).toEqual([[0, 1, 1.5], [2], [50], [99, 100]]);
+    expect(groupMarks([], 100)).toEqual([]);
   });
 });
 
-describe("replay", () => {
-  const hebrew = "לבדוק את הפריסה לפני יום חמישי";
-  const data = [line(1, 1, 0, hebrew), line(2, 2, 9, "Ship it")];
-  const render = (
-    sound: boolean,
-    prompt: string | null = null,
-    points: MeetingPoint[] = [point(1, "todo", 1, "Check it")],
-  ) => {
-    const out = lanes(data, names, 20);
-    return renderToStaticMarkup(
-      createElement(Replay, {
-        lines: data.map((l) => ({ n: l.n, at: l.at, who: names.get(l.voiceId) ?? "", text: l.text })),
-        lanes: out,
-        markers: markers(points, data, out.end).map((m) => ({ ...m, who: "Dana" })),
-        sound,
-        dir: "ltr",
-        prompt,
-      }),
-    );
-  };
-
-  it("shows the prompt it is given, and no summary link when there is none", () => {
-    const html = render(false, "Get the summary");
-    expect(html).toContain('href="?tab=summary"');
-    expect(html).toContain("Get the summary");
-    expect(html).not.toContain("Name the voices");
-    expect(render(false, null)).not.toContain("?tab=summary");
+describe("step", () => {
+  const times = [0, 10, 20];
+  it("goes to the neighbouring moment, with a second of slack", () => {
+    expect(step(times, 10, "prev")).toBe(0);
+    expect(step(times, 10, "next")).toBe(20);
+    expect(step(times, 11, "prev")).toBe(0);
+    expect(step(times, 11.5, "prev")).toBe(10);
+    expect(step(times, 9, "next")).toBe(20);
+    expect(step(times, 8.5, "next")).toBe(10);
   });
-
-  it("renders no play button without sound, and still shows the timeline", () => {
-    const html = render(false);
-    expect(html).not.toContain('aria-label="Play"');
-    expect(html).not.toContain('aria-label="Pause"');
-    expect(html).toContain("Dana");
-    expect(html).toContain('aria-label="Task 1 at 0:00"');
-  });
-
-  it("keeps the timeline left to right and sets Hebrew text to right to left", () => {
-    const html = render(false);
-    expect(html).toContain('<div dir="ltr"');
-    expect(html).toContain('<bdi dir="rtl">');
-    expect(html).not.toContain('<div dir="rtl"');
-  });
-
-  it("shows the play button when there is sound", () => {
-    expect(render(true)).toContain('aria-label="Play"');
-  });
-
-  it("shows no marker row when there are no markers, and keeps the lanes and the panel", () => {
-    const html = render(false, null, []);
-    expect(html.split("Decisions and tasks").length - 1).toBe(1);
-    expect(html).not.toContain("height:1.5rem");
-    expect(html).toContain("Dana");
-    expect(html).toContain("No decisions or tasks with a time yet.");
-  });
-
-  it("sizes the marker box to its rows, so one row needs only 1.5rem", () => {
-    const html = render(false);
-    expect(html).toContain("height:1.5rem");
-    expect(html.split("Decisions and tasks").length - 1).toBe(2);
-  });
-
-  it("sizes the marker box to three rows when three markers collide", () => {
-    // Equal times on line 1 take rows 0, 1 and 2.
-    const html = render(false, null, [point(1, "todo", 1), point(2, "todo", 1), point(3, "todo", 1)]);
-    expect(html).toContain("height:5rem");
-  });
-
-  it("keeps the playhead inside the markers and lanes, so the 0:00 row sits below it", () => {
-    const html = render(false);
-    const wrapper = html.indexOf('<div class="relative">');
-    const playhead = html.indexOf("pointer-events-none");
-    const axis = html.indexOf('<div class="mt-2 flex">');
-    expect(wrapper).toBeGreaterThan(-1);
-    expect(playhead).toBeGreaterThan(wrapper);
-    expect(playhead).toBeLessThan(axis);
-    // The wrapper closes before the time axis, so the playhead stops above the labels.
-    const between = html.slice(wrapper, axis);
-    expect(between.split("<div").length - 1).toBe(between.split("</div>").length - 1);
+  it("gives nothing past either end", () => {
+    expect(step(times, 0, "prev")).toBeUndefined();
+    expect(step(times, 20, "next")).toBeUndefined();
+    expect(step([], 5, "next")).toBeUndefined();
   });
 });

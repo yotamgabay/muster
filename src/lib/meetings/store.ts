@@ -32,7 +32,7 @@ import type {
   Voice,
 } from "../types";
 import { assigneeOf, type Bucket, bucketOf, isMe, leadOf } from "./mine";
-import { MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints";
+import { likeliest, MIN_SECONDS, match, mergeSame, PRINT_MODEL, remembered } from "./prints";
 import { replaceWords, type TeamWord } from "./words";
 
 export const listMeetings = () => all<Meeting>("SELECT * FROM meeting ORDER BY day DESC, id DESC");
@@ -404,6 +404,45 @@ function learnt(d: DatabaseSync) {
       seconds: Number(r.seconds),
     }));
 }
+/** A person offered for a voice with no name: a team member or a guest. */
+export interface Guess {
+  memberId: number | null;
+  guestId: number | null;
+  name: string;
+}
+/**
+ * Up to three people this voice may be: those it sounds most like, then active members that no voice of the meeting
+ * has yet, by name.
+ */
+export function guessPeople(voiceId: number): Guess[] {
+  const meetingId = meetingOfVoice(voiceId);
+  if (meetingId === null) return [];
+  const d = db();
+  const row = d.prepare("SELECT print, seconds FROM voice_print WHERE voiceId=? AND model=?").get(voiceId, PRINT_MODEL);
+  const print = row ? { print: JSON.parse(String(row.print)) as number[], seconds: Number(row.seconds) } : null;
+  const members = listMembers();
+  const guests = listGuests();
+  const asMember = (m: Member): Guess => ({ memberId: m.id, guestId: null, name: memberName(m, members) });
+  // A negative id is a guest (see learnt).
+  const out = likeliest(print, remembered(learnt(d)), 3).flatMap((id): Guess[] => {
+    if (id < 0) return guests.filter((g) => g.id === -id).map((g) => ({ memberId: null, guestId: g.id, name: g.name }));
+    return members.filter((m) => m.id === id).map(asMember);
+  });
+  const taken = new Set([...listVoices(meetingId), ...out].map((x) => x.memberId));
+  const others = members
+    .filter((m) => m.active && !taken.has(m.id))
+    .map(asMember)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return [...out, ...others].slice(0, 3);
+}
+/** Whether this voice has a print long enough to know it again, once it is named. */
+export const voiceRemembered = (voiceId: number): boolean =>
+  all<{ found: number }>(
+    "SELECT 1 AS found FROM voice_print WHERE voiceId=? AND model=? AND seconds >= ?",
+    voiceId,
+    PRINT_MODEL,
+    MIN_SECONDS,
+  ).length > 0;
 /** The people whose voices are remembered, by name. Inactive people are listed too. */
 export function rememberedVoices(): { id: number; name: string; meetings: number }[] {
   const members = listMembers();

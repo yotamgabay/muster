@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
  * data-for="seconds" stops again after that long. The button that plays gets data-on, and the line of the
  * transcript that is being heard gets data-now.
  */
-export function Sound({ meetingId }: { meetingId: number }) {
+export function Sound({ meetingId, controls = true }: { meetingId: number; controls?: boolean }) {
   const player = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     let end = Number.POSITIVE_INFINITY;
@@ -18,7 +18,7 @@ export function Sound({ meetingId }: { meetingId: number }) {
       on?.removeAttribute("data-on");
       on = null;
     };
-    // A pause, or a jump from Replay, ends any stretch that was set to stop by itself.
+    // A pause, or a jump from the timeline, ends any stretch that was set to stop by itself.
     const stop = () => {
       end = Number.POSITIVE_INFINITY;
       off();
@@ -66,7 +66,8 @@ export function Sound({ meetingId }: { meetingId: number }) {
     <audio
       ref={player}
       id="sound"
-      controls
+      // Without its own controls the player is not shown: the timeline has the controls.
+      controls={controls}
       preload="metadata"
       src={`/api/sound/${meetingId}`}
       className="h-10 w-full min-w-0 sm:w-80"

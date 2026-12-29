@@ -12,17 +12,20 @@ import { draftOf, RATE, soundBytes } from "@/lib/meetings/recording";
 import {
   getMeeting,
   getRecording,
+  guessPeople,
   jobView,
   listGuests,
   listLines,
   listPoints,
   listTeamWords,
+  listTopics,
   listVoices,
   memberName,
   ownerWarning,
   pointEvents,
   taskMarks,
   voiceName,
+  voiceRemembered,
 } from "@/lib/meetings/store";
 import { SAMPLE_HREF } from "@/lib/sample-link";
 import type { MeetingLine, MeetingPoint, PointKind } from "@/lib/types";
@@ -53,10 +56,10 @@ import { JiraTasks } from "./jira-tasks";
 import { lanes, markers } from "./lanes";
 import { Again, RecordingPanel } from "./recording";
 import { Rename } from "./rename";
-import { Replay } from "./replay";
 import { Share } from "./share";
 import { Sound } from "./sound";
 import { SummaryOffer } from "./summarise";
+import { Timeline } from "./timeline";
 import { Voices } from "./voices";
 import { FixWords } from "./words";
 
@@ -520,18 +523,30 @@ export default async function MeetingPage({ params }: Props) {
       </Section>
     );
   };
-  // Replay: who spoke when, and the decisions and tasks on that timeline.
+  // The timeline: who spoke when, and the tasks, decisions and questions on it.
   const timeline = lanes(lines, names, m.seconds, unchecked);
-  const pointWho = new Map(points.map((p) => [p.id, who(p)]));
-  const marks = markers(points, lines, timeline.end).map((mk) => ({ ...mk, who: named(pointWho.get(mk.id) ?? "", L) }));
   const hasReplay = lines.some((l) => l.at !== null) && voices.length > 0;
-  const replayLines = lines.map((l) => ({
-    n: l.n,
-    at: l.at,
-    who: names.get(l.voiceId) ?? "",
-    text: l.text,
-    unchecked: unchecked.has(l.voiceId),
+  const voiceById = new Map(voices.map((v) => [v.id, v]));
+  const noName = (id: number) => {
+    const v = voiceById.get(id);
+    return !!v && !v.memberId && !v.name;
+  };
+  const timelineLanes = timeline.lanes.map((l) => ({
+    ...l,
+    label: voiceById.get(l.voices[0] ?? 0)?.label ?? "",
+    unknown: l.voices.every(noName),
   }));
+  // One unknown voice is asked about at a time: the one heard first.
+  const asked = hasReplay && !writing ? lines.find((l) => noName(l.voiceId))?.voiceId : undefined;
+  const ask =
+    asked === undefined
+      ? null
+      : {
+          voiceId: asked,
+          label: voiceById.get(asked)?.label ?? "",
+          guesses: guessPeople(asked),
+          remembered: voiceRemembered(asked),
+        };
   const namesNote = `${voices.length - unnamed} of ${voices.length} ${voices.length === 1 ? "voice has a name" : "voices have a name"}. Two voices can be the same person.`;
 
   const proposed = from === "live" ? countProposed(from, m.id) : 0;
@@ -648,7 +663,7 @@ export default async function MeetingPage({ params }: Props) {
   const transcript = (
     <Panel>
       <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 sm:-mx-5 sm:px-5">
-        {sound && <Sound meetingId={m.id} />}
+        {sound && <Sound meetingId={m.id} controls={!hasReplay} />}
         <Find people={people} unchecked={onlySuggested} />
       </div>
       <TranscriptLines
@@ -664,27 +679,8 @@ export default async function MeetingPage({ params }: Props) {
       {!writing && <FixLines meetingId={m.id} voices={offers} from={from} />}
     </Panel>
   );
-  const replayPrompt = m.summary ? null : writing ? null : replayWording(running, unnamed, suggested);
   const tabs = [
     { id: "summary", label: "Summary", content: summaryTab },
-    ...(hasReplay
-      ? [
-          {
-            id: "replay",
-            label: "Replay",
-            content: (
-              <Replay
-                lines={replayLines}
-                lanes={timeline}
-                markers={marks}
-                sound={sound}
-                dir={dir}
-                prompt={replayPrompt}
-              />
-            ),
-          },
-        ]
-      : []),
     { id: "transcript", label: "Transcript", content: transcript },
   ];
 
@@ -747,17 +743,19 @@ export default async function MeetingPage({ params }: Props) {
           </RecordingPanel>
         )}
         {!writing && <FixWords meetingId={m.id} from={from} />}
-        {lines.length > 0 && (
-          <Tabs label="Meeting" initial={!m.summary && hasReplay ? "replay" : "summary"} tabs={tabs} />
+        {hasReplay && (
+          <Timeline
+            lanes={timelineLanes}
+            end={timeline.end}
+            marks={markers(points, lines)}
+            topics={listTopics(m.id)}
+            sound={sound}
+            from={from}
+            ask={ask}
+          />
         )}
+        {lines.length > 0 && <Tabs label="Meeting" initial="summary" tabs={tabs} />}
       </div>
     </Fragment>
   );
-}
-
-/** What the Replay tab says is left before the summary exists. Nothing is left once it is written. */
-function replayWording(running: boolean, unnamed: number, suggested: number) {
-  if (running) return "Writing the summary";
-  if (unnamed > 0) return "Name the voices and get the summary";
-  return suggested > 0 ? "Check the suggested names and get the summary" : "Get the summary";
 }

@@ -4,6 +4,8 @@ import { inputClass } from "@/components/ui";
 import { drawnAt, places, plainClick, unmarked } from "../shared";
 
 const lines = () => document.querySelectorAll<HTMLElement>("#transcript > li");
+/** Tells the timeline who the transcript now shows, "" for everyone. */
+const tell = (who: string) => window.dispatchEvent(new CustomEvent("troop:picked", { detail: who }));
 
 /**
  * Shows only the lines with these words or by this person. Returns how many have the words, and null
@@ -79,14 +81,22 @@ export function Find({ people, unchecked }: { people: string[]; unchecked: strin
       show("", "");
       setWords("");
       setWho("");
+      tell("");
       go(link.getAttribute("href") ?? "");
     };
+    // A name pressed on the timeline.
+    const asked = (e: Event) => {
+      setWho((e as CustomEvent<string>).detail);
+      history.replaceState(null, "", "?tab=transcript");
+    };
+    window.addEventListener("troop:who", asked);
     document.addEventListener("click", click);
     window.addEventListener("hashchange", hashed);
     // A link from another page arrives with its hash; the browser's own history patch must be in place first.
     timers.push(window.setTimeout(hashed, 0));
     return () => {
       document.removeEventListener("click", click);
+      window.removeEventListener("troop:who", asked);
       window.removeEventListener("hashchange", hashed);
       for (const t of timers) clearTimeout(t);
       if ("highlights" in CSS) CSS.highlights.delete("found");
@@ -108,7 +118,10 @@ export function Find({ people, unchecked }: { people: string[]; unchecked: strin
         <select
           aria-label="Who is talking"
           value={picked}
-          onChange={(e) => setWho(e.target.value)}
+          onChange={(e) => {
+            setWho(e.target.value);
+            tell(e.target.value);
+          }}
           className={`${inputClass} w-auto! min-w-0 max-w-64 flex-1 basis-32`}
         >
           <option value="">Everyone</option>
