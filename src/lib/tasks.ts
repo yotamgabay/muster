@@ -36,10 +36,19 @@ export type CreateAnswer = { ok: boolean; message: string; results: CreateResult
 
 export type TaskFields = { title: string; details: string; meeting: string; date: string; owner: string };
 
-/** Template placeholders are filled from `values`. Unknown placeholders stay as written. Blank values drop out with their separators. */
+/** A bracket or parenthesis pair, with no nested pair inside. */
+const PAIR = /\[[^[\]]*\]|\([^()]*\)/g;
+
+/** Template placeholders are filled from `values`. Unknown placeholders stay as written. Blank values drop out with their separators, and a pair whose only content is blank values goes too. */
 export function fill(template: string, values: TaskFields): string {
   const known = new Map(Object.entries(values));
-  const filled = template.replace(/\{(\w+)\}/g, (whole, name: string) => known.get(name) ?? whole);
+  const blank = (name: string) => known.get(name)?.trim() === "";
+  const kept = template.replace(PAIR, (pair) => {
+    const names = [...pair.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? "");
+    const rest = pair.slice(1, -1).replace(/\{\w+\}/g, "");
+    return names.length > 0 && names.every(blank) && /^[\s,;|·]*$/.test(rest) ? "" : pair;
+  });
+  const filled = kept.replace(/\{(\w+)\}/g, (whole, name: string) => known.get(name) ?? whole);
   return filled
     .split("\n")
     .map((line) => line.replace(/(,\s*){2,}/g, ", ").replace(/^[\s,;|·]+|[\s,;|·]+$/g, ""))
