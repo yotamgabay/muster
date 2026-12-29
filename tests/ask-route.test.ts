@@ -78,10 +78,95 @@ function seedLiveReviews() {
   });
 }
 
+/** Asks for the chips and returns the answer's parts, with the fields these tests read. */
+function askChips(what: string) {
+  const chips = { who: "team", what, period: "d5", filter: "all", view: "list" };
+  const res = route.GET(new Request(`http://localhost/api/ask?q=${encodeURIComponent(JSON.stringify(chips))}`));
+  return res.json() as Promise<{
+    parts: { source: string; answer: { items: { key?: string; pull?: unknown }[]; notes: { code: string }[] } }[];
+  }>;
+}
+
+/** Live data: one active member with a GitHub login, an open pull by that member, and the Jira ticket it names. */
+function seedLivePull() {
+  db.saveMember({
+    name: "Ana Levi",
+    role: "Developer",
+    groupName: "",
+    focus: 100,
+    jiraAccountId: "j1",
+    githubLogin: "ana",
+    active: true,
+  });
+  const now = Date.now();
+  db.saveGithub({
+    pulls: [
+      {
+        id: "acme/web#2",
+        repo: "acme/web",
+        number: 2,
+        title: "WEB-1 Add login form",
+        author: "ana",
+        createdAt: new Date(now - DAY).toISOString(),
+        firstReviewAt: null,
+        mergedAt: null,
+        closedAt: null,
+        additions: 10,
+        deletions: 2,
+        draft: false,
+        issueKey: "WEB-1",
+        url: "https://github.com/acme/web/pull/2",
+      },
+    ],
+    users: [],
+    activity: [],
+  });
+  db.saveJira({
+    issues: [
+      {
+        key: "WEB-1",
+        summary: "Login form",
+        type: "Story",
+        status: "In Progress",
+        statusCategory: "doing",
+        assigneeId: "j1",
+        points: 1,
+        createdAt: new Date(now - 2 * DAY).toISOString(),
+        resolvedAt: null,
+        sprintId: null,
+        url: "",
+      },
+    ],
+    transitions: [],
+    sprints: [],
+    users: [],
+  });
+}
+
 describe("GET /api/ask uses stored GitHub activity only while GitHub is connected", () => {
   beforeEach(() => {
     db.setMode("live");
-    db.db("live").exec("DELETE FROM setting; DELETE FROM member; DELETE FROM pull; DELETE FROM pull_activity;");
+    db.db("live").exec(
+      "DELETE FROM setting; DELETE FROM member; DELETE FROM pull; DELETE FROM pull_activity; DELETE FROM issue;",
+    );
+  });
+
+  it("lists no stored pull requests while GitHub is not connected", async () => {
+    seedLivePull();
+    for (const what of ["pulls", "work"]) {
+      const part = (await askChips(what)).parts.find((p) => p.source === "GitHub");
+      expect(part?.answer.items).toEqual([]);
+      expect(part?.answer.notes.map((n) => n.code)).toContain("notConnected");
+    }
+  });
+
+  it("leaves the pull request link off tickets while GitHub is not connected", async () => {
+    seedLivePull();
+    const ticket = (await askChips("work")).parts
+      .find((p) => p.source === "Jira")
+      ?.answer.items.find((i) => i.key === "WEB-1");
+    expect(ticket).toBeDefined();
+    expect(ticket?.pull).toBeUndefined();
   });
 
   it("leaves stored activity out while GitHub is not connected", async () => {
