@@ -366,8 +366,7 @@ export function UpdateNotice() {
     };
   }, []);
   const latest = info?.latest;
-  const newer =
-    info !== null && info.build !== null && latest != null && latest > info.build && latest !== info.failed;
+  const newer = info !== null && info.build !== null && latest != null && latest > info.build && latest !== info.failed;
   // Once an update started here, the bar shows its progress even when no newer build is offered.
   if (!newer && !started) return null;
   return (
