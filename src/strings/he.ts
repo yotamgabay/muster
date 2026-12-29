@@ -678,7 +678,7 @@ export const he: typeof en = {
   },
   standup: {
     title: "סטנדאפ",
-    since: (day) => `מה השתנה מאז ${day}`,
+    since: (day) => `מאז ${day}`,
     tags: {
       finished: "הושלם",
       opened: "נפתח",
@@ -687,7 +687,6 @@ export const he: typeof en = {
       inReview: "בסקירה",
       doing: "בעבודה",
     },
-    pullRequest: "PR",
     noTracked: "אין עבודה במעקב",
     slowNote: "ארוך מ-85% מעבודה דומה שהושלמה.",
     away: (names) => `לא זמינים: ${names}`,
@@ -695,7 +694,6 @@ export const he: typeof en = {
     addYourPeople: "הוספת אנשים",
     text: {
       header: (date) => `סטנדאפ, ${date}`,
-      blockedFor: (time) => `תקוע ${time}`,
       inReview: "בסקירה",
       soFar: "עד עכשיו",
       longer: "(יותר מהרגיל)",

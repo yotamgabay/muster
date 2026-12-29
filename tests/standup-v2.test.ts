@@ -201,4 +201,14 @@ describe("Standup in the v2 look", () => {
     expect(html).toContain(en.standup.addYourPeople);
     expect(html).toContain('href="/team/manage"');
   });
+
+  it("shows the Away line for someone on leave today, in both languages", async () => {
+    db.setPresence([{ memberId: ben, day: "2026-01-07" }], "vacation");
+    env.lang = "en";
+    expect(await page()).toContain(en.standup.away("Ben (vacation)"));
+    env.lang = "he";
+    expect(await page()).toContain(he.standup.away(`Ben (${he.presence.vacation})`));
+    env.lang = "en";
+    db.setPresence([{ memberId: ben, day: "2026-01-07" }], null);
+  });
 });

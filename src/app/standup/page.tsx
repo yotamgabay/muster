@@ -133,7 +133,7 @@ export default async function StandupPage() {
                             tone="ok"
                             name={p.title}
                             href={p.url}
-                            note={t.pullRequest}
+                            note={`#${p.number}`}
                             from="github"
                           />
                         ))}

@@ -577,7 +577,7 @@ export const en = {
   /** The Standup screen, and the text copied for a chat. */
   standup: {
     title: "Standup",
-    since: (day: string) => `What changed since ${day}`,
+    since: (day: string) => `Since ${day}`,
     tags: {
       finished: "Finished",
       opened: "Opened",
@@ -586,7 +586,6 @@ export const en = {
       inReview: "In review",
       doing: "Doing",
     },
-    pullRequest: "pull request",
     noTracked: "No tracked work",
     slowNote: "Longer than 85% of similar finished work took.",
     away: (names: string) => `Away: ${names}`,
@@ -594,7 +593,6 @@ export const en = {
     addYourPeople: "Add your people",
     text: {
       header: (date: string) => `Standup, ${date}`,
-      blockedFor: (time: string) => `blocked for ${time}`,
       inReview: "in review",
       soFar: "so far",
       longer: "(longer than usual)",
@@ -603,6 +601,7 @@ export const en = {
       away: (names: string) => `Away: ${names}`,
     },
   },
+  /** The Team screen. It shares some words with Today. */
   team: {
     load: "This sprint",
     tasks: "Open tasks",

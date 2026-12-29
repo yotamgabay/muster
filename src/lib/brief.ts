@@ -386,7 +386,7 @@ export function standupNote(
   words: typeof en.standup.text = en.standup.text,
   duration: (n: number) => string = en.today.duration,
 ): string {
-  if (f.blockedDays !== null) return `${f.issue.key}, ${words.blockedFor(duration(f.blockedDays))}`;
+  if (f.blockedDays !== null) return `${f.issue.key}, ${duration(f.blockedDays)}`;
   const review = f.late && f.inReview ? `, ${words.inReview}` : "";
   const age = f.ageDays === null ? "" : `, ${duration(f.ageDays)}`;
   return `${f.issue.key}${review}${age}${f.late ? ` ${words.soFar}` : ""}`;
