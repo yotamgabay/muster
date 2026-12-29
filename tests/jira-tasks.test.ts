@@ -92,6 +92,7 @@ describe("Jira tasks from a meeting", () => {
   let tasks: unknown[] = [];
   let post: () => Response;
   let search: () => Response;
+  let chat: () => Response;
   let fields: object[] = [];
   let posted: { fields: Record<string, unknown> }[] = [];
   let calls: string[] = [];
@@ -102,7 +103,7 @@ describe("Jira tasks from a meeting", () => {
     const p = url.pathname;
     calls.push(`${init.method ?? "GET"} ${p}`);
     if (p === "/model/info") return json({ data: [{ model_name: "gpt-test" }] });
-    if (p === "/v1/chat/completions") return json({ choices: [{ message: { content: JSON.stringify({ tasks }) } }] });
+    if (p === "/v1/chat/completions") return chat();
     if (p === "/rest/api/3/issue") {
       posted.push(JSON.parse(String(init.body)));
       return post();
@@ -173,6 +174,7 @@ describe("Jira tasks from a meeting", () => {
     }));
     post = () => json({ key: "APP-10" }, 201);
     search = () => json({ issues: [], isLast: true });
+    chat = () => json({ choices: [{ message: { content: JSON.stringify({ tasks }) } }] });
     vi.stubGlobal("fetch", fakeFetch);
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -246,6 +248,20 @@ describe("Jira tasks from a meeting", () => {
     tasks = [{ item: 1, title: "Update the release notes", details: "", project: "APP", type: "Task" }];
     const answer = (await send({ action: "draft", meetingId: id, from: "live" })).body as DraftAnswer;
     expect((answer.drafts[0] as DraftCard).duplicate).toBe("");
+  });
+
+  it("keeps the sent cards when the model fails", async () => {
+    const { id, points } = meeting("Do it", "Other");
+    const [point = 0] = points;
+    post = () => json({}, 500);
+    await create(id, draft(point));
+    // 400, not 500: a server error is retried with real waits.
+    chat = () => json({}, 400);
+    const answer = (await send({ action: "draft", meetingId: id, from: "live" })).body as DraftAnswer;
+    expect(answer.ok).toBe(false);
+    expect(answer.message).not.toBe("");
+    expect(answer.drafts).toMatchObject([{ pointId: point, title: "Edited title", pending: true }]);
+    expect(answer.projects).toEqual([{ key: "APP", name: "The app", types: ["Task"] }]);
   });
 
   it("creates once, with what the lead edited", async () => {
