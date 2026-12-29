@@ -127,9 +127,7 @@ export function WeeklyTrend({
           height="h-32"
           weekOf={t.weekOf}
           describe={(p) =>
-            unit === "tickets"
-              ? t.finished(t.amount(p.issues, unit))
-              : t.withPoints(t.amount(p.points, unit), p.issues)
+            unit === "tickets" ? t.finished(t.amount(p.issues, unit)) : t.withPoints(t.amount(p.points, unit), p.issues)
           }
         />
       </div>

@@ -57,9 +57,7 @@ export function SourceMark({
   // A browser may break before any icon even after a word joiner, so the marks are kept in one no-wrap span.
   return (
     <span className="whitespace-nowrap">
-      {(from === "jira" || from === "both") && (
-        <Mark name="Jira" label={labels.jira} d={JIRA} evenodd large={large} />
-      )}
+      {(from === "jira" || from === "both") && <Mark name="Jira" label={labels.jira} d={JIRA} evenodd large={large} />}
       {(from === "github" || from === "both") && <Mark name="GitHub" label={labels.github} d={GITHUB} large={large} />}
     </span>
   );

@@ -97,8 +97,7 @@ export function Trends({
                   ) : (
                     <p className={`mb-4 text-lg font-medium tabular-nums ${tone}`} title={sentence}>
                       <span aria-hidden>
-                        {c.direction === "up" ? "▲" : c.direction === "down" ? "▼" : "＝"}{" "}
-                        {t.from(c.before.toFixed(1))}
+                        {c.direction === "up" ? "▲" : c.direction === "down" ? "▼" : "＝"} {t.from(c.before.toFixed(1))}
                       </span>
                       <span className="sr-only">{sentence}</span>
                     </p>

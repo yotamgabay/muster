@@ -719,7 +719,13 @@ export const en = {
       up: "Up from",
       down: "Down from",
     },
-    task: { title: "Time per ticket", unit: "days", note: "From start to done", up: "Slower than", down: "Faster than" },
+    task: {
+      title: "Time per ticket",
+      unit: "days",
+      note: "From start to done",
+      up: "Slower than",
+      down: "Faster than",
+    },
     review: {
       title: "Time in review",
       unit: "days",
