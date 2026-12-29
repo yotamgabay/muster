@@ -18,11 +18,13 @@ export const metadata: Metadata = { title: "Knowledge" };
 export default function KnowledgePage() {
   const demo = getMode() === "demo";
   return (
-    <div className="flex flex-col gap-5">
+    <>
       <PageHead title="Knowledge" actions={demo ? undefined : <ListenSwitch />} />
-      {!demo && <ProposedNotes />}
-      <Notes notes={demo ? [] : listNotes()} />
-    </div>
+      <div className="flex flex-col gap-5">
+        {!demo && <ProposedNotes />}
+        <Notes notes={demo ? [] : listNotes()} />
+      </div>
+    </>
   );
 }
 
