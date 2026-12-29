@@ -924,7 +924,6 @@ function saveWord(d: DatabaseSync, id: number | null, heard: string, word: strin
   const rows = teamRows(d);
   if (id !== null && !rows.some((r) => r.id === id)) return null;
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  // An entry is known by its heard word; one with none is known by its spelling.
   const twin = (r: TeamWord) => (heard ? same(r.heard, heard) : !r.heard && same(r.word, word));
   // Saving an entry that is already listed updates that entry instead of adding a second one.
   const listed = id === null ? rows.find(twin) : undefined;
