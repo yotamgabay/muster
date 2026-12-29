@@ -1,8 +1,6 @@
 "use client";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { MonkeyArt } from "@/components/monkey";
 import { useStrings } from "@/components/strings";
-import type { Mood } from "@/lib/monkey";
 import { join, MAX_SECONDS } from "@/lib/talk";
 import type { en } from "@/strings/en";
 
@@ -74,31 +72,22 @@ async function open(h: Hold, t: typeof en.ask): Promise<string | null> {
 
 /**
  * Hold to talk, beside Ask Shlomi's box. While the button is held the microphone listens; on release the words are
- * heard on this computer and put in the box. Nothing is saved, and Shlomi listens with his hand by his ear.
+ * heard on this computer and put in the box. Nothing is saved.
  */
 export function TalkButton({
   recording,
   onText,
-  mood = "idle",
-  moving = false,
   children,
   className = "",
-  bare = false,
 }: {
   recording: boolean;
   onText: (text: string) => void;
-  /** No picture: the Ask screen has its own Shlomi. */
-  bare?: boolean;
-  /** Shlomi's picture beside the button. */
-  mood?: Mood;
-  moving?: boolean;
   /** The text box the microphone sits in, at its right edge. */
   children?: ReactNode;
   /** Extra classes for the row, e.g. space for something at its right. */
   className?: string;
 }) {
   const t = useStrings().ask;
-  const [held, setHeld] = useState(false);
   const [status, setStatus] = useState("");
   const hold = useRef<Hold | null>(null);
   // Set from the release until the words are back: presses meanwhile are ignored.
@@ -142,7 +131,6 @@ export function TalkButton({
     const h = hold.current;
     if (!h) return;
     hold.current = null;
-    setHeld(false);
     // Let go before the microphone was ready: nothing was said, so nothing is sent.
     if (!h.ready) {
       cancel(h);
@@ -170,7 +158,6 @@ export function TalkButton({
     if (recording || writing.current || hold.current) return;
     const h: Hold = { pressed: Date.now(), ready: false, gone: false, pieces: [] };
     hold.current = h;
-    setHeld(true);
     setStatus(t.listening);
     void open(h, t).then((problem) => {
       // Let go meanwhile: finish() has dropped it already.
@@ -178,7 +165,6 @@ export function TalkButton({
       if (problem) {
         cancel(h);
         if (hold.current === h) hold.current = null;
-        setHeld(false);
         setStatus(problem);
         return;
       }
@@ -205,11 +191,6 @@ export function TalkButton({
 
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`}>
-      {!bare && (
-        <span className="block h-[52px] w-[50px] shrink-0">
-          <MonkeyArt mood={held ? "listening" : mood} moving={held || moving} />
-        </span>
-      )}
       <div className="relative min-w-0 flex-1 basis-64">
         {children}
         <button

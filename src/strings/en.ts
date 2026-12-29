@@ -90,6 +90,7 @@ export const en = {
     copyLink: "Copy link",
     copied: "Copied",
     noCopy: "Could not copy",
+    details: "Details",
 
     state: { finished: "finished", inProgress: "in progress", blocked: "blocked" },
     open: "open",
@@ -162,7 +163,8 @@ export const en = {
     noStartDate: "No work with a known start date.",
     sortWord: { longest: "longest", oldest: "oldest", recent: "most recent" },
     sortedMany: (head: string, n: number, word: string) => `${head}: ${n} ${word}.`,
-    sortedOne: (head: string, word: string, name: string, extra: string) => `${head}: ${word} ${name}${extra}.`,
+    sortedOne: (head: string, sort: "longest" | "oldest" | "recent", name: string, extra: string) =>
+      `${head}: ${{ longest: "longest", oldest: "oldest", recent: "most recent" }[sort]} ${name}${extra}.`,
     startedExtra: (day: string) => `, started ${day}`,
     notLinked: (head: string, one: boolean, account: string) => `${head} ${one ? "has" : "have"} no ${account} linked.`,
     stuck: (key: string) => `Why is ${key} stuck?`,
@@ -173,7 +175,6 @@ export const en = {
     yes: "Yes",
     no: "No",
     openCard: "Open",
-    sources: "Sources",
     /** A column or measure named by its field, or null to show the field's own words. */
     field: (_field: string): string | null => null,
 

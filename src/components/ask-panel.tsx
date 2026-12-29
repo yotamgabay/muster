@@ -341,12 +341,12 @@ export function AskScreen({
   };
 
   /** What happens with a question when no model can read it: its chips when the rules have them, else what they missed. */
-  const noModel = (sentence: string, sample: boolean, thread: string, base: Chips) => {
+  const noModel = (sentence: string, sample: boolean, thread: string, base: Chips, shown: string) => {
     const u = understand(sentence, { members: activeMembers, items });
     setSelected(null);
     if (u.kind === "ask") {
       const next = merge(base, u.chips);
-      const kept: Recent = { id: newId(), thread, q: sentence, kind: "chips", chips: next };
+      const kept: Recent = { id: newId(), thread, q: shown, kind: "chips", chips: next };
       setRecents(addRecent(storeKey, kept));
       setSelected(kept.id);
       setChips(next);
@@ -360,7 +360,7 @@ export function AskScreen({
   };
 
   /** Asks the lead's model. Only a reply from the same round is shown. */
-  const ask = (question: string, mine: number, past: Recent[], base: Chips) => {
+  const ask = (question: string, mine: number, past: Recent[], base: Chips, shown: string) => {
     const controller = new AbortController();
     asking.current = controller;
     const note = () => {
@@ -383,13 +383,13 @@ export function AskScreen({
         if (mine !== round.current) return;
         if (result?.kind === "answer") {
           const { text: a, sources, views } = result;
-          const kept: Recent = { id: newId(), thread, q: question, kind: "chat", a, sources, views };
+          const kept: Recent = { id: newId(), thread, q: shown, kind: "chat", a, sources, views };
           setRecents(addRecent(storeKey, kept));
           setSelected(kept.id);
           setSaid(null);
           // The box empties for a follow-up, unless something new was typed meanwhile.
           setText((typed) => (typed.trim() === question ? "" : typed));
-        } else if (result?.kind === "noModel") noModel(question, result.sample, thread, base);
+        } else if (result?.kind === "noModel") noModel(question, result.sample, thread, base, shown);
         else if (result?.kind === "failed") setSaid({ kind: "failed", message: result.message, question });
         else note();
       })
@@ -415,9 +415,10 @@ export function AskScreen({
 
   /**
    * Runs one sentence: a page, a ticket, a choice or a recording at once; anything else is a question for the model.
-   * `past` is what the question follows, and `base` the chips its own are laid over.
+   * `past` is what the question follows, and `base` the chips its own are laid over. `shown` is the question as the
+   * screen words it (in the screen's language); `raw` is what is understood, always in English.
    */
-  const runText = (raw: string, past: Recent[] = before, base: Chips = chips) => {
+  const runText = (raw: string, past: Recent[] = before, base: Chips = chips, shown = raw.trim()) => {
     drop();
     const mine = round.current;
     const u = understand(raw, { members: activeMembers, items });
@@ -429,7 +430,7 @@ export function AskScreen({
     else if (sentence === "") return;
     else {
       setSaid({ kind: "thinking" });
-      ask(sentence, mine, past, base);
+      ask(sentence, mine, past, base, shown.slice(0, 500));
     }
   };
   useEffect(() => {
@@ -843,8 +844,8 @@ export function AskScreen({
                 className={`${toggleClass} justify-self-start`}
                 onClick={() => {
                   const next = said.unheard?.suggestion ?? "";
-                  setText(next);
-                  runText(next);
+                  setText(t.suggestion(next));
+                  runText(next, before, chips, t.suggestion(next));
                 }}
               >
                 {t.suggestion(said.unheard.suggestion)}
@@ -906,7 +907,6 @@ export function AskScreen({
       <div className="flex flex-col gap-2">
         <form onSubmit={submit} className="flex items-start gap-2.5">
           <TalkButton
-            bare
             className="min-w-0 flex-1"
             recording={recordingId !== 0 || shlomiRecording}
             onText={(heard) => {

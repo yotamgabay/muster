@@ -82,7 +82,7 @@ function sortedSentence(rows: Row[], sort: Sort, head: string, t: Words, locale:
         : row.day
           ? `, ${day(row.day)}`
           : "";
-  return t.sortedOne(head, word, name, extra);
+  return t.sortedOne(head, sort, name, extra);
 }
 
 /**

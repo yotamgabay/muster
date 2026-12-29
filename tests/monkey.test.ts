@@ -14,7 +14,6 @@ import {
   type Mood,
   type PageHit,
   POSES,
-  panelMood,
   poseFor,
   readCheered,
   tiltFor,
@@ -290,12 +289,6 @@ describe("the picture, the tilt and the Ask panel's mood", () => {
     expect(tiltFor(40, -80)).toEqual({ x: 2, y: 1 });
     expect(tiltFor(10000, 10000)).toEqual({ x: -8, y: 10 });
     expect(tiltFor(-10000, -10000)).toEqual({ x: 8, y: -10 });
-  });
-
-  it("gives the Ask panel's monkey its mood", () => {
-    expect(panelMood({ thinking: true, answered: true })).toBe("thinking");
-    expect(panelMood({ thinking: false, answered: true })).toBe("talking");
-    expect(panelMood({ thinking: false, answered: false })).toBe("idle");
   });
 });
 

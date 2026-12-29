@@ -1,5 +1,8 @@
 import type { en } from "./en";
 
+/** "to" before a name, as Hebrew writes it: "לצוות", "לדנה", "ל-John". */
+const to = (n: string) => (n === "הצוות" ? "לצוות" : /^[א-ת]/.test(n) ? `ל${n}` : `ל-${n}`);
+
 /** The same words in Hebrew. Same keys as en.ts; the type makes a missing or extra key a compile error. */
 export const he: typeof en = {
   home: "troop, היום",
@@ -101,6 +104,7 @@ export const he: typeof en = {
     copyLink: "העתקת קישור",
     copied: "הועתק",
     noCopy: "ההעתקה לא הצליחה",
+    details: "פרטים",
 
     state: { finished: "הושלם", inProgress: "בעבודה", blocked: "חסום" },
     open: "פתוח",
@@ -128,14 +132,14 @@ export const he: typeof en = {
     currentOnly: "על עבודה פתוחה ידוע רק המצב הנוכחי, ולכן בימים שעברו מוצגת רק עבודה שהושלמה.",
     jiraAccount: "חשבון Jira",
     githubLogin: "משתמש GitHub",
-    notShown: (who, account) => `ל-${who.join(" ול-")} אין ${account} מקושר, ולכן העבודה לא מוצגת.`,
+    notShown: (who, account) => `${who.map(to).join(" ו")} אין ${account} מקושר, ולכן העבודה לא מוצגת.`,
     unknownUpdate: (count, pulls) =>
       `מספר ה-${pulls ? "PRs" : "טיקטים"} ללא עדכון אחרון ידוע: ${count}. הם לא נכללים בסינון השקטים.`,
     undated: (count) => `מספר הפריטים ללא תאריך, שאינם בציר הזמן: ${count}.`,
     partialActivity: (count) => `מספר ה-PRs שעדיין אין להם נתוני סקירה: ${count}. ייתכן שנתוני הסקירה חסרים.`,
     byMeetingDay: "תאריך של משימה הוא יום הפגישה שלה.",
     activityOnly: "שקט פירושו שלא הייתה פעילות ב-PR במשך מספר ימי העבודה שהוגדר.",
-    quietFor: (days) => `שקט ${days} ימי עבודה`,
+    quietFor: (days) => (days === 1 ? "שקט יום עבודה אחד" : `שקט ${days} ימי עבודה`),
     status: (value) => `מצב: ${value}`,
     owner: (name) => `אחראי: ${name}`,
     merged: (day) => `מוזג ב-${day}`,
@@ -157,7 +161,8 @@ export const he: typeof en = {
     inState: (state, amount) => `${state} ${amount}`,
     more: (n) => `עוד ${n}`,
     andMore: (n) => `ועוד ${n}`,
-    reviewLine: (given, comments, unanswered) => `${given} סקירות · ${comments} הערות · ${unanswered} ללא מענה`,
+    reviewLine: (given, comments, unanswered) =>
+      `${given === 1 ? "סקירה אחת" : `${given} סקירות`} · ${comments === 1 ? "הערה אחת" : `${comments} הערות`} · ${unanswered} ללא מענה`,
     noFigures: "אין נתונים",
     none: "אין",
 
@@ -165,9 +170,13 @@ export const he: typeof en = {
     commentsGiven: (n) => (n === 1 ? "ניתנה הערה אחת" : `ניתנו ${n} הערות`),
     commentsReceived: (n) => (n === 1 ? "התקבלה הערה אחת" : `התקבלו ${n} הערות`),
     unanswered: (n) => `${n} ללא מענה`,
-    finishedCount: (n) => `${n} הושלמו`,
-    openCount: (n) => `${n} פתוחות`,
-    stateCount: (n, state) => `${n} ${state === "finished" ? "הושלמו" : state === "blocked" ? "חסומים" : "בעבודה"}`,
+    finishedCount: (n) => (n === 1 ? "אחד הושלם" : `${n} הושלמו`),
+    openCount: (n) => (n === 1 ? "אחת פתוחה" : `${n} פתוחות`),
+    stateCount: (n, state) => {
+      if (state === "finished") return n === 1 ? "אחד הושלם" : `${n} הושלמו`;
+      if (state === "blocked") return n === 1 ? "אחד חסום" : `${n} חסומים`;
+      return `${n} בעבודה`;
+    },
     presenceDays: (status, n) => {
       const names: Record<string, string> = {
         office: "במשרד",
@@ -186,9 +195,10 @@ export const he: typeof en = {
     noStartDate: "אין עבודה עם תאריך התחלה ידוע.",
     sortWord: { longest: "הארוכים ביותר", oldest: "הישנים ביותר", recent: "האחרונים" },
     sortedMany: (head, n, word) => `${head}: ${n} ${word}.`,
-    sortedOne: (head, word, name, extra) => `${head}, ${word}: ${name}${extra}.`,
+    sortedOne: (head, sort, name, extra) =>
+      `${head}, ${{ longest: "הארוך ביותר", oldest: "הישן ביותר", recent: "האחרון" }[sort]}: ${name}${extra}.`,
     startedExtra: (day) => `, התחיל ב-${day}`,
-    notLinked: (head, _one, account) => `ל-${head} אין ${account} מקושר.`,
+    notLinked: (head, _one, account) => `${to(head)} אין ${account} מקושר.`,
     stuck: (key) => `למה ${key} תקוע?`,
     compare: (name) => `השוואה עם ${name}`,
 
@@ -197,7 +207,6 @@ export const he: typeof en = {
     yes: "כן",
     no: "לא",
     openCard: "פתיחה",
-    sources: "מקורות",
     field: (field) =>
       (<Record<string, string>>{
         key: "מפתח",

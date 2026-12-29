@@ -4,11 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatAnswer } from "@/components/ask-chat";
 import { AskFrame, periodLabel } from "@/components/ask-panel";
+import { Explain } from "@/components/explain";
 import { MainFrame } from "@/components/main-frame";
 import { StringsProvider } from "@/components/strings";
 import { DEFAULT_CHIPS, type Response } from "@/lib/ask-panel";
 import { addRecent, handOver, RECENT_KEY, type Recent, readRecent, takeHandOver } from "@/lib/ask-recent";
 import { summary } from "@/lib/ask-summary";
+import { en } from "@/strings/en";
 import { he } from "@/strings/he";
 
 vi.mock("next/navigation", () => ({
@@ -103,6 +105,47 @@ const chipsEntry = (n: number): Recent => ({
   q: `q${n}`,
   kind: "chips",
   chips: DEFAULT_CHIPS,
+});
+
+describe("sentences in both languages", () => {
+  it("says to the team, or to one name, in Hebrew", () => {
+    // A team answer passes the team's word as its head (summary.ts), so it reads "לצוות", not "ל-הצוות".
+    expect(he.ask.notLinked(he.ask.team, true, he.ask.jiraAccount)).toBe("לצוות אין חשבון Jira מקושר.");
+    expect(he.ask.notLinked("דנה", true, he.ask.jiraAccount)).toBe("לדנה אין חשבון Jira מקושר.");
+    expect(he.ask.notShown(["דנה", "John"], he.ask.jiraAccount)).toMatch(/^לדנה ול-John אין חשבון Jira מקושר,/);
+  });
+
+  it("uses the singular for a count of one in Hebrew", () => {
+    expect(he.ask.finishedCount(1)).toBe("אחד הושלם");
+    expect(he.ask.finishedCount(2)).toBe("2 הושלמו");
+    expect(he.ask.openCount(1)).toBe("אחת פתוחה");
+    expect(he.ask.stateCount(1, "blocked")).toBe("אחד חסום");
+    expect(he.ask.stateCount(2, "blocked")).toBe("2 חסומים");
+    expect(he.ask.reviewLine(1, 1, 0)).toBe("סקירה אחת · הערה אחת · 0 ללא מענה");
+    expect(he.ask.quietFor(1)).toBe("שקט יום עבודה אחד");
+    expect(he.ask.quietFor(3)).toBe("שקט 3 ימי עבודה");
+  });
+
+  it("gives one sorted row its singular adjective in Hebrew, and the English word in English", () => {
+    expect(he.ask.sortedOne("הצוות", "longest", "ORB-12", ", 14 ימי עבודה")).toBe(
+      "הצוות, הארוך ביותר: ORB-12, 14 ימי עבודה.",
+    );
+    expect(en.ask.sortedOne("Team", "longest", "ORB-12", ", 14 working days")).toBe(
+      "Team: longest ORB-12, 14 working days.",
+    );
+  });
+
+  it("words the details of a failed answer in the screen's language", () => {
+    const text = "Could not reach the server.\n\nAddress: http://127.0.0.1:4747";
+    const english = renderToStaticMarkup(createElement(Explain, { text }));
+    expect(english).toContain("Details");
+    expect(english).toContain("Copy details");
+    const hebrew = renderToStaticMarkup(createElement(StringsProvider, { lang: "he" }, createElement(Explain, { text })));
+    expect(hebrew).toContain(he.ask.details);
+    expect(hebrew).toContain(he.update.copyDetails);
+    expect(hebrew).not.toContain("Details");
+    expect(hebrew).not.toContain("Copy details");
+  });
 });
 
 describe("recent questions", () => {
