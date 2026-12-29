@@ -3,6 +3,7 @@ import { type FormEvent, useId, useState, useTransition } from "react";
 import { useStrings } from "@/components/strings";
 import { Button, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
+import { said } from "../settings/said";
 import { saveMe } from "./actions";
 
 /**
@@ -25,7 +26,8 @@ export function WhoAmI({
   /** False when the heading above already says it: the label then names the input for screen readers only. */
   visibleLabel?: boolean;
 }) {
-  const t = useStrings().review;
+  const strings = useStrings();
+  const t = strings.review;
   const question = label ?? t.whoAmI;
   const [name, setName] = useState(current);
   const [error, setError] = useState("");
@@ -54,6 +56,7 @@ export function WhoAmI({
       )}
       <input
         id={id}
+        dir="auto"
         aria-label={visibleLabel ? undefined : question}
         list={`${id}-names`}
         value={name}
@@ -82,7 +85,7 @@ export function WhoAmI({
       )}
       {error && (
         <p role="alert" className="w-full font-medium">
-          {error}
+          {said(error, strings.settings)}
         </p>
       )}
     </form>

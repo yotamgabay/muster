@@ -1,29 +1,34 @@
 import type { Metadata } from "next";
-import { Fragment } from "react";
-import { SourceMark } from "@/components/source";
-import { Tabs } from "@/components/tabs";
-import { Field, Info, inputClass, PageHead } from "@/components/ui";
+import { cookies } from "next/headers";
+import { Fragment, type ReactNode } from "react";
+import { DemoNotice } from "@/components/shell-context";
+import { Field, Info, inputClass } from "@/components/ui";
 import { UpdatePanel } from "@/components/update";
-import { plural } from "@/lib/brief";
 import { formatDay } from "@/lib/dates";
 import {
   connectedSources,
   getMode,
   hasSecret,
+  lastGoodSyncs,
   lastSyncs,
   listHolidays,
   listMembers,
   loadSnapshot,
   type Mode,
 } from "@/lib/db";
+import { LANG_COOKIE, type Lang, parseLang } from "@/lib/lang";
 import { leadOf } from "@/lib/meetings/mine";
 import { hasPrints, listGuests, listTeamWords, rememberedVoices } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
 import { unlistedStatuses } from "@/lib/metrics";
 import type { Holiday, Issue, Settings, SyncRun, WordsModel } from "@/lib/types";
+import { en } from "@/strings/en";
+import { he } from "@/strings/he";
 import { WhoAmI } from "../meetings/who-am-i";
 import {
   addHoliday,
+  disconnect,
+  disconnectGoogle,
   forgetVoice,
   forgetVoices,
   removeHoliday,
@@ -37,7 +42,7 @@ import {
   saveWorkWeek,
   switchMode,
 } from "./actions";
-import { BrainForm } from "./brain-form";
+import { BrainForm, BrainOff } from "./brain-form";
 import { ConnectionCard } from "./card";
 import { GithubForm, JiraForm, type LastSync } from "./connections";
 import { EstimateFieldForm } from "./estimate-field";
@@ -48,33 +53,45 @@ import { Section } from "./group";
 import { Guests } from "./guests";
 import { LlmForm } from "./llm-form";
 import { OpenOnHash } from "./open-hash";
+import { type SettingsItem, SettingsScreen } from "./screen";
 import { StagesForm } from "./stages";
 import { TaskSettings } from "./task-settings";
 import { TeamWords } from "./team-words";
 
 export const metadata: Metadata = { title: "Settings" };
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+type Words = typeof en.settings;
+
+const locale = (lang: Lang) => (lang === "he" ? "he-IL" : "en-GB");
 
 /** "Sun to Thu" for an unbroken run (which may wrap past Saturday), else the days listed. */
-function weekText(days: number[]) {
-  const short = (d: number) => DAYS.at(d)?.slice(0, 3);
-  if (days.length === 7) return "every day";
+function weekText(days: number[], t: Words["week"]) {
+  const short = (d: number) => t.short[d % 7] ?? "";
+  if (days.length === 7) return t.every;
   const starts = days.filter((d) => !days.includes((d + 6) % 7));
   const [start] = starts;
   if (days.length > 2 && starts.length === 1 && start !== undefined)
-    return `${short(start)} to ${short((start + days.length - 1) % 7)}`;
+    return t.range(short(start), short(start + days.length - 1));
   return days.map(short).join(", ");
 }
 
-function DataPanel({ mode }: { mode: Mode }) {
+/** "2 minutes ago", in the page's language. */
+function ago(at: string, lang: Lang) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60_000));
+  const f = new Intl.RelativeTimeFormat(lang, { numeric: "always" });
+  if (minutes < 60) return f.format(-minutes, "minute");
+  if (minutes < 24 * 60) return f.format(-Math.floor(minutes / 60), "hour");
+  return f.format(-Math.floor(minutes / (24 * 60)), "day");
+}
+
+function DataPanel({ mode, t }: { mode: Mode; t: Words }) {
   return (
     <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
-      <legend className="sr-only">Data shown</legend>
+      <legend className="sr-only">{t.data.legend}</legend>
       {(
         [
-          ["demo", "Sample team"],
-          ["live", "My own data"],
+          ["demo", t.data.demo],
+          ["live", t.data.live],
         ] as const
       ).map(([m, label]) => (
         <ActionButton
@@ -82,7 +99,7 @@ function DataPanel({ mode }: { mode: Mode }) {
           action={switchMode.bind(null, m)}
           kind={mode === m ? "primary" : "plain"}
           aria-pressed={mode === m}
-          pendingLabel="Switching…"
+          pendingLabel={t.switching}
         >
           {label}
         </ActionButton>
@@ -91,10 +108,10 @@ function DataPanel({ mode }: { mode: Mode }) {
   );
 }
 
-function lastSync(runs: SyncRun[], source: SyncRun["source"]): LastSync | null {
+function lastSync(runs: SyncRun[], source: SyncRun["source"], lang: Lang): LastSync | null {
   const r = runs.find((x) => x.source === source);
   if (!r) return null;
-  const at = new Date(r.finishedAt).toLocaleString("en-GB", {
+  const at = new Date(r.finishedAt).toLocaleString(locale(lang), {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -103,50 +120,82 @@ function lastSync(runs: SyncRun[], source: SyncRun["source"]): LastSync | null {
   return { ok: r.ok, message: r.message, at };
 }
 
-/** Small inline marks for the two connections that have no system mark. */
-const iconClass = "size-4 shrink-0 fill-none stroke-dim stroke-[1.5]";
-const LiteLLMIcon = () => (
-  <svg aria-hidden viewBox="0 0 16 16" className={iconClass}>
-    <path d="M2.5 3.5h11v7H7l-3 2.5v-2.5h-1.5z" strokeLinejoin="round" />
-  </svg>
-);
-const CalendarIcon = () => (
-  <svg aria-hidden viewBox="0 0 16 16" className={iconClass}>
-    <rect x="2" y="3" width="12" height="11" rx="2" />
-    <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
-  </svg>
-);
+/** A title and what belongs to it: the panes that are not connections. */
+function Pane({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-[30px]">
+      <h1 className="text-[30px] font-semibold leading-[1.2]">{title}</h1>
+      <div>{children}</div>
+    </div>
+  );
+}
 
-const BrainIcon = () => (
-  <svg aria-hidden viewBox="0 0 16 16" className={iconClass}>
-    <path d="M3 2.5h8a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2zM3 11.500a2 2 0 0 1 2-2h8" strokeLinejoin="round" />
-  </svg>
-);
-
-function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) {
+/** The five connections, in the order of the list. */
+function connections(mode: Mode, s: Settings, t: Words, lang: Lang): SettingsItem[] {
   if (mode === "demo") {
-    return (
-      <ActionButton action={switchMode.bind(null, "live")} pendingLabel="Switching…">
-        Switch to my own data
-      </ActionButton>
-    );
+    return (["jira", "github", "llm", "google", "brain"] as const).map((id) => ({
+      id,
+      title: t.names[id],
+      status: t.notConnected,
+      warn: true,
+      content: (
+        <div className="flex flex-col gap-[30px]">
+          <h1 className="text-[30px] font-semibold leading-[1.2]">{t.names[id]}</h1>
+          <p className="max-w-[60ch] text-[17px]">{t.summary[id]}</p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ActionButton
+              action={switchMode.bind(null, "live")}
+              kind="primary"
+              className="min-h-11"
+              pendingLabel={t.switching}
+            >
+              {t.switchOwn}
+            </ActionButton>
+          </div>
+        </div>
+      ),
+    }));
   }
   const runs = lastSyncs();
+  const good = lastGoodSyncs();
   const sources = connectedSources();
-  return (
-    <ul className="divide-y divide-line rounded-[10px] border border-line bg-panel">
+  const labels = { connect: t.connect, disconnect: t.disconnect, manage: t.manage };
+  const off = (action: typeof removeLlm) => (
+    <ActionButton action={action} className="min-h-11" pendingLabel={t.disconnecting}>
+      {t.disconnect}
+    </ActionButton>
+  );
+  const item = (id: keyof Words["names"], connected: boolean, problem: string | null, content: ReactNode) => ({
+    id,
+    title: t.names[id],
+    status: problem ?? (connected ? t.connected : t.notConnected),
+    warn: !!problem || !connected,
+    content,
+  });
+  const syncProblem = (source: SyncRun["source"]) =>
+    sources.includes(source) && runs.some((r) => r.source === source && !r.ok) ? t.syncFailed : null;
+
+  const jiraSynced = good.find((r) => r.source === "jira");
+  const google = !!s.googleClientId && hasSecret("googleRefresh", "live");
+  const expired = !!s.googleClientId && !google && !!s.googleExpired;
+  const brain = !!s.brainRepo && s.brainHost === s.githubHost;
+
+  return [
+    item(
+      "jira",
+      sources.includes("jira"),
+      syncProblem("jira"),
       <ConnectionCard
-        name="Jira"
-        icon={
-          <span
-            aria-hidden
-            className="pointer-events-none flex size-4 shrink-0 items-center [&>span]:flex [&>span]:items-center [&_svg]:ms-0"
-          >
-            <SourceMark from="jira" large />
-          </span>
+        name={t.names.jira}
+        who={
+          s.jiraProjects.length
+            ? t.who.jira(s.jiraProjects, jiraSynced ? ago(jiraSynced.finishedAt, lang) : null)
+            : undefined
         }
+        summary={t.summary.jira}
         connected={sources.includes("jira")}
-        last={lastSync(runs, "jira")}
+        labels={labels}
+        disconnect={off(disconnect.bind(null, "jira"))}
       >
         <JiraForm
           site={s.jiraSite}
@@ -154,91 +203,91 @@ function Connections({ mode, settings: s }: { mode: Mode; settings: Settings }) 
           projects={s.jiraProjects}
           boardId={s.jiraBoardId}
           saved={hasSecret("jiraToken")}
-          last={lastSync(runs, "jira")}
+          last={lastSync(runs, "jira", lang)}
         />
-      </ConnectionCard>
+      </ConnectionCard>,
+    ),
+    item(
+      "github",
+      sources.includes("github"),
+      syncProblem("github"),
       <ConnectionCard
-        name="GitHub"
-        icon={
-          <span
-            aria-hidden
-            className="pointer-events-none flex size-4 shrink-0 items-center [&>span]:flex [&>span]:items-center [&_svg]:ms-0"
-          >
-            <SourceMark from="github" large />
-          </span>
-        }
+        name={t.names.github}
+        who={s.githubRepos.length ? t.who.github(s.githubRepos.length) : undefined}
+        summary={t.summary.github}
         connected={sources.includes("github")}
-        last={lastSync(runs, "github")}
+        labels={labels}
+        disconnect={off(disconnect.bind(null, "github"))}
       >
         <GithubForm
           host={s.githubHost}
           auth={s.githubAuth}
           repos={s.githubRepos}
           saved={hasSecret("githubToken")}
-          last={lastSync(runs, "github")}
+          last={lastSync(runs, "github", lang)}
         />
-      </ConnectionCard>
-      <LanguageModel url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} failed={!!s.llmFailed} />
-      <GoogleCard clientId={s.googleClientId} ended={!!s.googleExpired} />
+      </ConnectionCard>,
+    ),
+    item(
+      "llm",
+      !!s.llmUrl,
+      s.llmUrl && s.llmFailed ? t.checkFailed : null,
+      <ConnectionCard
+        id="llm"
+        name={t.names.llm}
+        who={t.who.llm}
+        summary={t.summary.llm}
+        connected={!!s.llmUrl}
+        labels={labels}
+        disconnect={off(removeLlm)}
+      >
+        <LlmForm url={s.llmUrl} saved={hasSecret("llmKey")} model={s.llmModel} />
+      </ConnectionCard>,
+    ),
+    item(
+      "google",
+      google,
+      expired ? t.signInExpired : null,
+      <ConnectionCard
+        id="google"
+        name={t.names.google}
+        who={t.who.google}
+        summary={t.summary.google}
+        connected={google}
+        labels={labels}
+        disconnect={off(disconnectGoogle)}
+      >
+        <GoogleForm clientId={s.googleClientId} saved={hasSecret("googleSecret", "live")} connected={google} />
+      </ConnectionCard>,
+    ),
+    item(
+      "brain",
+      brain,
+      null,
       <ConnectionCard
         id="brain"
-        name="Brain"
-        icon={<BrainIcon />}
-        connected={!!s.brainRepo && s.brainHost === s.githubHost}
+        name={t.names.brain}
+        who={t.who.brain}
+        summary={t.summary.brain}
+        connected={brain}
+        labels={labels}
+        disconnect={<BrainOff />}
       >
-        <BrainForm repo={s.brainRepo ?? ""} />
-      </ConnectionCard>
-    </ul>
-  );
+        <BrainForm repo={s.brainRepo ?? ""} connected={brain} />
+      </ConnectionCard>,
+    ),
+  ];
 }
 
-/** Connected once a sign-in has tokens; "Sign-in expired" only when a working sign-in was ended by Google. */
-function GoogleCard({ clientId, ended }: { clientId: string; ended: boolean }) {
-  const connected = !!clientId && hasSecret("googleRefresh", "live");
-  const expired = !!clientId && !connected && ended;
-  return (
-    <ConnectionCard
-      id="google"
-      name="Google Calendar"
-      icon={<CalendarIcon />}
-      connected={connected}
-      note={connected ? "Connected" : expired ? "Sign-in expired" : "Not connected"}
-    >
-      <GoogleForm clientId={clientId} saved={hasSecret("googleSecret", "live")} connected={connected} />
-    </ConnectionCard>
-  );
-}
-
-function LanguageModel({ url, saved, model, failed }: { url: string; saved: boolean; model: string; failed: boolean }) {
-  return (
-    <ConnectionCard
-      id="llm"
-      name="LiteLLM"
-      icon={<LiteLLMIcon />}
-      connected={!!url}
-      note={url && failed ? "Check failed" : undefined}
-    >
-      <LlmForm url={url} saved={saved} model={model} />
-      {url && (
-        <div className="mt-3">
-          <ActionButton action={removeLlm} pendingLabel="Disconnecting…">
-            Disconnect
-          </ActionButton>
-        </div>
-      )}
-    </ConnectionCard>
-  );
-}
-
-function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" | "after"; mode: Mode }) {
+function WordsPanel({ choice, live, mode, t }: { choice: WordsModel; live: "live" | "after"; mode: Mode; t: Words }) {
   return (
     <div className="min-w-0">
       <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="sr-only">Words</legend>
+        <legend className="sr-only">{t.words.legend}</legend>
         {(
           [
-            ["fast", "Fast"],
-            ["accurate", "Accurate (10× slower)"],
+            ["fast", t.words.fast],
+            ["accurate", t.words.accurateSlow],
           ] as const
         ).map(([v, label]) => (
           <ActionButton
@@ -246,18 +295,18 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
             action={saveWordsModel.bind(null, mode, v)}
             kind={choice === v ? "primary" : "plain"}
             aria-pressed={choice === v}
-            pendingLabel="Saving…"
+            pendingLabel={t.saving}
           >
             {label}
           </ActionButton>
         ))}
       </fieldset>
       <fieldset className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="sr-only">Write</legend>
+        <legend className="sr-only">{t.words.write}</legend>
         {(
           [
-            ["live", "While recording"],
-            ["after", "After recording"],
+            ["live", t.words.live],
+            ["after", t.words.after],
           ] as const
         ).map(([v, label]) => (
           <ActionButton
@@ -265,7 +314,7 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
             action={saveLiveWords.bind(null, mode, v)}
             kind={live === v ? "primary" : "plain"}
             aria-pressed={live === v}
-            pendingLabel="Saving…"
+            pendingLabel={t.saving}
           >
             {label}
           </ActionButton>
@@ -276,46 +325,40 @@ function WordsPanel({ choice, live, mode }: { choice: WordsModel; live: "live" |
 }
 
 /** Voices Troop has learnt from names the lead gave. Kept here only; nothing is sent. */
-function RememberedVoices({ mode }: { mode: Mode }) {
+function RememberedVoices({ mode, t }: { mode: Mode; t: Words }) {
   const people = rememberedVoices();
   const stored = hasPrints();
-  const info = (
-    <Info label="About remembered voices">
-      Kept on this computer only and never sent. Troop keeps a voice print of each voice in a recording, and remembers
-      the person when you name it as a team member or a guest. Delete all also deletes the prints of voices with no
-      name, which otherwise stay until their meeting is deleted.
-    </Info>
-  );
+  const info = <Info label={t.voices.about}>{t.voices.aboutText}</Info>;
   return (
-    <Section title="Remembered voices" value={people.length}>
+    <Section title={t.voices.title} value={people.length}>
       {people.length > 0 ? (
         <ul className="max-h-80 min-w-0 divide-y divide-line overflow-y-auto">
           {people.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-x-3 py-2">
-              <span className="min-w-0 flex-1 break-words">{p.name}</span>
-              <span className="text-dim">
-                from {p.meetings} {p.meetings === 1 ? "meeting" : "meetings"}
+              <span className="min-w-0 flex-1 break-words">
+                <bdi>{p.name}</bdi>
               </span>
+              <span className="text-dim">{t.voices.from(p.meetings)}</span>
               <ActionButton
                 action={forgetVoice.bind(null, mode, p.id)}
-                pendingLabel="Deleting…"
-                aria-label={`Delete the remembered voice of ${p.name}`}
+                pendingLabel={t.deleting}
+                aria-label={t.voices.deleteOf(p.name)}
               >
-                Delete
+                {t.delete}
               </ActionButton>
             </li>
           ))}
         </ul>
       ) : (
         <div className="flex items-center gap-2">
-          <p className="text-dim">{stored ? "No team member voices yet" : "No voices are remembered yet."}</p>
+          <p className="text-dim">{stored ? t.voices.noTeam : t.voices.empty}</p>
           {!stored && info}
         </div>
       )}
       {stored && (
         <div className="mt-4 flex items-center gap-2">
-          <ActionButton action={forgetVoices.bind(null, mode)} pendingLabel="Deleting…">
-            Delete all
+          <ActionButton action={forgetVoices.bind(null, mode)} pendingLabel={t.deleting}>
+            {t.voices.deleteAll}
           </ActionButton>
           {info}
         </div>
@@ -324,13 +367,13 @@ function RememberedVoices({ mode }: { mode: Mode }) {
   );
 }
 
-function WorkingWeek({ workWeek, mode }: { workWeek: number[]; mode: Mode }) {
+function WorkingWeek({ workWeek, mode, t }: { workWeek: number[]; mode: Mode; t: Words }) {
   return (
-    <Section title="Working week" value={weekText(workWeek)}>
+    <Section title={t.week.title} value={weekText(workWeek, t.week)}>
       <SaveForm action={saveWorkWeek.bind(null, mode)}>
         <fieldset className="flex flex-wrap gap-2">
-          <legend className="sr-only">Working days</legend>
-          {DAYS.map((name, i) => (
+          <legend className="sr-only">{t.week.legend}</legend>
+          {t.week.days.map((name, i) => (
             <label
               key={name}
               className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-line px-3 has-checked:border-ink has-checked:bg-sunk"
@@ -342,7 +385,7 @@ function WorkingWeek({ workWeek, mode }: { workWeek: number[]; mode: Mode }) {
                 defaultChecked={workWeek.includes(i)}
                 className="size-4 accent-ink"
               />
-              <span aria-hidden>{name.slice(0, 3)}</span>
+              <span aria-hidden>{t.week.short[i]}</span>
               <span className="sr-only">{name}</span>
             </label>
           ))}
@@ -353,33 +396,43 @@ function WorkingWeek({ workWeek, mode }: { workWeek: number[]; mode: Mode }) {
 }
 
 /** Only the holidays added by hand are listed; computed Hebrew days have no remove button. */
-function Holidays({ holidays, hebrew, mode }: { holidays: Holiday[]; hebrew: boolean; mode: Mode }) {
-  const added = holidays.length ? `${holidays.length} added` : "none added";
+function Holidays({
+  holidays,
+  hebrew,
+  mode,
+  t,
+  lang,
+}: {
+  holidays: Holiday[];
+  hebrew: boolean;
+  mode: Mode;
+  t: Words;
+  lang: Lang;
+}) {
+  const added = t.holidays.added(holidays.length);
   return (
-    <Section title="Holidays" value={hebrew ? `${added}, Hebrew holidays on` : added}>
+    <Section title={t.holidays.title} value={hebrew ? `${added}, ${t.holidays.hebrewOn}` : added}>
       <SaveForm action={saveHebrewHolidays.bind(null, mode)} className="mb-6">
         <div className="flex items-center gap-2">
           <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-md border border-line px-3 has-checked:border-ink has-checked:bg-sunk">
             <input type="checkbox" name="hebrewHolidays" defaultChecked={hebrew} className="size-4 accent-ink" />
-            <span>Show Hebrew holidays (Israel)</span>
+            <span>{t.holidays.showHebrew}</span>
           </label>
-          <Info label="About Hebrew holidays">
-            Days off count as holidays. Eves, Hanukkah and similar days only get a label.
-          </Info>
+          <Info label={t.holidays.hebrewAbout}>{t.holidays.hebrewText}</Info>
         </div>
       </SaveForm>
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <SaveForm action={addHoliday.bind(null, mode)} label="Add holiday" reset>
+        <SaveForm action={addHoliday.bind(null, mode)} label={t.holidays.add} reset>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Date"
+              label={t.holidays.date}
               htmlFor="holiday-day"
-              info={<Info label="About holidays">Days nobody works. They are left out of durations and capacity.</Info>}
+              info={<Info label={t.holidays.about}>{t.holidays.aboutText}</Info>}
             >
               <input id="holiday-day" name="day" type="date" className={inputClass} />
             </Field>
-            <Field label="Name" htmlFor="holiday-name">
-              <input id="holiday-name" name="name" maxLength={80} className={inputClass} />
+            <Field label={t.name} htmlFor="holiday-name">
+              <input id="holiday-name" name="name" dir="auto" maxLength={80} className={inputClass} />
             </Field>
           </div>
         </SaveForm>
@@ -388,15 +441,17 @@ function Holidays({ holidays, hebrew, mode }: { holidays: Holiday[]; hebrew: boo
             {holidays.map((h) => (
               <li key={h.day} className="flex flex-wrap items-center gap-x-3 py-2">
                 <span className="w-28 shrink-0 text-dim">
-                  {formatDay(h.day, { day: "numeric", month: "short", year: "numeric" })}
+                  {formatDay(h.day, { day: "numeric", month: "short", year: "numeric" }, locale(lang))}
                 </span>
-                <span className="min-w-0 flex-1 break-words">{h.name}</span>
+                <span className="min-w-0 flex-1 break-words">
+                  <bdi>{h.name}</bdi>
+                </span>
                 <ActionButton
                   action={removeHoliday.bind(null, mode, h.day)}
-                  pendingLabel="Removing…"
-                  aria-label={`Remove ${h.name}`}
+                  pendingLabel={t.removing}
+                  aria-label={t.holidays.removeName(h.name)}
                 >
-                  Remove
+                  {t.remove}
                 </ActionButton>
               </li>
             ))}
@@ -408,7 +463,7 @@ function Holidays({ holidays, hebrew, mode }: { holidays: Holiday[]; hebrew: boo
 }
 
 /** How many tickets the last sync could read from the picked field, and the values it could not. */
-function ReadSummary({ issues }: { issues: Issue[] }) {
+function ReadSummary({ issues, t }: { issues: Issue[]; t: Words }) {
   const read = issues.filter((i) => typeof i.estimate === "number").length;
   const unread = new Map<string, number>();
   for (const i of issues) {
@@ -417,12 +472,10 @@ function ReadSummary({ issues }: { issues: Issue[] }) {
   const top = [...unread].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20);
   return (
     <div className="mt-4 text-sm text-dim">
-      <p>
-        Read {read} of {plural(issues.length, "ticket")}
-      </p>
+      <p>{t.estimate.read(read, issues.length)}</p>
       {top.length > 0 && (
         <p className="break-words">
-          Could not read:{" "}
+          {t.estimate.unread}{" "}
           {top.map(([value, n], i) => (
             <Fragment key={value}>
               {i > 0 && ", "}
@@ -435,36 +488,36 @@ function ReadSummary({ issues }: { issues: Issue[] }) {
   );
 }
 
-function EstimateField({ settings: s, issues, mode }: { settings: Settings; issues: Issue[]; mode: Mode }) {
+function EstimateField({ settings: s, issues, mode, t }: { settings: Settings; issues: Issue[]; mode: Mode; t: Words }) {
   const fields = fieldLabels(s.jiraFields ?? []);
   const picked = s.estimateField ?? null;
   return (
-    <Section title="Estimate field" value={picked?.name ?? "none"}>
+    <Section title={t.estimate.title} value={<bdi>{picked?.name ?? t.none}</bdi>}>
       <EstimateFieldForm
         options={fields.map((f) => f.label)}
         value={fields.find((f) => f.id === picked?.id)?.label ?? ""}
         connected={connectedSources().includes("jira")}
         action={saveEstimateField.bind(null, mode)}
       />
-      {picked && s.estimateReadId === picked.id && <ReadSummary issues={issues} />}
+      {picked && s.estimateReadId === picked.id && <ReadSummary issues={issues} t={t} />}
     </Section>
   );
 }
 
-function HistoryWindow({ days, mode }: { days: number; mode: Mode }) {
+function HistoryWindow({ days, mode, t }: { days: number; mode: Mode; t: Words }) {
   return (
-    <Section title="History window" value={`${days} days`}>
+    <Section title={t.history.title} value={t.history.days(days)}>
       <OpenOnHash id="historyDays">
         <SaveForm action={saveHistory.bind(null, mode)} className="max-w-xs">
           <Field
-            label="How far back to look"
+            label={t.history.back}
             htmlFor="historyDays"
-            info={<Info label="After changing">Sync again after widening it.</Info>}
+            info={<Info label={t.history.after}>{t.history.afterText}</Info>}
           >
             <select id="historyDays" name="historyDays" defaultValue={days} className={inputClass}>
               {[30, 60, 90, 180].map((n) => (
                 <option key={n} value={n}>
-                  {n} days
+                  {t.history.days(n)}
                 </option>
               ))}
             </select>
@@ -486,95 +539,102 @@ function pickNames(): string[] {
   ];
 }
 
-export default function Page() {
+export default async function Page() {
+  const lang = parseLang((await cookies()).get(LANG_COOKIE)?.value);
+  const t = (lang === "he" ? he : en).settings;
   const mode = getMode();
   const snapshot = loadSnapshot();
   const { settings: s, issues, transitions } = snapshot;
-  const seen = [...new Set([...issues.map((i) => i.status), ...transitions.flatMap((t) => [t.from, t.to])])]
+  const seen = [...new Set([...issues.map((i) => i.status), ...transitions.flatMap((x) => [x.from, x.to])])]
     .filter(Boolean)
     .sort();
   const unlisted = unlistedStatuses(snapshot);
-  const model = s.wordsModel === "accurate" ? "Accurate" : "Fast";
-  const timing = s.liveWords === "after" ? "after recording" : "while recording";
-  const transcript = `${model}, ${timing}`;
-  const words = listTeamWords(mode);
+  const model = s.wordsModel === "accurate" ? t.words.accurate : t.words.fast;
+  const transcript = t.words.value(model, s.liveWords !== "after");
+  // Copied: a database row has no prototype, which cannot cross to a client component.
+  const words = listTeamWords(mode).map((w) => ({ ...w }));
   const me = leadOf(s.me, snapshot.members)?.name ?? "";
   const guests = listGuests();
+
+  const items: SettingsItem[] = [
+    ...connections(mode, s, t, lang),
+    {
+      id: "meetings",
+      title: t.names.meetings,
+      content: (
+        <Pane title={t.names.meetings}>
+          <Section title={t.words.title} value={transcript}>
+            <WordsPanel choice={s.wordsModel} live={s.liveWords ?? "live"} mode={mode} t={t} />
+          </Section>
+          <Section title={t.teamWords.title} value={words.length}>
+            <TeamWords words={words} mode={mode} />
+          </Section>
+          <Section title={t.tasks.title}>
+            <TaskSettings
+              how={s.taskHow}
+              title={s.taskTitle}
+              body={s.taskBody}
+              project={s.taskProject}
+              type={s.taskType}
+              lang={s.taskLang}
+              projects={s.jiraProjects}
+              action={saveTaskSettings.bind(null, mode)}
+            />
+          </Section>
+          <Section title={t.yourName} value={<bdi>{me || t.none}</bdi>}>
+            <WhoAmI from={mode} names={pickNames()} current={me} label={t.yourName} visibleLabel={false} />
+          </Section>
+          <Section title={t.guests.title} value={guests.length}>
+            <Guests guests={guests} mode={mode} />
+          </Section>
+          <RememberedVoices mode={mode} t={t} />
+        </Pane>
+      ),
+    },
+    {
+      id: "workflow",
+      title: t.names.workflow,
+      content: (
+        <Pane title={t.names.workflow}>
+          {unlisted.length > 0 && (
+            <p className="mb-4 rounded-md bg-warn-soft px-3 py-2 break-words">
+              <span className="font-semibold">{t.stages.unlisted}</span>{" "}
+              {unlisted.map((u, i) => (
+                <Fragment key={u.status}>
+                  {i > 0 && ", "}
+                  <bdi>{u.status}</bdi> ({t.stages.tickets(u.tickets)})
+                </Fragment>
+              ))}
+            </p>
+          )}
+          <Section
+            title={t.stages.title}
+            value={<bdi>{t.stages.value(s.devStatuses[0] ?? t.none, s.doneStatuses[0] ?? t.none)}</bdi>}
+          >
+            <StagesForm initial={s} seen={seen} page={mode} />
+          </Section>
+          <WorkingWeek workWeek={s.workWeek} mode={mode} t={t} />
+          <Holidays holidays={listHolidays()} hebrew={s.hebrewHolidays} mode={mode} t={t} lang={lang} />
+          <HistoryWindow days={s.historyDays} mode={mode} t={t} />
+          <EstimateField settings={s} issues={issues} mode={mode} t={t} />
+        </Pane>
+      ),
+    },
+    {
+      id: "data",
+      title: t.names.data,
+      content: (
+        <Pane title={t.names.data}>
+          <DataPanel mode={mode} t={t} />
+        </Pane>
+      ),
+    },
+  ];
 
   return (
     // Keyed so forms drop their typed values when the data set changes.
     <Fragment key={mode}>
-      <PageHead title="Settings" />
-      <Tabs
-        label="Settings sections"
-        tabs={[
-          { id: "connections", label: "Connections", content: <Connections mode={mode} settings={s} /> },
-          {
-            id: "meetings",
-            label: "Meetings",
-            content: (
-              <div>
-                <Section title="Transcript" value={transcript}>
-                  <WordsPanel choice={s.wordsModel} live={s.liveWords ?? "live"} mode={mode} />
-                </Section>
-                <Section title="Team words" value={words.length}>
-                  <TeamWords words={words} mode={mode} />
-                </Section>
-                <Section title="Jira tasks">
-                  <TaskSettings
-                    how={s.taskHow}
-                    title={s.taskTitle}
-                    body={s.taskBody}
-                    project={s.taskProject}
-                    type={s.taskType}
-                    lang={s.taskLang}
-                    projects={s.jiraProjects}
-                    action={saveTaskSettings.bind(null, mode)}
-                  />
-                </Section>
-                <Section title="Your name" value={<bdi>{me || "none"}</bdi>}>
-                  <WhoAmI from={mode} names={pickNames()} current={me} label="Your name" visibleLabel={false} />
-                </Section>
-                <Section title="Guests" value={guests.length}>
-                  <Guests guests={guests} mode={mode} />
-                </Section>
-                <RememberedVoices mode={mode} />
-              </div>
-            ),
-          },
-          {
-            id: "workflow",
-            label: "Workflow",
-            content: (
-              <div>
-                {unlisted.length > 0 && (
-                  <p className="mb-4 rounded-md bg-warn-soft px-3 py-2 break-words">
-                    <span className="font-semibold">Not in any stage:</span>{" "}
-                    {unlisted.map((u, i) => (
-                      <Fragment key={u.status}>
-                        {i > 0 && ", "}
-                        <bdi>{u.status}</bdi> ({u.tickets} {u.tickets === 1 ? "ticket" : "tickets"})
-                      </Fragment>
-                    ))}
-                  </p>
-                )}
-                <Section
-                  title="Workflow stages"
-                  value={`work starts at ${s.devStatuses[0] ?? "none"}, ends at ${s.doneStatuses[0] ?? "none"}`}
-                >
-                  <StagesForm initial={s} seen={seen} page={mode} />
-                </Section>
-                <WorkingWeek workWeek={s.workWeek} mode={mode} />
-                <Holidays holidays={listHolidays()} hebrew={s.hebrewHolidays} mode={mode} />
-                <HistoryWindow days={s.historyDays} mode={mode} />
-                <EstimateField settings={s} issues={issues} mode={mode} />
-              </div>
-            ),
-          },
-          { id: "data", label: "Data", content: <DataPanel mode={mode} /> },
-        ]}
-      />
-      <UpdatePanel />
+      <SettingsScreen title={t.title} items={items} footer={<UpdatePanel />} demoNotice={<DemoNotice />} />
     </Fragment>
   );
 }
