@@ -21,11 +21,18 @@ export interface Source {
   label: string;
   href: string;
 }
+/** One point of a bar or line view. */
+export interface ChartPoint {
+  label: string;
+  value: number;
+  href: string | null;
+}
 /** A view the app draws from stored rows. The model names the result and the fields; the values come from the rows. */
 export type ChatView =
   | { type: "table"; columns: string[]; sortable: boolean; rows: { label: string; href: string; cells: Cell[] }[] }
   | { type: "list"; rows: { label: string; href: string }[] }
-  | { type: "bar" | "line"; measure: string; points: { label: string; value: number; href: string | null }[] }
+  | { type: "bar"; measure: string; points: ChartPoint[] }
+  | { type: "line"; measure: string; points: ChartPoint[] }
   | { type: "timeline"; rows: { date: string; label: string; href: string }[] }
   | { type: "card"; row: Row };
 
