@@ -59,6 +59,7 @@ function Columns({
   height,
   describe,
   weekOf,
+  locale,
 }: {
   points: WeekPoint[];
   value: (p: WeekPoint) => number | null;
@@ -67,6 +68,7 @@ function Columns({
   height: string;
   describe: (p: WeekPoint) => string;
   weekOf: (date: string) => string;
+  locale: string;
 }) {
   const max = Math.max(0, ...points.map((p) => value(p) ?? 0));
   const every = Math.ceil(points.length / 6);
@@ -74,7 +76,7 @@ function Columns({
     <ol dir="ltr" className="flex items-stretch gap-0.5 sm:gap-1">
       {points.map((p, i) => {
         const v = value(p);
-        const text = `${weekOf(formatDay(p.weekStart))}: ${describe(p)}`;
+        const text = `${weekOf(formatDay(p.weekStart, undefined, locale))}: ${describe(p)}`;
         // Centred when every column is labelled; otherwise right-aligned, except the first, which stays inside the left edge.
         const dateAlign = every === 1 ? "left-1/2 -translate-x-1/2" : i === 0 ? "left-0" : "right-0";
         return (
@@ -91,7 +93,7 @@ function Columns({
             <span aria-hidden className="relative h-5 border-t border-line">
               {(points.length - 1 - i) % every === 0 && (
                 <span className={`absolute top-0.5 whitespace-nowrap text-xs text-dim ${dateAlign}`}>
-                  {formatDay(p.weekStart)}
+                  {formatDay(p.weekStart, undefined, locale)}
                 </span>
               )}
             </span>
@@ -109,10 +111,13 @@ export function WeeklyTrend({
   points,
   unit,
   t = en.delivery.weekly,
+  locale = "en-GB",
 }: {
   points: WeekPoint[];
   unit: Unit;
   t?: typeof en.delivery.weekly;
+  /** The locale for the week dates. Left out, English. */
+  locale?: string;
 }) {
   if (!points.some((p) => p.issues)) return <p className="text-dim">{t.none}</p>;
   return (
@@ -126,6 +131,7 @@ export function WeeklyTrend({
           color="bg-brand"
           height="h-32"
           weekOf={t.weekOf}
+          locale={locale}
           describe={(p) =>
             unit === "tickets" ? t.finished(t.amount(p.issues, unit)) : t.withPoints(t.amount(p.points, unit), p.issues)
           }
@@ -143,6 +149,7 @@ export function WeeklyTrend({
           color="bg-dim"
           height="h-20"
           weekOf={t.weekOf}
+          locale={locale}
           describe={(p) =>
             p.issues === 0
               ? t.noWork

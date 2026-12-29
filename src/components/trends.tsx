@@ -42,6 +42,7 @@ export function Trends({
   unit,
   t = en.trends,
   src = en.source,
+  locale = "en-GB",
 }: {
   unit: Unit;
   points: TrendPoint[];
@@ -50,6 +51,8 @@ export function Trends({
   counts?: Partial<Record<TrendKey, string>>;
   t?: Words;
   src?: { jira: string; github: string };
+  /** The locale for the chart dates. Left out, English. */
+  locale?: string;
 }) {
   const github = [...points, ...(team ?? [])].some((p) => p.linked);
   const review: From = github ? "both" : "jira";
@@ -110,7 +113,16 @@ export function Trends({
               )}
             </div>
             <div>
-              {c && <TrendChart days={points.map((p) => p.day)} series={series} unit={m.unit} label={m.title} />}
+              {c && (
+                <TrendChart
+                  days={points.map((p) => p.day)}
+                  series={series}
+                  unit={m.unit}
+                  label={m.title}
+                  locale={locale}
+                  words={t}
+                />
+              )}
               {c && team && (
                 <ul className="mt-2 flex gap-4 text-sm text-dim">
                   {[...series].reverse().map((s) => (

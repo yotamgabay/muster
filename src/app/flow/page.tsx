@@ -163,8 +163,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                 <p className="text-dim">{t.nothing}</p>
               )}
             </DialogButton>
-            <DialogButton label={t.measure} title={t.measure} variant="drawer">
-              <p className="mb-3 max-w-[70ch]">{t.measureIntro}</p>
+            <DialogButton label={t.measure} title={t.measure} variant="drawer" keepMounted>
               <ul className="max-w-[70ch] list-disc space-y-1 ps-5">
                 {t.measureRules.map((rule) => (
                   <li key={rule}>{rule}</li>
@@ -183,6 +182,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
           counts={recent ? { review: strings.trends.medianOf(recent.n) } : undefined}
           t={strings.trends}
           src={src}
+          locale={locale}
         />
         {sync && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -273,7 +273,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
                   {st.cycle.n > 0 && (
                     <p className="flex flex-wrap items-center gap-2 text-sm text-dim">
                       {t.p85(dayText(st.cycle.p85, t), st.cycle.n)}
-                      {st.cycle.n < 5 && <Chip title={t.tooFew(st.cycle.n)}>{t.tooFewChip}</Chip>}
+                      {st.cycle.n < 5 && <Chip>{t.tooFewChip}</Chip>}
                     </p>
                   )}
                 </div>
@@ -287,7 +287,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
           {t.weekly.title}
           <SourceMark from="jira" labels={src} />
         </h2>
-        <WeeklyTrend points={weeklyTrend(s, start, end)} unit={unit} t={t.weekly} />
+        <WeeklyTrend points={weeklyTrend(s, start, end)} unit={unit} t={t.weekly} locale={locale} />
       </section>
       <p>{reviewsLink}</p>
     </Frame>

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { formatDay } from "@/lib/dates";
 import { jiraDays } from "@/lib/metrics";
 import type { Issue } from "@/lib/types";
 import { en } from "@/strings/en";
@@ -126,7 +127,7 @@ describe("Delivery times in the v2 look", () => {
     ]) {
       expect(html).not.toContain(english);
     }
-    expect(html).not.toContain('dir="ltr"');
+    expect(mainTag("/flow")).not.toContain('dir="ltr"');
     cookieLang("en");
   });
 
@@ -139,6 +140,59 @@ describe("Delivery times in the v2 look", () => {
     expect(html).not.toContain(`aria-label="${en.trends.measure}"`);
     expect(html).not.toContain(`title="${en.trends.measure}"`);
     cookieLang("en");
+  });
+
+  it("in Hebrew and English: a finished ticket fills the table, the charts and the bars in the page's own words", async () => {
+    db.saveJira({
+      issues: [
+        issue("WEB-1"),
+        issue("WEB-2", {
+          summary: "Shipped",
+          status: "Done",
+          statusCategory: "done",
+          resolvedAt: "2026-01-06T10:00:00.000Z",
+        }),
+      ],
+      transitions: [
+        { issueKey: "WEB-2", at: "2026-01-02T10:00:00.000Z", from: "To Do", to: "In Progress" },
+        { issueKey: "WEB-2", at: "2026-01-05T10:00:00.000Z", from: "In Progress", to: "In Review" },
+        { issueKey: "WEB-2", at: "2026-01-06T10:00:00.000Z", from: "In Review", to: "Done" },
+      ],
+      sprints: [],
+      users: [],
+      historyDays: 90,
+    });
+    cookieLang("he");
+    let html = await page();
+    expect(html).toContain("WEB-2");
+    expect(html).toContain(he.delivery.table.ticket);
+    expect(html).toContain(he.delivery.weekly.title);
+    expect(html).toContain(he.trends.review.title);
+    expect(html).toContain(he.trends.readWeeksTo);
+    expect(html).toContain(he.trends.medianOf(1));
+    expect(html).toContain(he.delivery.measureRules[1]);
+    expect(html).toContain(formatDay("2026-01-06", undefined, he.today.fresh.locale));
+    expect(html).toContain('role="slider"');
+    expect(html).toContain('role="img"');
+    for (const english of [
+      /Week of/,
+      /weeks to/,
+      /Four weeks/,
+      /week by week/,
+      /day by day/,
+      /no reading/,
+      /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/,
+    ]) {
+      expect(html).not.toMatch(english);
+    }
+    cookieLang("en");
+    html = await page();
+    expect(html).toContain(en.trends.readWeeksTo);
+    expect(html).toContain(en.trends.medianOf(1));
+    expect(html).toContain(en.delivery.measureRules[1]);
+    expect(html).toContain("Week of");
+    expect(html).toContain(formatDay("2026-01-06"));
+    db.saveJira({ issues: [issue("WEB-1")], transitions: [], sprints: [], users: [], historyDays: 90 });
   });
 
   it("in English: keeps the labels the page has always had, under the Delivery times heading", async () => {
@@ -154,7 +208,7 @@ describe("Delivery times in the v2 look", () => {
     ]) {
       expect(html).toContain(label);
     }
-    expect(html).not.toContain('dir="ltr"');
+    expect(mainTag("/flow")).not.toContain('dir="ltr"');
   });
 
   it("has the same key tree in English and Hebrew for delivery and trends", () => {

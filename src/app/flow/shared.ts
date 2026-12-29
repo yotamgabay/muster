@@ -15,12 +15,11 @@ export const partialNote = (days: number, s: Settings, t = en.delivery) => {
 };
 /** Says to sync again where a widened window is shown but not yet synced. */
 export const syncNote = (s: Settings, t = en.delivery) => (needsSync(s) ? t.sync(jiraDays(s)) : null);
-/** "0.4 days", "12 days", "1 day", "–", in the page's words. Same numbers as formatDays. */
+/** "0.4 days", "12 days", "1.0 days", "–", in the page's words. Same numbers as formatDays. */
 export function dayText(n: number | null, t = en.delivery): string {
   if (n === null) return t.dayWords.none;
   if (n < 0.05) return t.dayWords.less;
-  const v = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
-  return v === 1 ? t.dayWords.one : t.dayWords.days(v < 10 ? v.toFixed(1) : String(v));
+  return t.dayWords.days(n < 10 ? n.toFixed(1) : String(Math.round(n)));
 }
 /** Inclusive range of `days` calendar days ending today (or ending `back` days earlier). */
 export function lastDays(days: number, back = 0) {
