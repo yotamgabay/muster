@@ -122,7 +122,7 @@ export async function saveLlm(form: FormData): Promise<Result> {
 export async function removeLlm(): Promise<Result> {
   if (getMode() === "demo") return fail(DEMO);
   setSecret("llmKey", null);
-  saveSettings({ llmUrl: "", summaryModel: "", llmModel: "" });
+  saveSettings({ llmUrl: "", summaryModel: "", llmModel: "", llmFailed: false });
   return done("LiteLLM disconnected.");
 }
 

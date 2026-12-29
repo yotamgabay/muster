@@ -132,14 +132,20 @@ export async function checkLlm(): Promise<Result> {
   if (getMode() === "demo") return fail(DEMO);
   const url = getSettings().llmUrl;
   if (!url) return fail("Save the address of your LiteLLM server first.");
+  // Recorded only while this address is still the saved one and the data set is still live.
+  const record = (failed: boolean) => {
+    if (getMode() === "live" && getSettings().llmUrl === url) saveSettings({ llmFailed: failed });
+  };
   try {
     const n = (await chatModels({ url, key: getSecret("llmKey") ?? "" })).length;
+    record(false);
     return {
       ok: true,
       saved: true,
       message: `Connected. ${n === 1 ? "1 model" : `${n} models`} to choose from.`,
     };
   } catch (e) {
+    record(true);
     const message = e instanceof SyncError ? `Saved. ${e.message}` : "Saved, but the check failed unexpectedly.";
     return { ok: false, saved: true, message };
   }
@@ -162,6 +168,6 @@ export async function checkLlmModel(form: FormData): Promise<Result> {
     const message = e instanceof SyncError ? e.message : "The check failed unexpectedly.";
     return { ok: false, saved: true, message };
   }
-  saveSettings({ llmModel: model, summaryModel: LITE + model });
+  saveSettings({ llmModel: model, summaryModel: LITE + model, llmFailed: false });
   return { ok: true, saved: true, message: `Connected. ${model} can write summaries.` };
 }
