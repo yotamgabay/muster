@@ -66,7 +66,7 @@ export default async function FlowPage({ searchParams }: { searchParams: Promise
   const epicBlock = epics.length ? (
     <EpicsPanel rows={epics} />
   ) : s.settings.epicsSynced ? (
-    <Empty title="No epics in Jira" />
+    <Empty title="No open or recently updated epics" />
   ) : (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <Chip>Sync Jira to see epics</Chip>
