@@ -238,12 +238,13 @@ describe("the Hold to talk button", () => {
     expect(html).toContain("talk to Shlomi while a meeting is being recorded.");
   });
 
-  it("is enabled, and shows Shlomi, while no meeting is recorded", async () => {
+  it("is enabled, with no picture of Shlomi beside it, while no meeting is recorded", async () => {
     const { TalkButton } = await import("@/components/talk-button");
     const html = renderToStaticMarkup(createElement(TalkButton, { recording: false, onText: () => {} }));
     expect(html).not.toMatch(/<button[^>]* disabled=""/);
     expect(html).toContain("Hold to talk");
-    expect(html).toContain('class="monkey idle"');
+    // Shlomi appears only beside his answers (docs/v2/spec.md), not beside the microphone.
+    expect(html).not.toContain("monkey");
     expect(html).toContain('role="status"');
   });
 
