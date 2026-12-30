@@ -30,7 +30,15 @@ const UNDER: Record<string, string[]> = { "/": ["/standup"], "/team": ["/people"
  * The sidebar's main links. `badge` sits right after Meetings (the recording time while recording), and `ask` (the
  * Ask Shlomi box) sits between Knowledge and Settings.
  */
-export function Nav({ badge, ask }: { badge?: ReactNode; ask?: ReactNode }) {
+export function Nav({
+  badge,
+  ask,
+  counts,
+}: {
+  badge?: ReactNode;
+  ask?: ReactNode;
+  counts?: { today?: number; reviews?: number };
+}) {
   const path = usePathname();
   const t = useStrings();
   return (
@@ -42,11 +50,12 @@ export function Nav({ badge, ask }: { badge?: ReactNode; ask?: ReactNode }) {
         // On Delivery times and Presence, Team stays lit as a section, not as the page.
         const current =
           href === "/team" && (path.startsWith("/flow") || path.startsWith("/presence")) ? "true" : "page";
+        const count = href === "/" ? counts?.today : href === "/reviews" ? counts?.reviews : undefined;
         const link = (
           <Link
             href={href}
             aria-current={on ? current : undefined}
-            className={`flex min-h-11 shrink-0 items-center gap-[11px] rounded-lg px-2.5 ${href === "/meetings" ? "flex-1" : ""} ${on ? "bg-sel font-semibold text-brand" : "font-medium text-side-dim hover:bg-sel/55 hover:text-side-ink"}`}
+            className={`flex min-h-11 shrink-0 items-center gap-[11px] rounded-lg px-2.5 ${href === "/meetings" ? "flex-1" : ""} ${on ? "bg-sel font-semibold text-brand" : "font-normal text-side-dim hover:bg-sel/55 hover:text-side-ink"}`}
           >
             <svg
               aria-hidden
@@ -60,7 +69,8 @@ export function Nav({ badge, ask }: { badge?: ReactNode; ask?: ReactNode }) {
             >
               <path d={ICON[icon]} />
             </svg>
-            {label}
+            <span className="flex-1">{label}</span>
+            {count ? <span className="whitespace-nowrap text-[13px] font-normal text-dim">{count}</span> : null}
           </Link>
         );
         return (

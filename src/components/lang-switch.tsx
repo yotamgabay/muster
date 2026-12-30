@@ -24,7 +24,7 @@ export function LanguageSwitch({ lang }: { lang: Lang }) {
       type="button"
       lang={other}
       onClick={choose}
-      className="min-h-10 rounded-lg px-2.5 text-sm text-side-dim hover:bg-sel/55"
+      className="flex min-h-10 w-full items-center rounded-lg px-2.5 text-sm text-side-dim hover:bg-sel/55"
     >
       {NAME[lang]}
     </button>

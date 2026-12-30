@@ -256,6 +256,9 @@ export const he: typeof en = {
   },
   onTeam: "הצוות",
   notMarked: "לא סומן",
+  darkMode: "מצב כהה",
+  inCall: "בשיחה",
+  away: "לא זמין",
   presence: {
     office: "במשרד",
     remote: "מהבית",
@@ -263,7 +266,6 @@ export const he: typeof en = {
     sick: "מחלה",
     other: "היעדרות אחרת",
   },
-  colours: "צבעים",
   themes: { light: "בהיר", dark: "כהה", system: "אוטומטי" },
   close: "סגירה",
   demoNotice: "מעבר לנתונים שלך",

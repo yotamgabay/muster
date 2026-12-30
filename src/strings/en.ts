@@ -191,6 +191,9 @@ export const en = {
   },
   onTeam: "On the team",
   notMarked: "Not marked",
+  darkMode: "Dark mode",
+  inCall: "In a call",
+  away: "Away",
   presence: {
     office: "Office",
     remote: "Remote",
@@ -198,7 +201,6 @@ export const en = {
     sick: "Sick",
     other: "Other leave",
   },
-  colours: "Colours",
   themes: { light: "Light", dark: "Dark", system: "Auto" },
   close: "Close",
   demoNotice: "Switch to your own data",

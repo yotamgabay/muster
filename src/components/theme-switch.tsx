@@ -1,26 +1,13 @@
 "use client";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useStrings } from "@/components/strings";
-import { THEME_COOKIE, THEMES, type Theme } from "@/lib/theme";
-
-// Each icon draws on a 24 x 24 grid: a sun, a moon, and a circle half filled for Auto.
-const ICON: Record<Theme, ReactNode> = {
-  light: (
-    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v2m0 16v2m10-10h-2M4 12H2m15.66-5.66-1.41 1.41M7.76 16.24l-1.41 1.41m0-11.32 1.41 1.41m8.48 8.48 1.41 1.41" />
-  ),
-  dark: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />,
-  system: (
-    <>
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" />
-    </>
-  ),
-};
+import { nextTheme, THEME_COOKIE, type Theme } from "@/lib/theme";
 
 export function ThemeSwitch({ initial }: { initial: Theme }) {
   const t = useStrings();
   const [theme, setTheme] = useState(initial);
-  const choose = (next: Theme) => {
+  const choose = () => {
+    const next = nextTheme(theme);
     setTheme(next);
     // The server reads this cookie, so the right colours are there from the first paint.
     // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing from some current browsers
@@ -29,34 +16,13 @@ export function ThemeSwitch({ initial }: { initial: Theme }) {
     else document.documentElement.dataset.theme = next;
   };
   return (
-    <fieldset className="flex w-fit gap-1 rounded-md bg-side-raised p-1">
-      <legend className="sr-only">{t.colours}</legend>
-      {THEMES.map((k) => (
-        <label
-          key={k}
-          title={t.themes[k]}
-          className="grid size-9 cursor-pointer place-items-center rounded text-side-dim has-checked:bg-side-ink has-checked:text-side has-focus-visible:outline-2 has-focus-visible:outline-side-ink"
-        >
-          <input
-            type="radio"
-            name="theme"
-            value={k}
-            checked={theme === k}
-            onChange={() => choose(k)}
-            className="sr-only"
-          />
-          <svg
-            aria-hidden
-            viewBox="0 0 24 24"
-            className="size-5 fill-none stroke-current stroke-2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            {ICON[k]}
-          </svg>
-          <span className="sr-only">{t.themes[k]}</span>
-        </label>
-      ))}
-    </fieldset>
+    <button
+      type="button"
+      title={t.themes[theme]}
+      onClick={choose}
+      className="flex min-h-10 w-full items-center rounded-lg px-2.5 text-sm text-side-dim hover:bg-sel/55"
+    >
+      {t.darkMode}
+    </button>
   );
 }
