@@ -79,7 +79,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const active = everyone.filter((m) => m.active);
   const names = active.map((m) => memberName(m, everyone));
   const shorts = shortNames(names);
-  // Live data has no call state yet. The sample team shows one person in a call: the first in the office or remote.
+  // Live data has no call state yet. The demo data shows one person in a call: the first in the office or remote.
   const demoCall =
     mode === "demo"
       ? active.find((m) => {
