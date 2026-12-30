@@ -417,7 +417,9 @@ describe("the Today page", () => {
     expect(html.indexOf('href="/standup"')).toBeGreaterThan(lastRow);
     expect(html.indexOf('href="/standup"')).toBeLessThan(html.indexOf(en.today.now));
     expect(html).toContain('data-quiet="true"');
-    expect(html.slice(html.indexOf('href="/standup"'), html.indexOf(en.today.now))).toContain(quietLink);
+    // React writes class before href, so the link's tag starts at the last "<a" before its href.
+    const link = html.lastIndexOf("<a", html.indexOf('href="/standup"'));
+    expect(html.slice(link, html.indexOf(en.today.now))).toContain(quietLink);
   });
 
   it("reads in Hebrew with no English words of its own", async () => {
