@@ -16,18 +16,15 @@ describe("the meeting review header", () => {
     createElement(
       StringsProvider,
       { lang: "en" },
-      createElement(
-        Header,
-        {
-          title: "Sprint review",
-          day: "2026-01-05",
-          today: "2026-01-05",
-          seconds: 600,
-          withName: "",
-          tasks: [{ id: 1, line: null, at: null, checked: false }],
-          children: createElement(Share, { markdown: "# Sprint review", html: "<h1>Sprint review</h1>" }),
-        },
-      ),
+      createElement(Header, {
+        title: "Sprint review",
+        day: "2026-01-05",
+        today: "2026-01-05",
+        seconds: 600,
+        withName: "",
+        tasks: [{ id: 1, line: null, at: null, checked: false }],
+        children: createElement(Share, { markdown: "# Sprint review", html: "<h1>Sprint review</h1>" }),
+      }),
     ),
   );
 
