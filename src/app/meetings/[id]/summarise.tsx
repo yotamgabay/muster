@@ -56,7 +56,7 @@ export function SummaryOffer({
     return () => {
       round.current++;
     };
-  }, [ask]);
+  }, [ask, t.failed]);
   const check = () => {
     setOffer(null);
     fetchOffer(round, setOffer, t.failed);
