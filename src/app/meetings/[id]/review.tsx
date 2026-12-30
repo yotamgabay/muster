@@ -242,7 +242,7 @@ export function Header({
       </div>
       {children}
       {open.length > 0 ? (
-        <Button kind="primary" onClick={next}>
+        <Button kind="primary" onClick={next} className="px-[18px]">
           {t.checkNext}
         </Button>
       ) : (
@@ -284,7 +284,13 @@ export function Summary({
     <section className="mb-[30px]">
       <div className="flex min-h-8 items-center justify-between">
         <h2 className="text-lg font-semibold">{t.summary}</h2>
-        <button type="button" data-after-words disabled={busy} onClick={press} className={QUIET}>
+        <button
+          type="button"
+          data-after-words
+          disabled={busy}
+          onClick={press}
+          className="min-h-8 rounded-[8px] px-[6px] font-medium text-brand"
+        >
           {draft === null ? t.edit : t.saveSummary}
         </button>
       </div>
@@ -308,7 +314,7 @@ export function Summary({
 }
 
 function Avatar({ name, color, size }: { name: string; color: string; size: 28 | 34 }) {
-  const box = size === 34 ? "size-[34px] text-[13px]" : "size-7 text-xs";
+  const box = size === 34 ? "size-[34px] text-[13px]" : "size-7 text-[11px]";
   return (
     <span
       aria-hidden
@@ -480,6 +486,7 @@ export function Tasks({
   writing,
   whoAmI,
   add,
+  jira,
 }: {
   meetingId: number;
   /** In the order they were said. */
@@ -497,6 +504,8 @@ export function Tasks({
   writing: boolean;
   whoAmI?: ReactNode;
   add: ReactNode;
+  /** The Jira button, shown under the list of tasks. */
+  jira?: ReactNode;
 }) {
   const strings = useStrings();
   const t = strings.review;
@@ -737,6 +746,7 @@ export function Tasks({
           </div>
         );
       })}
+      {jira && <div className="mt-4">{jira}</div>}
       {alert}
       {add}
       {adding && <Adding key={adding.id} point={adding} from={from} onClose={() => setAdding(null)} />}

@@ -137,9 +137,18 @@ describe("the timeline panel", () => {
     expect(rows[0]).not.toContain("not checked");
     expect(rows[1]).toContain(">?</span>");
     expect(rows[1]).toContain(">Voice 4</bdi>");
-    expect(rows[1]).toContain('stroke="var(--mut)"');
     expect(rows[2]).toContain("not checked");
     for (const row of rows) expect(row.split("</button>")[1]?.split("<path").length).toBe(3);
+  });
+
+  it("colours every lane, named or not, with its own solid colour", () => {
+    const rows = render().split('class="flex h-[34px] items-center"').slice(1);
+    const colour = (row: string) => row.match(/background-color:(#[0-9a-f]{6})/)?.[1];
+    for (const row of rows) expect(colour(row)).toBeDefined();
+    expect(colour(rows[0]!)).not.toBe(colour(rows[1]!));
+    expect(rows[1]).not.toContain("var(--mut)");
+    expect(rows[1]).not.toContain("border-dashed");
+    expect(rows[0]).toContain("text-[9px]");
   });
 
   it("shows an icon for each task, decision and question, and none for a change or a point with no line", () => {

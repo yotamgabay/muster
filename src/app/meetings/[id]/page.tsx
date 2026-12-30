@@ -68,7 +68,7 @@ import {
   type TaskData,
   Tasks,
 } from "./review";
-import { Share } from "./share";
+import { Download, Share } from "./share";
 import { Sound } from "./sound";
 import { SummaryOffer } from "./summarise";
 import { Timeline } from "./timeline";
@@ -483,11 +483,6 @@ export default async function MeetingPage({ params }: Props) {
       <div dir="ltr" lang="en" className="mb-6 grid gap-4 empty:hidden">
         {/* A new summary that is on its way, or that stopped halfway, is not hidden at the bottom. */}
         {m.summary && job && <Panel title="New summary">{writer}</Panel>}
-        {m.summary && (unnamed > 0 || suggested > 0) && (
-          <Fold title={W.title} note={namesCount(W, unnamed, suggested)} lang={ui}>
-            {naming}
-          </Fold>
-        )}
         {proposed > 0 && (
           <Link href="/knowledge#proposed" className="text-sm font-medium underline underline-offset-2">
             {proposed} proposed {proposed === 1 ? "note" : "notes"}
@@ -498,7 +493,9 @@ export default async function MeetingPage({ params }: Props) {
             <ol className="divide-y divide-line">
               {unnamed > 0 || suggested > 0 ? (
                 <Step n={1} title={suggested > 0 ? W.checkNames : W.title} note={namesNote} lang={ui}>
-                  {naming}
+                  <Fold title={W.title} note={namesCount(W, unnamed, suggested)} lang={ui}>
+                    {naming}
+                  </Fold>
                 </Step>
               ) : (
                 <Step n={1} title={W.everyNamed} done lang={ui}>
@@ -564,6 +561,7 @@ export default async function MeetingPage({ params }: Props) {
         writing={!!job || writing}
         whoAmI={!me && tasks.length > 0 ? <WhoAmI from={from} names={pickable} /> : null}
         add={add("todo")}
+        jira={points.length > 0 && !oneOnOne ? <JiraTasks meetingId={m.id} from={from} /> : undefined}
       />
       <Sections
         meetingId={m.id}
@@ -575,6 +573,11 @@ export default async function MeetingPage({ params }: Props) {
         writing={!!job || writing}
         removed={listDismissed(m.id).length}
       />
+      {m.summary && (unnamed > 0 || suggested > 0) && (
+        <Fold title={W.title} note={namesCount(W, unnamed, suggested)} lang={ui}>
+          {naming}
+        </Fold>
+      )}
     </>
   );
   const transcript = (
@@ -611,6 +614,11 @@ export default async function MeetingPage({ params }: Props) {
   // What is used less often, behind the header's menu button.
   const changes = (
     <div className="divide-y divide-line">
+      {(m.summary || points.length > 0) && (
+        <div className="py-5 first:pt-0 last:pb-0">
+          <Download markdown={markdown} file={fileName(m.title, m.day)} />
+        </div>
+      )}
       <Part title="Name and kind">
         <Rename
           key={`${m.title}\n${m.kind}\n${m.withId ?? ""}`}
@@ -655,11 +663,8 @@ export default async function MeetingPage({ params }: Props) {
               : []
           }
         >
-          {(m.summary || points.length > 0) && (
-            <Share key={markdown} markdown={markdown} html={toHtml(doc)} file={fileName(m.title, m.day)} />
-          )}
-          {points.length > 0 && !oneOnOne && <JiraTasks meetingId={m.id} from={from} />}
           <ChangeMenu key={rec?.state}>{changes}</ChangeMenu>
+          {(m.summary || points.length > 0) && <Share key={markdown} markdown={markdown} html={toHtml(doc)} />}
         </Header>
       </UnlessLive>
       <div className="grid gap-4 px-8 empty:hidden">

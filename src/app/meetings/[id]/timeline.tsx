@@ -117,7 +117,7 @@ const Track = memo(function Track({
         viewBox="0 0 1000 30"
         preserveAspectRatio="none"
         fill="none"
-        className={`relative block size-full ${lane.unknown ? "" : "dark:brightness-150"}`}
+        className="relative block size-full dark:brightness-150"
       >
         <path
           d={wave(lane.blocks, end, cut, Number.POSITIVE_INFINITY)}
@@ -365,8 +365,8 @@ export function Timeline({
                 >
                   <span
                     aria-hidden
-                    className={`grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-medium ${lane.unknown ? "border border-dashed border-dim text-dim" : "text-[#ffffff]"}`}
-                    style={lane.unknown ? undefined : { backgroundColor: colors[i] }}
+                    className="grid size-6 shrink-0 place-items-center rounded-full text-[9px] font-medium text-[#ffffff]"
+                    style={{ backgroundColor: colors[i] }}
                   >
                     {lane.unknown ? "?" : initials(lane.name)}
                   </span>
@@ -390,7 +390,7 @@ export function Timeline({
                   played={played}
                   seek={seek}
                   now={now}
-                  color={lane.unknown ? "var(--mut)" : (colors[i] ?? "")}
+                  color={colors[i] ?? ""}
                   label={t.seekLane(name)}
                 />
               </div>
