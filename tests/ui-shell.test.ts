@@ -209,7 +209,7 @@ describe("Nav", () => {
     const html = renderToStaticMarkup(createElement(Nav));
     expect(hrefs(html)).toEqual(["/", "/meetings", "/reviews", "/team", "/knowledge", "/settings"]);
     expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(6);
-    expect([...html.matchAll(/>([A-Za-z ]+)<\/a>/g)].map((m) => m[1])).toEqual([
+    expect([...html.matchAll(/>([A-Za-z ]+)<\/(?:span|a)>/g)].map((m) => m[1])).toEqual([
       "Today",
       "Meetings",
       "Reviews",

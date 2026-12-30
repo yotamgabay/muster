@@ -52,9 +52,9 @@ describe("layout", () => {
     expect(layout).toContain("<LanguageSwitch lang={lang}");
   });
 
-  it("puts the theme switch and the language switch in one row", () => {
+  it("stacks the Dark mode row above the language row", () => {
     const layout = read("../src/app/layout.tsx");
-    const row = layout.indexOf('className="flex items-center justify-between gap-1"');
+    const row = layout.indexOf('className="flex flex-col gap-0.5"');
     expect(row).toBeGreaterThan(-1);
     expect(layout.indexOf("<ThemeSwitch")).toBeGreaterThan(row);
     expect(layout.indexOf("<LanguageSwitch")).toBeGreaterThan(layout.indexOf("<ThemeSwitch"));
@@ -133,12 +133,14 @@ describe("Hebrew sidebar", () => {
 
   it("renders the team heading and the presence words in Hebrew, with names as stored", () => {
     const people: SidebarPerson[] = [
-      { id: 1, name: "Dana Cohen", short: "Dana", status: "office" },
-      { id: 2, name: "Omer Levi", short: "Omer", status: null },
+      { id: 1, name: "Dana Cohen", short: "Dana", status: "office", inCall: true },
+      { id: 2, name: "Omer Levi", short: "Omer", status: "vacation" },
+      { id: 3, name: "Yael Ben", short: "Yael", status: null },
     ];
     const html = hebrew(createElement(SidebarTeam, { people }));
     expect(html).toContain("הצוות");
-    expect(html).toContain("במשרד");
+    expect(html).toContain("בשיחה");
+    expect(html).toContain("לא זמין");
     expect(html).toContain("לא סומן");
     expect(html).toContain(">Dana<");
     expect(html).toContain('href="/people/1"');
@@ -146,7 +148,7 @@ describe("Hebrew sidebar", () => {
 
   it("renders the colour switch in Hebrew", () => {
     const html = hebrew(createElement(ThemeSwitch, { initial: "system" as const }));
-    for (const word of ["צבעים", "בהיר", "כהה", "אוטומטי"]) expect(html).toContain(word);
+    for (const word of ["מצב כהה", 'title="אוטומטי"']) expect(html).toContain(word);
   });
 });
 

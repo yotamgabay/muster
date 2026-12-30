@@ -5,11 +5,12 @@ import { type SidebarPerson, SidebarTeam } from "@/components/sidebar-team";
 import { shortNames } from "@/lib/names";
 import type { PresenceStatus } from "@/lib/types";
 
-const person = (id: number, short: string, status: PresenceStatus | null, name = short): SidebarPerson => ({
+const person = (id: number, short: string, status: PresenceStatus | null, name = short, inCall = false): SidebarPerson => ({
   id,
   name,
   short,
   status,
+  inCall,
 });
 const render = (people: SidebarPerson[]) => renderToStaticMarkup(createElement(SidebarTeam, { people }));
 /** The class of the dot drawn in each row, in order. */
@@ -31,29 +32,43 @@ describe("SidebarTeam", () => {
     expect(render([person(1, "Dana", "office")])).toMatch(/<a [^>]*href="\/presence"[^>]*>On the team<\/a>/);
   });
 
-  it("draws a filled dot for office and remote, and a hollow one for any other status or none", () => {
+  it("draws a green dot for office and remote, an accent dot for a call, and a hollow one for leave or none", () => {
     const html = render([
       person(1, "Dana", "office"),
       person(2, "Omer", "remote"),
-      person(3, "Noa", "vacation"),
-      person(4, "Eli", "sick"),
-      person(5, "Ran", "other"),
-      person(6, "Yael", null),
+      person(3, "Ran", "office", "Ran", true),
+      person(4, "Noa", "vacation"),
+      person(5, "Eli", "sick"),
+      person(6, "Tal", "other"),
+      person(7, "Yael", null),
     ]);
-    const [a, b, c, d, e, f] = dots(html);
+    const [a, b, c, d, e, f, g] = dots(html);
     expect(a).toContain("bg-ok");
     expect(b).toContain("bg-ok");
-    for (const hollow of [c, d, e, f]) {
+    expect(c).toContain("bg-brand");
+    expect(c).not.toContain("bg-ok");
+    for (const hollow of [d, e, f, g]) {
       expect(hollow).toContain("border-dim");
       expect(hollow).not.toContain("bg-ok");
     }
   });
 
-  it("writes the status word beside each name, and says Not marked with no status", () => {
-    const html = render([person(1, "Dana", "office"), person(2, "Noa", "vacation"), person(3, "Yael", null)]);
-    expect(html).toContain('text-dim">Office</span>');
-    expect(html).toContain('text-dim">Vacation</span>');
+  it("writes In a call or Away beside the name, nothing for office, and says Not marked with no status", () => {
+    const html = render([
+      person(1, "Dana", "office"),
+      person(2, "Ran", "office", "Ran", true),
+      person(3, "Noa", "vacation"),
+      person(4, "Yael", null),
+    ]);
+    expect(html).not.toMatch(/text-dim">Office</);
+    expect(html).toMatch(/text-dim">In a call<\/span>/);
+    expect(html).toMatch(/text-dim">Away<\/span>/);
+    expect(html).not.toContain("Vacation</span>");
     expect(html).toContain('<span class="sr-only">Not marked</span>');
+  });
+
+  it("shows the full status as the row's title, so a vacation reads Vacation on hover", () => {
+    expect(render([person(1, "Noa", "vacation")])).toContain('title="Vacation"');
   });
 });
 

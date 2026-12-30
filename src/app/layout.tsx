@@ -16,14 +16,26 @@ import { StringsProvider } from "@/components/strings";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { UpdateNotice } from "@/components/update";
 import { today } from "@/lib/dates";
-import { getMode, getSettings, listDirectory, listIssues, listMembers, listPresence, listSprints } from "@/lib/db";
+import {
+  getMode,
+  getSettings,
+  listDirectory,
+  listIssues,
+  listMembers,
+  listPresence,
+  listPullActivity,
+  listSprints,
+  loadSnapshot,
+} from "@/lib/db";
 import { LANG_COOKIE, langDir, parseLang } from "@/lib/lang";
-import { listMeetings } from "@/lib/meetings/store";
+import { libraryRows, listMeetings, listPoints } from "@/lib/meetings/store";
 import { memberName } from "@/lib/member-name";
 import { cheerFor } from "@/lib/monkey";
 import { shortNames } from "@/lib/names";
+import { reviewQueue } from "@/lib/review-queue";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { findTickets } from "@/lib/tickets";
+import { todayItems } from "@/lib/today";
 import { en } from "@/strings/en";
 import { he } from "@/strings/he";
 import "./globals.css";
@@ -67,15 +79,33 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const active = everyone.filter((m) => m.active);
   const names = active.map((m) => memberName(m, everyone));
   const shorts = shortNames(names);
-  const people =
+  // Live data has no call state yet. The sample team shows one person in a call: the first in the office or remote.
+  const demoCall =
     mode === "demo"
-      ? []
-      : active.map((m, i) => ({
-          id: m.id,
-          name: names[i] ?? m.name,
-          short: shorts[i] ?? m.name,
-          status: status.get(m.id) ?? null,
-        }));
+      ? active.find((m) => {
+          const st = status.get(m.id);
+          return st === "office" || st === "remote";
+        })?.id
+      : undefined;
+  const people = active.map((m, i) => ({
+    id: m.id,
+    name: names[i] ?? m.name,
+    short: shorts[i] ?? m.name,
+    status: status.get(m.id) ?? null,
+    inCall: m.id === demoCall,
+  }));
+  // The counts beside Today and Reviews: the same lists those pages show.
+  const snapshot = loadSnapshot();
+  const activity = listPullActivity();
+  const todayCount = todayItems(
+    snapshot,
+    activity,
+    libraryRows(),
+    listPoints,
+    snapshot.settings.todaySnooze,
+    new Date(),
+  ).length;
+  const reviewCount = reviewQueue(snapshot, activity, new Date()).length;
   return (
     <html
       lang={lang}
@@ -91,7 +121,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <div className="flex min-h-dvh flex-col min-[901px]:flex-row">
                 <aside
                   data-sidebar
-                  className="bg-side z-30 flex shrink-0 flex-col gap-5 px-2 pt-5 pb-4 min-[901px]:sticky min-[901px]:top-0 min-[901px]:h-dvh min-[901px]:w-[216px] [@media(max-height:620px)]:static [@media(max-height:620px)]:h-auto"
+                  className="bg-side z-30 flex shrink-0 flex-col gap-5 px-3 pt-5 pb-4min-[901px]:sticky min-[901px]:top-0 min-[901px]:h-dvh min-[901px]:w-[216px] [@media(max-height:620px)]:static [@media(max-height:620px)]:h-auto"
                 >
                   <Link
                     href="/"
@@ -104,12 +134,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   <Nav
                     badge={<RecorderBadge />}
                     ask={<Palette members={members} meetings={palette} tickets={tickets} />}
+                    counts={{ today: todayCount, reviews: reviewCount }}
                   />
                   <SidebarTeam people={people} />
                   <div className="mt-auto flex flex-col gap-2">
                     <Listening demo={mode === "demo"} />
                     <UpdateNotice />
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex flex-col gap-0.5">
                       <ThemeSwitch initial={theme} />
                       <LanguageSwitch lang={lang} />
                     </div>
