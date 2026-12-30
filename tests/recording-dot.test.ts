@@ -44,18 +44,12 @@ function dot(status: string): string[] {
   return (cls ?? "").split(" ");
 }
 
-it("draws a solid accent dot while recording, without any pulse", () => {
-  const cls = dot("on");
-  expect(cls).toContain("bg-accent");
-  expect(cls.some((c) => c.includes("animate-pulse"))).toBe(false);
-});
-
-it.each(["paused", "saving"])("draws a hollow dot while %s", (status) => {
+// The timer's dot is solid red in every state.
+it.each(["on", "paused", "saving"])("draws a solid red dot while %s, without any pulse", (status) => {
   const cls = dot(status);
-  expect(cls).toContain("border-2");
-  expect(cls).toContain("border-dim");
-  expect(cls).not.toContain("bg-accent");
-  expect(cls).not.toContain("animate-pulse");
+  expect(cls).toContain("bg-spark");
+  expect(cls).not.toContain("border-2");
+  expect(cls.some((c) => c.includes("animate-pulse"))).toBe(false);
 });
 
 /** The class names of the current step's dot in the Working view, and the markup of the whole list. */

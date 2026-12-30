@@ -191,6 +191,7 @@ export function RecordingPanel({
   kept,
   from,
   draft,
+  people = [],
 }: {
   /** The meeting's, for the live screen's header. */
   title: string;
@@ -206,13 +207,15 @@ export function RecordingPanel({
   from: Mode;
   /** The words before the names, while the names are worked out. */
   draft?: Draft[];
+  /** The live screen's people line: the team members, except the lead. */
+  people?: string[];
 }) {
   const recorder = useRecorder("id");
   const [busy, start] = useTransition();
   const live = recorder.id === rec.meetingId;
   if (live)
     return (
-      <LiveRoom meetingId={rec.meetingId} title={title} day={day} today={today}>
+      <LiveRoom meetingId={rec.meetingId} title={title} day={day} today={today} people={people}>
         {children}
       </LiveRoom>
     );

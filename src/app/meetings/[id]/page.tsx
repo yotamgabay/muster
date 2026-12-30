@@ -465,6 +465,8 @@ export default async function MeetingPage({ params }: Props) {
 
   const proposed = from === "live" ? countProposed(from, m.id) : 0;
   const marks = markers(points, lines, listMarks(m.id));
+  // The live screen's people line: active members except the lead.
+  const peopleBesideLead = members.filter((x) => x.active && x.id !== me?.memberId).map((x) => memberName(x, members));
   // The screen follows the app's language; the parts not translated yet stay English and left to right.
   const column = (
     <>
@@ -672,6 +674,7 @@ export default async function MeetingPage({ params }: Props) {
             kept={kept}
             from={from}
             draft={draft}
+            people={peopleBesideLead}
           >
             <FollowUp title="From earlier meetings" meeting={m} />
           </RecordingPanel>

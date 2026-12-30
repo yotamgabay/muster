@@ -138,8 +138,8 @@ function LiveWords() {
               <Unknown size="size-7" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm">
-                  <b className="font-semibold">{strings.timeline.unknownVoice}</b>
                   {l.at !== null && <span className="tabular-nums text-dim">{mmss(l.at)}</span>}
+                  <b className="font-semibold">{t.unknownShort}</b>
                 </p>
                 <p dir={dirOf(l.text)} className="text-[17px] leading-[1.55] [overflow-wrap:anywhere]">
                   {shown(l.text)}
@@ -161,12 +161,15 @@ export function LiveRoom({
   title,
   day,
   today,
+  people,
   children,
 }: {
   meetingId: number;
   title: string;
   day: string;
   today: string;
+  /** The active team members besides the lead, by name. */
+  people: string[];
   children?: ReactNode;
 }) {
   const t = useStrings().live;
@@ -184,6 +187,7 @@ export function LiveRoom({
   const said = problem === NOT_ANSWERING ? t.notAnswering : problem === NOT_SAVED ? t.notSaved : problem;
   const saving = status === "saving";
   const sub = [date, saved > 0 ? t.savedTo(mmss(saved)) : "", status === "paused" ? t.paused : saving ? t.saving : ""];
+  const line = people.length ? t.andYou(people.join(", ")) : "";
   const finish = () => {
     // Asked for first and not waited on: the recording stops whether or not Troop takes the request.
     void askSummary(meetingId).catch(() => null);
@@ -197,22 +201,20 @@ export function LiveRoom({
           <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">
             <bdi>{shown(title)}</bdi>
           </h1>
-          <p className="text-sm text-dim">{sub.filter(Boolean).join(", ")}</p>
+          {line && (
+            <p dir={dirOf(line)} title={line} className="truncate text-sm text-dim">
+              {line}
+            </p>
+          )}
         </div>
         <span
           dir="ltr"
           role="timer"
-          className="flex items-center gap-[10px] text-[22px] font-semibold tabular-nums text-accent"
+          className="flex items-center gap-[10px] text-[22px] font-semibold tabular-nums text-spark"
         >
-          <span
-            aria-hidden
-            className={`size-3 rounded-full ${status === "on" ? "bg-accent" : "border-2 border-dim"}`}
-          />
+          <span aria-hidden className="size-3 rounded-full bg-spark" />
           {mmss(seconds)}
         </span>
-        <Button disabled={saving} onClick={() => pause(status === "on")}>
-          {status === "paused" ? t.goOn : t.pause}
-        </Button>
         <Button disabled={saving} onClick={() => mark()}>
           {t.mark}
         </Button>
@@ -230,7 +232,18 @@ export function LiveRoom({
         fill
         left={
           <>
-            <h2 className="mb-[18px] text-lg font-semibold">{t.caught}</h2>
+            <div className="flex min-h-8 items-center gap-4">
+              <h2 className="flex-1 text-lg font-semibold">{t.caught}</h2>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => pause(status === "on")}
+                className="min-h-8 underline underline-offset-[3px]"
+              >
+                {status === "paused" ? t.goOn : t.pause}
+              </button>
+            </div>
+            <p className="mt-1 mb-[18px] text-sm text-dim">{sub.filter(Boolean).join(", ")}</p>
             {marks.map((at) => (
               <div key={at} className="-mx-[14px] flex min-h-[50px] items-center gap-4 border-t border-line px-[14px]">
                 <Diamond />
