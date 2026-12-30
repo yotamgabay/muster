@@ -117,11 +117,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
       <div className="flex flex-wrap items-center gap-[14px]">
         <h1 className="m-0 flex-1 text-[30px] font-semibold leading-[1.2] tracking-[-0.015em]">{t.title}</h1>
         {meetings.length > 0 && <Search words={words} />}
-        <NewMeetingButton
-          live={live}
-          today={today()}
-          members={all.filter((m) => m.active).map((m) => ({ id: m.id, name: memberName(m, all) }))}
-        />
         <RecordNow live={live} today={today()} />
       </div>
       <div className="mt-3 flex flex-col empty:hidden">
@@ -164,6 +159,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
           </details>
         </>
       )}
+      <div className="mt-8">
+        <NewMeetingButton
+          live={live}
+          today={today()}
+          members={all.filter((m) => m.active).map((m) => ({ id: m.id, name: memberName(m, all) }))}
+        />
+      </div>
     </div>
   );
 }

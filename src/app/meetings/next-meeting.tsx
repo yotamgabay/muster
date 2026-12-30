@@ -50,7 +50,7 @@ export function NextCard({ next, carry }: { next: NextMeeting | null; carry: Car
             type="button"
             aria-pressed={true}
             onClick={() => toggle(waiting, t.kinds.other)}
-            className={`${buttonClass.plain} whitespace-nowrap`}
+            className={`${buttonClass.plain} whitespace-nowrap px-[18px]`}
           >
             {t.willRecord(waiting.time)}
           </button>
@@ -96,7 +96,7 @@ export function NextCard({ next, carry }: { next: NextMeeting | null; carry: Car
           type="button"
           aria-pressed={on}
           onClick={() => toggle(next, t.kinds.other)}
-          className={`${buttonClass.plain} whitespace-nowrap`}
+          className={`${buttonClass.plain} whitespace-nowrap px-[18px]`}
         >
           {on ? t.willRecord(next.time) : t.recordAtStart}
         </button>

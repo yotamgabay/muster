@@ -4,12 +4,12 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { useStrings } from "@/components/strings";
-import { Button } from "@/components/ui";
+import { quietLink } from "@/components/ui";
 import { NewMeeting } from "./new-meeting";
 
 /**
- * The header's "New meeting" button. It opens the new-meeting form in a dialog. `?new=` (from the palette,
- * or Today's "Record meeting") opens it too, and focuses Record without starting anything.
+ * The "New meeting" link at the end of the Meetings page. It opens the new-meeting form in a dialog. `?new=` (from
+ * the palette, or Today's "Record meeting") opens it too, and focuses Record without starting anything.
  */
 export function NewMeetingButton({
   live,
@@ -39,9 +39,9 @@ export function NewMeetingButton({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} className="min-h-[46px] whitespace-nowrap">
+      <button type="button" onClick={() => setOpen(true)} className={`${quietLink} min-h-11`}>
         {t.newMeeting}
-      </Button>
+      </button>
       {/* Kept mounted, so a running import or a recording survives closing the dialog. */}
       <Dialog open={open} onClose={close} title={t.newMeeting} keepMounted>
         {live ? (
