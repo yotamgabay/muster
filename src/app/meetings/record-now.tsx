@@ -13,7 +13,7 @@ export function RecordNow({ live, today }: { live: boolean; today: string }) {
   const router = useRouter();
   const recorder = useRecorder("badge");
   const [error, setError] = useState("");
-  const look = `${buttonClass.primary} min-h-[46px] whitespace-nowrap`;
+  const look = `${buttonClass.primary} min-h-[46px] whitespace-nowrap px-[18px]`;
 
   if (recorder.id)
     return (

@@ -126,6 +126,18 @@ describe("the library", () => {
     store.deleteMeeting(id);
   });
 
+  it("keeps the header to the title, search and Record now", async () => {
+    store.addMeeting(
+      { title: "Header check", day: "2026-12-29", kind: "other" },
+      { seconds: 60, voices: ["Speaker 1"], lines: [{ voice: 0, at: 0, text: "Header words only here." }] },
+    );
+    const out = await render();
+    const head = out.slice(0, out.indexOf("<section"));
+    expect(head).toContain("Record now");
+    expect(head).not.toContain("New meeting");
+    expect(out.indexOf("New meeting")).toBeGreaterThan(out.lastIndexOf("<section"));
+  });
+
   it("shows hits instead of the list, each linking to its line", async () => {
     const out = await render({ q: "zqword" });
     expect(out).toContain("3 moments found");
