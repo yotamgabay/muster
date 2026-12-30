@@ -143,6 +143,7 @@ export default async function MeetingPage({ params }: Props) {
   // The box's words follow the app's language, as team/page.tsx does.
   const ui = parseLang((await cookies()).get(LANG_COOKIE)?.value);
   const W = (ui === "he" ? he : en).whoIsWho;
+  const S = (ui === "he" ? he : en).summarise;
   // The data this page was drawn from. Its requests carry it back, and the server refuses them if it has changed.
   const from = getMode();
   const members = listMembers();
@@ -309,7 +310,7 @@ export default async function MeetingPage({ params }: Props) {
   );
   const writer =
     writing && !running ? (
-      <p className="text-dim">The transcript is being written. You can get the summary when it is done.</p>
+      <p className="text-dim">{S.transcriptWriting}</p>
     ) : (
       <SummaryOffer
         key={job?.state ?? "none"}
@@ -321,6 +322,7 @@ export default async function MeetingPage({ params }: Props) {
         again={!!m.summary}
         unnamed={unnamed > 0}
         unchecked={suggested > 0}
+        t={S}
       />
     );
   // With other teams and in a 1:1, what is still open matters more than how the team works.
@@ -515,12 +517,9 @@ export default async function MeetingPage({ params }: Props) {
               )}
               <Step
                 n={2}
-                title={running ? "Writing the summary" : "Get the summary"}
-                note={
-                  oneOnOne
-                    ? "The main points, who does what, what was agreed and what to follow up."
-                    : `The main points, who does what, what was decided and what ${outside ? "is still open" : "to change"}.`
-                }
+                title={running ? S.writing : S.title}
+                note={oneOnOne ? S.noteOneOnOne : outside ? S.noteOpen : S.noteChange}
+                lang={ui}
               >
                 {writer}
               </Step>
