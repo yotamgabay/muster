@@ -266,7 +266,6 @@ export const he: typeof en = {
     sick: "מחלה",
     other: "היעדרות אחרת",
   },
-  colours: "צבעים",
   themes: { light: "בהיר", dark: "כהה", system: "אוטומטי" },
   close: "סגירה",
   demoNotice: "מעבר לנתונים שלך",

@@ -12,7 +12,7 @@ export type SidebarPerson = {
   inCall?: boolean;
 };
 
-/** The dot and the word for one person. A call wins; office and remote are green with no word; leave reads Away. */
+/** The dot and the word for one person. */
 export function presenceLook(
   status: PresenceStatus | null,
   inCall: boolean,

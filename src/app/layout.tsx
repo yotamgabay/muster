@@ -79,7 +79,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const active = everyone.filter((m) => m.active);
   const names = active.map((m) => memberName(m, everyone));
   const shorts = shortNames(names);
-  // Live data has no call state yet. The demo data shows one person in a call: the first in the office or remote.
+  // Demo data: the first person in the office or remote is in a call.
   const demoCall =
     mode === "demo"
       ? active.find((m) => {
@@ -121,7 +121,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <div className="flex min-h-dvh flex-col min-[901px]:flex-row">
                 <aside
                   data-sidebar
-                  className="bg-side z-30 flex shrink-0 flex-col gap-5 px-3 pt-5 pb-4min-[901px]:sticky min-[901px]:top-0 min-[901px]:h-dvh min-[901px]:w-[216px] [@media(max-height:620px)]:static [@media(max-height:620px)]:h-auto"
+                  className="bg-side z-30 flex shrink-0 flex-col gap-5 px-3 pt-5 pb-4 min-[901px]:sticky min-[901px]:top-0 min-[901px]:h-dvh min-[901px]:w-[216px] [@media(max-height:620px)]:static [@media(max-height:620px)]:h-auto"
                 >
                   <Link
                     href="/"

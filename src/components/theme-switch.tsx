@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useStrings } from "@/components/strings";
 import { nextTheme, THEME_COOKIE, type Theme } from "@/lib/theme";
 
-/** The Dark mode row in the sidebar: one click cycles light, dark, auto. */
 export function ThemeSwitch({ initial }: { initial: Theme }) {
   const t = useStrings();
   const [theme, setTheme] = useState(initial);

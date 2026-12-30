@@ -201,7 +201,6 @@ export const en = {
     sick: "Sick",
     other: "Other leave",
   },
-  colours: "Colours",
   themes: { light: "Light", dark: "Dark", system: "Auto" },
   close: "Close",
   demoNotice: "Switch to your own data",

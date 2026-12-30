@@ -28,7 +28,7 @@ const UNDER: Record<string, string[]> = { "/": ["/standup"], "/team": ["/people"
 
 /**
  * The sidebar's main links. `badge` sits right after Meetings (the recording time while recording), and `ask` (the
- * Ask Shlomi box) sits between Knowledge and Settings. `counts` put a number at the end of Today and Reviews, when above 0.
+ * Ask Shlomi box) sits between Knowledge and Settings.
  */
 export function Nav({
   badge,

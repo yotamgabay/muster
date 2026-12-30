@@ -59,6 +59,11 @@ describe("layout", () => {
     expect(layout.indexOf("<ThemeSwitch")).toBeGreaterThan(row);
     expect(layout.indexOf("<LanguageSwitch")).toBeGreaterThan(layout.indexOf("<ThemeSwitch"));
   });
+
+  it("keeps the desktop sidebar frame: padding, then sticky, top and height classes, all applied", () => {
+    const layout = read("../src/app/layout.tsx");
+    expect(layout).toContain("pb-4 min-[901px]:sticky min-[901px]:top-0 min-[901px]:h-dvh min-[901px]:w-[216px]");
+  });
 });
 
 describe("LanguageSwitch", () => {
@@ -146,7 +151,7 @@ describe("Hebrew sidebar", () => {
     expect(html).toContain('href="/people/1"');
   });
 
-  it("renders the colour switch in Hebrew", () => {
+  it("renders the Dark mode row in Hebrew", () => {
     const html = hebrew(createElement(ThemeSwitch, { initial: "system" as const }));
     for (const word of ["מצב כהה", 'title="אוטומטי"']) expect(html).toContain(word);
   });
