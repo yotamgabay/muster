@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { en } from "@/strings/en";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -21,5 +22,8 @@ it("offers no summary while the transcript is being written again", () => {
   expect(page).toContain('const writing = rec?.state === "working";');
   expect(page).toContain("running || writing || !lines.length");
   expect(page).toContain("writing && !running");
-  expect(page).toContain("The transcript is being written. You can get the summary when it is done.");
+  expect(page).toContain('<p className="text-dim">{S.transcriptWriting}</p>');
+  expect(en.summarise.transcriptWriting).toBe(
+    "The transcript is being written. You can get the summary when it is done.",
+  );
 });
