@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined })
 import { Explain } from "@/components/explain";
 import { Button } from "@/components/ui";
 import type { Offer } from "@/lib/meetings/models";
+import { en } from "@/strings/en";
 
 // There is no DOM here, so the component is called by hand. Each call keeps its state in its own slots, which the mocked hooks reuse.
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, effects: [] as (() => unknown)[] }));
@@ -38,6 +39,7 @@ vi.mock("react", async (original) => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/meetings/models", () => ({ listModels: mocks.listModels }));
+vi.mock("@/components/strings", () => ({ useStrings: () => en }));
 
 const dir = mkdtempSync(join(tmpdir(), "muster-summary-route-"));
 let db: typeof import("@/lib/db");

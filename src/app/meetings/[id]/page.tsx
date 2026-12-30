@@ -322,7 +322,6 @@ export default async function MeetingPage({ params }: Props) {
         again={!!m.summary}
         unnamed={unnamed > 0}
         unchecked={suggested > 0}
-        t={S}
       />
     );
   // With other teams and in a 1:1, what is still open matters more than how the team works.

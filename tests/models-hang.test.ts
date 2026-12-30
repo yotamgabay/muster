@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { ReactElement } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Offer } from "@/lib/meetings/models";
+import { en } from "@/strings/en";
 
 // There is no DOM here, so the component is called by hand. Each call keeps its state in its own slots, which the mocked hooks reuse.
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, effects: [] as (() => unknown)[] }));
@@ -29,6 +30,8 @@ vi.mock("react", async (original) => ({
   useEffect: (effect: () => unknown) => {
     hooks.effects.push(effect);
   },
+  // The words come from the strings provider; with no page around it the English words are the ones shown.
+  useContext: () => en,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));

@@ -3,17 +3,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Explain } from "@/components/explain";
+import { useStrings } from "@/components/strings";
 import { Button, buttonClass, inputClass } from "@/components/ui";
 import type { Mode } from "@/lib/db";
 import type { Offer } from "@/lib/meetings/models";
 import type { JobView } from "@/lib/meetings/store";
-import { en } from "@/strings/en";
 import { type Result, stopSummary } from "../actions";
 import { Bar } from "../bar";
 import { useProgress } from "../use-progress";
-
-/** The words of the step, in the page's language. English when none is passed. */
-type Words = typeof en.summarise;
 
 /**
  * Asks the browser, not the page, for the model list, so opening a meeting does not wait for LiteLLM. The models in Ollama come
@@ -45,9 +42,9 @@ function fetchOffer(round: { current: number }, show: (o: Offer) => void, failed
 
 export function SummaryOffer({
   ask,
-  t = en.summarise,
   ...props
-}: Omit<Parameters<typeof Summarise>[0], "offer" | "onCheck"> & { ask: boolean; t?: Words }) {
+}: Omit<Parameters<typeof Summarise>[0], "offer" | "onCheck"> & { ask: boolean }) {
+  const t = useStrings().summarise;
   const [offer, setOffer] = useState<Offer | null>(null);
   const round = useRef(0);
   useEffect(() => {
@@ -62,7 +59,7 @@ export function SummaryOffer({
     fetchOffer(round, setOffer, t.failed);
   };
   // Not asked (no transcript): show the no-model message, not a wait for a list that never comes.
-  return <Summarise {...props} t={t} offer={ask ? offer : { models: [], problem: "" }} onCheck={check} />;
+  return <Summarise {...props} offer={ask ? offer : { models: [], problem: "" }} onCheck={check} />;
 }
 
 export function Summarise({
@@ -75,7 +72,6 @@ export function Summarise({
   unnamed,
   unchecked,
   from,
-  t = en.summarise,
 }: {
   meetingId: number;
   job: JobView | null;
@@ -89,9 +85,8 @@ export function Summarise({
   unchecked?: boolean;
   /** The data the page was drawn from. */
   from: Mode;
-  /** The words of the step, in the page's language. */
-  t?: Words;
 }) {
+  const t = useStrings().summarise;
   const models = offer?.models ?? [];
   // Only the user's pick is kept. Until they pick, the preferred model, else the first one offered.
   const [pick, setPick] = useState("");
