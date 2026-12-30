@@ -136,6 +136,8 @@ export const buttonClass = {
   primary: `${BTN} border-brand bg-brand text-on-brand`,
   plain: `${BTN} border-line bg-panel hover:border-brand`,
 };
+/** A quiet text link or text button: no border, no background. */
+export const quietLink = "text-sm text-dim underline underline-offset-2 hover:text-ink";
 export function Button({
   kind = "plain",
   className = "",

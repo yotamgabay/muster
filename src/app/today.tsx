@@ -83,7 +83,7 @@ export function TodayList({
   t,
   locale,
   presence,
-  actions,
+  footer,
   notice,
   pace,
   empty,
@@ -94,7 +94,8 @@ export function TodayList({
   t: Words;
   locale: string;
   presence: typeof en.presence;
-  actions: ReactNode;
+  /** Quiet links under the list, such as Copy as text and Start standup. */
+  footer: ReactNode;
   /** The sync line and the sample team notice, under the header. */
   notice: ReactNode;
   pace: Pace | null;
@@ -108,7 +109,6 @@ export function TodayList({
     <section className="flex w-[372px] shrink-0 flex-col border-e border-line max-[900px]:w-full max-[900px]:border-0">
       <header className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3.5">
         <h2 className="text-xl font-semibold tracking-[-0.01em]">{t.listTitle(rows.length)}</h2>
-        <div className="flex flex-wrap gap-2">{actions}</div>
       </header>
       {notice}
       {pace ? <SprintBlock pace={pace} t={t} locale={locale} /> : empty}
@@ -139,6 +139,7 @@ export function TodayList({
           );
         })}
       </div>
+      {footer && <div className="mx-5 mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">{footer}</div>}
       {people.length > 0 && (
         <div className="mx-5 mb-5 border-t border-line pt-[18px]">
           <h2 className="mb-1.5 text-[15px] font-semibold">{t.now}</h2>
