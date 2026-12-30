@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { TextLink } from "@/components/charts";
 import { DemoNotice } from "@/components/shell-context";
-import { buttonClass, Empty, PageHead } from "@/components/ui";
+import { Empty, PageHead, quietLink } from "@/components/ui";
 import { headcount, teamGroups, todayText, workItems } from "@/lib/brief";
 import { dayRange, toDay } from "@/lib/dates";
 import { connectedSources, lastGoodSyncs, lastSyncs, listPullActivity, loadSnapshot } from "@/lib/db";
@@ -187,18 +187,18 @@ export default async function TodayPage({ searchParams }: { searchParams?: Promi
         t={t}
         locale={locale}
         presence={strings.presence}
-        actions={
+        footer={
           <>
             <CopyButton
               key={lang}
+              quiet
               text={copyText(s, clock, lang)}
               label={t.copy}
               done={t.copied}
               failed={t.noCopy}
-              className="px-2.5! text-sm"
             />
             {s.issues.length > 0 && (
-              <Link href="/standup" className={`${buttonClass.plain} px-2.5! text-sm`}>
+              <Link href="/standup" className={quietLink}>
                 {t.startStandup}
               </Link>
             )}

@@ -405,6 +405,16 @@ describe("the Today page", () => {
     expect(html).not.toMatch(/points|Message|Nudge|Merge/);
   });
 
+  it("puts copy and standup as quiet links below the list, not in the header", async () => {
+    const html = await render();
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(header).not.toContain("data-copy");
+    expect(header).not.toContain('href="/standup"');
+    const lastRow = html.lastIndexOf('href="/?item=');
+    expect(html.indexOf("data-copy")).toBeGreaterThan(lastRow);
+    expect(html.indexOf('href="/standup"')).toBeGreaterThan(lastRow);
+  });
+
   it("reads in Hebrew with no English words of its own", async () => {
     env.lang = "he";
     const html = await render();
@@ -448,7 +458,7 @@ describe("the Today page", () => {
         t: en.today,
         locale: "en-GB",
         presence: en.presence,
-        actions: null,
+        footer: null,
         notice: null,
         pace,
         empty: null,
