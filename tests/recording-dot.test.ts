@@ -44,7 +44,7 @@ function dot(status: string): string[] {
   return (cls ?? "").split(" ");
 }
 
-// The red timer's dot is solid in every state; paused and saving are said in words beside it.
+// The timer's dot is solid red in every state.
 it.each(["on", "paused", "saving"])("draws a solid red dot while %s, without any pulse", (status) => {
   const cls = dot(status);
   expect(cls).toContain("bg-spark");

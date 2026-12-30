@@ -139,7 +139,7 @@ function LiveWords() {
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm">
                   {l.at !== null && <span className="tabular-nums text-dim">{mmss(l.at)}</span>}
-                  <b className="font-semibold">{strings.timeline.unknownVoice}</b>
+                  <b className="font-semibold">{t.unknownShort}</b>
                 </p>
                 <p dir={dirOf(l.text)} className="text-[17px] leading-[1.55] [overflow-wrap:anywhere]">
                   {shown(l.text)}
@@ -168,7 +168,7 @@ export function LiveRoom({
   title: string;
   day: string;
   today: string;
-  /** The people in the meeting besides the lead, by name. */
+  /** The active team members besides the lead, by name. */
   people: string[];
   children?: ReactNode;
 }) {
@@ -187,7 +187,6 @@ export function LiveRoom({
   const said = problem === NOT_ANSWERING ? t.notAnswering : problem === NOT_SAVED ? t.notSaved : problem;
   const saving = status === "saving";
   const sub = [date, saved > 0 ? t.savedTo(mmss(saved)) : "", status === "paused" ? t.paused : saving ? t.saving : ""];
-  // The people line is one line; its full text stays in the title attribute.
   const line = people.length ? t.andYou(people.join(", ")) : "";
   const finish = () => {
     // Asked for first and not waited on: the recording stops whether or not Troop takes the request.

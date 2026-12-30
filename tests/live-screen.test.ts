@@ -114,7 +114,7 @@ describe("the live screen", () => {
 
   it("shows the time before the name in a transcript row", () => {
     expect(room("en")).toContain(
-      '<span class="tabular-nums text-dim">00:02</span><b class="font-semibold">Unknown voice</b>',
+      '<span class="tabular-nums text-dim">00:02</span><b class="font-semibold">Unknown</b>',
     );
   });
 
