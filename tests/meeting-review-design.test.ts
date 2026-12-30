@@ -25,8 +25,8 @@ describe("the meeting review header", () => {
           seconds: 600,
           withName: "",
           tasks: [{ id: 1, line: null, at: null, checked: false }],
+          children: createElement(Share, { markdown: "# Sprint review", html: "<h1>Sprint review</h1>" }),
         },
-        createElement(Share, { markdown: "# Sprint review", html: "<h1>Sprint review</h1>" }),
       ),
     ),
   );
@@ -46,7 +46,9 @@ describe("the meeting review header", () => {
 
 describe("the Who is who box", () => {
   it("is closed by default", () => {
-    const html = renderToStaticMarkup(createElement(Fold, { title: "Who is who" }, createElement("p", null, "x")));
+    const html = renderToStaticMarkup(
+      createElement(Fold, { title: "Who is who", children: createElement("p", null, "x") }),
+    );
     expect(html.startsWith("<details")).toBe(true);
     expect(html.slice(0, html.indexOf(">"))).not.toContain("open");
   });
