@@ -16,7 +16,7 @@ const base = { meetingId: 1, preferred: "", again: false, unnamed: false, from: 
 const job = (over: Partial<JobView> = {}): JobView => ({ state: "running", done: 1, total: 3, message: "", ...over });
 
 /** The states the step can be in: a running job, no models, models that are unchecked and again, waiting, and looking. */
-const states: Record<string, Record<string, unknown>> = {
+const states = {
   running: { job: job() },
   none: { job: null, offer: { models: [], problem: "" } satisfies Offer },
   models: { job: null, again: true, unchecked: true, offer: { models: [MODEL], problem: "" } satisfies Offer },
