@@ -5,7 +5,13 @@ import { type SidebarPerson, SidebarTeam } from "@/components/sidebar-team";
 import { shortNames } from "@/lib/names";
 import type { PresenceStatus } from "@/lib/types";
 
-const person = (id: number, short: string, status: PresenceStatus | null, name = short, inCall = false): SidebarPerson => ({
+const person = (
+  id: number,
+  short: string,
+  status: PresenceStatus | null,
+  name = short,
+  inCall = false,
+): SidebarPerson => ({
   id,
   name,
   short,
