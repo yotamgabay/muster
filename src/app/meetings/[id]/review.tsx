@@ -314,7 +314,7 @@ export function Summary({
 }
 
 function Avatar({ name, color, size }: { name: string; color: string; size: 28 | 34 }) {
-  const box = size === 34 ? "size-[34px] text-[13px]" : "size-7 text-[11px]";
+  const box = size === 34 ? "size-[34px] text-[13px]" : "size-7 text-xs";
   return (
     <span
       aria-hidden

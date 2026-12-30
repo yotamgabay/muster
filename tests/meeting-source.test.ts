@@ -7,6 +7,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TaskData } from "@/app/meetings/[id]/review";
 import { ShellProvider } from "@/components/shell-context";
 
+// The Jira button reads the app router; these tests render the screen without one.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
+
 // The meeting page reads the language cookie; these tests call it by hand, outside a request, with no cookie set.
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
