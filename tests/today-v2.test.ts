@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { quietLink } from "@/components/ui";
 import { type Attention, todayText } from "@/lib/brief";
 import { doingNow, newestMention, sprintPace, stageDays, type TodayMeeting, todayItems } from "@/lib/today";
 import type {
@@ -29,7 +30,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/app/standup/copy", () => ({
-  CopyButton: ({ text }: { text: string }) => createElement("pre", { "data-copy": true }, text),
+  CopyButton: ({ text, quiet }: { text: string; quiet?: boolean }) =>
+    createElement("pre", { "data-copy": true, "data-quiet": quiet }, text),
 }));
 
 /** January 2026: the 5th is a Monday. */
@@ -413,6 +415,9 @@ describe("the Today page", () => {
     const lastRow = html.lastIndexOf('href="/?item=');
     expect(html.indexOf("data-copy")).toBeGreaterThan(lastRow);
     expect(html.indexOf('href="/standup"')).toBeGreaterThan(lastRow);
+    expect(html.indexOf('href="/standup"')).toBeLessThan(html.indexOf(en.today.now));
+    expect(html).toContain('data-quiet="true"');
+    expect(html.slice(html.indexOf('href="/standup"'), html.indexOf(en.today.now))).toContain(quietLink);
   });
 
   it("reads in Hebrew with no English words of its own", async () => {
