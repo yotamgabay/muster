@@ -281,6 +281,7 @@ export const en = {
     paused: "Paused",
     saving: "Saving the last seconds",
     savedTo: (time: string) => `saved up to ${time}`,
+    andYou: (names: string) => `${names} and you`,
     quiet: "It is very quiet. Is this the right microphone?",
     notAnswering: "Troop does not answer. Still recording; it is saved once Troop is back.",
     notSaved: "The mark was not saved. Is Troop still running?",

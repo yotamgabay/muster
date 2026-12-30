@@ -391,6 +391,7 @@ export const he: typeof en = {
     paused: "מושהה",
     saving: "שומר את השניות האחרונות",
     savedTo: (time) => `נשמר עד ${time}`,
+    andYou: (names) => `${names} ואת/ה`,
     quiet: "שקט מאוד. האם זה המיקרופון הנכון?",
     notAnswering: "Troop לא עונה. ההקלטה נמשכת, והיא תישמר כש-Troop יחזור.",
     notSaved: "הסימון לא נשמר. האם Troop עדיין פועל?",

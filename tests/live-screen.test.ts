@@ -50,7 +50,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const about = { title: "Retro", day: "2026-01-05", kind: "retro" as const };
 const count = (html: string, s: string) => html.split(s).length - 1;
 
-function room(lang: "en" | "he", state: Record<string, unknown> = {}) {
+function room(lang: "en" | "he", state: Record<string, unknown> = {}, people = ["Noa", "Omri"]) {
   recorder.state = {
     id: 1,
     status: "on",
@@ -65,7 +65,7 @@ function room(lang: "en" | "he", state: Record<string, unknown> = {}) {
     marks: [5],
     ...state,
   };
-  const props = { meetingId: 1, title: "Sprint review", day: "2026-01-05", today: "2026-01-05" };
+  const props = { meetingId: 1, title: "Sprint review", day: "2026-01-05", today: "2026-01-05", people };
   return renderToStaticMarkup(createElement(StringsProvider, { lang }, createElement(LiveRoom, props)));
 }
 
@@ -74,12 +74,13 @@ describe("the live screen", () => {
     const html = room("en");
     const order = [
       "Sprint review",
+      "Noa, Omri and you",
       'role="timer"',
-      ">Pause<",
       ">Mark this moment<",
       ">Stop and summarize<",
       "data-lane",
       "Caught so far",
+      ">Pause<",
       "Marked by you",
       "Live transcript",
       "נשחרר ביום חמישי",
@@ -91,11 +92,30 @@ describe("the live screen", () => {
     expect(html).toContain("8s");
   });
 
+  it("names the people beside the lead, with a red timer, in both languages", () => {
+    const timer = (html: string) => html.match(/<span dir="ltr" role="timer" class="([^"]*)"/)?.[1] ?? "";
+    const en = room("en");
+    expect(en).toContain("Noa, Omri and you");
+    expect(timer(en)).toContain("text-spark");
+    expect(timer(en)).not.toContain("text-accent");
+    expect(room("en", {}, [])).not.toContain("and you");
+    const he = room("he");
+    expect(he).toContain("ואת/ה");
+    expect(timer(he)).toContain("text-spark");
+    expect(timer(he)).not.toContain("text-accent");
+  });
+
   it("speaks Hebrew, with only the clock and the timeline left to right", () => {
     const html = room("he");
     for (const s of ["סימון הרגע", "עצירה וסיכום", "נקלט עד עכשיו", "תמלול חי", "סימנת את הרגע", "קול לא מזוהה"])
       expect(html).toContain(s);
     expect(count(html, 'dir="ltr"')).toBe(2);
+  });
+
+  it("shows the time before the name in a transcript row", () => {
+    expect(room("en")).toContain(
+      '<span class="tabular-nums text-dim">00:02</span><b class="font-semibold">Unknown voice</b>',
+    );
   });
 
   it("says when words come, when none are there yet", () => {
